@@ -97,16 +97,40 @@ fn fallback_path() -> PathBuf {
     FALLBACK_DIR.get().cloned().unwrap_or_else(|| PathBuf::from(".")).join(".account_key")
 }
 
+/// Writes the fallback key file with no window where it exists at weaker-than-0600 permissions:
+/// unlike `write(path) then chmod(path)`, a reader racing this never sees the file world- or
+/// group-readable, because on Unix the mode is set at `open`'s own `creat()` call, not after. A
+/// permission failure here means the key is simply not written — never "written readable and
+/// chmod silently failed," which is the TOCTOU this replaces.
+#[cfg(unix)]
 fn write_fallback_file(bytes: &[u8; 32]) {
+    use std::fs::OpenOptions;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
     let path = fallback_path();
-    if std::fs::write(&path, BASE64.encode(bytes)).is_err() {
-        return;
+    let tmp = path.with_extension("tmp");
+    let _ = std::fs::remove_file(&tmp); // a stale attempt, so `create_new` below can't find it there
+    let written = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)
+        .and_then(|mut f| f.write_all(BASE64.encode(bytes).as_bytes()));
+    match written {
+        Ok(()) => {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+        Err(_) => {
+            let _ = std::fs::remove_file(&tmp);
+        }
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
+}
+
+#[cfg(not(unix))]
+fn write_fallback_file(bytes: &[u8; 32]) {
+    // No POSIX mode bits to race on; the user's own profile directory ACLs are the baseline here,
+    // same as every other per-user file this app writes (the database itself included).
+    let _ = std::fs::write(fallback_path(), BASE64.encode(bytes));
 }
 
 fn read_fallback_file() -> Option<[u8; 32]> {
