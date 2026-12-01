@@ -1444,7 +1444,11 @@ impl AppState {
         // the app, and the honest answer to that is to fall back to streaming, like
         // `local::forget_missing` does for a local file that vanished since the last scan.
         if let Some(row) = self.db.get_download(video_id).filter(|d| d.state == "done") {
-            match row.file_path.as_deref().map(|p| crate::download::playback_data(video_id, p)) {
+            let data = row
+                .file_path
+                .as_deref()
+                .map(|p| crate::download::playback_data(video_id, p, row.thumbnail.clone()));
+            match data {
                 Some(Ok(data)) => return Ok(data),
                 _ => self.db.delete_download(video_id),
             }
@@ -2647,6 +2651,7 @@ impl AppState {
             data.artists.as_deref(),
             data.is_video,
             data.is_episode,
+            data.thumbnail.as_deref(),
         );
         // A broadcast's picture is segment bases too (#424), so there is no 720p file to pair.
         self.attach_video(&item.video_id, item.is_video && !data.live, &play_u);
@@ -2688,6 +2693,7 @@ impl AppState {
                         data.artists.as_deref(),
                         data.is_video,
                         data.is_episode,
+                        data.thumbnail.as_deref(),
                     );
                 }
             }
@@ -2958,6 +2964,7 @@ impl AppState {
                 data.artists.as_deref(),
                 data.is_video,
                 data.is_episode,
+                data.thumbnail.as_deref(),
             );
             // Resolved now, minutes early, so the picture is there the moment the track starts.
             self.attach_video(&qi.video_id, qi.is_video, &url);
@@ -5159,6 +5166,7 @@ impl AppState {
                     data.artists.as_deref(),
                     data.is_video,
                     data.is_episode,
+                    data.thumbnail.as_deref(),
                 );
             }
         }
@@ -7178,6 +7186,7 @@ fn backfill_metadata(
     author: Option<&str>,
     is_video: Option<bool>,
     is_episode: Option<bool>,
+    thumbnail: Option<&str>,
 ) {
     if item.duration.is_none() {
         if let Some(secs) = length_seconds.and_then(|s| s.trim().parse::<i64>().ok()) {
@@ -7201,6 +7210,12 @@ fn backfill_metadata(
             // place of `artists` when they're there, so a stale set would put the bad line back.
             item.artist_runs.clear();
         }
+    }
+    // Outranks whatever the row already had, same as `is_video`/`is_episode` above: a local copy
+    // (`download.rs`'s own thumbnail) opens with no network, which the remote URL it replaces
+    // cannot promise once there is none.
+    if let Some(thumbnail) = thumbnail {
+        item.thumbnail = Some(thumbnail.to_owned());
     }
 }
 
@@ -7839,7 +7854,7 @@ mod tests {
 
         // No artist (an album track) → YouTube's own author.
         let mut it = with("", vec![]);
-        backfill_metadata(&mut it, None, Some("Delara"), None, None);
+        backfill_metadata(&mut it, None, Some("Delara"), None, None, None);
         assert_eq!(it.artists, "Delara");
 
         // A display subtitle that was parsed as the artist → replaced, and the links that pointed
@@ -7850,21 +7865,21 @@ mod tests {
             "Song • Dua Lipa",
         ] {
             let mut it = with(bogus, vec![bogus]);
-            backfill_metadata(&mut it, None, Some("Dua Lipa"), None, None);
+            backfill_metadata(&mut it, None, Some("Dua Lipa"), None, None, None);
             assert_eq!(it.artists, "Dua Lipa", "{bogus} should have been replaced");
             assert!(it.artist_runs.is_empty(), "{bogus}: stale links must not survive the swap");
         }
 
         // A real artist line is never second-guessed, links included. Collabs use "&" and ",".
         let mut it = with("Nicki Minaj, Ice Spice & Aqua", vec!["Nicki Minaj", " & ", "Aqua"]);
-        backfill_metadata(&mut it, None, Some("Nicki Minaj"), None, None);
+        backfill_metadata(&mut it, None, Some("Nicki Minaj"), None, None, None);
         assert_eq!(it.artists, "Nicki Minaj, Ice Spice & Aqua");
         assert_eq!(it.artist_runs.len(), 3);
 
         // Nothing to repair with (rustypipe served the stream, or /player had no author) → as-is.
         for author in [None, Some(""), Some("   ")] {
             let mut it = with("", vec![]);
-            backfill_metadata(&mut it, None, author, None, None);
+            backfill_metadata(&mut it, None, author, None, None, None);
             assert_eq!(it.artists, "");
         }
     }
@@ -7872,15 +7887,15 @@ mod tests {
     #[test]
     fn player_response_fills_only_a_missing_duration() {
         let mut it = song("v", None);
-        backfill_metadata(&mut it, Some("191"), None, None, None);
+        backfill_metadata(&mut it, Some("191"), None, None, None, None);
         assert_eq!(it.duration.as_deref(), Some("3:11"));
         // A duration the row already carried wins: it's the length of the cut YouTube listed.
         let mut it = innertube::SongItem { duration: Some("3:02".into()), ..song("v", None) };
-        backfill_metadata(&mut it, Some("191"), None, None, None);
+        backfill_metadata(&mut it, Some("191"), None, None, None, None);
         assert_eq!(it.duration.as_deref(), Some("3:02"));
         // Junk from the player response can't blank an existing one.
         let mut it = song("v", None);
-        backfill_metadata(&mut it, Some("not-a-number"), None, None, None);
+        backfill_metadata(&mut it, Some("not-a-number"), None, None, None, None);
         assert_eq!(it.duration, None);
     }
 
@@ -7890,21 +7905,21 @@ mod tests {
     #[test]
     fn player_response_settles_whether_the_track_is_a_video() {
         let mut it = song("v", None);
-        backfill_metadata(&mut it, None, None, Some(true), None);
+        backfill_metadata(&mut it, None, None, Some(true), None, None);
         assert!(it.is_video);
         // A stale `true` on what YouTube calls an audio track is cleared, not kept: video mode on
         // an art track shows a still image, which is worse than the artwork it replaced.
-        backfill_metadata(&mut it, None, None, Some(false), None);
+        backfill_metadata(&mut it, None, None, Some(false), None, None);
         assert!(!it.is_video);
         // Nothing said (rustypipe, or a cached URL) → whatever the row already claimed stands.
         it.is_video = true;
-        backfill_metadata(&mut it, None, None, None, None);
+        backfill_metadata(&mut it, None, None, None, None, None);
         assert!(it.is_video);
         // The podcast flag (#500) on the same terms: an episode row stays one when nothing was said.
         it.is_episode = true;
-        backfill_metadata(&mut it, None, None, None, None);
+        backfill_metadata(&mut it, None, None, None, None, None);
         assert!(it.is_episode);
-        backfill_metadata(&mut it, None, None, None, Some(false));
+        backfill_metadata(&mut it, None, None, None, Some(false), None);
         assert!(!it.is_episode);
     }
 

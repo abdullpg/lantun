@@ -1018,6 +1018,18 @@ impl Db {
         );
     }
 
+    /// Points a finished download's `thumbnail` at the copy `download.rs` saved beside the audio,
+    /// so the row (and anything a queue backfills from it) shows art that still opens with no
+    /// network — the remote URL it was queued with otherwise stays, which is what offline
+    /// playback had instead before this: a broken image the moment it's actually needed.
+    pub fn set_download_thumbnail(&self, video_id: &str, path: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "UPDATE downloads SET thumbnail = ?1 WHERE video_id = ?2",
+            [path, video_id],
+        );
+    }
+
     pub fn set_download_failed(&self, video_id: &str, error: &str) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute(

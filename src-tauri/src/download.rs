@@ -119,8 +119,14 @@ fn downloads_dir(state: &AppState) -> PathBuf {
 
 /// A downloaded file's `PlaybackData`: same shape as `local::playback_data` — the path is the
 /// "stream", mpv opens it directly, and nothing here ever expires (`AppState::resolve` checks this
-/// table before the stream cache, which is what makes a download outrank a cache hit).
-pub fn playback_data(video_id: &str, path: &str) -> Result<PlaybackData, ()> {
+/// table before the stream cache, which is what makes a download outrank a cache hit). `thumbnail`
+/// is the row's own — the local copy `fetch_thumbnail` saved, once it has one, so the queue item
+/// backfills to art that still opens with no network, not the remote URL it was queued under.
+pub fn playback_data(
+    video_id: &str,
+    path: &str,
+    thumbnail: Option<String>,
+) -> Result<PlaybackData, ()> {
     if !Path::new(path).is_file() {
         return Err(());
     }
@@ -138,7 +144,7 @@ pub fn playback_data(video_id: &str, path: &str) -> Result<PlaybackData, ()> {
         is_video: None,
         is_episode: None,
         live: false,
-        thumbnail: None,
+        thumbnail,
         stream_client: "download".to_owned(),
     })
 }
@@ -167,7 +173,18 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
     *ACTIVE.lock().unwrap() = None;
 
     match result {
-        Ok((path, bytes)) => state.db.set_download_done(&video_id, &path, bytes as i64),
+        Ok((path, bytes)) => {
+            state.db.set_download_done(&video_id, &path, bytes as i64);
+            // Best-effort and separate from the audio's own success: a thumbnail that fails to
+            // fetch leaves the row with the remote URL it was queued under, same as before this
+            // existed — never why a download is marked failed.
+            if let Some(url) = row.thumbnail.as_deref() {
+                match fetch_thumbnail(state, &video_id, url).await {
+                    Ok(local) => state.db.set_download_thumbnail(&video_id, &local),
+                    Err(e) => tracing::debug!(video_id, error = %e, "thumbnail fetch failed"),
+                }
+            }
+        }
         Err(DlError::Cancelled) => {
             tracing::debug!(video_id, "download cancelled");
             state.db.delete_download(&video_id);
@@ -194,6 +211,30 @@ enum DlError {
 
 fn io_err(e: std::io::Error) -> DlError {
     DlError::Io(e.to_string())
+}
+
+/// Saves a plain copy of the track's thumbnail beside the audio (`<videoId>.jpg`) so a downloaded
+/// track still has art once there's no network to fetch the original from. Thumbnails are tens of
+/// KB — a plain GET, not the chunked fetch the audio itself needs to dodge googlevideo's throttle.
+async fn fetch_thumbnail(
+    state: &Arc<AppState>,
+    video_id: &str,
+    url: &str,
+) -> Result<String, DlError> {
+    let bytes = crate::http::client()
+        .get(url)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| DlError::Network(e.without_url().to_string()))?
+        .error_for_status()
+        .map_err(|e| DlError::Network(e.without_url().to_string()))?
+        .bytes()
+        .await
+        .map_err(|e| DlError::Network(e.without_url().to_string()))?;
+    let path = downloads_dir(state).join(format!("{}.jpg", sanitize(video_id)));
+    tokio::fs::write(&path, &bytes).await.map_err(io_err)?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// The total file size googlevideo reports in `Content-Range: bytes 0-4194303/123456789`.
