@@ -333,6 +333,7 @@
 		"sleep_cancel": "Turn off",
 		"download": "Download",
 		"remove_download": "Remove download",
+		"download_needs_internet": "Connect to the internet to download",
 		"open_player": "Open player",
 		"minimize_player": "Minimise player",
 		"remove_from_liked": "Remove from liked songs",
@@ -488,6 +489,7 @@
 		"artists_tab": "Artists",
 		"local_tab": "Local",
 		"uploads_tab": "Uploads",
+		"downloads_tab": "Downloads",
 		"subscriptions_tab": "Subscriptions",
 		"matching_songs": "{count} matching",
 		"matching_songs_so_far": "{count} matching so far",
@@ -1073,7 +1075,9 @@
 		"summary_active": "{done} of {total} downloaded · {size} so far",
 		"summary_done": "{done} downloaded · {size}",
 		"queued": "Waiting to download",
-		"failed": "Download failed"
+		"failed": "Download failed",
+		"removed": "Removed from downloads",
+		"canceled": "Download canceled"
 	},
 	"dialogs": {
 		"edit_playlist": {

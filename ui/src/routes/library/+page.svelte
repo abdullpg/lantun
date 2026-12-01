@@ -12,6 +12,7 @@
 		Add01Icon,
 		CloudSyncIcon,
 		CloudUploadIcon,
+		Download04Icon,
 		DriveIcon,
 		MusicNote01Icon,
 		MusicNoteSquare02Icon,
@@ -24,6 +25,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as Tooltip from '$lib/components/ui/tooltip';
+	import DownloadsList from '$lib/components/DownloadsList.svelte';
 	import LibrarySongs from '$lib/components/LibrarySongs.svelte';
 	import LocalMusic from '$lib/components/LocalMusic.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
@@ -240,6 +242,9 @@
 			<Tabs.Trigger value="local">
 				<HugeiconsIcon icon={DriveIcon} class="h-4 w-4" /> {t('library.local_tab')}
 			</Tabs.Trigger>
+			<Tabs.Trigger value="downloads">
+				<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" /> {t('library.downloads_tab')}
+			</Tabs.Trigger>
 		</Tabs.List>
 		<!-- Every branch below is gated on `tab`, because bits-ui never unmounts an inactive panel: it
 		     renders every one and hides the inactive ones. Left alone, opening Library builds each card twice
@@ -314,6 +319,14 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="local">{#if tab === 'local'}<LocalMusic />{/if}</Tabs.Content>
+		<Tabs.Content value="downloads">
+			{#if tab === 'downloads'}
+				<!-- The same list and remove/cancel actions as Settings ▸ Data & storage (`DownloadsList`),
+				     not a second implementation: capped to a reading width here, where the row has no
+				     settings panel narrowing it for free. -->
+				<div class="max-w-2xl"><DownloadsList /></div>
+			{/if}
+		</Tabs.Content>
 		{#if tab === 'local' || tab === 'songs' || tab === 'uploads'}
 			<!-- nothing else: the grid states below have no bearing on these three -->
 		{:else if loading}

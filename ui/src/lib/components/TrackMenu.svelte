@@ -42,6 +42,7 @@
 		lookUpSongLibrary,
 		songLibraryPending,
 		songLibraryToken,
+		net,
 		openShare,
 		notePlaylistRemove,
 		noteUnsavedFrom,
@@ -123,7 +124,7 @@
 
 	function toggleDownload() {
 		if (downloaded) {
-			api.removeDownload(song.video_id).catch((e) => toast.error(String(e)));
+			api.removeDownload(song.video_id).then(() => toast.success(t('downloads.removed'))).catch((e) => toast.error(String(e)));
 			downloaded = false;
 		} else {
 			api.downloadTrack(song).catch((e) => toast.error(String(e)));
@@ -279,8 +280,10 @@
 		{/if}
 		{#if !isLocal}
 			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
 				onclick={(e) => run(e, toggleDownload)}
+				disabled={!downloaded && !net.online}
+				title={!downloaded && !net.online ? t('player.download_needs_internet') : undefined}
 			>
 				<HugeiconsIcon
 					icon={Download04Icon}

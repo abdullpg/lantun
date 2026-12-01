@@ -58,6 +58,12 @@ export const np = $state({ open: false, tab: 'queue' as 'queue' | 'lyrics' | 'co
  *  when its way out starts. While either holds, the layout takes the page out of rendering. */
 export const pageCover = $state({ player: false, theater: false });
 
+/** The webview's own connectivity signal — not `reconnect.ts`'s real probe (that one asks whether
+ *  YouTube Music itself answers), just whether the OS reports a network at all. Good enough to grey
+ *  out "Download": starting a fetch with no adapter up fails straight away anyway, and the probe's
+ *  three-trigger ladder is overkill for a button's disabled state. */
+export const net = $state({ online: typeof navigator === 'undefined' || navigator.onLine });
+
 export const karaokeStatus = $state({
 	state: 'off' as 'off' | 'needs-model' | 'preparing' | 'ready' | 'error' | 'too-long',
 	progress: undefined as number | undefined,
@@ -1984,9 +1990,13 @@ let started = false;
 let onlineListenerRegistered = false;
 if (typeof window !== 'undefined' && !onlineListenerRegistered) {
 	onlineListenerRegistered = true;
-	// Automatically retry failed karaoke when network connectivity returns
 	window.addEventListener('online', () => {
+		net.online = true;
+		// Automatically retry failed karaoke when network connectivity returns
 		if (playback.karaoke && hasKaraokeError()) void retryKaraoke();
+	});
+	window.addEventListener('offline', () => {
+		net.online = false;
 	});
 }
 

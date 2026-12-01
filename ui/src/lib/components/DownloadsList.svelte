@@ -10,6 +10,14 @@
 	import type { DownloadRow } from '$lib/api';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
+	import { toast } from '$lib/player.svelte';
+
+	function remove(id: string) {
+		api.removeDownload(id).then(() => toast.success(t('downloads.removed'))).catch((e) => toast.error(String(e)));
+	}
+	function cancel(id: string) {
+		api.cancelDownload(id).then(() => toast(t('downloads.canceled'))).catch((e) => toast.error(String(e)));
+	}
 
 	let rows = $state<DownloadRow[]>([]);
 
@@ -104,7 +112,8 @@
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						onclick={() => api.removeDownload(row.videoId)}
+						onclick={() => remove(row.videoId)}
+						title={t('player.remove_download')}
 						aria-label={t('player.remove_download')}
 					>
 						<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
@@ -113,7 +122,8 @@
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						onclick={() => api.cancelDownload(row.videoId)}
+						onclick={() => cancel(row.videoId)}
+						title={t('common.cancel')}
 						aria-label={t('common.cancel')}
 					>
 						<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />

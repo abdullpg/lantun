@@ -38,6 +38,7 @@
 		removeFromLibrary,
 		isSynced,
 		loadLibraryExtras,
+		net,
 		openShare,
 		personal,
 		removePick,
@@ -291,8 +292,9 @@
 		{/if}
 		{#if canQueue && !api.isLocalId(item.id)}
 			<button
-				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:opacity-50"
-				disabled={downloading}
+				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50"
+				disabled={downloading || !net.online}
+				title={!net.online ? t('player.download_needs_internet') : undefined}
 				onclick={(e) => {
 					e.stopPropagation();
 					downloadAll();
