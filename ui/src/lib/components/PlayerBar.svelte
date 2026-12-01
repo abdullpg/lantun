@@ -33,6 +33,8 @@
 		commitVolume,
 		cycleRepeat,
 		dragVolume,
+		fadeOutAndSkip,
+		fadingOutToSkip,
 		openAddToPlaylist,
 		SKIP_SECS,
 		skipBy,
@@ -79,6 +81,26 @@
 	function toggleLike() {
 		if (playback.rating !== 'like') justLiked = true;
 		toggleNowPlayingRating();
+	}
+
+	// Hold Next to fade out before it skips; a plain click still skips at once. `held` tells
+	// pointerup whether the hold fired already, so a quick click doesn't also fade.
+	const HOLD_MS = 500;
+	let nextHoldTimer: ReturnType<typeof setTimeout> | undefined;
+	let held = false;
+	function onNextPointerDown() {
+		held = false;
+		nextHoldTimer = setTimeout(() => {
+			held = true;
+			fadeOutAndSkip();
+		}, HOLD_MS);
+	}
+	function onNextPointerUp() {
+		clearTimeout(nextHoldTimer);
+		if (!held) api.nextTrack();
+	}
+	function onNextPointerLeave() {
+		clearTimeout(nextHoldTimer);
 	}
 
 	const fmt = (secs: number) => {
@@ -380,8 +402,20 @@
 					<HugeiconsIcon icon={GoForward15SecIcon} class="h-5 w-5" />
 				</Button>
 			{/if}
-			<Button variant="ghost" size="icon-sm" onclick={() => api.nextTrack()} aria-label={t('player.next')}>
-				<HugeiconsIcon icon={NextIcon} class="h-5 w-5" />
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				onpointerdown={onNextPointerDown}
+				onpointerup={onNextPointerUp}
+				onpointerleave={onNextPointerLeave}
+				onpointercancel={onNextPointerLeave}
+				aria-label={t('player.next')}
+				title={t('player.next_hold_hint')}
+			>
+				<HugeiconsIcon
+					icon={NextIcon}
+					class="h-5 w-5 {fadingOutToSkip.active ? 'text-primary' : ''}"
+				/>
 			</Button>
 			<Button
 				variant="ghost"

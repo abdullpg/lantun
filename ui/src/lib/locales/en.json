@@ -271,6 +271,7 @@
 		"play": "Play",
 		"pause": "Pause",
 		"next": "Next",
+		"next_hold_hint": "Hold to fade out first",
 		"previous": "Previous",
 		"shuffle": "Shuffle",
 		"shuffle_hint": "These songs in random order",

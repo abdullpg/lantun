@@ -1193,6 +1193,42 @@ export function wheelVolume(e: WheelEvent) {
 }
 
 /**
+ * Hold the Next button to fade out before it skips, instead of cutting the track dead — the same
+ * linear-ramp shape the sleep timer's fade uses (sleepTimer.svelte.ts), just a couple of seconds
+ * instead of ten. Restores the volume right after `nextTrack`, so the song it lands on plays at
+ * the level you left it, not faded.
+ */
+const FADE_SKIP_MS = 1200;
+let fadeSkipTimer: ReturnType<typeof setInterval> | undefined;
+export const fadingOutToSkip = $state({ active: false });
+
+export function fadeOutAndSkip() {
+	if (fadeSkipTimer) return; // already fading from a previous hold
+	const restore = playback.volume;
+	if (restore === 0) {
+		api.nextTrack();
+		return;
+	}
+	fadingOutToSkip.active = true;
+	const startedAt = Date.now();
+	fadeSkipTimer = setInterval(() => {
+		const left = FADE_SKIP_MS - (Date.now() - startedAt);
+		if (left <= 0) {
+			clearInterval(fadeSkipTimer);
+			fadeSkipTimer = undefined;
+			fadingOutToSkip.active = false;
+			playback.volume = restore;
+			api.setVolume(restore);
+			api.nextTrack();
+			return;
+		}
+		const level = Math.round((restore * left) / FADE_SKIP_MS);
+		playback.volume = level;
+		api.setVolume(level);
+	}, 100);
+}
+
+/**
  * Session effects (the "Advanced" dialog). Show confirmed values while Rust applies an atomic
  * update; a missing pitch/reverb filter leaves the previous settings intact.
  */
