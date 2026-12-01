@@ -19,7 +19,8 @@
 		ArrowDown01Icon,
 		PreferenceVerticalIcon,
 		GoBackward15SecIcon,
-		GoForward15SecIcon
+		GoForward15SecIcon,
+		SlidersVerticalIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import { fade } from 'svelte/transition';
@@ -497,6 +498,15 @@
 					icon={PreferenceVerticalIcon}
 					class="h-5 w-5 {effectsOn ? 'text-primary' : ''}"
 				/>
+			</Button>
+			<Button
+				variant={ui.equalizerOpen ? 'secondary' : 'ghost'}
+				size="icon-sm"
+				onclick={() => (ui.equalizerOpen = !ui.equalizerOpen)}
+				aria-label={t('dialogs.equalizer.title')}
+				aria-expanded={ui.equalizerOpen}
+			>
+				<HugeiconsIcon icon={SlidersVerticalIcon} class="h-5 w-5" />
 			</Button>
 			<SleepTimerMenu />
 			{/if}

@@ -248,6 +248,31 @@ pub async fn set_playback_params(
     state.set_playback_params(speed, semitones, reverb).await
 }
 
+/// The 10-band equalizer, dB per `player::EQ_BANDS` (−12..=12 each). Unlike tempo/pitch/reverb
+/// this one's saved (`eq_bands`) and reapplied on launch (`state::saved_equalizer`) — a listening
+/// EQ is something people set once and expect to stick, the way the volume slider does.
+#[tauri::command]
+pub async fn set_equalizer(state: St<'_>, bands: [f64; 10]) -> Result<(), String> {
+    state.player.set_equalizer(bands).map_err(|e| e.to_string())?;
+    if let Ok(json) = serde_json::to_string(&bands) {
+        state.db.set_setting("eq_bands", &json);
+    }
+    Ok(())
+}
+
+/// The equalizer as it stands now (session state, not necessarily what's saved — matters only
+/// while a change is in flight, which the UI already reflects optimistically either way).
+#[tauri::command]
+pub async fn get_equalizer(state: St<'_>) -> Result<[f64; 10], String> {
+    Ok(state.player.equalizer())
+}
+
+/// Every named preset's gain curve, for the picker. `player::EQ_PRESETS` is the single source.
+#[tauri::command]
+pub async fn get_equalizer_presets() -> Result<Vec<(String, [f64; 10])>, String> {
+    Ok(player::EQ_PRESETS.iter().map(|(name, bands)| (name.to_string(), *bands)).collect())
+}
+
 /// Vocal reduction. Session-only on purpose, never persisted, resets on restart like tempo/pitch.
 #[tauri::command]
 pub async fn set_karaoke(

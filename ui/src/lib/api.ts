@@ -528,6 +528,13 @@ export const setPlaybackParams = (speed: number, semitones: number, reverb: Reve
 	invoke<void>('set_playback_params', { speed, semitones, reverb });
 export const onPlaybackParams = (cb: (p: { speed: number; semitones: number; reverb: Reverb }) => void) =>
 	listen<{ speed: number; semitones: number; reverb: Reverb }>('playback-params', (e) => cb(e.payload));
+/** The 10-band equalizer's centre frequencies (Hz), in the order every band array is in. */
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+/** Saved (`eq_bands`) and reapplied on launch, unlike tempo/pitch/reverb. */
+export const setEqualizer = (bands: number[]) => invoke<void>('set_equalizer', { bands });
+export const getEqualizer = () => invoke<number[]>('get_equalizer');
+/** `[name, bands]` pairs; `name` is a `lyrics.about`-style id, translated as `eq.preset.<name>`. */
+export const getEqualizerPresets = () => invoke<[string, number[]][]>('get_equalizer_presets');
 export const getQueue = () => invoke<QueueState>('get_queue');
 /** A `limusicvideo://` URL for the track's music video, or null when there isn't one. `maxHeight`
  *  caps the picture at what the box on screen can actually show. The bytes are proxied through

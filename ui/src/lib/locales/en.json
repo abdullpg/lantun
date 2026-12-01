@@ -1129,6 +1129,25 @@
 			"quit_app": "Quit Limusic",
 			"show_this_list": "Show this list"
 		},
+		"equalizer": {
+			"title": "Equalizer",
+			"desc": "A 10-band graphic equalizer. Saved, and applied to everything you play until you change it.",
+			"presets": "Presets",
+			"bands": "Bands",
+			"preset": {
+				"flat": "Flat",
+				"bass_boost": "Bass Boost",
+				"treble_boost": "Treble Boost",
+				"vocal": "Vocal",
+				"rock": "Rock",
+				"pop": "Pop",
+				"jazz": "Jazz",
+				"classical": "Classical",
+				"dance": "Dance",
+				"acoustic": "Acoustic",
+				"loudness": "Loudness"
+			}
+		},
 		"tempo_pitch": {
 			"title": "Tempo, Pitch & Reverb",
 			"desc": "Applies to everything you play, until you change it back or restart the app.",

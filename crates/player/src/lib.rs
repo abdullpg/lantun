@@ -127,7 +127,33 @@ struct AudioFilters {
     speed: f64,
     semitones: i32,
     reverb: Reverb,
+    /// 10-band graphic equalizer, dB per [`EQ_BANDS`] (−12..=12). All zero is flat and adds no
+    /// filter at all — see [`equalizer_filter`].
+    eq: [f64; 10],
 }
+
+/// Centre frequencies of the 10 bands, the standard octave-spaced graphic-EQ layout (ISO,
+/// doubling each band: 31 Hz to 16 kHz) rather than Winamp's older, bass-skewed set — the one
+/// most equalizers settled on since, Poweramp included.
+pub const EQ_BANDS: [f64; 10] =
+    [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+
+/// Named gain curves over [`EQ_BANDS`], one app's own: shaped by hand to be musically sensible
+/// for what each name suggests, not lifted from any other app's (unpublished) preset table. A
+/// user's own custom curve is just 10 numbers kept in settings, never one of these.
+pub const EQ_PRESETS: [(&str, [f64; 10]); 11] = [
+    ("flat", [0.0; 10]),
+    ("bass_boost", [6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    ("treble_boost", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 4.0, 5.0, 6.0]),
+    ("vocal", [-2.0, -2.0, -1.0, 1.0, 3.0, 3.0, 2.0, 1.0, 0.0, -1.0]),
+    ("rock", [4.0, 3.0, 2.0, 0.0, -1.0, 0.0, 1.0, 3.0, 4.0, 4.0]),
+    ("pop", [-1.0, 0.0, 2.0, 3.0, 3.0, 1.0, 0.0, -1.0, -1.0, -1.0]),
+    ("jazz", [3.0, 2.0, 1.0, 2.0, -1.0, -1.0, 0.0, 1.0, 2.0, 3.0]),
+    ("classical", [3.0, 2.0, 1.0, 1.0, -1.0, -1.0, -1.0, 0.0, 2.0, 3.0]),
+    ("dance", [5.0, 4.0, 1.0, 0.0, -2.0, -3.0, -2.0, 0.0, 1.0, 1.0]),
+    ("acoustic", [3.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0, 2.0, 1.0, 1.0]),
+    ("loudness", [5.0, 3.0, 0.0, -1.0, -1.0, 0.0, 0.0, 1.0, 3.0, 5.0]),
+];
 
 /// Session reverb controls. Dry and wet are independent signal levels, not a crossfade.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -445,6 +471,7 @@ impl Player {
                 speed: 1.0,
                 semitones: 0,
                 reverb: Reverb::default(),
+                eq: [0.0; 10],
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
             a: a.clone(),
@@ -872,6 +899,32 @@ impl Player {
         self.set_playback_params(af.speed, semitones, af.reverb)
     }
 
+    /// 10-band graphic equalizer, dB per [`EQ_BANDS`] (−12..=12 each). Same rollback-safe shape as
+    /// [`Self::set_playback_params`], and independent of it: retuning the EQ mid-song never
+    /// touches tempo, pitch or reverb, or needs the filter graph probed again.
+    pub fn set_equalizer(&self, bands: [f64; 10]) -> Result<(), Error> {
+        if bands.iter().any(|g| !g.is_finite() || !(-12.0..=12.0).contains(g)) {
+            return Err(Error::InvalidParams);
+        }
+        let mut af = self.decks.af.lock().unwrap();
+        let previous = *af;
+        let wanted = AudioFilters { eq: bands, ..previous };
+        for deck in 0..2 {
+            if let Err(e) = apply_filters(&self.decks, deck, &wanted) {
+                for rollback in 0..2 {
+                    let _ = apply_filters(&self.decks, rollback, &previous);
+                }
+                return Err(e);
+            }
+        }
+        *af = wanted;
+        Ok(())
+    }
+
+    pub fn equalizer(&self) -> [f64; 10] {
+        self.decks.af.lock().unwrap().eq
+    }
+
     /// One serialized, rollback-safe update on both decks.
     pub fn set_playback_params(
         &self,
@@ -969,7 +1022,7 @@ fn ensure_reverb_asset(decks: &Decks, preset: u8) -> Result<std::path::PathBuf, 
 
 fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Error> {
     let Some(mpv) = decks.mpv(deck) else { return Ok(()) };
-    let mut chain = af_chain(af.gain[deck], 0, 1.0);
+    let mut chain = af_chain(af.gain[deck], 0, 1.0, Some(&af.eq));
     if af.reverb.enabled {
         if !chain.is_empty() {
             chain.push(',');
@@ -1006,7 +1059,7 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     let stretch = if af.reverb.enabled && af.reverb.wet != 0 {
         String::new()
     } else {
-        af_chain(None, af.semitones, af.speed)
+        af_chain(None, af.semitones, af.speed, None)
     };
     if !stretch.is_empty() {
         if !chain.is_empty() {
@@ -1149,8 +1202,23 @@ fn lavfi_stretch(speed: f64, semitones: i32) -> String {
 /// `latency=1` is essential for gapless playback: alimiter looks 5 ms ahead, and latency
 /// compensation trims that initial delay and drains the same number of buffered samples at EOF
 /// instead of dropping the outgoing tail when mpv rebuilds the graph for the next playlist entry.
-fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64) -> String {
+/// A 10-band `equalizer` filter chain for `bands` (dB per [`EQ_BANDS`], one octave wide each,
+/// `t=o:w=1` — the usual width for a graphic EQ this size). `None` when every band is at 0: flat
+/// needs no filter, not one with no audible effect sitting in the chain regardless.
+fn equalizer_filter(bands: &[f64; 10]) -> Option<String> {
+    if bands.iter().all(|&g| g == 0.0) {
+        return None;
+    }
+    let stages: Vec<String> =
+        EQ_BANDS.iter().zip(bands).map(|(f, g)| format!("equalizer=f={f}:t=o:w=1:g={g}")).collect();
+    Some(format!("lavfi=[{}]", stages.join(",")))
+}
+
+fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, eq: Option<&[f64; 10]>) -> String {
     let mut chain = Vec::new();
+    if let Some(filter) = eq.and_then(equalizer_filter) {
+        chain.push(filter);
+    }
     match gain_db {
         Some(g) if g > 0.0 => {
             chain.push(format!("lavfi=[volume={g}dB,alimiter=limit=1:level=disabled:latency=1]"))
@@ -1763,18 +1831,30 @@ mod tests {
     #[test]
     fn gain_and_pitch_share_one_chain() {
         // The bug this exists for: either setter clobbering the other's filter.
-        assert_eq!(af_chain(None, 0, 1.0), "");
-        assert_eq!(af_chain(Some(-3.5), 0, 1.0), "lavfi=[volume=-3.5dB]");
+        assert_eq!(af_chain(None, 0, 1.0, None), "");
+        assert_eq!(af_chain(Some(-3.5), 0, 1.0, None), "lavfi=[volume=-3.5dB]");
         assert_eq!(
-            af_chain(Some(4.0), 0, 1.0),
+            af_chain(Some(4.0), 0, 1.0, None),
             "lavfi=[volume=4dB,alimiter=limit=1:level=disabled:latency=1]"
         );
-        assert!(af_chain(None, 12, 1.0).ends_with("pitch-scale=2"));
-        let chain = af_chain(Some(-6.0), -12, 1.0);
+        assert!(af_chain(None, 12, 1.0, None).ends_with("pitch-scale=2"));
+        let chain = af_chain(Some(-6.0), -12, 1.0, None);
         assert!(chain.starts_with("lavfi=[volume=-6dB],"));
         assert!(chain.ends_with("pitch-scale=0.5"));
         // One semitone up is the twelfth root of two.
-        assert!(af_chain(None, 1, 1.0).ends_with("1.0594630943592953"));
+        assert!(af_chain(None, 1, 1.0, None).ends_with("1.0594630943592953"));
+    }
+
+    #[test]
+    fn equalizer_bypasses_at_flat_and_chains_every_band_otherwise() {
+        assert_eq!(af_chain(None, 0, 1.0, Some(&[0.0; 10])), "");
+        let mut bands = [0.0; 10];
+        bands[0] = 6.0;
+        bands[9] = -3.0;
+        let chain = af_chain(None, 0, 1.0, Some(&bands));
+        assert!(chain.starts_with("lavfi=[equalizer=f=31:t=o:w=1:g=6,"), "{chain}");
+        assert!(chain.ends_with("equalizer=f=16000:t=o:w=1:g=-3]"), "{chain}");
+        assert_eq!(chain.matches("equalizer=").count(), 10);
     }
 
     #[test]
