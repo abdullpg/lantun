@@ -213,6 +213,27 @@ fn io_err(e: std::io::Error) -> DlError {
     DlError::Io(e.to_string())
 }
 
+/// How much of a thumbnail response this will read before giving up — real covers are tens of
+/// KB; this is generous headroom, not a size we expect to use.
+const THUMB_MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// True for a URL served by one of YouTube's own image CDNs. `row.thumbnail` comes from the same
+/// innertube metadata every other thumbnail in the app displays, but `fetch_thumbnail` is the one
+/// place that URL turns into an outbound request this process makes on its own (not just a `src`
+/// the webview loads), so it gets the same host allowlist `orchestrator::is_youtube_stream` uses
+/// for stream URLs before mpv ever opens one.
+fn is_youtube_thumb_host(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.host_str().is_some_and(|h| {
+                h == "i.ytimg.com"
+                    || h.ends_with(".ytimg.com")
+                    || h.ends_with(".ggpht.com")
+                    || h.ends_with(".googleusercontent.com")
+            })
+    })
+}
+
 /// Saves a plain copy of the track's thumbnail beside the audio (`<videoId>.jpg`) so a downloaded
 /// track still has art once there's no network to fetch the original from. Thumbnails are tens of
 /// KB — a plain GET, not the chunked fetch the audio itself needs to dodge googlevideo's throttle.
@@ -221,19 +242,32 @@ async fn fetch_thumbnail(
     video_id: &str,
     url: &str,
 ) -> Result<String, DlError> {
-    let bytes = crate::http::client()
+    if !is_youtube_thumb_host(url) {
+        return Err(DlError::Network("thumbnail URL isn't a YouTube image host".into()));
+    }
+    let resp = crate::http::client()
         .get(url)
         .timeout(Duration::from_secs(10))
         .send()
         .await
         .map_err(|e| DlError::Network(e.without_url().to_string()))?
         .error_for_status()
-        .map_err(|e| DlError::Network(e.without_url().to_string()))?
-        .bytes()
-        .await
         .map_err(|e| DlError::Network(e.without_url().to_string()))?;
+    if resp.content_length().is_some_and(|len| len > THUMB_MAX_BYTES as u64) {
+        return Err(DlError::Network("thumbnail response too large".into()));
+    }
+    use futures_util::StreamExt;
+    let mut stream = resp.bytes_stream();
+    let mut buf = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| DlError::Network(e.without_url().to_string()))?;
+        if buf.len() + chunk.len() > THUMB_MAX_BYTES {
+            return Err(DlError::Network("thumbnail response too large".into()));
+        }
+        buf.extend_from_slice(&chunk);
+    }
     let path = downloads_dir(state).join(format!("{}.jpg", sanitize(video_id)));
-    tokio::fs::write(&path, &bytes).await.map_err(io_err)?;
+    tokio::fs::write(&path, &buf).await.map_err(io_err)?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -367,5 +401,16 @@ mod tests {
         assert_eq!(sanitize("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
         assert_eq!(sanitize("a-B_c123"), "a-B_c123");
         assert_eq!(sanitize("../../etc/passwd"), "______etc_passwd");
+    }
+
+    #[test]
+    fn only_youtubes_own_image_cdns_are_fetched_as_thumbnails() {
+        assert!(is_youtube_thumb_host("https://i.ytimg.com/vi/abc/hq.jpg"));
+        assert!(is_youtube_thumb_host("https://yt3.ggpht.com/y=s512"));
+        assert!(is_youtube_thumb_host("https://lh3.googleusercontent.com/x=w512"));
+        assert!(!is_youtube_thumb_host("http://i.ytimg.com/vi/abc/hq.jpg"), "plain http, no https");
+        assert!(!is_youtube_thumb_host("https://evil.example.com/i.ytimg.com"));
+        assert!(!is_youtube_thumb_host("https://169.254.169.254/latest/meta-data"));
+        assert!(!is_youtube_thumb_host("not a url"));
     }
 }

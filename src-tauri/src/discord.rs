@@ -884,8 +884,14 @@ fn field(s: &str) -> String {
 }
 
 /// Ready a thumbnail URL for Discord's card: request a decent resolution (see
-/// [`crate::media::cover_url`]) and refuse URLs over Discord's length limit.
+/// [`crate::media::cover_url`]), refuse URLs over Discord's length limit, and refuse anything
+/// that isn't a fetchable `https` URL — a downloaded track's thumbnail is a path on this machine
+/// once there's no network left to fetch the original from (`download.rs`), and that has no
+/// business in a payload Discord's servers receive.
 fn discord_thumb(url: &str) -> Option<String> {
+    if !url.starts_with("https://") {
+        return None;
+    }
     let sized = crate::media::cover_url(url);
     (sized.len() <= MAX_ASSET_URL).then_some(sized)
 }
@@ -1315,6 +1321,11 @@ mod tests {
         );
         let long = format!("https://example.com/{}", "a".repeat(300));
         assert_eq!(discord_thumb(&long), None, "over-long URLs are dropped, not sent");
+        assert_eq!(
+            discord_thumb("/home/me/.local/share/limusic/downloads/dQw4w9WgXcQ.jpg"),
+            None,
+            "a local filesystem path never reaches Discord's servers"
+        );
     }
 
     #[test]

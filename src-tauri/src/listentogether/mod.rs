@@ -405,10 +405,11 @@ impl LtSession {
     pub async fn transfer_host(&self, user_id: String) {
         self.send(ClientMessage::TransferHost { user_id }).await;
     }
-    pub async fn suggest(&self, track: Track) {
+    pub async fn suggest(&self, mut track: Track) {
         if !shareable(&track) {
             return;
         }
+        scrub_local_thumbnail(&mut track);
         self.send(ClientMessage::Suggest { track }).await;
     }
     /// Host: approve a suggestion. Returns its track so the caller can add it to the real playback
@@ -932,10 +933,24 @@ pub(crate) fn shareable_id(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// Clears `thumbnail` on an otherwise-[`shareable`] track whose artwork isn't a URL a peer could
+/// fetch — `download.rs` points a downloaded track's thumbnail at a path on this machine once
+/// there's no network left to fetch the original from, and that must never reach the relay.
+pub(crate) fn scrub_local_thumbnail(t: &mut Track) {
+    if !matches!(t.thumbnail.as_deref(), Some(u) if u.starts_with("https://") || u.starts_with("http://"))
+    {
+        t.thumbnail = None;
+    }
+}
+
 fn keep_shareable(p: &mut Playback) {
     p.track = p.track.take().filter(shareable);
+    if let Some(t) = &mut p.track {
+        scrub_local_thumbnail(t);
+    }
     if let Some(q) = &mut p.queue {
         q.retain(shareable);
+        q.iter_mut().for_each(scrub_local_thumbnail);
     }
 }
 
@@ -1050,6 +1065,25 @@ mod tests {
             duration_ms: 0,
             queued_by: None,
         }
+    }
+
+    #[test]
+    fn a_downloaded_tracks_local_thumbnail_never_crosses_the_wire() {
+        let mut t = track("dQw4w9WgXcQ");
+        t.thumbnail = Some("/home/me/.local/share/limusic/downloads/dQw4w9WgXcQ.jpg".into());
+        let mut p = Playback::new(PlaybackKind::ChangeTrack);
+        p.track = Some(t);
+        keep_shareable(&mut p);
+        let t = p.track.unwrap();
+        assert_eq!(t.id, "dQw4w9WgXcQ");
+        assert_eq!(t.thumbnail, None);
+
+        let mut remote = track("dQw4w9WgXcQ");
+        remote.thumbnail = Some("https://i.ytimg.com/vi/x/hq.jpg".into());
+        let mut p = Playback::new(PlaybackKind::ChangeTrack);
+        p.track = Some(remote);
+        keep_shareable(&mut p);
+        assert_eq!(p.track.unwrap().thumbnail.as_deref(), Some("https://i.ytimg.com/vi/x/hq.jpg"));
     }
 
     #[test]

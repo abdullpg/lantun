@@ -235,10 +235,7 @@ impl LinkSession {
             return;
         }
         for item in &mut status.items {
-            if !shareable(&item.track) {
-                item.track.id.clear();
-                item.track.thumbnail = None;
-            }
+            scrub_thumbnail(&mut item.track);
         }
         let Ok(value) = serde_json::to_value(&status) else { return };
         let json = value.to_string();
@@ -830,12 +827,25 @@ fn apply_playback(room: &mut RoomState, p: &Playback, now_ms: i64) {
 /// title and artist and loses its id and artwork (a local path too). The phone shows it as "a
 /// local file" with the controls only. Local tracks leave the queue, nobody else can play them.
 fn keep_linkable(p: &mut Playback) {
-    if let Some(t) = p.track.as_mut().filter(|t| !shareable(t)) {
-        t.id.clear();
-        t.thumbnail = None;
+    if let Some(t) = &mut p.track {
+        scrub_thumbnail(t);
     }
     if let Some(q) = &mut p.queue {
         q.retain(shareable);
+        q.iter_mut().for_each(scrub_thumbnail);
+    }
+}
+
+/// Clears `id` and `thumbnail` for a track a peer has no business seeing (a local upload), and
+/// clears just `thumbnail` for one that is otherwise fine but whose artwork is a path on this
+/// machine rather than a URL a peer could fetch — `download.rs` points a downloaded track's
+/// thumbnail there once there's no network left to fetch the original from.
+fn scrub_thumbnail(t: &mut Track) {
+    if !shareable(t) {
+        t.id.clear();
+        t.thumbnail = None;
+    } else if !matches!(t.thumbnail.as_deref(), Some(u) if u.starts_with("https://") || u.starts_with("http://")) {
+        t.thumbnail = None;
     }
 }
 
@@ -857,7 +867,7 @@ mod tests {
             id: id.into(),
             title: "t".into(),
             artist: "a".into(),
-            thumbnail: Some("/home/me/cover.jpg".into()),
+            thumbnail: Some("https://i.ytimg.com/vi/x/hq.jpg".into()),
             duration_ms: 0,
             queued_by: None,
         }
@@ -899,7 +909,21 @@ mod tests {
         let mut p = Playback::new(PlaybackKind::ChangeTrack);
         p.track = Some(track("dQw4w9WgXcQ"));
         keep_linkable(&mut p);
-        assert_eq!(p.track.unwrap().thumbnail.as_deref(), Some("/home/me/cover.jpg"));
+        assert_eq!(p.track.unwrap().thumbnail.as_deref(), Some("https://i.ytimg.com/vi/x/hq.jpg"));
+    }
+
+    /// A downloaded track keeps a path on this machine in the same `thumbnail` field once there's
+    /// no network left to fetch the original from (`download.rs`); it must never reach a peer.
+    #[test]
+    fn a_downloaded_track_crosses_without_its_local_thumbnail_path() {
+        let mut t = track("dQw4w9WgXcQ");
+        t.thumbnail = Some("/home/me/.local/share/limusic/downloads/dQw4w9WgXcQ.jpg".into());
+        let mut p = Playback::new(PlaybackKind::ChangeTrack);
+        p.track = Some(t);
+        keep_linkable(&mut p);
+        let t = p.track.unwrap();
+        assert_eq!(t.id, "dQw4w9WgXcQ", "a real video id stays shareable");
+        assert_eq!(t.thumbnail, None, "but a local filesystem path never crosses the wire");
     }
 
     #[test]
