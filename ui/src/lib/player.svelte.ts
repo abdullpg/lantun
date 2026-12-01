@@ -54,6 +54,27 @@ export const playback = $state({
  */
 export const np = $state({ open: false, tab: 'queue' as 'queue' | 'lyrics' | 'comments' });
 
+/**
+ * A row's own click-to-play (`TrackRow.svelte`) has no promise to await — `onplay()` fires a
+ * backend request and returns immediately, so without this the row sits inert until the
+ * `now-playing` event lands. Set right at the click, cleared by that event (or a timeout, for the
+ * rare path that errors out somewhere this module never hears about) so the row can show a
+ * spinner in between instead of looking like the click did nothing.
+ */
+export const pendingPlay = $state({ videoId: null as string | null });
+let pendingPlayTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function beginPlayFeedback(videoId: string) {
+	pendingPlay.videoId = videoId;
+	clearTimeout(pendingPlayTimer);
+	pendingPlayTimer = setTimeout(() => clearPendingPlay(), 10_000);
+}
+
+function clearPendingPlay() {
+	clearTimeout(pendingPlayTimer);
+	pendingPlay.videoId = null;
+}
+
 /** Which views are fully over the routed page: set once a view's fly or fade in is done, cleared
  *  when its way out starts. While either holds, the layout takes the page out of rendering. */
 export const pageCover = $state({ player: false, theater: false });
@@ -2017,6 +2038,7 @@ export function initApp(mini = false): () => void {
 			Object.assign(playback, p);
 		}),
 		api.onNowPlaying((n) => {
+			clearPendingPlay();
 			playback.now = n;
 			// Nothing of its own to show after a linked device's playback (devicelink).
 			if (!n) return;

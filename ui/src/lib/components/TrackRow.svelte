@@ -10,13 +10,14 @@
 		VolumeHighIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
 	import { thumb } from '$lib/thumb';
 	import { SuggestedIcon } from '$lib/shuffleIcons';
 	import { lt } from '$lib/lt.svelte';
 	import { goto } from '$app/navigation';
-	import { anySaved, isLiked, openAddManyToPlaylist, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
+	import { anySaved, beginPlayFeedback, isLiked, openAddManyToPlaylist, pendingPlay, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
 	import { addedLabel, addedTitle, CELL, END, TITLE, type TrackColumn } from '$lib/trackcolumns';
 	import { tagOf } from '$lib/stats';
 	import { myPlays } from './TrackColumns.svelte';
@@ -142,6 +143,13 @@
 		if (selection && selectionKey !== undefined) selection.toggle(selectionKey, range);
 	}
 
+	// Shows a spinner in the index column until the real `now-playing` event catches up — only
+	// meaningful for a row that is about to start playing, not one already active or one a guest's
+	// click merely queues.
+	const pending = $derived(
+		!active && !guestAdd && pendingPlay.videoId === song.video_id
+	);
+
 	function clickRow(e: MouseEvent) {
 		// In select mode the row selects; Enter (onKey) is what still plays it.
 		if (selectable) {
@@ -149,6 +157,7 @@
 			select(e.shiftKey);
 			return;
 		}
+		if (!active && !guestAdd) beginPlayFeedback(song.video_id);
 		onplay();
 	}
 
@@ -194,6 +203,7 @@
 		}
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault();
+			if (!active && !guestAdd) beginPlayFeedback(song.video_id);
 			onplay();
 		}
 	}
@@ -292,22 +302,26 @@
 						? 'text-primary'
 						: 'text-muted-foreground'}"
 				>
-					<!-- Kept in flow on the playing row too, invisible: it is what sizes the column. -->
-					<span class={active ? 'invisible' : selectable ? '' : 'group-hover:invisible'}>
-						{index + 1}
-					</span>
-					{#if active}
-						<!-- The playing row's mark in place of its number. Still, on purpose: anything that
-						     loops keeps the compositor from ever idling while a track plays. -->
+					{#if pending}
+						<LimusicLoader class="absolute inset-0 m-auto size-3.5 text-primary" />
+					{:else}
+						<!-- Kept in flow on the playing row too, invisible: it is what sizes the column. -->
+						<span class={active ? 'invisible' : selectable ? '' : 'group-hover:invisible'}>
+							{index + 1}
+						</span>
+						{#if active}
+							<!-- The playing row's mark in place of its number. Still, on purpose: anything that
+							     loops keeps the compositor from ever idling while a track plays. -->
+							<HugeiconsIcon
+								icon={VolumeHighIcon}
+								class="absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:invisible'}"
+							/>
+						{/if}
 						<HugeiconsIcon
-							icon={VolumeHighIcon}
-							class="absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:invisible'}"
+							icon={guestAdd ? PlayListAddIcon : PlayIcon}
+							class="invisible absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:visible'}"
 						/>
 					{/if}
-					<HugeiconsIcon
-						icon={guestAdd ? PlayListAddIcon : PlayIcon}
-						class="invisible absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:visible'}"
-					/>
 				</span>
 			{/if}
 			{#if !hideThumb}
