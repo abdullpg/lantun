@@ -1,0 +1,293 @@
+//! Downloads a track for offline playback.
+//!
+//! A track resolves exactly like a play would (`AppState::resolve`): same cache, same
+//! WEB_REMIX/VISIONOS/TVHTML5_SIMPLY/rustypipe fallback chain, same PoToken and cipher handling.
+//! What's different is what happens to the stream once resolved — instead of a loopback proxy
+//! feeding mpv, the bytes are written to a file, in the same bounded-range chunks `audioproxy.rs`
+//! uses to get full speed out of googlevideo (`CHUNK` below): a plain streaming GET is throttled
+//! to roughly 2x realtime, which would make a four-minute download take two minutes instead of a
+//! few seconds.
+//!
+//! One track downloads at a time. The `downloads` table (`db.rs`) is the queue and the only
+//! record of where things stand — `WORKER_RUNNING` just keeps a burst of `enqueue` calls from
+//! starting a second worker loop, the same shape as `orchestrator::claim_heal`'s "one at a time".
+//! `AppState::resolve` checks this table before ever asking YouTube, so a finished download plays
+//! with no network at all, the same way a local file does (`local.rs`).
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tauri::{Emitter, Manager};
+use tokio::io::AsyncWriteExt;
+
+use crate::db::{now_secs, DownloadRow};
+use crate::orchestrator::{PlaybackData, ResolveError};
+use crate::state::AppState;
+
+/// Same chunk size as the playback proxy (`audioproxy::CHUNK`): large enough to amortise the round
+/// trip and stay in googlevideo's full-speed regime, small enough that a cancel mid-chunk loses
+/// little work.
+const CHUNK: u64 = 4 * 1024 * 1024;
+
+/// How long one chunk may make no progress before this attempt gives up. The row stays `queued`
+/// either way — see `run_one` — so this only bounds how long a stalled connection is waited on.
+const STALL: Duration = Duration::from_secs(20);
+
+/// How often a progress write reaches the database and the UI. A long track is hundreds of
+/// chunks, and a DB `UPDATE` plus an event per *chunk* is the "flood IPC" problem
+/// `player.svelte.ts`'s volume drag already has a name for.
+const PROGRESS_EVERY: Duration = Duration::from_millis(500);
+
+/// `true` while a worker loop is running. `enqueue` only spawns one if this is `false`, so a burst
+/// of Download clicks starts one loop, not one per click, and the loop itself clears it on the way
+/// out — see `spawn_worker_if_idle`.
+static WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// The video id downloading right now, and the flag that cancels it. One slot: only one track
+/// downloads at a time, so there is never more than one to cancel.
+static ACTIVE: Mutex<Option<(String, Arc<AtomicBool>)>> = Mutex::new(None);
+
+/// Queue a track. `title`/`artists`/`thumbnail`/`duration_secs` ride along because `resolve`
+/// fetches none of that — it only ever finds a stream — and the Downloads page has to show
+/// something before the worker gets to it. A no-op for a local file (already on disk) or a track
+/// already queued/downloading/done.
+pub fn enqueue(
+    state: &Arc<AppState>,
+    video_id: &str,
+    title: &str,
+    artists: &str,
+    thumbnail: Option<&str>,
+    duration_secs: i64,
+) {
+    if crate::local::is_local_song(video_id) {
+        return;
+    }
+    let queued =
+        state.db.enqueue_download(video_id, title, artists, thumbnail, duration_secs, now_secs());
+    let _ = state.app.emit("downloads-changed", ());
+    if queued {
+        spawn_worker_if_idle(state);
+    }
+}
+
+/// Cancel a download in progress, or drop one still waiting its turn (a finished one is forgotten
+/// with [`remove`] instead, which also deletes its file).
+pub fn cancel(state: &AppState, video_id: &str) {
+    let active = ACTIVE.lock().unwrap();
+    match active.as_ref().filter(|(id, _)| id == video_id) {
+        Some((_, flag)) => flag.store(true, Ordering::SeqCst),
+        None => {
+            drop(active);
+            state.db.delete_download(video_id);
+        }
+    }
+    let _ = state.app.emit("downloads-changed", ());
+}
+
+/// Forget a finished or failed download: the row, and the file if it made it to disk.
+pub fn remove(state: &AppState, video_id: &str) {
+    if let Some(path) = state.db.get_download(video_id).and_then(|r| r.file_path) {
+        let _ = std::fs::remove_file(path);
+    }
+    state.db.delete_download(video_id);
+    let _ = state.app.emit("downloads-changed", ());
+}
+
+/// Called once at startup: anything the last run left `downloading` was actually interrupted
+/// (nothing resumes until this runs), so put it back in the queue and pick up where the table
+/// says things stand.
+pub fn resume(state: Arc<AppState>) {
+    state.db.requeue_stuck_downloads();
+    spawn_worker_if_idle(&state);
+}
+
+fn downloads_dir(state: &AppState) -> PathBuf {
+    let dir = state
+        .app
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join("downloads");
+    std::fs::create_dir_all(&dir).ok();
+    dir
+}
+
+/// A downloaded file's `PlaybackData`: same shape as `local::playback_data` — the path is the
+/// "stream", mpv opens it directly, and nothing here ever expires (`AppState::resolve` checks this
+/// table before the stream cache, which is what makes a download outrank a cache hit).
+pub fn playback_data(video_id: &str, path: &str) -> Result<PlaybackData, ()> {
+    if !Path::new(path).is_file() {
+        return Err(());
+    }
+    Ok(PlaybackData {
+        video_id: video_id.to_owned(),
+        stream_url: path.to_owned(),
+        itag: 0,
+        headers: std::collections::HashMap::new(),
+        expires_in_seconds: i64::MAX / 2,
+        loudness_db: None,
+        playback_ping: None,
+        title: None,
+        artists: None,
+        duration: None,
+        is_video: None,
+        is_episode: None,
+        live: false,
+        thumbnail: None,
+        stream_client: "download".to_owned(),
+    })
+}
+
+fn spawn_worker_if_idle(state: &Arc<AppState>) {
+    if WORKER_RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        while let Some(row) = state.db.next_queued_download() {
+            run_one(&state, row).await;
+        }
+        WORKER_RUNNING.store(false, Ordering::SeqCst);
+    });
+}
+
+async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
+    let video_id = row.video_id.clone();
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    *ACTIVE.lock().unwrap() = Some((video_id.clone(), cancel_flag.clone()));
+    state.db.set_download_downloading(&video_id);
+    let _ = state.app.emit("downloads-changed", ());
+
+    let result = download_one(state, &video_id, row.duration_secs, &cancel_flag).await;
+    *ACTIVE.lock().unwrap() = None;
+
+    match result {
+        Ok((path, bytes)) => state.db.set_download_done(&video_id, &path, bytes as i64),
+        Err(DlError::Cancelled) => {
+            tracing::debug!(video_id, "download cancelled");
+            state.db.delete_download(&video_id);
+        }
+        Err(e) => {
+            tracing::warn!(video_id, error = %e, "download failed");
+            state.db.set_download_failed(&video_id, &e.to_string());
+        }
+    }
+    let _ = state.app.emit("downloads-changed", ());
+}
+
+#[derive(Debug, thiserror::Error)]
+enum DlError {
+    #[error("{0}")]
+    Resolve(#[from] ResolveError),
+    #[error("network error: {0}")]
+    Network(String),
+    #[error("disk error: {0}")]
+    Io(String),
+    #[error("cancelled")]
+    Cancelled,
+}
+
+fn io_err(e: std::io::Error) -> DlError {
+    DlError::Io(e.to_string())
+}
+
+/// The total file size googlevideo reports in `Content-Range: bytes 0-4194303/123456789`.
+fn parse_total(content_range: &str) -> Option<u64> {
+    content_range.rsplit('/').next()?.trim().parse().ok()
+}
+
+/// A plausible extension for the itag YouTube resolved, so a file in the downloads folder looks
+/// like what it is. mpv plays by content, not by extension, so a wrong guess here costs nothing
+/// but tidiness — the common itags are AAC in an MP4 container (140/141) or Opus in WebM
+/// (249/250/251); anything else defaults to the more common of the two.
+fn content_ext(itag: i64) -> &'static str {
+    match itag {
+        249 | 250 | 251 | 171 | 172 => "webm",
+        _ => "m4a",
+    }
+}
+
+/// Only what a filesystem on any of the three platforms accepts; a videoId is already this, an
+/// upload's `set_video_id` might not be.
+fn sanitize(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
+}
+
+async fn download_one(
+    state: &Arc<AppState>,
+    video_id: &str,
+    duration_secs: i64,
+    cancel_flag: &Arc<AtomicBool>,
+) -> Result<(String, u64), DlError> {
+    let data = state.resolve(video_id, false, duration_secs).await?;
+    let ext = content_ext(data.itag);
+    let dir = downloads_dir(state);
+    let stem = sanitize(video_id);
+    let dest = dir.join(format!("{stem}.{ext}"));
+    let part = dir.join(format!("{stem}.{ext}.part"));
+
+    let client = crate::http::client();
+    let mut have = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
+    let mut file = if have > 0 {
+        tokio::fs::OpenOptions::new().append(true).open(&part).await.map_err(io_err)?
+    } else {
+        tokio::fs::File::create(&part).await.map_err(io_err)?
+    };
+
+    let mut total: Option<u64> = None;
+    let mut last_progress = std::time::Instant::now();
+    loop {
+        if cancel_flag.load(Ordering::SeqCst) {
+            let _ = file.flush().await;
+            return Err(DlError::Cancelled);
+        }
+        if total.is_some_and(|t| have >= t) {
+            break;
+        }
+        let end = have + CHUNK - 1;
+        let end = total.map_or(end, |t| end.min(t - 1));
+        let mut req = client.get(&data.stream_url).header("Range", format!("bytes={have}-{end}"));
+        for (k, v) in &data.headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        let resp = tokio::time::timeout(STALL, req.send())
+            .await
+            .map_err(|_| DlError::Network("stalled".into()))
+            .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?;
+        if !resp.status().is_success() {
+            return Err(DlError::Network(format!("HTTP {}", resp.status())));
+        }
+        if total.is_none() {
+            total = resp
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(parse_total);
+        }
+        let bytes = tokio::time::timeout(STALL, resp.bytes())
+            .await
+            .map_err(|_| DlError::Network("stalled".into()))
+            .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?;
+        if bytes.is_empty() {
+            break; // the server has nothing more, whatever a missing Content-Range left `total` as
+        }
+        file.write_all(&bytes).await.map_err(io_err)?;
+        have += bytes.len() as u64;
+        if last_progress.elapsed() >= PROGRESS_EVERY {
+            state.db.set_download_progress(video_id, have as i64, total.map(|t| t as i64));
+            let _ = state.app.emit(
+                "download-progress",
+                serde_json::json!({ "videoId": video_id, "bytesDone": have, "bytesTotal": total }),
+            );
+            last_progress = std::time::Instant::now();
+        }
+    }
+    file.flush().await.map_err(io_err)?;
+    file.sync_all().await.map_err(io_err)?;
+    drop(file);
+    tokio::fs::rename(&part, &dest).await.map_err(io_err)?;
+    state.db.set_download_progress(video_id, have as i64, Some(have as i64));
+    Ok((dest.to_string_lossy().into_owned(), have))
+}

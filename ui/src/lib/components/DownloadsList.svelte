@@ -1,0 +1,112 @@
+<script lang="ts">
+	// The Downloads page (Settings ▸ Data & storage): every row download.rs's worker is holding,
+	// finished, or gave up on, with a cancel/remove action per row. Refetches on `downloads-changed`
+	// (queued, done, failed, removed) and `download-progress` (bytes, throttled in Rust).
+	import { onMount } from 'svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Cancel01Icon, Delete02Icon, MusicNote01Icon } from '@hugeicons/core-free-icons';
+	import { Button } from '$lib/components/ui/button';
+	import * as api from '$lib/api';
+	import type { DownloadRow } from '$lib/api';
+	import { thumb } from '$lib/thumb';
+	import { t } from '$lib/i18n.svelte';
+
+	let rows = $state<DownloadRow[]>([]);
+
+	async function refresh() {
+		rows = await api.listDownloads().catch(() => []);
+	}
+
+	onMount(() => {
+		refresh();
+		const unlisten = [api.onDownloadsChanged(refresh), api.onDownloadProgress(onProgress)];
+		return () => {
+			unlisten.forEach((p) => p.then((u) => u()));
+		};
+	});
+
+	// Patched in place rather than a full `refresh()`: this fires several times a second while a
+	// track downloads, and a row's own identity (title, state) hasn't changed, only its progress.
+	function onProgress(p: { videoId: string; bytesDone: number; bytesTotal: number | null }) {
+		const row = rows.find((r) => r.videoId === p.videoId);
+		if (row) {
+			row.bytesDone = p.bytesDone;
+			if (p.bytesTotal !== null) row.bytesTotal = p.bytesTotal;
+		}
+	}
+
+	function bytes(n: number): string {
+		if (n < 1024) return `${n} B`;
+		if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+	}
+
+	function pct(r: DownloadRow): number {
+		if (!r.bytesTotal) return 0;
+		return Math.min(100, Math.round((r.bytesDone / r.bytesTotal) * 100));
+	}
+</script>
+
+{#if rows.length === 0}
+	<p class="px-1 py-3 text-xs text-muted-foreground">{t('downloads.empty')}</p>
+{:else}
+	<div class="space-y-1">
+		{#each rows as row (row.videoId)}
+			<div class="flex items-center gap-2.5 rounded-lg px-1 py-1.5">
+				{#if row.thumbnail}
+					<img
+						src={thumb(row.thumbnail, 40)}
+						alt=""
+						class="h-9 w-9 shrink-0 rounded object-cover"
+					/>
+				{:else}
+					<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-muted">
+						<HugeiconsIcon icon={MusicNote01Icon} class="h-4 w-4 text-muted-foreground" />
+					</div>
+				{/if}
+				<div class="min-w-0 flex-1">
+					<p class="truncate text-sm font-medium">{row.title}</p>
+					<p class="truncate text-xs text-muted-foreground">
+						{row.artists}
+						{#if row.state === 'downloading'}
+							· {bytes(row.bytesDone)}{row.bytesTotal ? ` / ${bytes(row.bytesTotal)}` : ''}
+						{:else if row.state === 'failed'}
+							· <span class="text-destructive">{row.error ?? t('downloads.failed')}</span>
+						{:else if row.state === 'queued'}
+							· {t('downloads.queued')}
+						{:else if row.bytesTotal}
+							· {bytes(row.bytesTotal)}
+						{/if}
+					</p>
+					{#if row.state === 'downloading'}
+						<div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+							<div
+								class="h-full rounded-full bg-primary transition-[width]"
+								style="width:{pct(row)}%"
+							></div>
+						</div>
+					{/if}
+				</div>
+				{#if row.state === 'done' || row.state === 'failed'}
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						onclick={() => api.removeDownload(row.videoId)}
+						aria-label={t('player.remove_download')}
+					>
+						<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
+					</Button>
+				{:else}
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						onclick={() => api.cancelDownload(row.videoId)}
+						aria-label={t('common.cancel')}
+					>
+						<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+					</Button>
+				{/if}
+			</div>
+		{/each}
+	</div>
+{/if}
