@@ -39,6 +39,7 @@ mod nativevideo;
 mod nativevideo;
 mod notify;
 mod orchestrator;
+mod playcache;
 mod potoken;
 mod romanize;
 mod session;
@@ -1505,6 +1506,7 @@ pub fn run() {
             commands::reset_global_hotkeys,
             commands::get_stream_clients,
             commands::clear_caches,
+            commands::clear_audio_long_cache,
             commands::download_track,
             commands::download_tracks,
             commands::cancel_download,

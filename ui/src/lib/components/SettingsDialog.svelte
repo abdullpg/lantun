@@ -231,6 +231,38 @@
 	let karaokeCacheBytes = $state(0);
 	let clearCacheConfirm = $state(false);
 	let clearCacheTimeout: ReturnType<typeof setTimeout> | null = null;
+	// The automatic long-term audio cache's budget (playcache.rs) — 1 GiB unless the backend's own
+	// default (kept in sync with `playcache::DEFAULT_LIMIT_MB`) ever changes.
+	let longCacheLimit = $state(1024);
+	let clearingLongCache = $state(false);
+	const longCacheOptions = $derived.by(() => {
+		const base = [
+			{ value: '512', label: '512 MB' },
+			{ value: '1024', label: '1 GB' },
+			{ value: '2048', label: '2 GB' },
+			{ value: '5120', label: '5 GB' },
+			{ value: '10240', label: '10 GB' }
+		];
+		const cur = String(longCacheLimit);
+		return base.some((o) => o.value === cur)
+			? base
+			: [...base, { value: cur, label: t('karaoke.settings.cache_custom', { n: longCacheLimit }) }];
+	});
+	async function setLongCacheLimit(v: string) {
+		longCacheLimit = Number(v);
+		settings.audio_cache_limit_mb = v;
+		await api.setSetting('audio_cache_limit_mb', v);
+	}
+	async function clearLongCache() {
+		clearingLongCache = true;
+		try {
+			await api.clearAudioLongCache();
+			toast.success(t('toasts.caches_cleared'));
+		} finally {
+			clearingLongCache = false;
+			loadStorage();
+		}
+	}
 
 	function formatCacheSize(bytes: number): string {
 		if (bytes < 1024) return '0 KB';
@@ -248,6 +280,7 @@
 		{ id: 'library', color: 'var(--storage-1)', hint: 'settings.data.library_hint' },
 		{ id: 'downloads', color: 'var(--storage-6)', hint: 'settings.data.downloads_hint' },
 		{ id: 'audio', color: 'var(--storage-2)', hint: 'settings.data.audio_hint' },
+		{ id: 'longCache', color: 'var(--storage-7)', hint: 'settings.data.long_cache_hint' },
 		{ id: 'karaoke', color: 'var(--storage-3)', hint: 'karaoke.settings.cache_used_desc' },
 		{ id: 'models', color: 'var(--storage-4)', hint: 'settings.data.models_hint' },
 		{ id: 'web', color: 'var(--storage-5)', hint: 'settings.data.web_hint' },
@@ -398,6 +431,8 @@
 			settings = s;
 			clients = c;
 			proxyInput = s.proxy ?? '';
+			const limit = Number(s.audio_cache_limit_mb);
+			if (Number.isFinite(limit) && limit > 0) longCacheLimit = limit;
 		} catch (e) {
 			toast.error(String(e));
 		}
@@ -1300,6 +1335,8 @@
 									{#snippet action()}
 										{#if s.id === 'audio'}
 											{@render clearButton()}
+										{:else if s.id === 'longCache'}
+											{@render clearLongCacheButton()}
 										{:else if s.id === 'karaoke'}
 											{@render karaokeClearButton(true)}
 										{:else if s.id === 'models'}
@@ -1322,6 +1359,11 @@
 										tall: true
 									})}
 								{/each}
+								{@render row({
+									title: t('settings.data.long_cache_limit'),
+									desc: t('settings.data.long_cache_limit_hint'),
+									control: longCacheLimitControl
+								})}
 							</div>
 						</section>
 					{:else if tab === 'about'}
@@ -1655,6 +1697,33 @@
 	<Button variant="outline" size="xs" class="h-5 px-2" onclick={doClearCaches} disabled={clearing}>
 		{clearing ? t('common.loading') : t('settings.data.clear_cache_button')}
 	</Button>
+{/snippet}
+
+{#snippet clearLongCacheButton()}
+	<Button
+		variant="outline"
+		size="xs"
+		class="h-5 px-2"
+		onclick={clearLongCache}
+		disabled={clearingLongCache}
+	>
+		{clearingLongCache ? t('common.loading') : t('settings.data.clear_cache_button')}
+	</Button>
+{/snippet}
+
+{#snippet longCacheLimitControl()}
+	<Select.Root type="single" value={String(longCacheLimit)} onValueChange={setLongCacheLimit}>
+		<Select.Trigger class="w-40 shrink-0" aria-label={t('settings.data.long_cache_limit')}>
+			<span class="flex-1 truncate text-left">
+				{longCacheOptions.find((o) => o.value === String(longCacheLimit))?.label ?? `${longCacheLimit} MB`}
+			</span>
+		</Select.Trigger>
+		<Select.Content>
+			{#each longCacheOptions as opt (opt.value)}
+				<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
 {/snippet}
 
 {#snippet usageTotalText()}

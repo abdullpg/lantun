@@ -313,9 +313,10 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-const UI_SETTINGS: [&str; 36] = [
+const UI_SETTINGS: [&str; 37] = [
     "volume",
     "offline_mode",
+    "audio_cache_limit_mb",
     "proxy",
     "quality",
     "normalize_volume",
@@ -554,6 +555,11 @@ pub async fn set_setting(
     if matches!(key.as_str(), "lastfm_config" | "lastfm_primary_artist" | "lastfm_primary_strict") {
         state.lastfm.set_config(crate::lastfm::ScrobbleConfig::load(&state.db));
     }
+    // A lowered limit takes effect right away — otherwise the cache only shrinks the next time
+    // something new gets fetched into it, which could be days.
+    if key == "audio_cache_limit_mb" {
+        crate::playcache::apply_new_limit(&state.inner().clone());
+    }
     // Retune the track that's playing. Unlike crossfade below, this one has to apply to what the
     // user is hearing right now: the switch exists so they can A/B the same loud section (#298).
     if key == "normalize_volume" {
@@ -761,10 +767,18 @@ pub async fn app_icon_path(app: tauri::AppHandle) -> Result<Option<String>, Stri
     Ok(Some(p.to_string_lossy().into_owned()))
 }
 
-/// Wipe both cache tiers (URL cache + mpv on-disk audio cache). context/14.
+/// Wipe every cache tier (URL cache + long-term audio cache + mpv's on-disk audio cache). context/14.
 #[tauri::command]
 pub async fn clear_caches(state: St<'_>) -> Result<(), String> {
     state.clear_caches();
+    Ok(())
+}
+
+/// Just the automatic long-term audio cache (`playcache.rs`) — the Storage tab's own clear
+/// action for that one category, without touching the URL cache or mpv's buffer.
+#[tauri::command]
+pub async fn clear_audio_long_cache(state: St<'_>) -> Result<(), String> {
+    crate::playcache::clear(&state);
     Ok(())
 }
 
@@ -833,6 +847,7 @@ pub async fn is_downloaded(state: St<'_>, video_id: String) -> Result<bool, Stri
 
 /// Bytes on disk by what they are, for Settings > Data & storage (#705).
 #[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StorageUsage {
     /// The SQLite file: settings, history, saved lyrics, the local library.
     pub library: u64,
@@ -841,6 +856,10 @@ pub struct StorageUsage {
     pub downloads: u64,
     /// mpv's on-disk demuxer cache.
     pub audio: u64,
+    /// Automatic long-term audio cache (`playcache.rs`): tracks kept around after a real play so
+    /// a replay doesn't re-fetch them. A cache, not your own data — capped, evictable, and wiped
+    /// by "Clear caches", unlike `downloads`.
+    pub long_cache: u64,
     /// Karaoke instrumentals.
     pub karaoke: u64,
     /// Karaoke models and the ONNX Runtime.
@@ -869,6 +888,7 @@ fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
         let slot = match name.to_string_lossy().as_ref() {
             "downloads" => &mut u.downloads,
             "audio-cache" => &mut u.audio,
+            "audio-longcache" => &mut u.long_cache,
             "karaoke-cache" => &mut u.karaoke,
             "models" | "runtime" => &mut u.models,
             // Also a quarantined `limusic.corrupt-<stamp>.sqlite`.
@@ -4062,6 +4082,7 @@ mod tests {
         put("limusic.log", 5);
         put("downloads/dQw4w9WgXcQ.m4a", 1000);
         put("audio-cache/a", 20);
+        put("audio-longcache/b.m4a", 60);
         put("karaoke-cache/x/y.flac", 300);
         put("models/m.onnx", 40);
         put("runtime/onnx/lib.so", 2);
@@ -4076,6 +4097,7 @@ mod tests {
                 library: 111,
                 downloads: 1000,
                 audio: 20,
+                long_cache: 60,
                 karaoke: 300,
                 models: 42,
                 web: 53,

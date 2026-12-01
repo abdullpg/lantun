@@ -583,8 +583,10 @@ export const setSetting = (key: string, value: string) =>
 	invoke<void>('set_setting', { key, value });
 /** Streamable client keys for the "disabled clients" setting. */
 export const getStreamClients = () => invoke<string[]>('get_stream_clients');
-/** Wipe both cache tiers (URL cache + mpv on-disk audio cache). */
+/** Wipe every cache tier (URL cache + long-term audio cache + mpv on-disk audio cache). */
 export const clearCaches = () => invoke<void>('clear_caches');
+/** Just the automatic long-term audio cache, without touching the URL cache or mpv's buffer. */
+export const clearAudioLongCache = () => invoke<void>('clear_audio_long_cache');
 
 // --- Downloads (offline playback) -----------------------------------------------------------
 
@@ -622,7 +624,7 @@ export const onDownloadProgress = (
 	);
 /** Bytes on disk by kind, for Settings > Data & storage (#705). */
 export type StorageUsage = Record<
-	'library' | 'downloads' | 'audio' | 'karaoke' | 'models' | 'web' | 'other',
+	'library' | 'downloads' | 'audio' | 'longCache' | 'karaoke' | 'models' | 'web' | 'other',
 	number
 >;
 export const storageUsage = () => invoke<StorageUsage>('storage_usage');

@@ -334,6 +334,18 @@ impl Db {
                 queued_at     INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS downloads_state ON downloads(state, queued_at);
+            -- Automatic long-term audio cache (`playcache.rs`): a background copy of a track's
+            -- audio, kept across restarts so a replay — especially on a metered connection —
+            -- never re-fetches it. Unlike `downloads` this is a cache, not the user's own data:
+            -- capped (`evict_audio_cache_lru`) and wiped by "Clear caches", same tier as
+            -- `stream_url_cache`. One row per videoId, written only once the fetch finishes.
+            CREATE TABLE IF NOT EXISTS audio_cache (
+                video_id       TEXT PRIMARY KEY,
+                file_path      TEXT NOT NULL,
+                bytes          INTEGER NOT NULL,
+                last_played_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
             "#,
         )?;
         // Migrate pre-Phase-4 DBs that predate the loudness_db column. Errors ("duplicate column")
@@ -1051,6 +1063,92 @@ impl Db {
     pub fn requeue_stuck_downloads(&self) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("UPDATE downloads SET state = 'queued' WHERE state = 'downloading'", []);
+    }
+
+    // --- audio cache (automatic, long-term) --------------------------------------------------
+
+    /// The cached file's path, if `playcache::remember` has finished fetching this track.
+    pub fn get_audio_cache(&self, video_id: &str) -> Option<String> {
+        let conn = self.0.lock().unwrap();
+        conn.query_row(
+            "SELECT file_path FROM audio_cache WHERE video_id = ?1",
+            [video_id],
+            |r| r.get(0),
+        )
+        .ok()
+    }
+
+    /// A cache hit is also a use: bumps the row to the front of the LRU order so a track in
+    /// regular rotation never ages out ahead of one played once and forgotten.
+    pub fn touch_audio_cache(&self, video_id: &str, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn
+            .execute("UPDATE audio_cache SET last_played_at = ?1 WHERE video_id = ?2", rusqlite::params![now, video_id]);
+    }
+
+    pub fn put_audio_cache(&self, video_id: &str, file_path: &str, bytes: i64, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO audio_cache(video_id, file_path, bytes, last_played_at) VALUES(?1, ?2, ?3, ?4)
+             ON CONFLICT(video_id) DO UPDATE SET
+                file_path = excluded.file_path, bytes = excluded.bytes, last_played_at = excluded.last_played_at",
+            rusqlite::params![video_id, file_path, bytes, now],
+        );
+    }
+
+    /// The row's file vanished since it was cached (same story as a `downloads` row whose file
+    /// the user deleted by hand) — forget it so `resolve` falls back to streaming instead of
+    /// erroring on a dead path.
+    pub fn delete_audio_cache(&self, video_id: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM audio_cache WHERE video_id = ?1", [video_id]);
+    }
+
+    /// Drops the least-recently-played rows until the total fits within `limit_bytes`, returning
+    /// the file paths of what it dropped — `playcache` deletes those from disk; this only forgets
+    /// the bookkeeping, same division as [`Db::delete_download`].
+    pub fn evict_audio_cache_lru(&self, limit_bytes: i64) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let total: i64 =
+            conn.query_row("SELECT COALESCE(SUM(bytes), 0) FROM audio_cache", [], |r| r.get(0)).unwrap_or(0);
+        if total <= limit_bytes {
+            return Vec::new();
+        }
+        let rows: Vec<(String, String, i64)> = {
+            let Ok(mut stmt) = conn.prepare(
+                "SELECT video_id, file_path, bytes FROM audio_cache ORDER BY last_played_at ASC",
+            ) else {
+                return Vec::new();
+            };
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
+        };
+        let mut over = total - limit_bytes;
+        let mut dropped = Vec::new();
+        for (video_id, path, bytes) in rows {
+            if over <= 0 {
+                break;
+            }
+            let _ = conn.execute("DELETE FROM audio_cache WHERE video_id = ?1", [&video_id]);
+            over -= bytes;
+            dropped.push(path);
+        }
+        dropped
+    }
+
+    /// Every cached file's path, and forgets all of them — "Clear caches" and the Storage tab's
+    /// own clear action both want the files gone, not just the rows.
+    pub fn clear_audio_cache(&self) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let paths: Vec<String> = {
+            let Ok(mut stmt) = conn.prepare("SELECT file_path FROM audio_cache") else {
+                return Vec::new();
+            };
+            stmt.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
+        };
+        let _ = conn.execute("DELETE FROM audio_cache", []);
+        paths
     }
 
     // --- lyrics cache -----------------------------------------------------------------------
@@ -2943,6 +3041,52 @@ mod tests {
         assert_eq!(d.get_setting("selected_identity_json"), None);
         assert_eq!(d.get_setting("data_sync_id"), None);
         assert_eq!(d.get_setting("account_json"), None);
+    }
+
+    #[test]
+    fn audio_cache_round_trips_and_touch_bumps_lru_order() {
+        let d = db();
+        assert_eq!(d.get_audio_cache("a"), None);
+        d.put_audio_cache("a", "/cache/a.m4a", 100, 1_000);
+        d.put_audio_cache("b", "/cache/b.m4a", 100, 1_100);
+        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a.m4a"));
+
+        // "a" is older, so a limit that only fits one row drops it first — unless it was touched.
+        d.touch_audio_cache("a", 2_000);
+        let dropped = d.evict_audio_cache_lru(100);
+        assert_eq!(dropped, vec!["/cache/b.m4a".to_string()], "the untouched row goes, not the touched one");
+        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a.m4a"));
+        assert_eq!(d.get_audio_cache("b"), None);
+    }
+
+    #[test]
+    fn audio_cache_eviction_is_a_no_op_under_the_limit() {
+        let d = db();
+        d.put_audio_cache("a", "/cache/a.m4a", 50, 1_000);
+        assert_eq!(d.evict_audio_cache_lru(100), Vec::<String>::new());
+    }
+
+    #[test]
+    fn audio_cache_put_overwrites_rather_than_duplicates() {
+        let d = db();
+        d.put_audio_cache("a", "/cache/a.m4a", 50, 1_000);
+        d.put_audio_cache("a", "/cache/a2.m4a", 90, 1_050);
+        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a2.m4a"));
+        // One row, not two: a second fetch of the same track replaces it rather than growing the
+        // cache's accounted size unboundedly.
+        assert_eq!(d.evict_audio_cache_lru(0), vec!["/cache/a2.m4a".to_string()]);
+    }
+
+    #[test]
+    fn audio_cache_clear_forgets_every_row_and_returns_every_path() {
+        let d = db();
+        d.put_audio_cache("a", "/cache/a.m4a", 10, 1_000);
+        d.put_audio_cache("b", "/cache/b.m4a", 10, 1_100);
+        let mut paths = d.clear_audio_cache();
+        paths.sort();
+        assert_eq!(paths, vec!["/cache/a.m4a".to_string(), "/cache/b.m4a".to_string()]);
+        assert_eq!(d.get_audio_cache("a"), None);
+        assert_eq!(d.get_audio_cache("b"), None);
     }
 }
 

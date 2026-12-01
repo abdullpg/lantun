@@ -1453,9 +1453,21 @@ impl AppState {
                 _ => self.db.delete_download(video_id),
             }
         }
+        // The automatic long-term cache (`playcache.rs`) next: not the user's own data like a
+        // download, but still no network and still works under Offline Mode below — the whole
+        // point of keeping it is to not need YouTube for a track already heard once.
+        if let Some(path) = self.db.get_audio_cache(video_id) {
+            match crate::playcache::playback_data(video_id, &path) {
+                Ok(data) => {
+                    self.db.touch_audio_cache(video_id, now_secs());
+                    return Ok(data);
+                }
+                Err(()) => self.db.delete_audio_cache(video_id),
+            }
+        }
         // Offline Mode (settings): nothing past this point works without YouTube, so refuse here
-        // rather than let mpv open a URL with no network to fetch it from. A local file or a
-        // downloaded one already returned above and never reaches this.
+        // rather than let mpv open a URL with no network to fetch it from. A local file, a
+        // downloaded one, or a long-term cache hit already returned above and never reaches this.
         if self.db.get_setting("offline_mode").as_deref() == Some("true") {
             return Err(ResolveError::Offline);
         }
@@ -4300,13 +4312,22 @@ impl AppState {
             {
                 // Taken, not cloned: a tracking block is good for one play, so a Repeat One loop
                 // finds none here and fetches its own (#764).
-                Some((q.playback_ping.take(), q.cpn.clone(), q.items.get(q.current).cloned()))
+                Some((q.playback_ping.take(), q.cpn.clone(), q.items.get(q.current).cloned(), q.duration))
             } else {
                 None
             }
         };
-        let Some((ping, cpn, played)) = crossed else { return };
+        let Some((ping, cpn, played, duration)) = crossed else { return };
         let video_id = played.as_ref().map(|i| i.video_id.clone());
+
+        // Automatic long-term cache (`playcache.rs`): a real play, not a skim, is what earns a
+        // track a background copy for next time — never gated on sign-in or `enable_history`,
+        // unlike the watch-history ping below, since it never leaves the machine either.
+        if let Some(vid) = video_id.as_deref() {
+            if let Some(me) = self.app.try_state::<Arc<AppState>>().map(|s| s.inner().clone()) {
+                crate::playcache::remember(&me, vid, duration as i64);
+            }
+        }
 
         // Local play count (On Repeat, the stats page), on the same threshold. Deliberately not
         // gated on `enable_history` or sign-in: that setting is about registering plays with
@@ -4955,10 +4976,12 @@ impl AppState {
         *l = Listen::default();
     }
 
-    /// Clear both cache tiers (settings "Clear caches"): the SQLite URL cache + mpv's on-disk
-    /// audio bytes. Best-effort on the files — the current track may re-buffer. context/14.
+    /// Clear every cache tier (settings "Clear caches"): the SQLite URL cache, the automatic
+    /// long-term audio cache, + mpv's on-disk audio bytes. Best-effort on the files — the current
+    /// track may re-buffer. context/14. Never touches `downloads`, which is the user's own data.
     pub fn clear_caches(&self) {
         self.db.clear_stream_cache();
+        crate::playcache::clear(self);
         // The stored PoToken is a cache too, and "clear caches" is where someone goes when
         // playback has started behaving oddly. Dropping it costs one BotGuard bootstrap.
         self.db.delete_setting("potoken_session");

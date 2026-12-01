@@ -69,10 +69,34 @@ pub fn enqueue(
     }
     let queued =
         state.db.enqueue_download(video_id, title, artists, thumbnail, duration_secs, now_secs());
+    if queued {
+        // Already have the bytes from the automatic long-term cache (`playcache.rs`) — promote
+        // them into this download instead of spending the network (and the wait) a second time.
+        if let Some(cached) = state.db.get_audio_cache(video_id) {
+            if let Some((path, bytes)) = promote_cached(state, video_id, &cached) {
+                state.db.set_download_done(video_id, &path, bytes as i64);
+                state.db.delete_audio_cache(video_id);
+                let _ = state.app.emit("downloads-changed", ());
+                return;
+            }
+        }
+    }
     let _ = state.app.emit("downloads-changed", ());
     if queued {
         spawn_worker_if_idle(state);
     }
+}
+
+/// Moves a long-term-cache file into the downloads dir under this videoId's own name. `None` when
+/// the cached file is already gone (forgotten by eviction between the check above and this move,
+/// or deleted by hand) — the caller falls back to the ordinary network fetch.
+fn promote_cached(state: &AppState, video_id: &str, cached_path: &str) -> Option<(String, u64)> {
+    let src = Path::new(cached_path);
+    let bytes = std::fs::metadata(src).ok()?.len();
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("m4a");
+    let dest = downloads_dir(state).join(format!("{}.{ext}", sanitize(video_id)));
+    std::fs::rename(src, &dest).ok()?;
+    Some((dest.to_string_lossy().into_owned(), bytes))
 }
 
 /// Cancel a download in progress, or drop one still waiting its turn (a finished one is forgotten
@@ -169,7 +193,7 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
     state.db.set_download_downloading(&video_id);
     let _ = state.app.emit("downloads-changed", ());
 
-    let result = download_one(state, &video_id, row.duration_secs, &cancel_flag).await;
+    let result = download_one(state, &video_id, row.duration_secs, &cancel_flag, &downloads_dir(state)).await;
     *ACTIVE.lock().unwrap() = None;
 
     match result {
@@ -198,7 +222,7 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum DlError {
+pub(crate) enum DlError {
     #[error("{0}")]
     Resolve(#[from] ResolveError),
     #[error("network error: {0}")]
@@ -293,15 +317,19 @@ fn sanitize(id: &str) -> String {
     id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
 }
 
-async fn download_one(
+/// Fetches a track's audio into `dir`, named after its videoId. Shared by the explicit Downloads
+/// queue (`run_one`, into `downloads_dir`) and `playcache`'s automatic long-term cache (into its
+/// own capped, evictable directory) — same resolve chain, same chunked-GET pacing, only the
+/// destination differs.
+pub(crate) async fn download_one(
     state: &Arc<AppState>,
     video_id: &str,
     duration_secs: i64,
     cancel: &Arc<karaoke::download::Cancel>,
+    dir: &Path,
 ) -> Result<(String, u64), DlError> {
     let data = state.resolve(video_id, false, duration_secs).await?;
     let ext = content_ext(data.itag);
-    let dir = downloads_dir(state);
     let stem = sanitize(video_id);
     let dest = dir.join(format!("{stem}.{ext}"));
     let part = dir.join(format!("{stem}.{ext}.part"));
