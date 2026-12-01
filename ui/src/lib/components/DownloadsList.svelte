@@ -45,11 +45,24 @@
 		if (!r.bytesTotal) return 0;
 		return Math.min(100, Math.round((r.bytesDone / r.bytesTotal) * 100));
 	}
+
+	// A summary line above the list — most useful right after queuing a whole playlist, when the
+	// list itself is a wall of "queued" rows and "how far along is this, overall" isn't obvious
+	// from any one of them. Computed from `rows`, not asked of Rust: the backend has no notion of
+	// "a batch", just a flat queue, and nothing here needs it to.
+	const done = $derived(rows.filter((r) => r.state === 'done').length);
+	const active = $derived(rows.filter((r) => r.state === 'downloading' || r.state === 'queued').length);
+	const downloadedBytes = $derived(rows.reduce((sum, r) => sum + r.bytesDone, 0));
 </script>
 
 {#if rows.length === 0}
 	<p class="px-1 py-3 text-xs text-muted-foreground">{t('downloads.empty')}</p>
 {:else}
+	<p class="px-1 pb-2 text-xs text-muted-foreground">
+		{active > 0
+			? t('downloads.summary_active', { done, total: rows.length, size: bytes(downloadedBytes) })
+			: t('downloads.summary_done', { done, size: bytes(downloadedBytes) })}
+	</p>
 	<div class="space-y-1">
 		{#each rows as row (row.videoId)}
 			<div class="flex items-center gap-2.5 rounded-lg px-1 py-1.5">

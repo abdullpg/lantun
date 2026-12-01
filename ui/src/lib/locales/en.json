@@ -1067,6 +1067,8 @@
 	},
 	"downloads": {
 		"empty": "No downloads yet.",
+		"summary_active": "{done} of {total} downloaded · {size} so far",
+		"summary_done": "{done} downloaded · {size}",
 		"queued": "Waiting to download",
 		"failed": "Download failed"
 	},
