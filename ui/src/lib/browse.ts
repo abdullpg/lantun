@@ -156,6 +156,27 @@ export async function addItemToPlaylist(item: BrowseItem): Promise<void> {
 }
 
 /**
+ * Queue the whole thing for offline download. Same contract and the same first-page-only caveat
+ * as `addItemToPlaylist` (above): `download_tracks` just enqueues each track in order, with no
+ * continuation walk of its own, so a very long playlist downloads the tracks that came back and
+ * says so rather than quietly dropping the rest.
+ */
+export async function downloadItem(item: BrowseItem): Promise<void> {
+	if (item.kind === 'song') {
+		await api.downloadTrack(asSong(item));
+		return;
+	}
+	try {
+		const src =
+			item.kind === 'album' ? await api.getAlbum(item.id) : await api.getPlaylist(item.id);
+		if (src.continuation) toast.error(t('toasts.partial_playlist_downloaded'));
+		await api.downloadTracks(src.items);
+	} catch {
+		toast.error(t('toasts.could_not_download'));
+	}
+}
+
+/**
  * The second line of a typeahead row. A song's subtitle is its artists alone, so it gets "Song"
  * in front. Every other row's already opens with YouTube's own "Album" or "Artist", and prefixing
  * our label as well read "Album • Album • Édith Piaf".

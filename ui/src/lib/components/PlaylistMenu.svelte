@@ -19,11 +19,12 @@
 		DashboardSquare02Icon,
 		PlayListAddIcon,
 		Share08Icon,
-		UserBlock01Icon
+		UserBlock01Icon,
+		Download04Icon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
-	import { addItemToPlaylist, enqueueItem, playItem } from '$lib/browse';
+	import { addItemToPlaylist, downloadItem, enqueueItem, playItem } from '$lib/browse';
 	import { anchorMenu, ctxHost, fitMenu, NO_ANCHOR, toBody } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
 	import {
@@ -117,6 +118,21 @@
 			menuOpen = false;
 		} finally {
 			adding = false;
+		}
+	}
+
+	// Same shape again: `downloadItem` fetches the tracks (an album/playlist has none up front)
+	// before it can hand them to `download_tracks`, so the menu stays open until that's done. A
+	// local item is already on disk, so the button itself doesn't show for one (see below).
+	let downloading = $state(false);
+	async function downloadAll() {
+		if (downloading) return;
+		downloading = true;
+		try {
+			await downloadItem(item);
+			menuOpen = false;
+		} finally {
+			downloading = false;
 		}
 	}
 
@@ -271,6 +287,18 @@
 				}}
 			>
 				<HugeiconsIcon icon={ArrowDownWideNarrowIcon} class="h-4 w-4" /> {t("player.add_to_queue")}
+			</button>
+		{/if}
+		{#if canQueue && !api.isLocalId(item.id)}
+			<button
+				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:opacity-50"
+				disabled={downloading}
+				onclick={(e) => {
+					e.stopPropagation();
+					downloadAll();
+				}}
+			>
+				<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" /> {t('player.download')}
 			</button>
 		{/if}
 		{#if onYouTube}

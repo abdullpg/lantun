@@ -45,9 +45,12 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(500);
 /// out — see `spawn_worker_if_idle`.
 static WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// The video id downloading right now, and the flag that cancels it. One slot: only one track
-/// downloads at a time, so there is never more than one to cancel.
-static ACTIVE: Mutex<Option<(String, Arc<AtomicBool>)>> = Mutex::new(None);
+/// The video id downloading right now, and the switch that cancels it. One slot: only one track
+/// downloads at a time, so there is never more than one to cancel. `karaoke::download::Cancel`
+/// rather than a bare flag: it wakes a download blocked on the network at once (`tokio::select!`
+/// against `cancelled()` below), the same way the karaoke model downloader does, instead of
+/// waiting for the chunk in flight to finish or time out.
+static ACTIVE: Mutex<Option<(String, Arc<karaoke::download::Cancel>)>> = Mutex::new(None);
 
 /// Queue a track. `title`/`artists`/`thumbnail`/`duration_secs` ride along because `resolve`
 /// fetches none of that — it only ever finds a stream — and the Downloads page has to show
@@ -77,7 +80,7 @@ pub fn enqueue(
 pub fn cancel(state: &AppState, video_id: &str) {
     let active = ACTIVE.lock().unwrap();
     match active.as_ref().filter(|(id, _)| id == video_id) {
-        Some((_, flag)) => flag.store(true, Ordering::SeqCst),
+        Some((_, flag)) => flag.cancel(),
         None => {
             drop(active);
             state.db.delete_download(video_id);
@@ -155,7 +158,7 @@ fn spawn_worker_if_idle(state: &Arc<AppState>) {
 
 async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
     let video_id = row.video_id.clone();
-    let cancel_flag = Arc::new(AtomicBool::new(false));
+    let cancel_flag = Arc::new(karaoke::download::Cancel::new());
     *ACTIVE.lock().unwrap() = Some((video_id.clone(), cancel_flag.clone()));
     state.db.set_download_downloading(&video_id);
     let _ = state.app.emit("downloads-changed", ());
@@ -219,7 +222,7 @@ async fn download_one(
     state: &Arc<AppState>,
     video_id: &str,
     duration_secs: i64,
-    cancel_flag: &Arc<AtomicBool>,
+    cancel: &Arc<karaoke::download::Cancel>,
 ) -> Result<(String, u64), DlError> {
     let data = state.resolve(video_id, false, duration_secs).await?;
     let ext = content_ext(data.itag);
@@ -239,7 +242,7 @@ async fn download_one(
     let mut total: Option<u64> = None;
     let mut last_progress = std::time::Instant::now();
     loop {
-        if cancel_flag.load(Ordering::SeqCst) {
+        if cancel.is_cancelled() {
             let _ = file.flush().await;
             return Err(DlError::Cancelled);
         }
@@ -252,10 +255,14 @@ async fn download_one(
         for (k, v) in &data.headers {
             req = req.header(k.as_str(), v.as_str());
         }
-        let resp = tokio::time::timeout(STALL, req.send())
-            .await
-            .map_err(|_| DlError::Network("stalled".into()))
-            .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?;
+        // Raced against `cancel`, not just checked between chunks: without this a cancel click
+        // waited out the chunk in flight (STALL's full 20s on a slow link) before it took effect.
+        let resp = tokio::select! {
+            _ = cancel.cancelled() => return Err(DlError::Cancelled),
+            r = tokio::time::timeout(STALL, req.send()) => r
+                .map_err(|_| DlError::Network("stalled".into()))
+                .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?,
+        };
         if !resp.status().is_success() {
             return Err(DlError::Network(format!("HTTP {}", resp.status())));
         }
@@ -266,10 +273,12 @@ async fn download_one(
                 .and_then(|v| v.to_str().ok())
                 .and_then(parse_total);
         }
-        let bytes = tokio::time::timeout(STALL, resp.bytes())
-            .await
-            .map_err(|_| DlError::Network("stalled".into()))
-            .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?;
+        let bytes = tokio::select! {
+            _ = cancel.cancelled() => return Err(DlError::Cancelled),
+            r = tokio::time::timeout(STALL, resp.bytes()) => r
+                .map_err(|_| DlError::Network("stalled".into()))
+                .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?,
+        };
         if bytes.is_empty() {
             break; // the server has nothing more, whatever a missing Content-Range left `total` as
         }
@@ -290,4 +299,32 @@ async fn download_one(
     tokio::fs::rename(&part, &dest).await.map_err(io_err)?;
     state.db.set_download_progress(video_id, have as i64, Some(have as i64));
     Ok((dest.to_string_lossy().into_owned(), have))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_the_total_out_of_a_content_range_header() {
+        assert_eq!(parse_total("bytes 0-4194303/123456789"), Some(123456789));
+        assert_eq!(parse_total("bytes 4194304-8388607/123456789"), Some(123456789));
+        assert_eq!(parse_total("not a content-range"), None);
+        assert_eq!(parse_total("bytes 0-10/*"), None);
+    }
+
+    #[test]
+    fn guesses_an_extension_from_the_itag() {
+        assert_eq!(content_ext(140), "m4a");
+        assert_eq!(content_ext(251), "webm");
+        assert_eq!(content_ext(249), "webm");
+        assert_eq!(content_ext(999), "m4a"); // unknown itag: the more common of the two
+    }
+
+    #[test]
+    fn sanitizes_ids_down_to_filesystem_safe_characters() {
+        assert_eq!(sanitize("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+        assert_eq!(sanitize("a-B_c123"), "a-B_c123");
+        assert_eq!(sanitize("../../etc/passwd"), "______etc_passwd");
+    }
 }
