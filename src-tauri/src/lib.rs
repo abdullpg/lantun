@@ -1,5 +1,6 @@
 //! Limusic Tauri app. Wires transport + player + db + orchestrator behind the command boundary.
 
+mod account_crypto;
 mod appicon;
 mod audioproxy;
 mod autopause;

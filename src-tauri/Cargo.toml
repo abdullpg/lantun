@@ -81,6 +81,13 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 csv = "1"
 strsim = "0.11"
 unicode-normalization = "0.1"
+# At-rest encryption of the accounts table's session_cookie (account_crypto.rs). Already in the
+# tree behind rustls's "ring" feature; named directly here for its AEAD API.
+ring = "0.17"
+# The AES-256 key account_crypto.rs encrypts with, held by the OS: Secret Service (Linux),
+# Credential Manager (Windows), Keychain (macOS). Never the cookies themselves — one key, reused
+# for every account, so this is one keyring round trip per launch, not one per account.
+keyring = "3"
 
 [dev-dependencies]
 # Mock runtime for the IPC guard test (lib.rs `only_ui`).

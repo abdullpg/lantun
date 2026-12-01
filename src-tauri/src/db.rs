@@ -197,6 +197,10 @@ impl Db {
     }
 
     pub fn open(path: &std::path::Path) -> rusqlite::Result<Self> {
+        // Before anything below reads or writes `accounts.session_cookie` (the legacy-session
+        // migration included): `account_crypto` needs to know where its fallback key would live
+        // if the OS keyring turns out to be unreachable.
+        crate::account_crypto::init(path);
         let mut conn = Connection::open(path)?;
         // This file is a cache plus a little UI state, and it is written on every volume nudge,
         // pause, track change and queue edit. WAL keeps those off a full rollback journal, and
@@ -450,7 +454,7 @@ impl Db {
                      VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     rusqlite::params![
                         id,
-                        cookie,
+                        crate::account_crypto::encrypt(cookie),
                         get("data_sync_id"),
                         get("selected_identity_json"),
                         get("account_json"),
@@ -483,7 +487,9 @@ impl Db {
             found
         };
         for (old_id, cookie, added_at) in rows {
-            let Some(new_id) = account_key(&cookie) else { continue };
+            let Some(new_id) = account_key(&crate::account_crypto::decrypt(&cookie)) else {
+                continue;
+            };
             if new_id == old_id {
                 continue;
             }
@@ -659,7 +665,7 @@ impl Db {
                 visitor_data = excluded.visitor_data",
             rusqlite::params![
                 account.id,
-                account.session_cookie,
+                crate::account_crypto::encrypt(&account.session_cookie),
                 account.data_sync_id,
                 account.selected_identity_json,
                 account.account_json,
@@ -682,7 +688,7 @@ impl Db {
             if let Ok(rows) = stmt.query_map([], |r| {
                 Ok(StoredAccount {
                     id: r.get(0)?,
-                    session_cookie: r.get(1)?,
+                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
                     data_sync_id: r.get(2)?,
                     selected_identity_json: r.get(3)?,
                     account_json: r.get(4)?,
@@ -706,7 +712,7 @@ impl Db {
             |r| {
                 Ok(StoredAccount {
                     id: r.get(0)?,
-                    session_cookie: r.get(1)?,
+                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
                     data_sync_id: r.get(2)?,
                     selected_identity_json: r.get(3)?,
                     account_json: r.get(4)?,
@@ -723,8 +729,10 @@ impl Db {
     /// flight), which is what should happen.
     pub fn update_account_cookie(&self, id: &str, session_cookie: &str) {
         let conn = self.0.lock().unwrap();
-        let _ = conn
-            .execute("UPDATE accounts SET session_cookie = ?1 WHERE id = ?2", [session_cookie, id]);
+        let _ = conn.execute(
+            "UPDATE accounts SET session_cookie = ?1 WHERE id = ?2",
+            [crate::account_crypto::encrypt(session_cookie), id.to_owned()],
+        );
     }
 
     /// Delete a saved account row. Whether removing it signs the app out is the caller's decision
