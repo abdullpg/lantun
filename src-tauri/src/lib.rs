@@ -46,6 +46,7 @@ mod state;
 mod stats;
 #[cfg(target_os = "windows")]
 mod taskbar;
+mod translate;
 mod tray;
 mod videoproxy;
 mod watchtime;
@@ -1629,6 +1630,7 @@ pub fn run() {
             commands::link_continue_here,
             commands::link_play_on,
             commands::get_lyrics,
+            commands::translate_lyrics,
             commands::choose_lyrics_source,
             commands::set_lyrics_offset,
             commands::lyrics_providers,

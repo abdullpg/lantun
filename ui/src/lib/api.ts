@@ -1397,6 +1397,10 @@ export type LyricsTrack = {
  *  provider couldn't be reached, which is not the same as it having no lyrics. */
 export const getLyrics = (args: LyricsTrack & { source?: string }) =>
 	invoke<Lyrics | null>('get_lyrics', args);
+/** Translate whatever lines don't already have one, to the user's locale (Settings ▸ Lyrics).
+ *  A no-op, returning the lyrics unchanged, once every line already has a translation. */
+export const translateLyrics = (videoId: string) =>
+	invoke<Lyrics>('translate_lyrics', { videoId });
 /** Keep `source`'s lyrics for this song, or (`null`) hand it back to the provider order. */
 export const chooseLyricsSource = (args: LyricsTrack & { source: string | null }) =>
 	invoke<Lyrics | null>('choose_lyrics_source', args);

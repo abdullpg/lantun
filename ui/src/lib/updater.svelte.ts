@@ -13,6 +13,16 @@ import { getVersion } from '@tauri-apps/api/app';
 
 const RELEASES_URL = 'https://github.com/SimoHypers/limusic/releases/latest';
 
+/**
+ * This checkout is a fork: the endpoint and pubkey in `tauri.conf.json` are still upstream's
+ * (`SimoHypers/limusic`), so a real check would compare this build against *their* releases and,
+ * worse, "Update now" would download and install a signed build of upstream's app over this one —
+ * genuinely theirs, correctly signed, and not this fork. Off until this fork has its own release
+ * feed and signing key. Every check (quiet or Settings' "Check for updates") funnels through
+ * `look()`, so this one flag is the single place that turns both off.
+ */
+const UPDATES_ENABLED = false;
+
 /** How often the quiet check repeats while the app stays open. */
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -29,6 +39,7 @@ export const updateState = $state({
 let pending: Update | null = null;
 
 async function look(): Promise<boolean> {
+	if (!UPDATES_ENABLED) return false;
 	let u: Update | null;
 	const beta = (await getSettings()).update_channel === 'beta';
 	const current = await getVersion();

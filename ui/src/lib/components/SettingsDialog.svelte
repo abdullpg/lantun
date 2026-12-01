@@ -422,6 +422,7 @@
 	});
 	const hideVideosOn = $derived(settings.hide_videos === 'true');
 	const preferWordsOn = $derived(settings.lyrics_prefer_words === 'true');
+	const translateOn = $derived(settings.lyrics_translate === 'true');
 	// Off until the setting is turned on: still experimental, so nobody gets video they didn't ask
 	// for. Same test in `player.svelte.ts`, which hydrates `prefs` at launch.
 	const musicVideosOn = $derived(settings.music_videos === 'true');
@@ -624,6 +625,12 @@
 	async function setPreferWords(on: boolean) {
 		settings.lyrics_prefer_words = on ? 'true' : 'false';
 		await api.setSetting('lyrics_prefer_words', settings.lyrics_prefer_words);
+	}
+
+	async function setTranslate(on: boolean) {
+		settings.lyrics_translate = on ? 'true' : 'false';
+		prefs.lyricsTranslate = on;
+		await api.setSetting('lyrics_translate', settings.lyrics_translate);
 	}
 
 	async function setHideVideos(on: boolean) {
@@ -1156,6 +1163,12 @@
 									control: preferWordsSwitch,
 									tall: true
 								})}
+								{@render row({
+									title: t('settings.playback.lyrics_translate'),
+									desc: t('settings.playback.lyrics_translate_hint'),
+									control: translateSwitch,
+									tall: true
+								})}
 							</div>
 						</section>
 						<section class={GROUP} id="settings-karaoke">
@@ -1451,6 +1464,7 @@
 {/snippet}
 
 {#snippet historySwitch()}<Switch checked={historyOn} onCheckedChange={setHistory} />{/snippet}
+{#snippet translateSwitch()}<Switch checked={translateOn} onCheckedChange={setTranslate} />{/snippet}
 {#snippet offlineSwitch()}<Switch checked={offlineOn} onCheckedChange={setOfflineMode} />{/snippet}
 {#snippet traySwitch()}<Switch checked={trayOn} onCheckedChange={setTray} />{/snippet}
 {#snippet trackNotificationsSwitch()}<Switch

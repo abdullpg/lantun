@@ -288,7 +288,7 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-const UI_SETTINGS: [&str; 35] = [
+const UI_SETTINGS: [&str; 36] = [
     "volume",
     "offline_mode",
     "proxy",
@@ -312,6 +312,7 @@ const UI_SETTINGS: [&str; 35] = [
     "update_channel",
     "lyrics_providers",
     "lyrics_prefer_words",
+    "lyrics_translate",
     "music_videos",
     "videos_first",
     "ambient_light",
@@ -3037,6 +3038,20 @@ pub async fn get_lyrics(
     let searched = searched.unwrap_or(false);
     let req = crate::lyrics::LyricsRequest { video_id, title, artists, album, duration, searched };
     crate::lyrics::get_lyrics(state.inner(), req, source).await
+}
+
+/// Translate whatever lines of this song's (already cached) lyrics don't already have a
+/// translation, to the user's locale. A no-op, returning the lyrics unchanged, once every line
+/// already has one — so the lyrics view can call this freely without worrying about re-asking
+/// Google for a song it's already translated.
+#[tauri::command]
+pub async fn translate_lyrics(
+    state: St<'_>,
+    video_id: String,
+) -> Result<crate::lyrics::Lyrics, String> {
+    crate::translate::translate_cached_lyrics(state.inner(), &video_id)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Keep one provider's lyrics for this song (`source`), or hand it back to the provider order

@@ -315,7 +315,10 @@ export const prefs = $state({
 	autoplay: true,
 	/** The Scrobbling tab's on switch (`lastfm_config.enabled`). The track menu offers "Edit
 	 *  scrobble" only while it is on, so a user who paused scrobbling isn't shown it. */
-	scrobbling: true
+	scrobbling: true,
+	/** `lyrics_translate`: off by default (sends each untranslated line to Google Translate —
+	 *  see the setting's own hint). `nowlyrics.svelte.ts` reads this once a song's lyrics load. */
+	lyricsTranslate: false
 });
 
 /** Rust drops the upcoming autoplay tracks when this goes off, and tops a short queue up when it
@@ -2223,6 +2226,7 @@ export function initApp(mini = false): () => void {
 			prefs.discordRpc = s.discord_rpc === 'true';
 			prefs.autoplay = s.autoplay !== 'false';
 			prefs.scrobbling = parseScrobbleConfig(s.lastfm_config).enabled;
+			prefs.lyricsTranslate = s.lyrics_translate === 'true';
 			// Half of what the app shows is YouTube's own text, and Rust asks for it in the language
 			// this setting holds (#274). It reads the setting at startup, before the SPA exists to
 			// tell it anything, so the two disagree on a fresh install, on a language taken from the

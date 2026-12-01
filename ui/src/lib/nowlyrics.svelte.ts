@@ -1,5 +1,5 @@
 import * as api from './api';
-import { playback } from './player.svelte';
+import { playback, prefs } from './player.svelte';
 
 /** "3:21" / "1:02:03" → seconds. */
 export function durationSecs(d?: string): number | undefined {
@@ -19,6 +19,22 @@ export function setNowLyrics(id: string, lyrics: api.Lyrics | null) {
 	if (playback.now?.videoId !== id) return;
 	nowLyrics.id = id;
 	nowLyrics.lyrics = lyrics;
+	if (lyrics && prefs.lyricsTranslate && lyrics.lines.some((l) => !l.translation && l.text)) {
+		translateNowLyrics(id);
+	}
+}
+
+/** Fire-and-forget: asks Rust to translate whatever lines don't already have one (cached after
+ *  the first call, per `translate_lyrics`), then merges the result back in if this is still the
+ *  song playing — same late-answer guard as `setNowLyrics` itself. Never throws: a failed
+ *  translation just leaves the lyrics as they were, same as a source with none at all. */
+async function translateNowLyrics(id: string) {
+	try {
+		const translated = await api.translateLyrics(id);
+		if (playback.now?.videoId === id && nowLyrics.id === id) nowLyrics.lyrics = translated;
+	} catch {
+		// Best-effort, same as a lyrics provider that errors (lyrics.rs's own doc comment on that).
+	}
 }
 
 let pending: { id: string; p: Promise<api.Lyrics | null> } | undefined;
