@@ -246,6 +246,7 @@
 	let usage = $state<api.StorageUsage | null>(null);
 	const STORAGE = [
 		{ id: 'library', color: 'var(--storage-1)', hint: 'settings.data.library_hint' },
+		{ id: 'downloads', color: 'var(--storage-6)', hint: 'settings.data.downloads_hint' },
 		{ id: 'audio', color: 'var(--storage-2)', hint: 'settings.data.audio_hint' },
 		{ id: 'karaoke', color: 'var(--storage-3)', hint: 'karaoke.settings.cache_used_desc' },
 		{ id: 'models', color: 'var(--storage-4)', hint: 'settings.data.models_hint' },

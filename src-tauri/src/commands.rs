@@ -836,6 +836,9 @@ pub async fn is_downloaded(state: St<'_>, video_id: String) -> Result<bool, Stri
 pub struct StorageUsage {
     /// The SQLite file: settings, history, saved lyrics, the local library.
     pub library: u64,
+    /// Tracks downloaded for offline playback (download.rs). Your own data, not a cache — this is
+    /// the one category "Clear caches" never touches.
+    pub downloads: u64,
     /// mpv's on-disk demuxer cache.
     pub audio: u64,
     /// Karaoke instrumentals.
@@ -864,6 +867,7 @@ fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name();
         let slot = match name.to_string_lossy().as_ref() {
+            "downloads" => &mut u.downloads,
             "audio-cache" => &mut u.audio,
             "karaoke-cache" => &mut u.karaoke,
             "models" | "runtime" => &mut u.models,
@@ -4056,6 +4060,7 @@ mod tests {
         put("limusic.sqlite-wal", 10);
         put("limusic.corrupt-1.sqlite", 1);
         put("limusic.log", 5);
+        put("downloads/dQw4w9WgXcQ.m4a", 1000);
         put("audio-cache/a", 20);
         put("karaoke-cache/x/y.flac", 300);
         put("models/m.onnx", 40);
@@ -4067,7 +4072,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(
             u,
-            StorageUsage { library: 111, audio: 20, karaoke: 300, models: 42, web: 53, other: 12 }
+            StorageUsage {
+                library: 111,
+                downloads: 1000,
+                audio: 20,
+                karaoke: 300,
+                models: 42,
+                web: 53,
+                other: 12
+            }
         );
     }
 

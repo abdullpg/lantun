@@ -884,6 +884,8 @@
 			"used_hint": "Everything Limusic keeps on this computer.",
 			"library": "Library and settings",
 			"library_hint": "Your settings, listening history, saved lyrics and local music library.",
+			"downloads": "Downloads",
+			"downloads_hint": "Tracks you saved for offline playback. Removed only from the Downloads list, never by \"Clear caches\".",
 			"audio": "Audio cache",
 			"audio_hint": "Audio held while songs play, and the links saved to start them faster. Clearing it can also fix songs that stop loading.",
 			"karaoke": "Karaoke versions",

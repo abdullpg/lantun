@@ -621,7 +621,10 @@ export const onDownloadProgress = (
 		cb(e.payload)
 	);
 /** Bytes on disk by kind, for Settings > Data & storage (#705). */
-export type StorageUsage = Record<'library' | 'audio' | 'karaoke' | 'models' | 'web' | 'other', number>;
+export type StorageUsage = Record<
+	'library' | 'downloads' | 'audio' | 'karaoke' | 'models' | 'web' | 'other',
+	number
+>;
 export const storageUsage = () => invoke<StorageUsage>('storage_usage');
 /** Set the app icon to a PNG the user picked, or restore the bundled one with `null` (#173). */
 export const setAppIcon = (path: string | null) => invoke<void>('set_app_icon', { path });
