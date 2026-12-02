@@ -81,7 +81,7 @@
 	import KaraokeButton from './KaraokeButton.svelte';
 	import LyricsFileButton from './LyricsFileButton.svelte';
 	import { link } from '$lib/link.svelte';
-	import { turns, voices } from '$lib/lyricvoices';
+	import { groups, turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
 
@@ -273,8 +273,18 @@
 	// Tracked via input events, not `scroll`, so our own scrolls don't trip it.
 	let userScrollUntil = 0;
 	let hasScrolled = false;
+	/** The reader is scrolling: the line blur comes off, since WebKitGTK redraws a filtered line as
+	 *  it moves and that made the scroll drag, and it is what they are trying to read. */
+	let browsing = $state(false);
+	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
 	function onUserScroll() {
 		userScrollUntil = Date.now() + 3000;
+		browsing = true;
+		clearTimeout(browsingTimer);
+		browsingTimer = setTimeout(() => (browsing = false), 3000);
+		// A glide still running would keep moving the lines against the wheel.
+		for (const a of gliding) a.cancel();
+		gliding = [];
 	}
 
 	let wasLayout: string | undefined;
@@ -366,6 +376,7 @@
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
 		playback.position = secs; // optimistic — the mpv tick confirms
 		userScrollUntil = 0; // jump the view along with the seek
+		browsing = false;
 		api.seek(secs);
 	}
 
@@ -574,7 +585,9 @@
 					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
-						{!isActive && Math.abs(i - activeIndex) <= 5 ? 'blur-[0.6px] hover:blur-none' : ''}
+						{!browsing && !isActive && Math.abs(i - activeIndex) <= 5
+							? 'blur-[0.6px] hover:blur-none'
+							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
 						? 'text-foreground duration-[320ms] motion-safe:scale-[1.02]'
@@ -797,21 +810,29 @@
      per frame instead. -->
 {#snippet sweep(words: api.LyricWord[], active: boolean, halo: boolean, far = false)}
 	<span class="inline-flex flex-wrap items-baseline {far ? 'justify-end' : ''}">
-		{#each words as word, wIdx (wIdx)}
+		{#each groups(words) as group, gIdx (gIdx)}
+			{@const end = group[group.length - 1]}
 			<!-- No gap after the last word: on a far-side line it would hold the text off the edge. -->
-			{@const gap = word.text.endsWith(' ') && wIdx < words.length - 1 ? 'mr-[0.26em]' : ''}
-			{@const held = enhanced ? null : letters(word)}
-			{#if held}
-				<span class="relative isolate inline-block whitespace-nowrap {gap}"
-					>{#if halo}{@render glow(held, word, posMs)}{/if}{#each held as l, k (k)}{@render glyph(
-							l,
-							active,
-							'lyric-held'
-						)}{/each}</span
-				>
-			{:else}
-				{@render glyph(word, active, gap)}
-			{/if}
+			{@const gap =
+				end !== words[words.length - 1] && end.text.endsWith(' ') ? 'mr-[0.26em]' : ''}
+			<!-- One box per word, or per `|`-split word (`lyricvoices.groups`): a break inside a box
+			     is impossible, so a line only ever wraps between words. -->
+			<span class="inline-flex items-baseline whitespace-nowrap {gap}">
+				{#each group as word, wIdx (wIdx)}
+					{@const held = enhanced ? null : letters(word)}
+					{#if held}
+						<span class="relative isolate inline-block whitespace-nowrap"
+							>{#if halo}{@render glow(held, word, posMs)}{/if}{#each held as l, k (k)}{@render glyph(
+									l,
+									active,
+									'lyric-held'
+								)}{/each}</span
+						>
+					{:else}
+						{@render glyph(word, active, '')}
+					{/if}
+				{/each}
+			</span>
 		{/each}
 	</span>
 {/snippet}

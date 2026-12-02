@@ -16,6 +16,12 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.0.0-rc.20261203051308',
+		date: '2026-12-03',
+		body: `- Brought in upstream Limusic 1.5.0-rc.5: **Limusic Recap** (your year in listening), a window that crashes or freezes reloads itself, and fixes for skipping, crossfade, the queue and collaborative playlists
+- Scrolling the lyrics by hand is smooth again: the line blur steps aside while you scroll`
+	},
+	{
 		version: '1.0.0-rc.20261203050033',
 		date: '2026-12-03',
 		body: `- Translation sits under each line, with a direction per language (Indonesian to English, others to Indonesian by default); the per-word translation is gone

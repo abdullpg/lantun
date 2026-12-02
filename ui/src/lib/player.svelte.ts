@@ -10,7 +10,8 @@ import type {
 	NowPlaying,
 	QueueState,
 	Rating,
-	SongItem
+	SongItem,
+	WebRecovery
 } from './api';
 import { applyLtState, lt } from './lt.svelte';
 import { applyLinkState, link } from './link.svelte';
@@ -21,6 +22,7 @@ import { appearance } from './theme.svelte';
 import { currentLocale, pushLocaleToRust, t } from './i18n.svelte';
 import { friendlyNetError, isUnreachable } from './neterr';
 import { whenBackOnline } from './reconnect';
+import { holdCounter } from './hold';
 import { parseScrobbleConfig } from './scrobble';
 
 export const playback = $state({
@@ -77,7 +79,7 @@ function clearPendingPlay() {
 
 /** Which views are fully over the routed page: set once a view's fly or fade in is done, cleared
  *  when its way out starts. While either holds, the layout takes the page out of rendering. */
-export const pageCover = $state({ player: false, theater: false });
+export const pageCover = $state({ player: false, theater: false, recap: false });
 
 /** The webview's own connectivity signal — not `reconnect.ts`'s real probe (that one asks whether
  *  YouTube Music itself answers), just whether the OS reports a network at all. Good enough to grey
@@ -1695,7 +1697,7 @@ export async function startRadio(
 // Transient UI state for write actions.
 export const ui = $state({
 	addSongs: null as SongItem[] | null, // add-to-playlist picker target(s), full items for optimistic appends
-	newPlaylist: null as { songs: SongItem[] } | null, // the create-playlist dialog, and what to add to it
+	newPlaylist: null as { songs: SongItem[]; title?: string } | null, // the create-playlist dialog, what to add to it, a name to start from
 	addPending: false, // one playlist batch at a time, even after the picker closes
 	share: null as BrowseItem | null, // the share modal's target
 	toast: null as Toast | null,
@@ -1708,10 +1710,15 @@ export const ui = $state({
 	linkOpen: false, // the "open a pasted link" modal
 	paletteOpen: false, // the Ctrl+K search palette
 	theaterOpen: false, // fullscreen theater view (artwork + lyrics and/or queue)
+	recapOpen: false, // the year's Recap, a full-window story over the app (Recap.svelte)
 	shortcutsOpen: false, // the Ctrl+H (⌘/ on macOS) keyboard-shortcuts list
 	channelPickerOpen: false,
 	channelPickerRequired: false, // true while a multi-channel login is not finalized yet
 	channelIdentities: [] as AccountIdentity[],
+	crossfadeHeld: false, // a lyrics page is holding crossfade off (#694), Settings says so
+	// A window's web process crashed or hung and the page was reloaded (#807): the main window's
+	// notice, until the user closes it.
+	webRecovery: null as WebRecovery | null,
 	// Bumped by `refreshView`. The root layout keys the page on it alongside `auth.epoch`, so a
 	// refresh remounts the current route the same way a sign-in does.
 	epoch: 0,
@@ -1719,6 +1726,19 @@ export const ui = $state({
 	// breakpoint). Here rather than in Sidebar because the now-playing view and the fullscreen
 	// lyrics panel are overlays that offset themselves by the sidebar's width.
 	sidebarCollapsed: browser && localStorage.getItem('sidebar_collapsed') === '1'
+});
+
+// One promise chain, so the hold and release calls reach Rust in the order they were decided.
+let chain: Promise<unknown> = Promise.resolve();
+
+/**
+ * Hold crossfade off while a lyrics page needs a song's last seconds (#694): the lyric editor for
+ * as long as it is open, /review while its song plays. Returns the release. Counted, because one
+ * page's release and the next one's hold can come in either order.
+ */
+export const holdCrossfade = holdCounter((on) => {
+	ui.crossfadeHeld = on;
+	chain = chain.then(() => api.setCrossfadeHold(on)).catch(() => {});
 });
 
 /**
@@ -1794,9 +1814,9 @@ export function openAddToPlaylist(song: SongItem) {
 }
 
 /** The create-playlist dialog. `songs` go into the new playlist once it exists: the picker's
- *  "New playlist" row hands over whatever it was opened for. */
-export function openNewPlaylist(songs: SongItem[] = []) {
-	ui.newPlaylist = { songs };
+ *  "New playlist" row hands over whatever it was opened for. `title` fills the name box. */
+export function openNewPlaylist(songs: SongItem[] = [], title?: string) {
+	ui.newPlaylist = { songs, title };
 }
 
 async function addToOne(
@@ -2307,6 +2327,18 @@ export function initApp(mini = false): () => void {
 	if (mini) return teardown;
 	refreshDownloadedIds();
 	subs.push(api.onDownloadsChanged(refreshDownloadedIds));
+	// A reload after a dead or hung web process leaves a notice in Rust (#807): this page may be
+	// that reload, and a later one of the mini player's arrives as an event. Main only, so the
+	// mini player's own reload does not take a notice it never shows.
+	const takeRecovery = () =>
+		api
+			.takeWebRecovery()
+			.then((r) => {
+				if (r) ui.webRecovery = r;
+			})
+			.catch(() => {});
+	subs.push(api.onWebRecovered(takeRecovery));
+	takeRecovery();
 	api.getSettings()
 		.then((s) => {
 			prefs.musicVideos = s.music_videos === 'true';

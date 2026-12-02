@@ -41,6 +41,7 @@ mod notify;
 mod orchestrator;
 mod playcache;
 mod potoken;
+mod preview;
 mod romanize;
 mod session;
 mod spotify;
@@ -52,6 +53,7 @@ mod translate;
 mod tray;
 mod videoproxy;
 mod watchtime;
+mod webhealth;
 mod webview;
 mod windowtitle;
 
@@ -177,6 +179,9 @@ fn tune_webview(win: &tauri::WebviewWindow, media: bool) {
         }
         Err(e) => tracing::warn!(label, error = %e, "webkit tuning failed (continuing)"),
     }
+    // Once per webview, like the tuning: a dead or hung web process is logged and the page given
+    // back (#807).
+    webhealth::watch(win);
 }
 
 /// Turns WebKit runtime features off by identifier. Returns whether any was on.
@@ -397,20 +402,30 @@ fn relaunch_on_x11(env: Vec<(std::ffi::OsString, std::ffi::OsString)>) {
 /// effect. wry starts that load inside `build()`, before tauri hands the webview over, so the
 /// process is killed and the same URL loaded again. `reload()` would not do: the first load has
 /// usually not committed yet, and a reload of nothing paints nothing. A later crash is not ours to
-/// answer, hence the reason check.
+/// answer, hence the reason check, and the handler goes after its one load: a later kill is
+/// `webhealth`'s (#807), which reloads by itself, and two loads would race.
 #[cfg(target_os = "linux")]
 fn restart_web_process(view: &webkit2gtk::WebView) {
+    use gtk::glib::{prelude::ObjectExt, SignalHandlerId};
+    use std::{cell::RefCell, rc::Rc};
     use webkit2gtk::{WebProcessTerminationReason, WebViewExt};
 
     let Some(uri) = view.uri() else {
         tracing::warn!("webkit: no GL in GTK and no URI to rebuild the page with (#728)");
         return;
     };
-    view.connect_web_process_terminated(move |view, reason| {
+    let handler: Rc<RefCell<Option<SignalHandlerId>>> = Rc::default();
+    let own = handler.clone();
+    let id = view.connect_web_process_terminated(move |view, reason| {
         if reason == WebProcessTerminationReason::TerminatedByApi {
             view.load_uri(&uri);
+            let id = own.borrow_mut().take();
+            if let Some(id) = id {
+                view.disconnect(id);
+            }
         }
     });
+    *handler.borrow_mut() = Some(id);
     view.terminate_web_process();
     tracing::info!("webkit: no GL in GTK, opaque background, page rebuilt (#728)");
 }
@@ -700,6 +715,15 @@ pub(crate) static LAUNCH_ARGS: std::sync::Mutex<Vec<String>> = std::sync::Mutex:
 /// window was still coming up.
 pub(crate) static UI_MOUNTED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
+/// When `run` started, for the uptime in `webhealth`'s lines and for whether a diagnostics report
+/// should carry the previous run's log too (#807).
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// How long this process has run. `None` before `run` (in tests).
+pub(crate) fn uptime() -> Option<Duration> {
+    STARTED.get().map(|t| t.elapsed())
+}
+
 /// Stay in the tray instead of showing the window: launched at login with "Start minimized to
 /// tray" on, and a tray icon to come back from. Asked by the startup safety net and by
 /// `show_main` once the SPA has mounted.
@@ -733,6 +757,7 @@ fn autostart_entry_lost(name: &str) -> bool {
 /// the persisted session, wires every command and plugin, and runs the event loop. context/01
 /// §startup.
 pub fn run() {
+    let _ = STARTED.set(std::time::Instant::now());
     // Must happen before any webview exists: the limit is inherited by the web processes WebKit
     // forks, and cannot be raised for them afterwards.
     #[cfg(target_os = "linux")]
@@ -990,6 +1015,11 @@ pub fn run() {
             if let Some(d) = gtk::gdk::Display::default() {
                 tracing::info!(display = %gtk::glib::prelude::ObjectExt::type_(&d).name(), "gdk");
             }
+            #[cfg(target_os = "linux")]
+            webhealth::log_fd_limit();
+            // Every platform, so `take_web_recovery` always has its state; only Linux fills it.
+            app.manage(webhealth::RecoverySlot::default());
+            app.manage(preview::Preview::default());
             let cache_dir = data_dir.join("audio-cache");
             std::fs::create_dir_all(&cache_dir).ok();
 
@@ -1040,6 +1070,19 @@ pub fn run() {
             if let Some(config) = app.config().app.windows.first() {
                 let w =
                     http::proxied(tauri::WebviewWindowBuilder::from_config(&handle, config)?)
+                        // A full reload (devtools, a Vite full reload) runs none of the old
+                        // page's Svelte cleanup, so a lyrics page's crossfade hold (#694) would
+                        // never be released. Started fires once a new document commits (WebKitGTK
+                        // `Committed`, WebView2 `ContentLoading`, WKWebView
+                        // `didCommitNavigation`), never on pushState, so SPA navigation doesn't
+                        // trip it. On the first load AppState doesn't exist yet.
+                        .on_page_load(|w, payload| {
+                            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                                if let Some(state) = w.try_state::<Arc<AppState>>() {
+                                    state.drop_crossfade_hold();
+                                }
+                            }
+                        })
                         .build()?;
                 keep_on_screen(&w);
             }
@@ -1452,6 +1495,7 @@ pub fn run() {
                     nativevideo::install(&w, video_state);
                 }
                 spawn_heap_trimmer();
+                webhealth::spawn(app.handle().clone());
             }
             #[cfg(windows)]
             {
@@ -1491,6 +1535,7 @@ pub fn run() {
             commands::set_equalizer,
             commands::get_equalizer,
             commands::get_equalizer_presets,
+            commands::set_crossfade_hold,
             commands::set_karaoke,
             commands::get_queue,
             commands::get_playback,
@@ -1545,6 +1590,7 @@ pub fn run() {
             commands::karaoke_cache_limit_mb,
             commands::karaoke_set_cache_limit_mb,
             commands::take_launch_args,
+            commands::take_web_recovery,
             commands::get_home,
             commands::network_reachable,
             commands::get_home_more,
@@ -1569,6 +1615,13 @@ pub fn run() {
             commands::sync_playlist_index,
             commands::play_counts,
             commands::listening_stats,
+            commands::recap_hour_songs,
+            commands::recap_song_days,
+            commands::save_recap_card,
+            commands::copy_recap_card,
+            preview::preview_play,
+            preview::preview_stop,
+            preview::preview_volume,
             commands::top_artists,
             commands::clear_listening_history,
             commands::get_album,
