@@ -31,3 +31,6 @@ rustypipe_reports/
 /plans
 scripts/bench.sh
 scripts/triage.py
+
+# Salinan repo yang pernah rusak, hanya lokal
+.git.corrupted-*/
