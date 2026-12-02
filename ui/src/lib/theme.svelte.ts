@@ -110,8 +110,8 @@ export const custom = $state<Custom>({
 
 /** Enhanced lyrics' tuning (#591), what each reset icon in its settings card puts back. */
 export const LYRICS_DEFAULTS = {
-	lyricsAnim: 'bounce' as LyricsAnim,
-	lyricsStyle: 'feather' as LyricsStyle,
+	lyricsAnim: 'none' as LyricsAnim,
+	lyricsStyle: 'liner' as LyricsStyle,
 	lyricsAnimStrength: 100,
 	lyricsGlow: 50
 };
@@ -169,13 +169,15 @@ export const appearance = $state({
 	enhancedLyrics: false,
 	/** Light line-synced lyrics word by word on estimated timings. */
 	lyricsWordByWord: true,
+	// Set once the Liner look has replaced the saved word style (see the load below).
+	linerLyrics: true,
 	...LYRICS_DEFAULTS
 });
 
 export type LyricsAnim = 'bounce' | 'float' | 'wave' | 'pop' | 'slide' | 'none';
-export type LyricsStyle = 'feather' | 'accent' | 'crisp' | 'word';
+export type LyricsStyle = 'liner' | 'feather' | 'accent' | 'crisp' | 'word';
 export const LYRICS_ANIMS: LyricsAnim[] = ['bounce', 'float', 'wave', 'pop', 'slide', 'none'];
-export const LYRICS_STYLES: LyricsStyle[] = ['feather', 'accent', 'crisp', 'word'];
+export const LYRICS_STYLES: LyricsStyle[] = ['liner', 'feather', 'accent', 'crisp', 'word'];
 
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
@@ -623,6 +625,11 @@ export function initTheme(): void {
 		}
 		if (typeof saved?.lyricsGlow === 'number') {
 			appearance.lyricsGlow = Math.min(100, Math.max(0, saved.lyricsGlow));
+		}
+		// Once: a setup saved before Liner's fill existed moves to it. Settings can move back.
+		if (saved && !saved.linerLyrics) {
+			appearance.lyricsStyle = 'liner';
+			appearance.lyricsAnim = 'none';
 		}
 	} catch {
 		// unparseable — keep the defaults

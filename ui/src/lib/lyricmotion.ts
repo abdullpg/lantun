@@ -11,14 +11,9 @@ export function wordsOf(text: string): string[] {
 	return text.trim().split(/\s+/).filter(Boolean);
 }
 
-/** The soft edge of the sweep, in em: a short word and a long one light at the same softness. */
-const FEATHER = 0.5;
-/** A word not sung yet: the foreground a little over half way to the background, opaque (a
- *  translucent text colour brightens where glyphs overlap, #191). Not `--muted-foreground`: themes
- *  keep that close to the foreground so secondary text stays readable, which left the sweep at
- *  1.33:1 on Material dark and 1.00:1 on Neon light (#720). This is 2.7:1 to 4.8:1 on every theme,
- *  and the word stays at least 2.6:1 against the background. */
-const DIM = 'color-mix(in oklab, var(--foreground) 55%, var(--background))';
+/** A word not sung yet, well under the sung colour so the change reads at a glance. Opaque (a
+ *  translucent text colour brightens where glyphs overlap, #191). */
+const DIM = 'color-mix(in oklab, var(--foreground) 38%, var(--background))';
 const LIT = 'var(--foreground)';
 const UNSUNG = `background-image:linear-gradient(${DIM},${DIM})`;
 const SUNG = `background-image:linear-gradient(${LIT},${LIT})`;
@@ -30,21 +25,15 @@ export function progress(w: Timed, ms: number): number {
 	return Math.min(1, Math.max(0, (ms - w.start_ms) / span));
 }
 
-/** The word's inline style: lit up to the singer, a soft edge, dim after it. A word before or
- *  after its time gets the same string every frame, so only the one being sung is rewritten.
- *  No word rises as it is sung (Apple's lift, Better Lyrics' wobble): moving every word cost the
- *  lyrics tab 40% to 49% of a core on WebKitGTK 2.52 as a CSS transition and 46% to 57% written per
- *  frame, for a movement of two pixels. Held notes still crest (`letters`). */
+/** The word's inline style, as Liner fills it: lit up to exactly where the singer is, to a tenth
+ *  of a percent so it glides, dim after. A word before or after its time gets the same string every
+ *  frame, so only the one being sung is rewritten. */
 export function sweep(w: Timed, ms: number): string {
 	const p = progress(w, ms);
 	if (p <= 0) return UNSUNG;
 	if (p >= 1) return SUNG;
-	// The lit stop runs from one feather before the word to its end, the dim stop from its start
-	// to one feather after, so the edge is always FEATHER wide and nothing shows lit at p = 0.
-	const at = (p * 100).toFixed(2);
-	const lit = ((1 - p) * FEATHER).toFixed(3);
-	const dim = (p * FEATHER).toFixed(3);
-	return `background-image:linear-gradient(90deg,${LIT} calc(${at}% - ${lit}em),${DIM} calc(${at}% + ${dim}em))`;
+	const at = (p * 100).toFixed(1);
+	return `background-image:linear-gradient(90deg,${LIT} ${at}%,${DIM} ${at}%)`;
 }
 
 /** A held note's letter glows from when it is reached until a moment after the whole note ends,

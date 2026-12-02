@@ -481,7 +481,9 @@
 				? 'color-mix(in oklab, var(--primary) 78%, var(--foreground))'
 				: 'var(--foreground)';
 		let bg: string;
-		if (isSung) {
+		if (style === 'liner') {
+			bg = '';
+		} else if (isSung) {
 			bg = `linear-gradient(90deg, ${lit} 0%, ${lit} 100%)`;
 		} else if (progress <= 0) {
 			bg = `linear-gradient(90deg, ${dim} 0%, ${dim} 100%)`;
@@ -505,7 +507,8 @@
 			const alpha = Math.min(85, Math.round((isCurrent ? 20 + progress * 25 : 34) * g));
 			filter = `drop-shadow(0 0 ${radius}px color-mix(in oklab, ${glowColor} ${alpha}%, transparent))`;
 		}
-		return `background-image:${bg};transform:${transform};filter:${filter}`;
+		const fill = style === 'liner' ? sweepStyle(word, currentMs) : `background-image:${bg}`;
+		return `${fill};transform:${transform};filter:${filter}`;
 	}
 
 	function getLineWords(line: api.LyricLine, index: number, text?: string): api.LyricWord[] {
@@ -573,10 +576,10 @@
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
-						? 'text-foreground duration-[320ms] motion-safe:scale-100'
+						? 'text-foreground duration-[320ms] motion-safe:scale-[1.02]'
 						: isPast
-							? 'text-muted-foreground opacity-55 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-40'
-							: 'text-muted-foreground opacity-90 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-70'}"
+							? 'text-muted-foreground opacity-45 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-35'
+							: 'text-muted-foreground opacity-70 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-50'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales

@@ -735,6 +735,7 @@
 			"lyrics_anim_none": "None",
 			"lyrics_style": "Highlight style",
 			"lyrics_style_hint": "How sung words fill and highlight across the line.",
+			"lyrics_style_liner": "Liner",
 			"lyrics_style_feather": "Smooth sweep",
 			"lyrics_style_accent": "Accent tint",
 			"lyrics_style_crisp": "Crisp karaoke",
