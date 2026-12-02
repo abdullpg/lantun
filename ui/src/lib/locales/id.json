@@ -1062,6 +1062,7 @@
 		"share_start_time": "Waktu mulai"
 	},
 	"lyrics": {
+		"pick_not_saved": "Sumber itu belum tersimpan. Coba pilih lagi.",
 		"title": "Lirik",
 		"instrumental": "Instrumental",
 		"none_found": "Lirik tidak ditemukan untuk trek ini.",

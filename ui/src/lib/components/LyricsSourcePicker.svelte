@@ -166,6 +166,8 @@
 			// Automatic is the song's own details; a pick is refetched with what found it.
 			const l = await api.chooseLyricsSource({ ...(id ? request : track), source: id });
 			if (l || !id) onchange(l, videoId);
+			// Shown from the preview but not stored: say so, or it is back to Automatic next time.
+			else toast.error(t('lyrics.pick_not_saved'));
 		} finally {
 			busy = null;
 		}

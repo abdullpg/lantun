@@ -16,6 +16,12 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.0.0-rc.20261203053805',
+		date: '2026-12-03',
+		body: `- Fixed a lyrics source picked by hand going back to Automatic: a translation still running for the old source wrote over the pick
+- A pick that could not be saved now says so`
+	},
+	{
 		version: '1.0.0-rc.20261203051308',
 		date: '2026-12-03',
 		body: `- Brought in upstream Limusic 1.5.0-rc.5: **Limusic Recap** (your year in listening), a window that crashes or freezes reloads itself, and fixes for skipping, crossfade, the queue and collaborative playlists

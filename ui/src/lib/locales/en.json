@@ -1484,6 +1484,7 @@
 		"show_video": "Show video"
 	},
 	"lyrics": {
+		"pick_not_saved": "Couldn't save that source. Try picking it again.",
 		"title": "Lyrics",
 		"instrumental": "Instrumental",
 		"none_found": "No lyrics found for this track.",

@@ -16,7 +16,7 @@ export function durationSecs(d?: string): number | undefined {
 export const nowLyrics = $state({ id: '', lyrics: null as api.Lyrics | null });
 /** The enrichment in flight. Every mounted lyrics view reports the same song, and without this
  *  each one started its own round of translation requests. */
-let running = '';
+let running: api.Lyrics | null = null;
 /** Bumped by every new round, so a slower earlier one can't write over it. */
 let round = 0;
 
@@ -30,7 +30,7 @@ export function setNowLyrics(id: string, lyrics: api.Lyrics | null) {
 
 /** For a setting that changed under the song on screen (translation on, provider, model). */
 export function refreshNowLyricsTranslation() {
-	running = '';
+	running = null;
 	if (nowLyrics.lyrics) setNowLyrics(nowLyrics.id, nowLyrics.lyrics);
 }
 
@@ -38,9 +38,10 @@ export function refreshNowLyricsTranslation() {
  *  destination and engine, and redoes it when either changed. A failed call leaves the lyrics as
  *  they were. */
 async function enrich(id: string, lyrics: api.Lyrics) {
-	const key = `${id}|${lyrics.provider}|${lyrics.lines.length}`;
-	if (key === running) return;
-	running = key;
+	// By object: views share one fetched answer, while a source pick hands in a new one that has
+	// to be translated again even if it looks the same.
+	if (lyrics === running) return;
+	running = lyrics;
 	const mine = ++round;
 	// What the song is, for Groq to read the lyric in context. Only when it is the one playing.
 	const now = playback.now;
@@ -48,12 +49,18 @@ async function enrich(id: string, lyrics: api.Lyrics) {
 		now?.videoId === id ? { title: now.title, artists: now.artists, album: now.album } : undefined;
 	try {
 		const result = await api.translateLyrics(id, song);
-		if (mine === round && prefs.lyricsTranslate && nowLyrics.id === playback.now?.videoId)
+		// The cache still held the previous source (a pick is shown before it is stored): an answer
+		// for other lyrics must not take the picked ones off the screen.
+		const same =
+			result.provider === lyrics.provider &&
+			result.lines.length === lyrics.lines.length &&
+			result.lines.every((l, i) => l.text === lyrics.lines[i].text);
+		if (same && mine === round && prefs.lyricsTranslate && nowLyrics.id === playback.now?.videoId)
 			nowLyrics.lyrics = result;
 	} catch {
 		// the untranslated lyric stays up
 	}
-	if (mine === round) running = '';
+	if (mine === round) running = null;
 }
 
 let pending: { id: string; p: Promise<api.Lyrics | null> } | undefined;

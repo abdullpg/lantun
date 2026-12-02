@@ -297,13 +297,21 @@ pub async fn choose_source(
         Some(id) => {
             let mut l = preview(state, req, &id).await.ok().flatten()?;
             l.pinned = true;
+            // A walk already under way for this song holds the lock. Writing after it, never
+            // before, keeps its answer from replacing the pick.
+            let lock = song_lock(&video_id);
+            let _one = lock.lock().await;
             if let Ok(json) = serde_json::to_string(&l) {
                 state.db.put_lyrics(&video_id, Some(&json), now_secs());
             }
             l
         }
         None => {
-            state.db.delete_lyrics(&video_id);
+            {
+                let lock = song_lock(&video_id);
+                let _one = lock.lock().await;
+                state.db.delete_lyrics(&video_id);
+            }
             cached_or_fetched(state, req).await?
         }
     };
@@ -508,7 +516,7 @@ pub(crate) fn as_shown(l: Lyrics, segments: &[innertube::Segment]) -> Lyrics {
 
 /// One walk per song at a time: the prefetch at play start and the view asking for the same song
 /// would otherwise both go down the provider list. The second one in finds the first's cache row.
-fn song_lock(video_id: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+pub(crate) fn song_lock(video_id: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
     type Locks = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>;
     static LOCKS: std::sync::LazyLock<std::sync::Mutex<Locks>> =
         std::sync::LazyLock::new(Default::default);

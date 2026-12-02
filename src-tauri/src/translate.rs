@@ -118,10 +118,37 @@ pub async fn translate_cached_lyrics(
         lyrics.lines[i].translation = t;
     }
     lyrics.translated_to = Some(want);
-    if let Ok(updated) = serde_json::to_string(&lyrics) {
-        state.db.put_lyrics(&row, Some(&updated), now_secs());
+
+    // The requests took seconds, and the reader may have picked another source meanwhile. Writing
+    // our copy back would undo that, so only the translations go onto what is stored now.
+    let lock = crate::lyrics::song_lock(&row);
+    let _one = lock.lock().await;
+    let stored = state.db.get_lyrics(&row, now_secs(), 0).flatten();
+    let Some(mut stored) = stored.and_then(|json| serde_json::from_str::<Lyrics>(&json).ok())
+    else {
+        return Ok(crate::lyrics::as_shown(lyrics, &segments));
+    };
+    if adopt_translations(&mut stored, &lyrics) {
+        if let Ok(updated) = serde_json::to_string(&stored) {
+            state.db.put_lyrics(&row, Some(&updated), now_secs());
+        }
     }
-    Ok(crate::lyrics::as_shown(lyrics, &segments))
+    Ok(crate::lyrics::as_shown(stored, &segments))
+}
+
+/// Copies `done`'s translations onto `stored`, and nothing else: its source, pin and timing stay.
+/// False, changing nothing, when `stored` is no longer the lyric that was translated.
+fn adopt_translations(stored: &mut Lyrics, done: &Lyrics) -> bool {
+    let same = stored.provider == done.provider
+        && stored.lines.len() == done.lines.len()
+        && stored.lines.iter().zip(&done.lines).all(|(a, b)| a.text == b.text);
+    if same {
+        for (line, from) in stored.lines.iter_mut().zip(&done.lines) {
+            line.translation.clone_from(&from.translation);
+        }
+        stored.translated_to.clone_from(&done.translated_to);
+    }
+    same
 }
 
 /// What the song is, sent to Groq so the lyric is read in context.
@@ -565,6 +592,31 @@ async fn translate_one(text: &str, source: &str, target: &str) -> Option<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_translation_never_undoes_a_source_picked_meanwhile() {
+        let lyric = |provider: &str, text: &str| Lyrics {
+            provider: provider.into(),
+            lines: vec![crate::lyrics::LyricLine::simple(Some(0), text.into())],
+            ..Default::default()
+        };
+        let mut done = lyric("lrclib", "halo");
+        done.lines[0].translation = Some("hello".into());
+        done.translated_to = Some("en|google|v2".into());
+
+        let mut picked = lyric("kugou", "halo");
+        picked.pinned = true;
+        assert!(!adopt_translations(&mut picked, &done));
+        assert_eq!((picked.provider.as_str(), picked.pinned), ("kugou", true));
+        assert_eq!(picked.lines[0].translation, None);
+
+        let mut same = lyric("lrclib", "halo");
+        same.pinned = true;
+        same.offset_ms = 250;
+        assert!(adopt_translations(&mut same, &done));
+        assert_eq!((same.pinned, same.offset_ms), (true, 250));
+        assert_eq!(same.lines[0].translation.as_deref(), Some("hello"));
+    }
 
     #[test]
     fn a_lyric_goes_to_the_destination_for_its_language_unless_already_there() {
