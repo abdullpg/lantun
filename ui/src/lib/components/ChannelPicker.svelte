@@ -15,6 +15,9 @@
 	let cancelling = $state(false);
 	let error = $state<string | null>(null);
 	let loadedForOpen = $state(false);
+	// A dead channel-photo URL falls back to the plain person glyph, never the browser's own
+	// broken-image icon. Reset below whenever the dialog reloads its list.
+	let avatarFailed = $state<Set<string>>(new Set());
 
 	$effect(() => {
 		if (!ui.channelPickerOpen) {
@@ -24,6 +27,7 @@
 		}
 		if (loadedForOpen) return;
 		loadedForOpen = true;
+		avatarFailed = new Set();
 		void loadIdentities();
 	});
 
@@ -115,11 +119,13 @@
 						disabled={switching !== null}
 						class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60"
 					>
-						{#if identity.thumbnail}
+						{#if identity.thumbnail && !avatarFailed.has(identity.selectionKey)}
 							<img
 								src={thumb(identity.thumbnail, 96)}
 								alt=""
 								class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-border"
+								onerror={() =>
+									(avatarFailed = new Set(avatarFailed).add(identity.selectionKey))}
 							/>
 						{:else}
 							<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">

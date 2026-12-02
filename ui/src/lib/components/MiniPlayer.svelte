@@ -70,6 +70,17 @@
 	// Zoom never applies to this window, so CSS pixels are the logical size Rust set: 560 or 320.
 	let width = $state(window.innerWidth);
 	const compact = $derived(width < 440);
+	// A dead or expired cover URL falls back to nothing drawn (full layout) or the plain logo tile
+	// (compact), never the browser's broken-image icon. Shared between the two layouts: only one
+	// is ever mounted at a time. Re-arms on every track change, mirroring HomeHero's backdrop.
+	let artFailed = $state(false);
+	$effect(() => {
+		now?.videoId;
+		artFailed = false;
+	});
+	// Same story for the upcoming-queue thumbnails, one flag per track since several rows are on
+	// screen at once.
+	let queueThumbFailed = $state<Set<string>>(new Set());
 	// A failed resize leaves the window, and so the layout, as it was: nothing to roll back.
 	const setCompact = (on: boolean) => api.setMiniCompact(on).catch(() => {});
 	// The compact widget's position line. Clamped: a position tick can land past a stale duration.
@@ -141,7 +152,7 @@
 		     left and dissolves into the card like the full widget's, and the text beside it sits on the
 		     card itself, in theme colours. -->
 		{#key now?.videoId}
-			{#if now?.thumbnail}
+			{#if now?.thumbnail && !artFailed}
 				<!-- 480, same as the full layout: switching is a cache hit, not a second download. -->
 				<img
 					src={thumb(now.thumbnail, 480)}
@@ -149,6 +160,7 @@
 					in:fade={{ duration: 300 }}
 					class="pointer-events-none absolute inset-y-0 left-0 h-full w-[88px] object-cover"
 					style="mask-image:linear-gradient(to right,#000 0,#000 65%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0,#000 65%,transparent 100%)"
+					onerror={() => (artFailed = true)}
 				/>
 			{:else}
 				<div
@@ -235,13 +247,14 @@
 		<!-- Cover art under the left half, masked so it dissolves into the card instead of ending on a
 		     seam. Keyed so a track change cross-fades. -->
 		{#key now?.videoId}
-			{#if now?.thumbnail}
+			{#if now?.thumbnail && !artFailed}
 				<img
 					src={thumb(now.thumbnail, 480)}
 					alt=""
 					in:fade={{ duration: 300 }}
 					class="pointer-events-none absolute inset-y-0 left-0 h-full w-[56%] object-cover"
 					style="mask-image:linear-gradient(to right,#000 0,#000 70%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0,#000 70%,transparent 100%)"
+					onerror={() => (artFailed = true)}
 				/>
 			{/if}
 		{/key}
@@ -427,12 +440,14 @@
 						onclick={() => api.playIndex(index)}
 						title={item.title}
 					>
-						{#if item.thumbnail}
+						{#if item.thumbnail && !queueThumbFailed.has(item.video_id + index)}
 							<img
 								src={thumb(item.thumbnail, 64)}
 								alt=""
 								style="max-width:none"
 								class="h-6 w-6 shrink-0 rounded object-cover"
+								onerror={() =>
+									(queueThumbFailed = new Set(queueThumbFailed).add(item.video_id + index))}
 							/>
 						{:else}
 							<div

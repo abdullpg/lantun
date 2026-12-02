@@ -42,6 +42,13 @@
 	}
 
 	const a = $derived(limusic.account);
+	// A dead avatar URL falls back to the handle-initial (or the plain person icon), never the
+	// browser's broken-image icon.
+	let avatarFailed = $state(false);
+	$effect(() => {
+		a?.avatar_url;
+		avatarFailed = false;
+	});
 	/** A session with a public name: a linked account. */
 	const linked = $derived(limusic.signedIn && !limusic.anonymous);
 	const points = $derived(a ? new Intl.NumberFormat(currentLocale.id).format(a.score) : '');
@@ -94,8 +101,14 @@
 					? 'bg-muted ring-1 ring-border'
 					: 'border-2 border-dashed border-muted-foreground text-muted-foreground'}"
 			>
-				{#if linked && a?.avatar_url}
-					<img src={a.avatar_url} alt="" class="size-full object-cover" draggable="false" />
+				{#if linked && a?.avatar_url && !avatarFailed}
+					<img
+						src={a.avatar_url}
+						alt=""
+						class="size-full object-cover"
+						draggable="false"
+						onerror={() => (avatarFailed = true)}
+					/>
 				{:else if linked && limusic.handle}
 					<span class="text-lg font-semibold text-muted-foreground uppercase">{limusic.handle[0]}</span>
 				{:else}

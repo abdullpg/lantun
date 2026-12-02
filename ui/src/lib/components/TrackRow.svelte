@@ -151,6 +151,15 @@
 		!active && !guestAdd && pendingPlay.videoId === song.video_id
 	);
 
+	// A dead or expired thumbnail URL must fall back to the plain logo tile, same as a song with no
+	// artwork at all, never the browser's broken-image icon. Re-arms whenever the row is reused for
+	// a different song (list virtualization, a refetch).
+	let thumbFailed = $state(false);
+	$effect(() => {
+		song.thumbnail;
+		thumbFailed = false;
+	});
+
 	function clickRow(e: MouseEvent) {
 		// In select mode the row selects; Enter (onKey) is what still plays it.
 		if (selectable) {
@@ -327,8 +336,14 @@
 			{/if}
 			{#if !hideThumb}
 				<div class="relative shrink-0">
-					{#if song.thumbnail}
-						<img src={thumb(song.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" loading="lazy" />
+					{#if song.thumbnail && !thumbFailed}
+						<img
+							src={thumb(song.thumbnail, 96)}
+							alt=""
+							class="h-10 w-10 rounded-md object-cover"
+							loading="lazy"
+							onerror={() => (thumbFailed = true)}
+						/>
 					{:else}
 						<!-- An untagged file has no artwork of its own. The logo keeps the row aligned with
 						     its neighbours. -->
