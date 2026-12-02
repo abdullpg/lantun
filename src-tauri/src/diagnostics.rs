@@ -141,12 +141,14 @@ fn header(app: &AppHandle, db: &Db) -> String {
     let disabled = db.get_setting("disabled_stream_clients").unwrap_or_default();
     let _ = writeln!(
         out,
-        "Signed in: {} | Language: {} | Proxy: {} | Quality: {} | Normalize: {} | Crossfade: {} | Music videos: {} | Hide videos: {} | Disabled clients: {}",
+        "Signed in: {} | Language: {} | Proxy: {} | Offline: {} | Quality: {} | Long cache limit: {} MB | Normalize: {} | Crossfade: {} | Music videos: {} | Hide videos: {} | Disabled clients: {}",
         yes_no(db.get_setting("session_cookie").is_some_and(|c| !c.is_empty())),
         // The `hl` YouTube answers in, which decides which home shelves are recognised (#741).
         db.get_setting("locale").unwrap_or_else(|| "en".into()),
         yes_no(db.get_setting("proxy").is_some_and(|p| !p.is_empty())),
+        yes_no(db.get_setting("offline_mode").as_deref() == Some("true")),
         db.get_setting("quality").unwrap_or_else(|| "HIGH".into()),
+        db.get_setting("audio_cache_limit_mb").unwrap_or_else(|| "1024".into()),
         yes_no(db.get_setting("normalize_volume").as_deref() != Some("false")),
         crate::state::saved_crossfade(db).map_or_else(|| "off".into(), |s| format!("{s}s")),
         yes_no(db.get_setting("music_videos").as_deref() == Some("true")),

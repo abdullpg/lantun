@@ -1387,6 +1387,8 @@ export interface Lyrics {
 	/** Limusic's names for the singers (#768): one goes above the first line of each turn.
 	 *  Absent when it names nobody, and from every other source. */
 	singers?: Singers;
+	/** "lang|provider" when the translations are ours; absent on ones the lyrics came with. */
+	translated_to?: string;
 }
 // A type, not an interface: `invoke` takes a record, and only a type alias is assignable to one.
 export type LyricsTrack = {
@@ -1410,6 +1412,8 @@ export const translateLyrics = (videoId: string) =>
 /** Word-by-word gloss for whatever lines don't already have one, next to the line translation
  *  above. A no-op once every eligible line already has a gloss. */
 export const glossLyrics = (videoId: string) => invoke<Lyrics>('gloss_lyrics', { videoId });
+/** Current text-capable models available to the user's xAI key. The key stays in Rust. */
+export const groqModels = () => invoke<string[]>('groq_models');
 /** Keep `source`'s lyrics for this song, or (`null`) hand it back to the provider order. */
 export const chooseLyricsSource = (args: LyricsTrack & { source: string | null }) =>
 	invoke<Lyrics | null>('choose_lyrics_source', args);

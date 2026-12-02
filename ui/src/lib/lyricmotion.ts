@@ -77,8 +77,8 @@ export function letters(w: LyricWord): LyricWord[] | null {
 	}));
 }
 
-/** The lyrics' scroll easing: a slow start, a quick middle, a long settle. */
-export const SCROLL_EASE = 'cubic-bezier(0.86, 0, 0.2, 1)';
+/** The lyrics' scroll easing: moves off gently at once, long settle. */
+export const SCROLL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 /** How long a line `rel` lines from the one scrolled to takes to get there. The lines ahead of the
  *  motion arrive first, the ones trailing it later the further back they are, so the column moves
@@ -87,4 +87,55 @@ export function scrollMs(rel: number, ahead: boolean): number {
 	const n = Math.abs(rel);
 	if (ahead && n > 0) return 750 + Math.min(n, 6) * 20;
 	return 750 + Math.log(n + 2) * 80 + (n + 1) * 20;
+}
+
+/** Word timings for a line that only has its own: the span up to the next line (never past it),
+ *  shared out by word length. An estimate, so a line-synced lyric lights word by word too. */
+export function estimateWords(
+	lines: { time_ms?: number; end_time_ms?: number }[],
+	index: number,
+	text: string
+): LyricWord[] {
+	const start = lines[index]?.time_ms;
+	const raw = text.trim();
+	if (start === undefined || !raw || raw === '♪') return [];
+	const tokens = wordsOf(raw);
+	let next: number | undefined;
+	for (let j = index + 1; j < lines.length; j++) {
+		const t = lines[j].time_ms;
+		if (t !== undefined && t > start) {
+			next = t;
+			break;
+		}
+	}
+	const own = lines[index].end_time_ms;
+	const end =
+		own !== undefined && own > start ? Math.min(own, next ?? own) : (next ?? start + 3500);
+	const span = Math.max(100, end - start);
+	// A long gap after a short line is a pause, not a very slow singer.
+	const sung = Math.min(span * 0.88, Math.max(1000, tokens.length * 400));
+	const weights = tokens.map((w) => Math.max(2, w.length));
+	const total = weights.reduce((a, b) => a + b, 0);
+	let cursor = start;
+	return tokens.map((token, i) => {
+		const word_start = cursor;
+		cursor += (weights[i] / total) * sung;
+		return {
+			text: i < tokens.length - 1 ? `${token} ` : token,
+			start_ms: word_start,
+			end_ms: cursor
+		};
+	});
+}
+
+/** The clock a lyric view runs between the player's position ticks. */
+export type Anchor = { pos: number; at: number; speed: number };
+
+export const clockAt = (a: Anchor, now: number) => a.pos + ((now - a.at) / 1000) * a.speed;
+
+/** Keeps the running anchor unless the player disagrees by 150 ms or more (a seek, a stall, a new
+ *  song). Re-basing on every tick passed each tick's jitter on to the sweep, which stuttered. */
+export function reanchor(prev: Anchor | undefined, pos: number, now: number, speed: number): Anchor {
+	if (prev && prev.speed === speed && Math.abs(clockAt(prev, now) - pos) < 0.15) return prev;
+	return { pos, at: now, speed };
 }

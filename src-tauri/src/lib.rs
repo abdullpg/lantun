@@ -1188,6 +1188,7 @@ pub fn run() {
             );
             autopause::spawn(app_state.clone());
             import::spawn_auto_updates(app_state.clone());
+            playcache::reconcile(&app_state);
             download::resume(app_state.clone());
 
             // The player view's <video> pulls its bytes from Rust over loopback, so the webview
@@ -1639,6 +1640,7 @@ pub fn run() {
             commands::get_lyrics,
             commands::translate_lyrics,
             commands::gloss_lyrics,
+            commands::groq_models,
             commands::choose_lyrics_source,
             commands::set_lyrics_offset,
             commands::lyrics_providers,

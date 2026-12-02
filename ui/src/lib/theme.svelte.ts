@@ -110,7 +110,6 @@ export const custom = $state<Custom>({
 
 /** Enhanced lyrics' tuning (#591), what each reset icon in its settings card puts back. */
 export const LYRICS_DEFAULTS = {
-	enhancedLyricsLineSync: false,
 	lyricsAnim: 'bounce' as LyricsAnim,
 	lyricsStyle: 'feather' as LyricsStyle,
 	lyricsAnimStrength: 100,
@@ -168,6 +167,8 @@ export const appearance = $state({
 	theaterClockSide: 'right' as 'left' | 'right',
 	theaterClockFormat: 'auto' as 'auto' | '12' | '24',
 	enhancedLyrics: false,
+	/** Light line-synced lyrics word by word on estimated timings. */
+	lyricsWordByWord: true,
 	...LYRICS_DEFAULTS
 });
 
@@ -606,7 +607,7 @@ export function initTheme(): void {
 			'matugen',
 			'theaterClock',
 			'enhancedLyrics',
-			'enhancedLyricsLineSync'
+			'lyricsWordByWord'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
 		}

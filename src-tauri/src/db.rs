@@ -136,6 +136,15 @@ impl DownloadRow {
     }
 }
 
+/// One row of the automatic long-term `audio_cache` table (`playcache.rs`): a track's file and,
+/// once fetched, its local cover.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioCacheRow {
+    pub file_path: String,
+    pub bytes: i64,
+    pub thumbnail: Option<String>,
+}
+
 impl Db {
     /// [`Db::open`], but a database that cannot be opened is moved aside and a fresh one is
     /// created in its place.
@@ -343,7 +352,8 @@ impl Db {
                 video_id       TEXT PRIMARY KEY,
                 file_path      TEXT NOT NULL,
                 bytes          INTEGER NOT NULL,
-                last_played_at INTEGER NOT NULL
+                last_played_at INTEGER NOT NULL,
+                thumbnail      TEXT
             );
             CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
             "#,
@@ -360,6 +370,9 @@ impl Db {
         // And the disc number (issue #315), refilled the same way.
         let _ = conn
             .execute("ALTER TABLE local_tracks ADD COLUMN disc_no INTEGER NOT NULL DEFAULT 0", []);
+        // `thumbnail` on `audio_cache` (a row from before this column exists just has no local
+        // cover; it still plays fine, the queue row's own art stands in).
+        let _ = conn.execute("ALTER TABLE audio_cache ADD COLUMN thumbnail TEXT", []);
         // Same one-shot for the music-video verdict, except the rows that predate it have to go:
         // a cache hit skips `/player`, so a NULL there reads as "no music video" for as long as
         // the URL lives (hours). `execute` succeeds only on the launch that adds the column, so
@@ -449,7 +462,8 @@ impl Db {
             .query_row("SELECT value FROM settings WHERE key = 'session_cookie'", [], |r| {
                 r.get::<_, String>(0)
             })
-            .ok();
+            .ok()
+            .map(|value| Self::decode_setting("session_cookie", value));
         if let (Some(cookie), Some(id)) =
             (legacy_cookie.as_deref(), legacy_cookie.as_deref().and_then(account_key))
         {
@@ -459,6 +473,7 @@ impl Db {
                 let get = |key: &str| -> Option<String> {
                     conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
                         .ok()
+                        .map(|value| Self::decode_setting(key, value))
                 };
                 let _ = conn.execute(
                     "INSERT OR IGNORE INTO accounts(id, session_cookie, data_sync_id, \
@@ -467,10 +482,10 @@ impl Db {
                     rusqlite::params![
                         id,
                         crate::account_crypto::encrypt(cookie),
-                        get("data_sync_id"),
-                        get("selected_identity_json"),
+                        get("data_sync_id").map(|v| crate::account_crypto::encrypt(&v)),
+                        get("selected_identity_json").map(|v| crate::account_crypto::encrypt(&v)),
                         get("account_json"),
-                        get("visitor_data"),
+                        get("visitor_data").map(|v| crate::account_crypto::encrypt(&v)),
                         now_secs()
                     ],
                 );
@@ -543,9 +558,42 @@ impl Db {
 
     // --- settings ---------------------------------------------------------------------------
 
+    fn protected_setting(key: &str) -> bool {
+        matches!(
+            key,
+            "session_cookie"
+                | "visitor_data"
+                | "data_sync_id"
+                | "selected_identity_json"
+                | "listenbrainz_token"
+                | "lastfm_session_key"
+                | "limusic_token"
+                | "potoken_session"
+                | "groq_api_key"
+        )
+    }
+
+    fn encode_setting(key: &str, value: &str) -> String {
+        if Self::protected_setting(key) {
+            crate::account_crypto::encrypt(value)
+        } else {
+            value.to_owned()
+        }
+    }
+
+    fn decode_setting(key: &str, value: String) -> String {
+        if Self::protected_setting(key) {
+            crate::account_crypto::decrypt(&value)
+        } else {
+            value
+        }
+    }
+
     pub fn get_setting(&self, key: &str) -> Option<String> {
         let conn = self.0.lock().unwrap();
-        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).ok()
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get::<_, String>(0))
+            .ok()
+            .map(|value| Self::decode_setting(key, value))
     }
 
     pub fn set_setting(&self, key: &str, value: &str) {
@@ -553,7 +601,7 @@ impl Db {
         let _ = conn.execute(
             "INSERT INTO settings(key, value) VALUES(?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [key, value],
+            [key, &Self::encode_setting(key, value)],
         );
     }
 
@@ -590,18 +638,18 @@ impl Db {
         tx.execute(
             "INSERT INTO settings(key, value) VALUES('session_cookie', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [session_cookie],
+            [Self::encode_setting("session_cookie", session_cookie)],
         )?;
         tx.execute(
             "INSERT INTO settings(key, value) VALUES('selected_identity_json', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [selected_json],
+            [Self::encode_setting("selected_identity_json", selected_json)],
         )?;
         if let Some(id) = data_sync_id {
             tx.execute(
                 "INSERT INTO settings(key, value) VALUES('data_sync_id', ?1)
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                [id],
+                [Self::encode_setting("data_sync_id", id)],
             )?;
         } else {
             tx.execute("DELETE FROM settings WHERE key = 'data_sync_id'", [])?;
@@ -628,7 +676,7 @@ impl Db {
         tx.execute(
             "INSERT INTO settings(key, value) VALUES('session_cookie', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [session_cookie],
+            [Self::encode_setting("session_cookie", session_cookie)],
         )?;
         for key in ["selected_identity_json", "data_sync_id", "account_json"] {
             tx.execute("DELETE FROM settings WHERE key = ?1", [key])?;
@@ -678,10 +726,13 @@ impl Db {
             rusqlite::params![
                 account.id,
                 crate::account_crypto::encrypt(&account.session_cookie),
-                account.data_sync_id,
-                account.selected_identity_json,
+                account.data_sync_id.as_deref().map(crate::account_crypto::encrypt),
+                account
+                    .selected_identity_json
+                    .as_deref()
+                    .map(crate::account_crypto::encrypt),
                 account.account_json,
-                account.visitor_data,
+                account.visitor_data.as_deref().map(crate::account_crypto::encrypt),
                 account.added_at
             ],
         )?;
@@ -701,10 +752,12 @@ impl Db {
                 Ok(StoredAccount {
                     id: r.get(0)?,
                     session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
-                    data_sync_id: r.get(2)?,
-                    selected_identity_json: r.get(3)?,
+                    data_sync_id: r.get::<_, Option<String>>(2)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    selected_identity_json: r
+                        .get::<_, Option<String>>(3)?
+                        .map(|v| crate::account_crypto::decrypt(&v)),
                     account_json: r.get(4)?,
-                    visitor_data: r.get(5)?,
+                    visitor_data: r.get::<_, Option<String>>(5)?.map(|v| crate::account_crypto::decrypt(&v)),
                     added_at: r.get(6)?,
                 })
             }) {
@@ -725,10 +778,12 @@ impl Db {
                 Ok(StoredAccount {
                     id: r.get(0)?,
                     session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
-                    data_sync_id: r.get(2)?,
-                    selected_identity_json: r.get(3)?,
+                    data_sync_id: r.get::<_, Option<String>>(2)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    selected_identity_json: r
+                        .get::<_, Option<String>>(3)?
+                        .map(|v| crate::account_crypto::decrypt(&v)),
                     account_json: r.get(4)?,
-                    visitor_data: r.get(5)?,
+                    visitor_data: r.get::<_, Option<String>>(5)?.map(|v| crate::account_crypto::decrypt(&v)),
                     added_at: r.get(6)?,
                 })
             },
@@ -764,7 +819,7 @@ impl Db {
         tx.execute(
             "INSERT INTO settings(key, value) VALUES('session_cookie', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [&account.session_cookie],
+            [Self::encode_setting("session_cookie", &account.session_cookie)],
         )?;
         for (key, value) in [
             ("data_sync_id", account.data_sync_id.as_deref()),
@@ -777,7 +832,7 @@ impl Db {
                     tx.execute(
                         "INSERT INTO settings(key, value) VALUES(?1, ?2)
                          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                        [key, value],
+                        [key, &Self::encode_setting(key, value)],
                     )?;
                 }
                 None => {
@@ -878,11 +933,18 @@ impl Db {
 
     /// Wipe the whole URL cache (settings "Clear caches"). context/11.
     pub fn clear_stream_cache(&self) {
+        self.clear_stream_url_cache();
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute("DELETE FROM stream_url_cache", []);
         let _ = conn.execute(CLEAR_LYRICS, []);
         // Spared like a pinned lyrics source: a pick made by hand is the user's, not a cache.
         let _ = conn.execute("DELETE FROM import_matches WHERE manual = 0", []);
+    }
+
+    /// Drop only expiring stream URLs. Used when the user changes quality or disabled clients;
+    /// lyrics and import caches are unrelated and must survive that setting change.
+    pub fn clear_stream_url_cache(&self) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM stream_url_cache", []);
     }
 
     pub fn get_import_match(&self, key: &str) -> Option<ImportMatch> {
@@ -1067,15 +1129,35 @@ impl Db {
 
     // --- audio cache (automatic, long-term) --------------------------------------------------
 
-    /// The cached file's path, if `playcache::remember` has finished fetching this track.
-    pub fn get_audio_cache(&self, video_id: &str) -> Option<String> {
+    /// A cached track's file and, once `fetch_thumbnail` has saved one, its local cover —
+    /// `playcache::playback_data` hands the latter straight to the player so a track from this
+    /// cache keeps its art with no network, same as a `downloads` row already does.
+    pub fn get_audio_cache(&self, video_id: &str) -> Option<AudioCacheRow> {
         let conn = self.0.lock().unwrap();
         conn.query_row(
-            "SELECT file_path FROM audio_cache WHERE video_id = ?1",
+            "SELECT file_path, bytes, thumbnail FROM audio_cache WHERE video_id = ?1",
             [video_id],
-            |r| r.get(0),
+            |r| Ok(AudioCacheRow { file_path: r.get(0)?, bytes: r.get(1)?, thumbnail: r.get(2)? }),
         )
         .ok()
+    }
+
+    /// All long-term cache entries for startup reconciliation. The cache is disposable, so rows
+    /// whose files were removed outside the app can be forgotten eagerly instead of lingering
+    /// until that exact song is played again.
+    pub fn audio_cache_entries(&self) -> Vec<(String, AudioCacheRow)> {
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) = conn.prepare("SELECT video_id, file_path, bytes, thumbnail FROM audio_cache") else {
+            return Vec::new();
+        };
+        stmt.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                AudioCacheRow { file_path: r.get(1)?, bytes: r.get(2)?, thumbnail: r.get(3)? },
+            ))
+        })
+        .map(|rows| rows.flatten().collect())
+        .unwrap_or_default()
     }
 
     /// A cache hit is also a use: bumps the row to the front of the LRU order so a track in
@@ -1093,6 +1175,17 @@ impl Db {
              ON CONFLICT(video_id) DO UPDATE SET
                 file_path = excluded.file_path, bytes = excluded.bytes, last_played_at = excluded.last_played_at",
             rusqlite::params![video_id, file_path, bytes, now],
+        );
+    }
+
+    /// Points a cached track's `thumbnail` at the local copy `playcache.rs` saved beside the
+    /// audio, mirroring `set_download_thumbnail`. Best-effort: the row's remote URL (if the
+    /// caller had one) is what the queue already shows either way.
+    pub fn set_audio_cache_thumbnail(&self, video_id: &str, path: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "UPDATE audio_cache SET thumbnail = ?1 WHERE video_id = ?2",
+            [path, video_id],
         );
     }
 
@@ -1230,6 +1323,18 @@ impl Db {
     pub fn set_listen_secs(&self, id: i64, secs: i64) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("UPDATE listens SET secs = ?2 WHERE id = ?1", [id, secs]);
+    }
+
+    /// Latest metadata captured for a played track. Long-term audio cache can use this while
+    /// offline, so a cached file does not lose its identity just because YouTube is unavailable.
+    pub fn listen_song_json(&self, video_id: &str) -> Option<String> {
+        let conn = self.0.lock().unwrap();
+        conn.query_row(
+            "SELECT song_json FROM listen_songs WHERE video_id = ?1",
+            [video_id],
+            |r| r.get(0),
+        )
+        .ok()
     }
 
     /// "Clear listening history" on the stats page. On Repeat empties with it: same rows.
@@ -1939,6 +2044,32 @@ mod tests {
 
     fn db() -> Db {
         Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn protected_settings_round_trip_without_plaintext_storage() {
+        let d = db();
+        for (key, value) in [
+            ("session_cookie", "SAPISID=secret-cookie; SID=another-secret"),
+            ("data_sync_id", "delegation-secret"),
+            ("selected_identity_json", r#"{"data_sync_id":"delegation-secret"}"#),
+            ("visitor_data", "visitor-secret"),
+            ("listenbrainz_token", "listenbrainz-secret"),
+            ("lastfm_session_key", "lastfm-secret"),
+            ("limusic_token", "limusic-secret"),
+            ("potoken_session", "potoken-secret"),
+        ] {
+            d.set_setting(key, value);
+            assert_eq!(d.get_setting(key).as_deref(), Some(value));
+            let raw: String = d
+                .0
+                .lock()
+                .unwrap()
+                .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+                .unwrap();
+            assert_ne!(raw, value, "{key} must not be stored in plaintext");
+            assert!(raw.starts_with("enc1:"), "{key} must be encrypted");
+        }
     }
 
     #[test]
@@ -3049,14 +3180,23 @@ mod tests {
         assert_eq!(d.get_audio_cache("a"), None);
         d.put_audio_cache("a", "/cache/a.m4a", 100, 1_000);
         d.put_audio_cache("b", "/cache/b.m4a", 100, 1_100);
-        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a.m4a"));
+        assert_eq!(d.get_audio_cache("a").map(|r| r.file_path), Some("/cache/a.m4a".to_string()));
 
         // "a" is older, so a limit that only fits one row drops it first — unless it was touched.
         d.touch_audio_cache("a", 2_000);
         let dropped = d.evict_audio_cache_lru(100);
         assert_eq!(dropped, vec!["/cache/b.m4a".to_string()], "the untouched row goes, not the touched one");
-        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a.m4a"));
+        assert_eq!(d.get_audio_cache("a").map(|r| r.file_path), Some("/cache/a.m4a".to_string()));
         assert_eq!(d.get_audio_cache("b"), None);
+    }
+
+    #[test]
+    fn audio_cache_thumbnail_starts_absent_and_can_be_set() {
+        let d = db();
+        d.put_audio_cache("a", "/cache/a.m4a", 100, 1_000);
+        assert_eq!(d.get_audio_cache("a").unwrap().thumbnail, None);
+        d.set_audio_cache_thumbnail("a", "/cache/a.jpg");
+        assert_eq!(d.get_audio_cache("a").unwrap().thumbnail, Some("/cache/a.jpg".to_string()));
     }
 
     #[test]
@@ -3071,7 +3211,7 @@ mod tests {
         let d = db();
         d.put_audio_cache("a", "/cache/a.m4a", 50, 1_000);
         d.put_audio_cache("a", "/cache/a2.m4a", 90, 1_050);
-        assert_eq!(d.get_audio_cache("a").as_deref(), Some("/cache/a2.m4a"));
+        assert_eq!(d.get_audio_cache("a").map(|r| r.file_path), Some("/cache/a2.m4a".to_string()));
         // One row, not two: a second fetch of the same track replaces it rather than growing the
         // cache's accounted size unboundedly.
         assert_eq!(d.evict_audio_cache_lru(0), vec!["/cache/a2.m4a".to_string()]);

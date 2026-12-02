@@ -78,8 +78,15 @@ pub fn enqueue(
         // Already have the bytes from the automatic long-term cache (`playcache.rs`) — promote
         // them into this download instead of spending the network (and the wait) a second time.
         if let Some(cached) = state.db.get_audio_cache(video_id) {
-            if let Some((path, bytes)) = promote_cached(state, video_id, &cached) {
+            if let Some((path, bytes)) = promote_cached(state, video_id, &cached.file_path) {
                 state.db.set_download_done(video_id, &path, bytes as i64);
+                // The cache's own local cover moves over too, same reasoning as its audio: no
+                // point refetching art the download would otherwise ask `fetch_thumbnail` for.
+                if let Some(cover) = cached.thumbnail.as_deref() {
+                    if let Some(moved) = promote_cached(state, video_id, cover) {
+                        state.db.set_download_thumbnail(video_id, &moved.0);
+                    }
+                }
                 state.db.delete_audio_cache(video_id);
                 let _ = state.app.emit("downloads-changed", ());
                 return;
@@ -131,8 +138,29 @@ pub fn remove(state: &AppState, video_id: &str) {
 /// (nothing resumes until this runs), so put it back in the queue and pick up where the table
 /// says things stand.
 pub fn resume(state: Arc<AppState>) {
+    reconcile_finished(&state);
     state.db.requeue_stuck_downloads();
     spawn_worker_if_idle(&state);
+}
+
+/// A finished download is user-owned and is never evicted automatically. If its file was removed
+/// outside the app, however, retaining a `done` row makes the UI promise offline playback that
+/// cannot work. Forget only those broken rows; queued/failed work and every existing file stay.
+fn reconcile_finished(state: &AppState) {
+    for row in state.db.list_downloads() {
+        if row.state != "done" {
+            continue;
+        }
+        let valid = row
+            .file_path
+            .as_deref()
+            .and_then(|path| std::fs::metadata(path).ok())
+            .is_some_and(|meta| meta.is_file() && meta.len() > 0);
+        if !valid {
+            state.db.delete_download(&row.video_id);
+            tracing::warn!(video_id = %row.video_id, "removed missing finished download during startup reconciliation");
+        }
+    }
 }
 
 fn downloads_dir(state: &AppState) -> PathBuf {
@@ -143,7 +171,31 @@ fn downloads_dir(state: &AppState) -> PathBuf {
         .unwrap_or_else(|_| std::env::temp_dir())
         .join("downloads");
     std::fs::create_dir_all(&dir).ok();
+    cleanup_stale_parts(&dir);
     dir
+}
+
+/// Preserve recent partial downloads for resume, but remove abandoned parts after a week so a
+/// failed or interrupted download cannot grow storage indefinitely outside the database limit.
+fn cleanup_stale_parts(dir: &Path) {
+    const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let now = std::time::SystemTime::now();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("part") {
+            continue;
+        }
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|at| now.duration_since(at).ok())
+            .is_some_and(|age| age > MAX_AGE);
+        if stale {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 /// A downloaded file's `PlaybackData`: same shape as `local::playback_data` — the path is the
@@ -208,7 +260,7 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
             // fetch leaves the row with the remote URL it was queued under, same as before this
             // existed — never why a download is marked failed.
             if let Some(url) = row.thumbnail.as_deref() {
-                match fetch_thumbnail(state, &video_id, url).await {
+                match fetch_thumbnail(&video_id, url, &downloads_dir(state)).await {
                     Ok(local) => state.db.set_download_thumbnail(&video_id, &local),
                     Err(e) => tracing::debug!(video_id, error = %e, "thumbnail fetch failed"),
                 }
@@ -263,13 +315,15 @@ fn is_youtube_thumb_host(url: &str) -> bool {
     })
 }
 
-/// Saves a plain copy of the track's thumbnail beside the audio (`<videoId>.jpg`) so a downloaded
-/// track still has art once there's no network to fetch the original from. Thumbnails are tens of
-/// KB — a plain GET, not the chunked fetch the audio itself needs to dodge googlevideo's throttle.
-async fn fetch_thumbnail(
-    state: &Arc<AppState>,
+/// Saves a plain copy of the track's thumbnail into `dir` (`<videoId>.jpg`) so a kept track still
+/// has art once there's no network to fetch the original from. Thumbnails are tens of KB — a
+/// plain GET, not the chunked fetch the audio itself needs to dodge googlevideo's throttle.
+/// Shared by the explicit Downloads queue (into `downloads_dir`) and `playcache`'s automatic
+/// cache (into its own dir), same as `download_one`.
+pub(crate) async fn fetch_thumbnail(
     video_id: &str,
     url: &str,
+    dir: &Path,
 ) -> Result<String, DlError> {
     if !is_youtube_thumb_host(url) {
         return Err(DlError::Network("thumbnail URL isn't a YouTube image host".into()));
@@ -295,7 +349,7 @@ async fn fetch_thumbnail(
         }
         buf.extend_from_slice(&chunk);
     }
-    let path = downloads_dir(state).join(format!("{}.jpg", sanitize(video_id)));
+    let path = dir.join(format!("{}.jpg", sanitize(video_id)));
     tokio::fs::write(&path, &buf).await.map_err(io_err)?;
     Ok(path.to_string_lossy().into_owned())
 }
@@ -303,6 +357,10 @@ async fn fetch_thumbnail(
 /// The total file size googlevideo reports in `Content-Range: bytes 0-4194303/123456789`.
 fn parse_total(content_range: &str) -> Option<u64> {
     content_range.rsplit('/').next()?.trim().parse().ok()
+}
+
+fn parse_range_start(content_range: &str) -> Option<u64> {
+    content_range.strip_prefix("bytes ")?.split_once('-')?.0.parse().ok()
 }
 
 /// A plausible extension for the itag YouTube resolved, so a file in the downloads folder looks
@@ -376,12 +434,30 @@ pub(crate) async fn download_one(
         if !resp.status().is_success() {
             return Err(DlError::Network(format!("HTTP {}", resp.status())));
         }
+        // A resumed download must receive the requested range. If an upstream or proxy ignores
+        // Range and returns the full object with 200, appending it would corrupt the file and
+        // leave the loop without a trustworthy total size.
+        if have > 0 {
+            let valid_resume = resp.status() == reqwest::StatusCode::PARTIAL_CONTENT
+                && resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_RANGE)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(parse_range_start)
+                    == Some(have);
+            if !valid_resume {
+                return Err(DlError::Network("upstream did not honor the resume range".into()));
+            }
+        }
         if total.is_none() {
             total = resp
                 .headers()
                 .get(reqwest::header::CONTENT_RANGE)
                 .and_then(|v| v.to_str().ok())
                 .and_then(parse_total);
+            if total.is_none() && resp.status() == reqwest::StatusCode::OK {
+                total = resp.content_length();
+            }
         }
         let bytes = tokio::select! {
             _ = cancel.cancelled() => return Err(DlError::Cancelled),
@@ -421,6 +497,8 @@ mod tests {
         assert_eq!(parse_total("bytes 4194304-8388607/123456789"), Some(123456789));
         assert_eq!(parse_total("not a content-range"), None);
         assert_eq!(parse_total("bytes 0-10/*"), None);
+        assert_eq!(parse_range_start("bytes 4194304-8388607/123456789"), Some(4194304));
+        assert_eq!(parse_range_start("not a content-range"), None);
     }
 
     #[test]

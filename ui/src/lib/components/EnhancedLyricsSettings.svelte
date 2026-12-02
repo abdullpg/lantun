@@ -109,8 +109,8 @@
 	/>{/snippet}
 {#snippet lineSyncSwitch()}<Switch
 		aria-label={t('settings.themes.enhanced_lyrics_line_sync')}
-		checked={appearance.enhancedLyricsLineSync}
-		onCheckedChange={(on) => setAppearance({ enhancedLyricsLineSync: on })}
+		checked={appearance.lyricsWordByWord}
+		onCheckedChange={(on) => setAppearance({ lyricsWordByWord: on })}
 	/>{/snippet}
 {#snippet animPicker()}{@render segmented('lyricsAnim', LYRICS_ANIMS, 'settings.themes.lyrics_anim_')}{/snippet}
 {#snippet stylePicker()}{@render segmented('lyricsStyle', LYRICS_STYLES, 'settings.themes.lyrics_style_')}{/snippet}
@@ -121,6 +121,11 @@
 
 <div class="divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
 	{@render row({
+		title: t('settings.themes.enhanced_lyrics_line_sync'),
+		desc: t('settings.themes.enhanced_lyrics_line_sync_hint'),
+		control: lineSyncSwitch
+	})}
+	{@render row({
 		title: t('settings.themes.enhanced_lyrics'),
 		badge: t('settings.themes.experimental'),
 		desc: t('settings.themes.enhanced_lyrics_hint'),
@@ -129,11 +134,6 @@
 	{#if appearance.enhancedLyrics}
 		<!-- Tinted, so the tuning reads as belonging to the switch above it. -->
 		<div class="divide-y divide-border/60 bg-muted/25">
-			{@render row({
-				title: t('settings.themes.enhanced_lyrics_line_sync'),
-				desc: t('settings.themes.enhanced_lyrics_line_sync_hint'),
-				control: lineSyncSwitch
-			})}
 			{@render row({
 				title: t('settings.themes.lyrics_anim'),
 				desc: t('settings.themes.lyrics_anim_hint'),

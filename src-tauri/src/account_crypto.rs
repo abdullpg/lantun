@@ -1,20 +1,13 @@
-//! At-rest encryption for the `accounts` table's `session_cookie` column — the actual Google
-//! login credential (`db.rs`'s own words on it). AES-256-GCM, a random nonce per value, keyed by
-//! one secret this device's OS keyring holds (Secret Service on Linux, Credential Manager on
-//! Windows, Keychain on macOS) — the key itself is never written to the database or to disk in
-//! the clear.
+//! At-rest encryption for credentials and session material stored by `db.rs`: saved Google
+//! accounts plus their active `settings` projections, and third-party session tokens. AES-256-GCM
+//! uses a random nonce per value and a secret held by the device OS keyring (Secret Service on
+//! Linux, Credential Manager on Windows, Keychain on macOS); the key itself is never written to
+//! the database or to disk in the clear.
 //!
-//! Deliberately narrow: the `settings` table's own `session_cookie`/`data_sync_id`/`visitor_data`
-//! projection (the *active* session, read at every launch and written on every sign-in,
-//! `state.rs`/`lib.rs`) is left alone. It is this app's most load-bearing read, and there is no
-//! sandboxed Google sign-in here to rehearse a mistake against; the `accounts` table — the saved
-//! multi-account store, read far less often — is the safer place to start.
-//!
-//! `encrypt` and `decrypt` are the only entry points, both used solely inside `db.rs`'s own
-//! `accounts` CRUD. A value `decrypt` is handed that was never `encrypt`'s own output (no `enc1:`
-//! prefix — a row written before this existed, or by an older build) comes back unchanged, so a
-//! caller never has to know whether a given row has already been migrated: the next write through
-//! `encrypt` upgrades it, same lazy-migration shape `romanize::fill` and the lyrics cache use.
+//! `encrypt` and `decrypt` are only used from `db.rs`. A value `decrypt` receives that was never
+//! produced by `encrypt` (no `enc1:` prefix — a row written by an older build) comes back
+//! unchanged. That makes encryption a safe lazy migration: old data remains readable and is
+//! upgraded on its next write.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

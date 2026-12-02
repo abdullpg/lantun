@@ -33,18 +33,7 @@
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import * as api from '$lib/api';
-	import {
-		playback,
-		commitVolume,
-		cycleRepeat,
-		dragVolume,
-		pendingPlay,
-		SKIP_SECS,
-		skipBy,
-		toggleMute,
-		toggleNowPlayingRating,
-		wheelVolume
-	} from '$lib/player.svelte';
+	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import LyricsView from './LyricsView.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
@@ -57,6 +46,14 @@
 	// nothing here is worth persisting. The queue is the default because it is the cheaper view —
 	// lyrics only fetch (and run the karaoke clock) while this is 'lyrics'.
 	let tab = $state<'queue' | 'lyrics'>('queue');
+
+	// This window has its own JS state and `initApp(true)` stops short of the settings, so without
+	// this the widget never asked for a translation.
+	api.getSettings()
+		.then((s) => {
+			prefs.lyricsTranslate = s.lyrics_translate === 'true';
+		})
+		.catch(() => {});
 
 	const now = $derived(playback.now);
 	const shuffleOn = $derived(playback.queue.shuffle ?? false);

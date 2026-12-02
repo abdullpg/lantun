@@ -1,13 +1,14 @@
 <script module lang="ts">
+	import { refreshNowLyricsTranslation } from '$lib/nowlyrics.svelte';
+
 	// Romanization (#202) and translations (#329) are one switch each: on stays on across every song
 	// until it is turned off. Shared by every lyrics view and the lyric editor's hint (#676), and the
 	// `storage` event carries a change over to the mini player window. Translations start on, the
 	// way they always showed.
 	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated', gloss: 'lyrics_gloss' } as const;
 	type Pref = keyof typeof KEYS;
-	// Gloss starts on with translation, the same "just works" default: the gloss row only ever
-	// shows next to a translation it's already fetching, so there's no separate thing to discover.
-	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true, gloss: true };
+	// Gloss starts off: a word row on top of the line translation crowds the lyric.
+	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true, gloss: false };
 	const SIZE_KEY = 'lyrics_size';
 	const SIZES = [0.85, 1, 1.15, 1.3, 1.5];
 
@@ -56,6 +57,7 @@
 		prefs[pref] = !prefs[pref];
 		try {
 			localStorage.setItem(KEYS[pref], prefs[pref] ? '1' : '0');
+			if (pref === 'gloss' && prefs.gloss) refreshNowLyricsTranslation();
 		} catch {
 			// Private storage: the toggle still works for this session.
 		}
@@ -76,7 +78,7 @@
 		TranslateIcon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
-	import { playback } from '$lib/player.svelte';
+	import { playback, prefs as playerPrefs } from '$lib/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { appearance } from '$lib/theme.svelte';
 	import * as Popover from '$lib/components/ui/popover';
@@ -85,8 +87,8 @@
 	import LyricsFileButton from './LyricsFileButton.svelte';
 	import { link } from '$lib/link.svelte';
 	import { turns, voices } from '$lib/lyricvoices';
-	import { durationSecs, lyricsFor, setNowLyrics } from '$lib/nowlyrics.svelte';
-	import { SCROLL_EASE, glowing, letters, scrollMs, sweep as sweepStyle, wordsOf } from '$lib/lyricmotion';
+	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
+	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep as sweepStyle, wordsOf, type Anchor } from '$lib/lyricmotion';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -110,9 +112,15 @@
 
 	const canRomanize = $derived(!!lyrics?.lines.some((l) => l.romanized));
 	const showRomanized = $derived(canRomanize && prefs.romanized);
-	const canTranslate = $derived(!!lyrics?.lines.some((l) => l.translation));
+	// With translation switched off in Settings ours are hidden at once; ones the lyrics came with stay.
+	const canTranslate = $derived(
+		(playerPrefs.lyricsTranslate || !lyrics?.translated_to) &&
+			!!lyrics?.lines.some((l) => l.translation)
+	);
 	const showTranslation = $derived(canTranslate && prefs.translated);
-	const canGloss = $derived(!!lyrics?.lines.some((l) => l.gloss?.length));
+	const canGloss = $derived(
+		playerPrefs.lyricsTranslate && !!lyrics?.lines.some((l) => l.gloss?.length)
+	);
 	const showGloss = $derived(canGloss && prefs.gloss);
 	/** Where each line sits and which of its words are background vocals. Null for a lyric with
 	 *  neither (most of them): its lines are drawn by the same markup as before, with nothing
@@ -125,7 +133,7 @@
 	 *  nobody, which is every lyric but some of Limusic's. */
 	const turn = $derived(lyrics?.synced ? turns(lyrics.lines, lyrics.singers) : null);
 	const enhanced = $derived(appearance.enhancedLyrics);
-	const animateSynced = $derived(enhanced && appearance.enhancedLyricsLineSync);
+	const animateSynced = $derived(appearance.lyricsWordByWord);
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
 	// Nothing to resize on an instrumental or a song with no lyrics at all.
 	const canResize = $derived(!!lyrics && !lyrics.instrumental);
@@ -185,6 +193,17 @@
 		return () => void sub.then((u) => u());
 	});
 
+	// Translation and gloss arrive asynchronously after the initial lyric fetch. Keep this view's
+	// local render model attached to the shared model so every mounted view updates in-place, just
+	// like Liner's lyric store subscribers, without a refetch or scroll reset.
+	$effect(() => {
+		const id = nowLyrics.id;
+		const updated = nowLyrics.lyrics;
+		if (preview || !id || id !== requested || updated === lyrics) return;
+		lyrics = updated;
+		missing = !updated || updated.instrumental;
+	});
+
 	$effect(() => {
 		if (preview) {
 			requested = '';
@@ -231,17 +250,30 @@
 		return i;
 	}
 	const activeIndex = $derived.by(() => lineAt(posMs));
-	/** A line before the one being sung whose background vocals are still going, -1 for none. It
-	 *  stays lit, so an answer sung over the next line's start keeps sweeping instead of going dim
-	 *  halfway. A lyric without background vocals never reads the clock here.
-	 *  ponytail: the nearest such line only; two at once would need a set. */
-	const lingering = $derived.by(() => {
-		if (!voice) return -1;
-		for (let j = activeIndex - 1; j >= Math.max(0, activeIndex - 3); j--) {
-			if (posMs < voice[j].until) return j;
+	/** When each line stops being lit: its own end, never before the next line's cue (so there is
+	 *  no dark gap), and not before its background vocals finish. Once per lyric, not per frame. */
+	const releases = $derived.by(() => {
+		const lines = lyrics?.synced ? lyrics.lines : [];
+		const out: number[] = new Array(lines.length);
+		let next: number | undefined;
+		for (let i = lines.length - 1; i >= 0; i--) {
+			const { time_ms: start, end_time_ms: end } = lines[i];
+			const own = end !== undefined && start !== undefined && end > start ? end : undefined;
+			out[i] = Math.max(own ?? next ?? (start ?? 0) + 5000, next ?? 0, voice?.[i]?.until ?? 0);
+			if (start !== undefined) next = start;
 		}
-		return -1;
+		return out;
 	});
+	/** Every line still being sung (a duet, a note held into the next line), as Liner does it. A
+	 *  string, so the rows are only redrawn when the set changes and not on every frame. */
+	const activeKey = $derived.by(() => {
+		const on: number[] = [];
+		for (let i = Math.max(0, activeIndex - 6); i <= activeIndex; i++) {
+			if (i >= 0 && lyrics?.lines[i].time_ms !== undefined && posMs < releases[i]) on.push(i);
+		}
+		return on.join(',');
+	});
+	const activeLines = $derived(new Set(activeKey ? activeKey.split(',').map(Number) : []));
 	// The view moves to a line before it is sung, so the line lands as the singer reaches it rather
 	// than sliding in under the first word. Its highlight still waits for its cue.
 	const scrollIndex = $derived.by(() => lineAt(posMs + 500));
@@ -260,7 +292,7 @@
 		const i = scrollIndex;
 		// Re-place after the layout width/font changes or the romanized lines come and go, and
 		// jump rather than glide across it. (Also fires on the first run.)
-		const layout = `${expanded} ${showRomanized} ${size.value}`;
+		const layout = `${expanded} ${showRomanized} ${showTranslation} ${showGloss} ${size.value}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
@@ -332,6 +364,12 @@
 		});
 	}
 
+	/** The translation worth showing: one that only repeats the line ("Yeah") is noise. */
+	function translationOf(line: api.LyricLine): string | undefined {
+		const t = line.translation?.trim();
+		return t && t.toLowerCase() !== line.text.trim().toLowerCase() ? t : undefined;
+	}
+
 	function seekTo(line: api.LyricLine) {
 		if (line.time_ms === undefined) return;
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
@@ -359,23 +397,18 @@
 				animateSynced)
 	);
 
+	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
 		if (playback.paused || !needsFrameClock) {
+			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
 		}
-		// Rebase on every run. Rebasing only when the value moved kept the base timestamp from
-		// before a pause, so resuming after N seconds paused ran the clock N seconds fast until
-		// the next tick corrected it.
-		const base = pos;
-		const baseAt = performance.now();
-		// The song moves `speed` seconds a second. Without it the sweep ran ahead at a slowed tempo
-		// and snapped back on every position tick (60 ms at 0.75x, 125 ms at 0.5x).
-		const speed = playback.speed;
-		interpolatedPosSecs = pos;
+		// The song moves `speed` seconds a second.
+		const a = (anchor = reanchor(anchor, pos, performance.now(), playback.speed));
 		let frameId = requestAnimationFrame(function tick() {
-			interpolatedPosSecs = base + ((performance.now() - baseAt) / 1000) * speed;
+			interpolatedPosSecs = clockAt(a, performance.now());
 			frameId = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frameId);
@@ -487,44 +520,8 @@
 	function getLineWords(line: api.LyricLine, index: number, text?: string): api.LyricWord[] {
 		if (!text && line.words && line.words.length > 0) return line.words;
 		if (text && line.romanized_words && line.romanized_words.length > 0) return line.romanized_words;
-		if (!animateSynced || !lyrics || line.time_ms === undefined) return [];
-		const raw = (text ?? line.text).trim();
-		if (!raw || raw === '♪') return [];
-		const tokens = raw.split(/\s+/).filter(Boolean);
-		if (!tokens.length) return [];
-		const startMs = line.time_ms;
-		let nextMs: number | undefined;
-		for (let j = index + 1; j < lyrics.lines.length; j++) {
-			const t = lyrics.lines[j].time_ms;
-			if (t !== undefined && t > startMs) {
-				nextMs = t;
-				break;
-			}
-		}
-		const endMs = line.end_time_ms;
-		const cueEndMs =
-			endMs !== undefined && endMs > startMs
-				? nextMs !== undefined && nextMs > startMs
-					? Math.min(endMs, nextMs)
-					: endMs
-				: nextMs !== undefined && nextMs > startMs
-					? nextMs
-					: startMs + 3500;
-		const rawSpan = Math.max(100, cueEndMs - startMs);
-		const vocalSpan = Math.min(rawSpan, Math.min(rawSpan * 0.88, Math.max(1000, tokens.length * 400)));
-		const weights = tokens.map((w) => Math.max(2, w.length));
-		const totalWeight = weights.reduce((a, b) => a + b, 0);
-		let cursor = startMs;
-		return tokens.map((token, idx) => {
-			const slice = (weights[idx] / totalWeight) * vocalSpan;
-			const wordStart = cursor;
-			cursor += slice;
-			return {
-				text: idx < tokens.length - 1 ? `${token} ` : token,
-				start_ms: wordStart,
-				end_ms: cursor
-			};
-		});
+		if (!animateSynced || !lyrics) return [];
+		return estimateWords(lyrics.lines, index, text ?? line.text);
 	}
 </script>
 
@@ -557,8 +554,8 @@
 		     behaves. -->
 		<div class="pb-[55vh] {expanded ? 'mx-auto max-w-3xl' : ''}">
 			{#each lyrics.lines as line, i (i)}
-				{@const isActive = i === activeIndex || i === lingering}
-				{@const isPast = i < activeIndex}
+				{@const isActive = activeLines.has(i)}
+				{@const isPast = i < activeIndex && !isActive}
 				<!-- A held note's halo stays a line longer than the sweep, so the note it ends a
 				     line on lets go of its glow after the next line has started. -->
 				{@const halo = isActive || i === activeIndex - 1}
@@ -580,7 +577,7 @@
 				<button
 					data-line={i}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] duration-500 ease-[cubic-bezier(0.2,0.7,0.3,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
@@ -639,14 +636,14 @@
 						</span>
 					{/if}
 
-					{#if showTranslation && line.translation}
+					{#if showTranslation && translationOf(line)}
 						<!-- `rem` times the size, never `em`: inside the line an `em` follows the line's own
 						     size, so theater's translations came out twice their old 14px at 100%. -->
 						<p
-							class="mt-1 text-sm font-normal italic tracking-wide opacity-80 transition-opacity"
-							style="font-size:{0.875 * size.value}rem"
+							class="mt-1 text-sm font-normal tracking-wide opacity-70"
+							style="font-size:{(compact ? 0.6875 : 0.875) * size.value}rem"
 						>
-							{line.translation}
+							{translationOf(line)}
 						</p>
 					{/if}
 					{@render glossRow(line)}
@@ -668,9 +665,9 @@
 						{#if showRomanized && line.romanized}
 							<p class="text-[0.85em] text-muted-foreground">{line.romanized}</p>
 						{/if}
-						{#if showTranslation && line.translation}
-							<p class="text-xs italic text-muted-foreground" style="font-size:{0.75 * size.value}rem">
-								{line.translation}
+						{#if showTranslation && translationOf(line)}
+							<p class="text-xs text-muted-foreground" style="font-size:{(compact ? 0.6875 : 0.75) * size.value}rem">
+								{translationOf(line)}
 							</p>
 						{/if}
 						{@render glossRow(line)}
@@ -713,7 +710,7 @@
 				t('lyrics.translation_hint')
 			)}
 		{/if}
-		{#if canGloss}
+		{#if canTranslate && playerPrefs.lyricsTranslate}
 			{@render prefToggle('gloss', showGloss, SpellCheckIcon, t('lyrics.gloss'), t('lyrics.gloss_hint'))}
 		{/if}
 		{#if canRomanize}

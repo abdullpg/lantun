@@ -1482,9 +1482,28 @@ impl AppState {
         // The automatic long-term cache (`playcache.rs`) next: not the user's own data like a
         // download, but still no network and still works under Offline Mode below — the whole
         // point of keeping it is to not need YouTube for a track already heard once.
-        if let Some(path) = self.db.get_audio_cache(video_id) {
-            match crate::playcache::playback_data(video_id, &path) {
-                Ok(data) => {
+        if let Some(cached) = self.db.get_audio_cache(video_id) {
+            match crate::playcache::playback_data(
+                video_id,
+                &cached.file_path,
+                cached.bytes,
+                cached.thumbnail,
+            ) {
+                Ok(mut data) => {
+                    // `listen_songs` is the durable local metadata snapshot written when a
+                    // real listen crosses the threshold. Hydrate the cache hit from it so
+                    // offline playback still has title/artist/duration and the UI does not
+                    // need to reconstruct the track from a network response.
+                    if let Some(json) = self.db.listen_song_json(video_id) {
+                        if let Ok(song) = serde_json::from_str::<SongItem>(&json) {
+                            data.title = Some(song.title);
+                            data.artists = Some(song.artists);
+                            data.duration = song.duration;
+                            if data.thumbnail.is_none() {
+                                data.thumbnail = song.thumbnail;
+                            }
+                        }
+                    }
                     self.db.touch_audio_cache(video_id, now_secs());
                     return Ok(data);
                 }
@@ -3817,7 +3836,35 @@ impl AppState {
         });
     }
 
+    /// Every track that starts playing is kept, skipped or not: its audio in the long-term cache
+    /// and its lyrics in the lyric cache, so both are there offline. A broadcast has no end to keep.
+    fn keep_for_later(&self, item: &SongItem, live: bool) {
+        if live {
+            return;
+        }
+        let Some(me) = self.app.try_state::<Arc<AppState>>().map(|s| s.inner().clone()) else {
+            return;
+        };
+        let secs = parse_duration_ms(item.duration.as_deref()) / 1000;
+        crate::playcache::remember(&me, &item.video_id, secs, item.thumbnail.clone());
+        if item.is_episode {
+            return;
+        }
+        let req = crate::lyrics::LyricsRequest {
+            video_id: item.video_id.clone(),
+            title: item.title.clone(),
+            artists: item.artists.clone(),
+            album: item.album.clone(),
+            duration: (secs > 0).then_some(secs as f64),
+            searched: false,
+        };
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::lyrics::get_lyrics(&me, req, None).await;
+        });
+    }
+
     fn emit_now_playing(&self, item: &SongItem, stream_client: &str, live: bool) {
+        self.keep_for_later(item, live);
         self.emit_own("now-playing", Self::now_playing_json(item, stream_client, live));
         self.emit_own("playback-state", "playing");
         // Push the same metadata to the OS media widget (context/16) and Discord. The widget keeps
@@ -4342,22 +4389,13 @@ impl AppState {
             {
                 // Taken, not cloned: a tracking block is good for one play, so a Repeat One loop
                 // finds none here and fetches its own (#764).
-                Some((q.playback_ping.take(), q.cpn.clone(), q.items.get(q.current).cloned(), q.duration))
+                Some((q.playback_ping.take(), q.cpn.clone(), q.items.get(q.current).cloned()))
             } else {
                 None
             }
         };
-        let Some((ping, cpn, played, duration)) = crossed else { return };
+        let Some((ping, cpn, played)) = crossed else { return };
         let video_id = played.as_ref().map(|i| i.video_id.clone());
-
-        // Automatic long-term cache (`playcache.rs`): a real play, not a skim, is what earns a
-        // track a background copy for next time — never gated on sign-in or `enable_history`,
-        // unlike the watch-history ping below, since it never leaves the machine either.
-        if let Some(vid) = video_id.as_deref() {
-            if let Some(me) = self.app.try_state::<Arc<AppState>>().map(|s| s.inner().clone()) {
-                crate::playcache::remember(&me, vid, duration as i64);
-            }
-        }
 
         // Local play count (On Repeat, the stats page), on the same threshold. Deliberately not
         // gated on `enable_history` or sign-in: that setting is about registering plays with

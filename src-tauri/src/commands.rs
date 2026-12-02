@@ -313,7 +313,7 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-const UI_SETTINGS: [&str; 37] = [
+const UI_SETTINGS: [&str; 40] = [
     "volume",
     "offline_mode",
     "audio_cache_limit_mb",
@@ -339,6 +339,9 @@ const UI_SETTINGS: [&str; 37] = [
     "lyrics_providers",
     "lyrics_prefer_words",
     "lyrics_translate",
+    "lyrics_translate_provider",
+    "lyrics_translate_model",
+    "groq_api_key",
     "music_videos",
     "videos_first",
     "ambient_light",
@@ -351,6 +354,34 @@ const UI_SETTINGS: [&str; 37] = [
     "crossfade",
     "crossfade_secs",
     "locale",
+];
+
+/// Settings represented by switches in the UI. Keep their persisted representation canonical so
+/// every subsystem reads the same meaning instead of treating an arbitrary string differently.
+const BOOLEAN_UI_SETTINGS: &[&str] = &[
+    "offline_mode",
+    "normalize_volume",
+    "enable_history",
+    "discord_rpc",
+    "close_to_tray",
+    "track_notifications",
+    "track_notifications_focused",
+    "play_on_start",
+    "autostart",
+    "start_minimized",
+    "autoplay",
+    "hide_videos",
+    "prevent_duplicates",
+    "auto_pause_other_audio",
+    "update_banner",
+    "lyrics_prefer_words",
+    "lyrics_translate",
+    "music_videos",
+    "videos_first",
+    "ambient_light",
+    "sticky_shuffle",
+    "shuffle_whole_queue",
+    "system_titlebar",
 ];
 
 /// Resolve the music video for `video_id` and hand back a `limusicvideo://` URL the player view
@@ -470,7 +501,7 @@ pub async fn get_settings(state: St<'_>) -> Result<serde_json::Value, String> {
         .db
         .all_settings()
         .into_iter()
-        .filter(|(k, _)| UI_SETTINGS.contains(&k.as_str()))
+        .filter(|(k, _)| UI_SETTINGS.contains(&k.as_str()) && k != "groq_api_key")
         .map(|(k, v)| (k, serde_json::Value::String(v)))
         .collect();
     map.insert("native_chrome".into(), native_chrome(&state.db).into());
@@ -479,10 +510,47 @@ pub async fn get_settings(state: St<'_>) -> Result<serde_json::Value, String> {
     // rounds nothing, and square is its native corner anyway.
     map.insert("os_corners".into(), cfg!(target_os = "windows").to_string().into());
     map.insert("native_video".into(), crate::state::native_video().to_string().into());
+    map.insert(
+        "groq_api_key_configured".into(),
+        (state.db.get_setting("groq_api_key").is_some_and(|v| !v.trim().is_empty())).to_string().into(),
+    );
     if let Some(layout) = BUTTON_LAYOUT.get() {
         map.insert("button_layout".into(), layout.clone().into());
     }
     Ok(serde_json::Value::Object(map))
+}
+
+/// Models visible to the configured Groq key. The key never crosses into the webview; this command
+/// returns only model ids so the Settings selector can follow Groq's current catalog.
+#[tauri::command]
+pub async fn groq_models(state: St<'_>) -> Result<Vec<String>, String> {
+    let key = state.db.get_setting("groq_api_key").filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| "groq_api_key_missing".to_owned())?;
+    let response = crate::http::client()
+        .get("https://api.groq.com/openai/v1/models")
+        .bearer_auth(key)
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|e| format!("groq_models: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("groq_models: {e}"))?;
+    let json: serde_json::Value = response.json().await.map_err(|e| format!("groq_models: {e}"))?;
+    let mut models: Vec<String> = json
+        .get("data")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.get("id").and_then(serde_json::Value::as_str).map(str::to_owned))
+        .filter(|id| {
+            !["image", "video", "voice", "whisper", "tts", "guard", "safeguard"]
+                .iter()
+                .any(|kind| id.to_ascii_lowercase().contains(kind))
+        })
+        .collect();
+    models.sort();
+    models.dedup();
+    Ok(models)
 }
 
 #[tauri::command]
@@ -494,6 +562,48 @@ pub async fn set_setting(
 ) -> Result<(), String> {
     if !UI_SETTINGS.contains(&key.as_str()) {
         return Err(format!("unknown setting: {key}"));
+    }
+    if BOOLEAN_UI_SETTINGS.contains(&key.as_str()) && !matches!(value.as_str(), "true" | "false") {
+        return Err(format!("{key} must be true or false"));
+    }
+    if key == "quality" && !matches!(value.as_str(), "LOW" | "AUTO" | "HIGH") {
+        return Err("quality must be LOW, AUTO, or HIGH".into());
+    }
+    if key == "audio_cache_limit_mb" {
+        let limit = value
+            .parse::<i64>()
+            .map_err(|_| "audio cache limit must be a whole number".to_owned())?;
+        if !(0..=1_048_576).contains(&limit) {
+            return Err("audio cache limit must be between 0 and 1048576 MB".into());
+        }
+    }
+    if key == "crossfade_secs" {
+        let seconds = value
+            .parse::<f64>()
+            .map_err(|_| "crossfade must be a number".to_owned())?;
+        if !seconds.is_finite() || !(0.0..=60.0).contains(&seconds) {
+            return Err("crossfade must be between 0 and 60 seconds".into());
+        }
+    }
+    if key == "proxy" && !value.trim().is_empty() {
+        reqwest::Proxy::all(value.trim()).map_err(|_| "proxy URL is invalid".to_owned())?;
+    }
+    if key == "lyrics_translate_provider" && !matches!(value.as_str(), "google" | "groq") {
+        return Err("lyrics translation provider must be google or groq".into());
+    }
+    if key == "lyrics_translate_model" {
+        let model = value.trim();
+        if model.is_empty() || model.len() > 200 || model.chars().any(char::is_whitespace) {
+            return Err("lyrics translation model is invalid".into());
+        }
+    }
+    if key == "groq_api_key" && value.len() > 400 {
+        return Err("Groq API key is too long".into());
+    }
+    if key == "groq_api_key" && !value.trim().is_empty()
+        && !(value.trim().starts_with("gsk_") && value.trim().len() >= 20)
+    {
+        return Err("Groq API key format is invalid".into());
     }
     // The queue panel's switch is the playing device's: while the player bar controls a linked
     // phone, it flips the phone's Autoplay and leaves this desktop's as it is.
@@ -524,6 +634,12 @@ pub async fn set_setting(
         res.map_err(|e| format!("autostart: {e}"))?;
     }
     state.db.set_setting(&key, &value);
+    // Stream URLs are quality/client-specific, while the legacy cache is keyed only by videoId.
+    // Invalidate it when either selection changes so a LOW/AUTO/HIGH switch or a disabled-client
+    // change never reuses a URL resolved under the previous policy.
+    if matches!(key.as_str(), "quality" | "disabled_stream_clients") {
+        state.db.clear_stream_url_cache();
+    }
     // A music video track already playing gets its picture now rather than from the next track.
     if key == "music_videos" && value == "true" {
         state.inner().attach_current_video().await;

@@ -57,6 +57,17 @@ use crate::state::AppState;
 /// How long a cached "no lyrics found" verdict suppresses refetching.
 const MISS_TTL_SECS: i64 = 24 * 3600;
 
+/// How long it does when some provider errored instead of answering: it may well have had it.
+const FLAKY_MISS_SECS: i64 = 10 * 60;
+
+/// Whether a `fetch` outcome is kept, and for how long if it is a miss.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Cache {
+    No,
+    Yes,
+    Briefly,
+}
+
 /// How old a cached Limusic lyric gets before its revision is looked at again: an edit approved
 /// since should reach the people who already have the song.
 const RECHECK_LIMUSIC_SECS: i64 = 24 * 3600;
@@ -236,6 +247,10 @@ pub struct Lyrics {
     /// (#768). The lyrics view puts a name above the first line of each of that singer's turns.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub singers: BTreeMap<String, String>,
+    /// "language|provider" the lines' translations were made for (`translate.rs`). `None` for
+    /// untranslated lyrics, and for a provider's own translations, whose language is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translated_to: Option<String>,
 }
 
 pub struct LyricsRequest {
@@ -451,20 +466,7 @@ pub fn parse_file(text: &str) -> Result<Vec<LyricLine>, String> {
 /// fetch lyrics timed differently. Only a cached song can keep one; the view still applies it. The
 /// song's lyrics on its music video (`on_video`) are nudged where they are cached, the song's row.
 pub async fn set_offset(state: &AppState, video_id: &str, offset_ms: i64) {
-    let row = |id: &str| {
-        let json = state.db.get_lyrics(id, now_secs(), MISS_TTL_SECS).flatten()?;
-        serde_json::from_str::<Lyrics>(&json).ok()
-    };
-    let (mut id, mut lyrics) = (video_id.to_owned(), row(video_id));
-    if !lyrics.as_ref().is_some_and(kept_on_video) {
-        // Without a segment map the video is on its own timing, and so is its nudge.
-        let twin = state.video_twin(video_id).await.filter(|(_, segments)| !segments.is_empty());
-        if let Some((song, _)) = twin {
-            lyrics = row(&song);
-            id = song;
-        }
-    }
-    let Some(mut l) = lyrics else { return };
+    let Some((id, mut l, _)) = cached_row(state, video_id).await else { return };
     l.offset_ms = offset_ms;
     l.pinned = true;
     if let Ok(json) = serde_json::to_string(&l) {
@@ -472,9 +474,60 @@ pub async fn set_offset(state: &AppState, video_id: &str, offset_ms: i64) {
     }
 }
 
+/// The cache row behind what `video_id` shows: its id, its lyrics as stored, and the segments that
+/// retime them. Its own row, or for a music video showing the song's lyrics (`on_video`) the
+/// song's. Without a segment map the video is on its own timing and keeps its own row.
+pub(crate) async fn cached_row(
+    state: &AppState,
+    video_id: &str,
+) -> Option<(String, Lyrics, Vec<innertube::Segment>)> {
+    let row = |id: &str| {
+        let json = state.db.get_lyrics(id, now_secs(), MISS_TTL_SECS).flatten()?;
+        serde_json::from_str::<Lyrics>(&json).ok()
+    };
+    let own = row(video_id);
+    if !own.as_ref().is_some_and(kept_on_video) {
+        let twin = state.video_twin(video_id).await.filter(|(_, segments)| !segments.is_empty());
+        if let Some((song, segments)) = twin {
+            return row(&song).map(|l| (song, l, segments));
+        }
+    }
+    own.map(|l| (video_id.to_owned(), l, Vec::new()))
+}
+
+/// A `cached_row` as `get_lyrics` answers it: retimed, decoded and romanized.
+pub(crate) fn as_shown(l: Lyrics, segments: &[innertube::Segment]) -> Lyrics {
+    let l = if segments.is_empty() { l } else { onto_video(l, segments) };
+    let mut l = unsync_flat(decode_cached(l));
+    crate::romanize::fill(&mut l);
+    l
+}
+
+/// One walk per song at a time: the prefetch at play start and the view asking for the same song
+/// would otherwise both go down the provider list. The second one in finds the first's cache row.
+fn song_lock(video_id: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+    type Locks = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>;
+    static LOCKS: std::sync::LazyLock<std::sync::Mutex<Locks>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut locks = LOCKS.lock().unwrap();
+    locks.retain(|_, lock| std::sync::Arc::strong_count(lock) > 1);
+    locks.entry(video_id.to_owned()).or_default().clone()
+}
+
 async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyrics> {
+    let lock = song_lock(&req.video_id);
+    let _one = lock.lock().await;
     let now = now_secs();
     let video_id = req.video_id.clone();
+
+    // Offline mode must be a real no-network path. Read a valid lyric cache before resolving
+    // video twins or asking any provider; those checks can otherwise perform metadata requests
+    // even when the requested lyrics are already stored locally.
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        let cached = state.db.get_lyrics(&video_id, now, MISS_TTL_SECS).flatten()?;
+        return serde_json::from_str::<Lyrics>(&cached).ok().map(decode_cached);
+    }
+
     let twin = song_of_video(state, &req).await;
     if let Some((cached, at)) = state.db.get_lyrics_row(&video_id, now, MISS_TTL_SECS) {
         let cached = cached.and_then(|json| serde_json::from_str::<Lyrics>(&json).ok());
@@ -488,13 +541,15 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
             return cached.map(decode_cached).map(unsync_flat);
         }
     }
-    let (lyrics, cacheable) = match twin {
+    let (lyrics, cache) = match twin {
         Some((song, segments)) => on_video(state, &req, song, &segments).await,
         None => fetch(state, req).await,
     };
-    if cacheable {
+    if cache != Cache::No {
         let json = lyrics.as_ref().and_then(|l| serde_json::to_string(l).ok());
-        state.db.put_lyrics(&video_id, json.as_deref(), now);
+        // Stamped as nearly expired, so the row is asked again after `FLAKY_MISS_SECS`.
+        let at = if cache == Cache::Briefly { now - MISS_TTL_SECS + FLAKY_MISS_SECS } else { now };
+        state.db.put_lyrics(&video_id, json.as_deref(), at);
     }
     lyrics
 }
@@ -758,16 +813,16 @@ async fn on_video(
     req: &LyricsRequest,
     song: LyricsRequest,
     segments: &[innertube::Segment],
-) -> (Option<Lyrics>, bool) {
+) -> (Option<Lyrics>, Cache) {
     if limusic_on(state) {
         if let Some(own) = video_own(req).await {
-            return (Some(own), true);
+            return (Some(own), Cache::Yes);
         }
     }
     let song = Box::pin(cached_or_fetched(state, song)).await;
     // Without a segment map (YouTube pairs some only on the album page) the copy keeps the song's
     // timing. It is cached under the video so a nudge there has a row of its own (`set_offset`).
-    let cache = song.is_some() && segments.is_empty();
+    let cache = if song.is_some() && segments.is_empty() { Cache::Yes } else { Cache::No };
     (song.map(|l| onto_video(l, segments)), cache)
 }
 
@@ -828,7 +883,52 @@ fn onto_video(mut l: Lyrics, segments: &[innertube::Segment]) -> Lyrics {
 /// known (the fuzzy providers land on wrong *cuts* without it, lyrics seconds off the audio) or the
 /// provider matched the video itself; a miss only when some provider answered rather than merely
 /// erroring (offline must not poison the cache with a 24h "no lyrics").
-async fn fetch(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, bool) {
+async fn fetch(state: &AppState, req: LyricsRequest) -> (Option<Lyrics>, Cache) {
+    let tidy = tidied(&req);
+    let first = walk(state, req).await;
+    // Nothing under YouTube's own naming: ask once more the way a lyrics catalogue files it.
+    match tidy {
+        Some(tidy) if first.0.is_none() => match walk(state, tidy).await {
+            (None, again) => (None, if again == Cache::Yes { first.1 } else { again }),
+            hit => hit,
+        },
+        _ => first,
+    }
+}
+
+/// The request with the title and artist stripped of what YouTube adds and catalogues don't file:
+/// "(Official Video)", "feat. X", an "Artist - " prefix, " - Topic", every artist but the first.
+/// `None` when there is nothing to strip, or the user typed the search.
+fn tidied(req: &LyricsRequest) -> Option<LyricsRequest> {
+    if req.searched {
+        return None;
+    }
+    let artists = req.artists.trim().trim_end_matches(" - Topic");
+    let artist = artists.split([',', '&']).next().unwrap_or_default().trim();
+    let mut title = search_title(&req.title);
+    if let Some((left, right)) = title.split_once(" - ") {
+        // Only a prefix that names the artist: "Song - Remastered" must not become "Remastered".
+        let (left, name) = (left.trim().to_lowercase(), artist.to_lowercase());
+        if !name.is_empty() && (left.contains(&name) || name.contains(&left)) {
+            title = right.trim().to_owned();
+        }
+    }
+    for mark in [" feat. ", " ft. ", " Feat. ", " Ft. "] {
+        if let Some(at) = title.find(mark) {
+            title.truncate(at);
+        }
+    }
+    (!title.is_empty() && (title != req.title || artist != req.artists)).then(|| LyricsRequest {
+        video_id: req.video_id.clone(),
+        title,
+        artists: artist.to_owned(),
+        album: req.album.clone(),
+        duration: req.duration,
+        searched: false,
+    })
+}
+
+async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cache) {
     let next = resolve(state, &mut req).await;
     if let Err(e) = &next {
         tracing::debug!(error = %e, "lyrics: next() failed");
@@ -855,6 +955,7 @@ async fn fetch(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, boo
             .collect();
 
     let mut definitive = false;
+    let mut errored = false;
     // Line-synced, held while a source further down may have it word by word.
     let mut lines: Option<Lyrics> = None;
     let mut plain: Option<Lyrics> = None;
@@ -894,20 +995,25 @@ async fn fetch(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, boo
                 definitive = true;
                 plain = plain.or(hit);
             }
-            Err(e) => tracing::debug!(provider = id, error = %e, "lyrics: provider failed"),
+            Err(e) => {
+                errored = true;
+                tracing::debug!(provider = id, error = %e, "lyrics: provider failed");
+            }
         }
     }
+    let keep = |hit: bool| if hit { Cache::Yes } else { Cache::No };
     if let Some((_, id, l)) = settled {
         send_hint(state, req, &l);
-        return (Some(l), cacheable(id));
+        return (Some(l), keep(cacheable(id)));
     }
     match lines.or(plain) {
         Some(l) => {
             send_hint(state, req, &l);
             let cache = cacheable(&l.provider);
-            (Some(l), cache)
+            (Some(l), keep(cache))
         }
-        None => (None, definitive),
+        None if definitive && errored => (None, Cache::Briefly),
+        None => (None, keep(definitive)),
     }
 }
 
@@ -2588,6 +2694,24 @@ mod tests {
         let lines = parse_ttml_aaml(xml);
         assert_eq!(lines[0].text, "I'm R&B \u{2019}\u{2019} &bogus; &");
         assert_eq!(lines[0].words.as_ref().unwrap()[0].text, "I'm ");
+    }
+
+    #[test]
+    fn tidies_youtube_naming_for_a_second_try() {
+        let req = |title: &str, artists: &str| LyricsRequest {
+            video_id: "v".into(),
+            title: title.into(),
+            artists: artists.into(),
+            album: None,
+            duration: Some(200.0),
+            searched: false,
+        };
+        let t = tidied(&req("Niki - Backburner (Official Video)", "NIKI - Topic")).unwrap();
+        assert_eq!((t.title.as_str(), t.artists.as_str()), ("Backburner", "NIKI"));
+        let t = tidied(&req("Stay feat. Someone", "A, B & C")).unwrap();
+        assert_eq!((t.title.as_str(), t.artists.as_str()), ("Stay", "A"));
+        assert!(tidied(&req("Everywhere", "NIKI")).is_none());
+        assert!(tidied(&req("Song - Remastered", "Band")).is_none());
     }
 
     #[test]

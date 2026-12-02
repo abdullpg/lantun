@@ -68,6 +68,7 @@
 	import { limusic } from '$lib/limusic.svelte';
 	import LyricsSourcesSettings from '$lib/components/LyricsSourcesSettings.svelte';
 	import EnhancedLyricsSettings from '$lib/components/EnhancedLyricsSettings.svelte';
+	import GrokLyricsSettings from '$lib/components/GrokLyricsSettings.svelte';
 	import LanguagePicker from '$lib/components/LanguagePicker.svelte';
 
 	type TabId = SettingsTab;
@@ -1206,6 +1207,9 @@
 									control: translateSwitch,
 									tall: true
 								})}
+							</div>
+							<div data-settings-card class="mt-3 {CARD}">
+								<GrokLyricsSettings {settings} />
 							</div>
 						</section>
 						<section class={GROUP} id="settings-karaoke">

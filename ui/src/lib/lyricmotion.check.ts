@@ -1,5 +1,5 @@
 // Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyricmotion.check.ts`
-import { glowing, letters, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
+import { clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -41,3 +41,16 @@ ok(wordsOf('  extra   space  ').join(',') === 'extra,space', 'runs of whitespace
 ok(wordsOf('alone').length === 1, 'a single word is one entry');
 ok(wordsOf('').length === 0, 'an empty line has no words');
 console.log('ok');
+
+const timed = [{ time_ms: 1000 }, { time_ms: 3000 }];
+const est = estimateWords(timed, 0, 'losing my mind');
+ok(est.map((e) => e.text).join('') === 'losing my mind', 'estimated words read as the line');
+ok(est[0].start_ms === 1000 && est[2].end_ms <= 3000, 'and stay inside it');
+ok(est[1].start_ms === est[0].end_ms, 'with no holes');
+ok(estimateWords([{}], 0, 'plain').length === 0, 'an untimed line gets none');
+
+const a = reanchor(undefined, 10, 0, 1);
+ok(reanchor(a, 10.3, 250, 1) === a, 'tick jitter keeps the anchor');
+ok(reanchor(a, 42, 250, 1) !== a, 'a seek re-anchors');
+ok(reanchor(a, 10.25, 250, 0.5) !== a, 'so does a speed change');
+ok(clockAt(a, 500) === 10.5, 'the clock runs on from the anchor');

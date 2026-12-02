@@ -161,7 +161,8 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			],
 			['settings.themes.lyrics_glow', 'settings.themes.lyrics_glow_hint', 'settings.themes.enhanced_lyrics'],
 			['settings.playback.lyrics_sources', 'settings.playback.lyrics_sources_hint'],
-			['settings.playback.lyrics_prefer_words', 'settings.playback.lyrics_prefer_words_hint']
+			['settings.playback.lyrics_prefer_words', 'settings.playback.lyrics_prefer_words_hint'],
+			['settings.playback.lyrics_translate', 'settings.playback.lyrics_translate_hint']
 		]
 	],
 	[
@@ -278,7 +279,9 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.data.karaoke', 'karaoke.settings.cache_used_desc'],
 			['settings.data.models', 'settings.data.models_hint'],
 			['settings.data.web', 'settings.data.web_hint'],
-			['settings.data.other', 'settings.data.other_hint']
+			['settings.data.other', 'settings.data.other_hint'],
+			['settings.data.long_cache_limit', 'settings.data.long_cache_limit_hint'],
+			['settings.data.offline_mode', 'settings.data.offline_mode_hint']
 		]
 	],
 

@@ -8,7 +8,7 @@
 	import { showVideo } from '$lib/video.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { glowing, letters, sweep } from '$lib/lyricmotion';
+	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyricmotion';
 	import { appearance } from '$lib/theme.svelte';
 
 	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine). Two lines
@@ -40,19 +40,24 @@
 	const lines = $derived(lyrics?.synced && !lyrics.instrumental ? lyrics.lines : null);
 	// The frame clock is for the sweep and nothing else (docs/UI-PERFORMANCE.md), and theater mode
 	// covers this view.
-	const worded = $derived(!!lines?.some((l) => l.words?.length));
+	const worded = $derived(
+		!!lines && (appearance.lyricsWordByWord || lines.some((l) => l.words?.length))
+	);
 
 	// mpv's position arrives ~4x a second; run a local clock on from each tick so the sweep moves
 	// every frame, at the song's speed. Same clock as LyricsView's.
 	let pos = $state(playback.position);
+	let anchor: Anchor | undefined;
 	$effect(() => {
 		const base = playback.position;
-		pos = base;
-		if (playback.paused || !worded || ui.theaterOpen) return;
-		const at = performance.now();
-		const speed = playback.speed;
+		if (playback.paused || !worded || ui.theaterOpen) {
+			anchor = undefined;
+			pos = base;
+			return;
+		}
+		const a = (anchor = reanchor(anchor, base, performance.now(), playback.speed));
 		let frame = requestAnimationFrame(function tick() {
-			pos = base + ((performance.now() - at) / 1000) * speed;
+			pos = clockAt(a, performance.now());
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -87,7 +92,8 @@
 		return sung.length ? sung : all;
 	};
 	const words = $derived.by(() => {
-		const sung = lead(line?.words ?? []);
+		let sung = lead(line?.words ?? []);
+		if (!sung.length && lines && appearance.lyricsWordByWord) sung = estimateWords(lines, at, text ?? '');
 		if (!roman) return sung;
 		if (line?.romanized_words?.length) return lead(line.romanized_words);
 		// Our own reading is timed to nothing (only Apple's is). Under a word-synced line it shares
@@ -96,11 +102,11 @@
 		const parts = roman.split(/\s+/);
 		const from = sung[0].start_ms;
 		const per = (sung[sung.length - 1].end_ms - from) / parts.reduce((n, p) => n + p.length, 0);
-		let at = from;
+		let cursor = from;
 		return parts.map((p, i) => ({
 			text: i < parts.length - 1 ? `${p} ` : p,
-			start_ms: at,
-			end_ms: (at += p.length * per)
+			start_ms: cursor,
+			end_ms: (cursor += p.length * per)
 		}));
 	});
 	// A change of key is a new line rising in. Before the first line and in an instrumental break the

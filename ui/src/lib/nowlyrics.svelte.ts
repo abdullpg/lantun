@@ -1,5 +1,5 @@
 import * as api from './api';
-import { wordsOf } from './lyricmotion';
+import { currentLocale, pushLocaleToRust } from './i18n.svelte';
 import { playback, prefs } from './player.svelte';
 
 /** "3:21" / "1:02:03" → seconds. */
@@ -14,41 +14,49 @@ export function durationSecs(d?: string): number | undefined {
  *  draws. Every LyricsView writes what it fetched and what its source picker changed (another
  *  source, a timing nudge), so the line never disagrees with the lyrics tab beside it. */
 export const nowLyrics = $state({ id: '', lyrics: null as api.Lyrics | null });
+/** The enrichment in flight. Every mounted lyrics view reports the same song, and without this
+ *  each one started its own round of translation requests. */
+let running = '';
+/** Bumped by every new round, so a slower earlier one can't write over it. */
+let round = 0;
 
 /** A late answer for a song that has since moved on is dropped. */
 export function setNowLyrics(id: string, lyrics: api.Lyrics | null) {
 	if (playback.now?.videoId !== id) return;
 	nowLyrics.id = id;
 	nowLyrics.lyrics = lyrics;
-	if (lyrics && prefs.lyricsTranslate) enrichNowLyrics(id, lyrics);
+	if (lyrics && prefs.lyricsTranslate) enrich(id, lyrics);
 }
 
-/** Fire-and-forget: translation first, then the word-by-word gloss — sequenced, not run
- *  together, because both read-modify-write the same cached lyrics row (`db.put_lyrics`); run
- *  concurrently, the one that lands second would overwrite the other's work. Each merges back in
- *  only if this is still the song playing, same late-answer guard as `setNowLyrics` itself. Never
- *  throws: a failed call just leaves the lyrics as they were, same as a source with none at all. */
-async function enrichNowLyrics(id: string, lyrics: api.Lyrics) {
-	let current = lyrics;
-	if (current.lines.some((l) => !l.translation && l.text)) {
-		current = (await fetchEnriched(id, api.translateLyrics)) ?? current;
-	}
-	if (current.lines.some((l) => !l.gloss && l.text && wordsOf(l.text).length > 1)) {
-		await fetchEnriched(id, api.glossLyrics);
-	}
+/** For a setting that changed under the song on screen (translation on, provider, model). */
+export function refreshNowLyricsTranslation() {
+	running = '';
+	if (nowLyrics.lyrics) setNowLyrics(nowLyrics.id, nowLyrics.lyrics);
 }
 
-async function fetchEnriched(
-	id: string,
-	call: (videoId: string) => Promise<api.Lyrics>
-): Promise<api.Lyrics | null> {
-	try {
-		const result = await call(id);
-		if (playback.now?.videoId === id && nowLyrics.id === id) nowLyrics.lyrics = result;
-		return result;
-	} catch {
-		return null;
+/** Fire-and-forget: translation first, then the word-by-word gloss — sequenced, because both
+ *  rewrite the same cached row. The backend answers at once when a song is already done for the
+ *  current language and provider, and redoes it when either changed. A failed call leaves the
+ *  lyrics as they were. */
+async function enrich(id: string, lyrics: api.Lyrics) {
+	const key = `${id}|${lyrics.provider}|${lyrics.lines.length}|${currentLocale.id}`;
+	if (key === running) return;
+	running = key;
+	const mine = ++round;
+	// The gloss costs a second round of requests, so only for readers who switched it on
+	// (`lyrics_gloss` is LyricsView's own preference key).
+	const gloss = localStorage.getItem('lyrics_gloss') === '1';
+	for (const call of gloss ? [api.translateLyrics, api.glossLyrics] : [api.translateLyrics]) {
+		try {
+			const result = await call(id);
+			if (mine !== round || !prefs.lyricsTranslate || nowLyrics.id !== playback.now?.videoId)
+				break;
+			nowLyrics.lyrics = result;
+		} catch {
+			break;
+		}
 	}
+	if (mine === round) running = '';
 }
 
 let pending: { id: string; p: Promise<api.Lyrics | null> } | undefined;
@@ -75,3 +83,12 @@ export function lyricsFor(now: api.NowPlaying): Promise<api.Lyrics | null> {
 	pending = { id: now.videoId, p };
 	return p;
 }
+
+// Translation switched on (also by the settings arriving at startup) or the app's language changed:
+// redo the song on screen. The locale is written to Rust first, since that is what it translates to.
+$effect.root(() => {
+	$effect(() => {
+		const locale = currentLocale.id;
+		if (prefs.lyricsTranslate) pushLocaleToRust(locale).finally(refreshNowLyricsTranslation);
+	});
+});
