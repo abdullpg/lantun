@@ -1,0 +1,52 @@
+// What's new, in Settings > About. This fork no longer asks GitHub for SimoHypers/limusic's own
+// release notes (`Changelog.svelte` used to) — those describe someone else's builds, not this
+// one's. Entries here are written by hand, grouped by this fork's own version bumps, same markdown
+// subset `Changelog.svelte` already renders (headings, bullets, bold, code, links).
+//
+// Add a new entry (newest first) whenever a version bump lands a batch of real changes worth
+// telling the person using this build about — not every commit, the same editorial line a GitHub
+// release description would draw.
+
+export interface ReleaseNote {
+	version: string;
+	/** `YYYY-MM-DD` */
+	date: string;
+	body: string;
+}
+
+export const FORK_CHANGELOG: ReleaseNote[] = [
+	{
+		version: '1.0.0-rc.202612022026',
+		date: '2026-12-02',
+		body: `- Downloads and the automatic long-term cache always keep the best audio available (Opus over AAC where YouTube offers both), regardless of the streaming quality you've picked to save data while listening
+- Library ▸ Songs has a toggle to show only what's downloaded or local
+- A broken or expired account photo now falls back to a plain person icon instead of the browser's broken-image glyph`
+	},
+	{
+		version: '1.0.0-rc.202612020521',
+		date: '2026-12-02',
+		body: `- Tracks you actually listen to are cached automatically, so a replay — even offline — never re-downloads them. Capped and adjustable in **Settings ▸ Data & storage**
+- Clicking Download on an already-cached track promotes the file instead of fetching it again
+- A small dot marks a downloaded track's cover wherever it's listed
+- A persistent "Offline Mode" badge sits next to the track title while that mode is on`
+	},
+	{
+		version: '1.0.0-rc.202612012313',
+		date: '2026-12-01',
+		body: `- Fixed covers and downloaded thumbnails failing to load (empty asset-protocol scope)
+- Library ▸ Downloads: the same list Settings has, with toasts on delete/cancel
+- The Download button disables itself while offline, with a tooltip saying why
+- A clicked track shows a loading spinner instead of sitting inert until it starts
+- Local thumbnail paths no longer leak to Discord presence, device link or Listen Together; thumbnail fetches are host-allowlisted and size-capped`
+	},
+	{
+		version: 'fork import',
+		date: '2025-01-01',
+		body: `Forked from [SimoHypers/limusic](https://github.com/SimoHypers/limusic) with offline downloads and lyric/player work already in place, then extended with:
+
+- Playlist and album download, with instant download cancellation
+- Lyric translation via Google Translate, and update checking turned off for this build
+- A 10-band graphic equalizer, Poweramp-style
+- The accounts table's session cookie encrypted at rest`
+	}
+];

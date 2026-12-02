@@ -1680,7 +1680,6 @@ pub fn run() {
             commands::listenbrainz_status,
             commands::listenbrainz_profile,
             commands::theater_fullscreen,
-            commands::release_notes,
             commands::can_self_update,
             commands::check_beta_update,
             commands::open_external,

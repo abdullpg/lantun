@@ -7,7 +7,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { toast } from './player.svelte';
 import { t } from './i18n.svelte';
 import { friendlyNetError } from './neterr';
-import { canSelfUpdate, checkBetaUpdate, getSettings, openExternal, releaseNotes } from './api';
+import { canSelfUpdate, checkBetaUpdate, getSettings, openExternal } from './api';
 import { isNewer, isPrerelease } from './version';
 import { getVersion } from '@tauri-apps/api/app';
 
@@ -76,26 +76,12 @@ async function look(): Promise<boolean> {
 	} catch (e) {
 		// The plugin resolves this platform's entry in latest.json BEFORE it compares versions, so a
 		// release whose manifest is missing the entry (a CI leg failed, or is still running) makes
-		// every check throw. The quiet check swallows that, which silently leaves the whole platform
-		// with no update prompt until some later release fixes the manifest. v0.6.6 shipped without
-		// `darwin-aarch64` and did exactly that to every Mac. So ask the releases API instead: it
-		// doesn't read the manifest. Nothing signed is reachable for us to install, so the banner
-		// can only offer the download page. If that call fails too (offline, rate-limited), its
-		// error propagates and the check reports as failed, which it did.
-		//
-		// Any difference counts, like the main path above: `isNewer` here would refuse a rollback on
-		// exactly the platforms whose manifest is broken. Note the releases API lists by creation
-		// date, not by the Latest flag, so this only follows a rollback when the pulled release is
-		// also demoted to a prerelease (which `release_notes` filters out). It lists no prereleases
-		// either, so an RC build only hears about a release that has passed it, the same rule as
-		// `allowDowngrades` above.
-		console.error('update manifest unusable, falling back to the releases API', e);
-		const latest = (await releaseNotes())[0]?.version;
-		if (!latest || latest === current) return false;
-		if (isPrerelease(current) && !isNewer(latest, current)) return false;
-		updateState.canInstall = false;
-		updateState.available = { version: latest, rollback: isNewer(current, latest) };
-		return true;
+		// every check throw. v0.6.6 shipped without `darwin-aarch64` and silently left every Mac with
+		// no update prompt until a later release fixed the manifest — upstream's releases API was the
+		// fallback for that, back when this build still pointed at upstream's feed at all
+		// (`UPDATES_ENABLED` above). Unreachable while it's off; nothing to fall back to otherwise.
+		console.error('update check failed', e);
+		return false;
 	}
 	if (u) {
 		pending = u;

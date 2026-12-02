@@ -20,6 +20,9 @@
 	}
 
 	let rows = $state<DownloadRow[]>([]);
+	// A thumbnail that fails to load (a stale remote URL, or a local copy deleted outside the app)
+	// must fall back to the plain music-note tile, never the browser's broken-image icon.
+	let failedThumbs = $state<Set<string>>(new Set());
 
 	async function refresh() {
 		rows = await api.listDownloads().catch(() => []);
@@ -74,11 +77,12 @@
 	<div class="space-y-1">
 		{#each rows as row (row.videoId)}
 			<div class="flex items-center gap-2.5 rounded-lg px-1 py-1.5">
-				{#if row.thumbnail}
+				{#if row.thumbnail && !failedThumbs.has(row.videoId)}
 					<img
 						src={thumb(row.thumbnail, 40)}
 						alt=""
 						class="h-9 w-9 shrink-0 rounded object-cover"
+						onerror={() => (failedThumbs = new Set(failedThumbs).add(row.videoId))}
 					/>
 				{:else}
 					<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-muted">

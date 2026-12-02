@@ -1,21 +1,27 @@
 <!--
-	What's new, in Settings > About. The text is the GitHub release description verbatim (see
-	RELEASING.md for the format releases are written in), so the changelog has one source of truth.
+	What's new, in Settings > About. This is a personal fork: the entries are written by hand in
+	`forkChangelog.ts` for this fork's own changes, not SimoHypers/limusic's GitHub releases — a
+	build of this fork has no use for someone else's release notes, and no network call either.
 
 	The markdown here is deliberately tiny: headings, bullets, bold, code, links, @mentions, images.
-	That is the whole vocabulary the release-note format uses, so a markdown dependency would be
-	40 KB to render six constructs. GitHub's own editor drops in raw HTML for images and their
-	<p align="center"> wrappers, so those are handled too and any other stray tag is dropped rather
-	than shown as text.
+	That is the whole vocabulary a release-note format uses, so a markdown dependency would be
+	40 KB to render six constructs.
 -->
 <script lang="ts">
-	import { releaseNotes, openExternal } from '$lib/api';
+	import { openExternal } from '$lib/api';
+	import { FORK_CHANGELOG } from '$lib/forkChangelog';
 	import { t } from '$lib/i18n.svelte';
-	import { friendlyNetError } from '$lib/neterr';
 
 	let { current }: { current: string } = $props();
 
-	const load = releaseNotes();
+	// The version string is also its build stamp (`1.0.0-rc.<YYYYMMDDHHMM>`) — no separate build
+	// metadata to track, so this just reads the timestamp back out of it.
+	const builtAt = $derived.by(() => {
+		const m = /rc\.(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(current);
+		if (!m) return null;
+		const [, y, mo, d, h, mi] = m;
+		return new Date(`${y}-${mo}-${d}T${h}:${mi}:00`);
+	});
 
 	type Span = { t: 'text' | 'b' | 'code' | 'link'; s: string; href?: string };
 	type Block =
@@ -85,47 +91,42 @@
 <!-- prettier-ignore -->
 {#snippet spans(list: Span[])}{#each list as s}{#if s.t === 'b'}<strong class="font-medium text-foreground">{s.s}</strong>{:else if s.t === 'code'}<code class="rounded bg-muted px-1 py-0.5 text-xs">{s.s}</code>{:else if s.t === 'link'}<button type="button" class="text-primary hover:underline" onclick={() => openExternal(s.href!)}>{s.s}</button>{:else}{s.s}{/if}{/each}{/snippet}
 
-{#await load}
-	<p class="py-2 text-sm text-muted-foreground">{t('common.loading')}</p>
-{:then releases}
-	{#each releases as r, i (r.version)}
-		<details class="border-b last:border-b-0" open={i === 0}>
-			<summary class="flex cursor-pointer items-center gap-2 py-2 text-sm marker:text-muted-foreground">
-				<span class="font-medium">{t('changelog.version', { version: r.version })}</span>
-				{#if r.version === current}
-					<span class="rounded bg-primary/15 px-1.5 py-0.5 text-xs text-primary">{t('changelog.installed')}</span>
-				{/if}
-				<span class="ml-auto text-xs text-muted-foreground">{day(r.date)}</span>
-			</summary>
-			<div class="pb-3 text-sm text-muted-foreground">
-				{#each parse(r.body) as b}
-					{#if b.t === 'h'}
-						<h4 class="mt-3 mb-1 font-medium text-foreground">{@render spans(b.spans)}</h4>
-					{:else if b.t === 'p'}
-						<p class="mt-1">{@render spans(b.spans)}</p>
-					{:else if b.t === 'img'}
-						<img
-							src={b.src}
-							alt={b.alt}
-							loading="lazy"
-							class="mt-2 max-w-full rounded-lg border"
-						/>
-					{:else if b.t === 'pre'}
-						<pre
-							class="mt-2 overflow-x-auto rounded bg-muted px-2 py-1.5 text-xs">{b.text}</pre>
-					{:else}
-						<ul class="mt-1 ml-4 list-disc space-y-1">
-							{#each b.items as item}<li>{@render spans(item)}</li>{/each}
-						</ul>
-					{/if}
-				{/each}
-			</div>
-		</details>
-	{:else}
-		<p class="py-2 text-sm text-muted-foreground">{t('changelog.no_releases')}</p>
-	{/each}
-{:catch e}
-	<p class="py-2 text-sm text-muted-foreground">
-		{t('changelog.load_failed', { error: friendlyNetError(String(e), t('errors.unreachable')) })}
+{#if builtAt}
+	<p class="pb-2 text-xs text-muted-foreground">
+		{t('changelog.built_at', { time: builtAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) })}
 	</p>
-{/await}
+{/if}
+{#each FORK_CHANGELOG as r, i (r.version)}
+	<details class="border-b last:border-b-0" open={i === 0}>
+		<summary class="flex cursor-pointer items-center gap-2 py-2 text-sm marker:text-muted-foreground">
+			<span class="font-medium">{t('changelog.version', { version: r.version })}</span>
+			{#if r.version === current}
+				<span class="rounded bg-primary/15 px-1.5 py-0.5 text-xs text-primary">{t('changelog.installed')}</span>
+			{/if}
+			<span class="ml-auto text-xs text-muted-foreground">{day(r.date)}</span>
+		</summary>
+		<div class="pb-3 text-sm text-muted-foreground">
+			{#each parse(r.body) as b}
+				{#if b.t === 'h'}
+					<h4 class="mt-3 mb-1 font-medium text-foreground">{@render spans(b.spans)}</h4>
+				{:else if b.t === 'p'}
+					<p class="mt-1">{@render spans(b.spans)}</p>
+				{:else if b.t === 'img'}
+					<img
+						src={b.src}
+						alt={b.alt}
+						loading="lazy"
+						class="mt-2 max-w-full rounded-lg border"
+					/>
+				{:else if b.t === 'pre'}
+					<pre
+						class="mt-2 overflow-x-auto rounded bg-muted px-2 py-1.5 text-xs">{b.text}</pre>
+				{:else}
+					<ul class="mt-1 ml-4 list-disc space-y-1">
+						{#each b.items as item}<li>{@render spans(item)}</li>{/each}
+					</ul>
+				{/if}
+			{/each}
+		</div>
+	</details>
+{/each}

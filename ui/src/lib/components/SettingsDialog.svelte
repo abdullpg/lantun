@@ -1309,7 +1309,21 @@
 								})}
 							</div>
 							<div data-settings-card class={CARD}>
-								<DownloadsList />
+								<div class="flex flex-wrap items-center gap-3 px-4 py-3">
+									<p class="min-w-40 flex-1 text-xs text-muted-foreground">
+										{t('settings.data.downloads_list_moved')}
+									</p>
+									<Button
+										variant="outline"
+										size="sm"
+										onclick={() => {
+											ui.settingsOpen = false;
+											goto('/library?tab=downloads');
+										}}
+									>
+										{t('library.downloads_tab')}
+									</Button>
+								</div>
 							</div>
 						</section>
 						<section class={GROUP}>

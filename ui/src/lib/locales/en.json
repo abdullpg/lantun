@@ -892,6 +892,7 @@
 			"library_hint": "Your settings, listening history, saved lyrics and local music library.",
 			"downloads": "Downloads",
 			"downloads_hint": "Tracks you saved for offline playback. Removed only from the Downloads list, never by \"Clear caches\".",
+			"downloads_list_moved": "The list of individual downloads moved to Library ▸ Downloads, so it does not crowd this page.",
 			"audio": "Audio cache",
 			"audio_hint": "Audio held while songs play, and the links saved to start them faster. Clearing it can also fix songs that stop loading.",
 			"longCache": "Long-term audio cache",
@@ -1929,9 +1930,8 @@
 	},
 	"changelog": {
 		"version": "Version {version}",
-		"installed": "installed",
-		"no_releases": "No releases yet.",
-		"load_failed": "Couldn't load the changelog ({error})."
+		"built_at": "Built {time}",
+		"installed": "installed"
 	},
 	"toasts": {
 		"could_not_play": "Could not play — try opening it instead",
