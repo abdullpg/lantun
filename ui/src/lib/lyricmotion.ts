@@ -6,8 +6,7 @@ import type { LyricWord } from './api';
 
 type Timed = Pick<LyricWord, 'start_ms' | 'end_ms'>;
 
-/** A line's words, in the same order `translate.rs`'s `words_of` sent them out for a gloss — the
- *  two must agree, or a gloss (`LyricLine.gloss`) lines up with the wrong word. */
+/** A line's words, split on whitespace. */
 export function wordsOf(text: string): string[] {
 	return text.trim().split(/\s+/).filter(Boolean);
 }
