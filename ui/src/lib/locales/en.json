@@ -841,7 +841,7 @@
 			"lyrics_prefer_words": "Prefer word-by-word lyrics",
 			"lyrics_prefer_words_hint": "Word-by-word lyrics from any source beat line-by-line ones from a source above it. The first time a song plays, its lyrics can take a few seconds longer to appear.",
 			"lyrics_translate": "Translate lyrics",
-			"lyrics_translate_hint": "Sends each line that isn't already translated to Google Translate, into your language. Off by default; a song is translated once and kept."
+			"lyrics_translate_hint": "Sends each line that isn't already translated to Google Translate, into your language — and, for multi-word lines, each word on its own for the Words gloss. Off by default; a song is translated once and kept."
 		},
 		"hotkeys": {
 			"title": "Global Hotkeys",
@@ -1443,6 +1443,8 @@
 		"save_lrc_failed": "Couldn't save the file.",
 		"translation": "Translation",
 		"translation_hint": "Show the translation some sources add under each line",
+		"gloss": "Words",
+		"gloss_hint": "Show a word-by-word translation under each line, next to the line translation",
 		"sync": "Sync these lyrics",
 		"sync_hint": "Tap along once. Everyone gets them word by word.",
 		"improve": "Improve these lyrics",

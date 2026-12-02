@@ -1,5 +1,5 @@
 // Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyricmotion.check.ts`
-import { glowing, letters, scrollMs, sweep } from './lyricmotion.ts';
+import { glowing, letters, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -35,4 +35,9 @@ ok(scrollMs(-1, true) < scrollMs(0, false), 'a line ahead of the motion arrives 
 ok(scrollMs(1, false) > scrollMs(0, false), 'a trailing line arrives later');
 ok(scrollMs(5, false) > scrollMs(2, false), 'and later the further back it is');
 ok(scrollMs(-9, true) === scrollMs(-6, true), 'the lead stops growing');
+
+ok(wordsOf('hello world').join(',') === 'hello,world', 'splits on whitespace');
+ok(wordsOf('  extra   space  ').join(',') === 'extra,space', 'runs of whitespace collapse, edges trimmed');
+ok(wordsOf('alone').length === 1, 'a single word is one entry');
+ok(wordsOf('').length === 0, 'an empty line has no words');
 console.log('ok');

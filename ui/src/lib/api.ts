@@ -1353,6 +1353,9 @@ export interface LyricLine {
 	text: string;
 	words?: LyricWord[];
 	translation?: string;
+	/** Word-by-word translation, one entry per `lyricmotion.ts`'s `wordsOf(text)` — absent until
+	 *  `glossLyrics` fills it, and from a one-word line (it would only repeat `translation`). */
+	gloss?: string[];
 	/** Latin-script reading of `text` (#202). Word-timed only when Apple Music wrote it. */
 	romanized?: string;
 	romanized_words?: LyricWord[];
@@ -1404,6 +1407,9 @@ export const getLyrics = (args: LyricsTrack & { source?: string }) =>
  *  A no-op, returning the lyrics unchanged, once every line already has a translation. */
 export const translateLyrics = (videoId: string) =>
 	invoke<Lyrics>('translate_lyrics', { videoId });
+/** Word-by-word gloss for whatever lines don't already have one, next to the line translation
+ *  above. A no-op once every eligible line already has a gloss. */
+export const glossLyrics = (videoId: string) => invoke<Lyrics>('gloss_lyrics', { videoId });
 /** Keep `source`'s lyrics for this song, or (`null`) hand it back to the provider order. */
 export const chooseLyricsSource = (args: LyricsTrack & { source: string | null }) =>
 	invoke<Lyrics | null>('choose_lyrics_source', args);

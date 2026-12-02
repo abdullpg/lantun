@@ -3103,6 +3103,16 @@ pub async fn translate_lyrics(
         .map_err(|e| e.to_string())
 }
 
+/// Word-by-word gloss for whatever lines of this song's cached lyrics don't have one yet — the
+/// lyrics view's "Words" toggle, next to the line translation `translate_lyrics` already fills.
+/// Same gate (`lyrics_translate`) and endpoint, so it's a no-op once every eligible line has one.
+#[tauri::command]
+pub async fn gloss_lyrics(state: St<'_>, video_id: String) -> Result<crate::lyrics::Lyrics, String> {
+    crate::translate::gloss_cached_lyrics(state.inner(), &video_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Keep one provider's lyrics for this song (`source`), or hand it back to the provider order
 /// (`None`). Returns what the song shows now.
 #[tauri::command]

@@ -170,6 +170,12 @@ pub struct LyricLine {
     pub words: Option<Vec<LyricWord>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub translation: Option<String>,
+    /// Word-by-word translation of `text`, one entry per `str::split_whitespace()` word, kept
+    /// only when a line's gloss request came back with exactly that many words
+    /// (`translate::gloss_cached_lyrics`). `None` until asked for, same as `translation`; absent
+    /// from a one-word line (it would only repeat the line translation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gloss: Option<Vec<String>>,
     /// Latin-script reading of `text` (#202). Apple's arrives with the lyrics and is cached with
     /// them; the local engine's is filled on every answer by `romanize::fill`.
     #[serde(skip_serializing_if = "Option::is_none")]

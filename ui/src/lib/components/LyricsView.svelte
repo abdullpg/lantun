@@ -3,9 +3,11 @@
 	// until it is turned off. Shared by every lyrics view and the lyric editor's hint (#676), and the
 	// `storage` event carries a change over to the mini player window. Translations start on, the
 	// way they always showed.
-	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated' } as const;
+	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated', gloss: 'lyrics_gloss' } as const;
 	type Pref = keyof typeof KEYS;
-	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true };
+	// Gloss starts on with translation, the same "just works" default: the gloss row only ever
+	// shows next to a translation it's already fetching, so there's no separate thing to discover.
+	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true, gloss: true };
 	const SIZE_KEY = 'lyrics_size';
 	const SIZES = [0.85, 1, 1.15, 1.3, 1.5];
 
@@ -40,7 +42,11 @@
 		}
 	}
 
-	export const prefs = $state({ romanized: load('romanized'), translated: load('translated') });
+	export const prefs = $state({
+		romanized: load('romanized'),
+		translated: load('translated'),
+		gloss: load('gloss')
+	});
 	window.addEventListener('storage', (e) => {
 		for (const pref of Object.keys(KEYS) as Pref[]) if (e.key === KEYS[pref]) prefs[pref] = load(pref);
 		if (e.key === SIZE_KEY) size.value = loadSize();
@@ -65,6 +71,7 @@
 		MusicNote01Icon,
 		PlusSignIcon,
 		Search01Icon,
+		SpellCheckIcon,
 		TextFontIcon,
 		TranslateIcon
 	} from '@hugeicons/core-free-icons';
@@ -79,7 +86,7 @@
 	import { link } from '$lib/link.svelte';
 	import { turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, setNowLyrics } from '$lib/nowlyrics.svelte';
-	import { SCROLL_EASE, glowing, letters, scrollMs, sweep as sweepStyle } from '$lib/lyricmotion';
+	import { SCROLL_EASE, glowing, letters, scrollMs, sweep as sweepStyle, wordsOf } from '$lib/lyricmotion';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -105,6 +112,8 @@
 	const showRomanized = $derived(canRomanize && prefs.romanized);
 	const canTranslate = $derived(!!lyrics?.lines.some((l) => l.translation));
 	const showTranslation = $derived(canTranslate && prefs.translated);
+	const canGloss = $derived(!!lyrics?.lines.some((l) => l.gloss?.length));
+	const showGloss = $derived(canGloss && prefs.gloss);
 	/** Where each line sits and which of its words are background vocals. Null for a lyric with
 	 *  neither (most of them): its lines are drawn by the same markup as before, with nothing
 	 *  added. Worked out once per lyric, never per frame. */
@@ -640,6 +649,7 @@
 							{line.translation}
 						</p>
 					{/if}
+					{@render glossRow(line)}
 				</button>
 			{/each}
 		</div>
@@ -663,6 +673,7 @@
 								{line.translation}
 							</p>
 						{/if}
+						{@render glossRow(line)}
 					</div>
 				{:else}
 					<div class="h-4"></div>
@@ -701,6 +712,9 @@
 				t('lyrics.translation'),
 				t('lyrics.translation_hint')
 			)}
+		{/if}
+		{#if canGloss}
+			{@render prefToggle('gloss', showGloss, SpellCheckIcon, t('lyrics.gloss'), t('lyrics.gloss_hint'))}
 		{/if}
 		{#if canRomanize}
 			{@render prefToggle(
@@ -785,6 +799,23 @@
 		<HugeiconsIcon {icon} class="h-3.5 w-3.5" />
 		{label}
 	</button>
+{/snippet}
+
+<!-- Word-by-word gloss (ported from liner's GlossRow.tsx): the original word dim above its
+     translation, wrapped as its own row so the word spans, their timing and the sweep above are
+     never touched. `wordsOf` must split `line.text` exactly as `translate.rs`'s `words_of` did
+     when it sent the words out, or a gloss lines up with the wrong word. -->
+{#snippet glossRow(line: api.LyricLine)}
+	{#if showGloss && line.gloss?.length}
+		<div class="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1" dir="auto">
+			{#each wordsOf(line.text) as word, i (i)}
+				<span class="inline-flex flex-col text-[0.6875rem] font-medium leading-tight">
+					<span class="text-muted-foreground/55">{word}</span>
+					<span class="text-muted-foreground">{line.gloss[i]}</span>
+				</span>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
 <!-- Word-by-word karaoke sweep (Better Lyrics style), for the line and for the timed

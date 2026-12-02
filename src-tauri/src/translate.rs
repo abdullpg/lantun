@@ -70,6 +70,58 @@ pub async fn translate_cached_lyrics(
     Ok(lyrics)
 }
 
+/// Fills `gloss` on whatever cached lines don't have one yet, to the user's locale. A multi-word
+/// line's words go out as one request with the words joined by newlines — Google translates each
+/// line of a request independently, so this comes back as one translated word per line — ported
+/// from liner's `translate/online.ts` (`glossOnline`/`wordsOf`, same trick). A line's answer is
+/// kept only when it split back into exactly as many non-empty words as it was sent with: a
+/// gloss a translator folded into fewer words, or expanded into more, would not line up with the
+/// originals at all, and the line translation is left to stand alone instead.
+pub async fn gloss_cached_lyrics(state: &AppState, video_id: &str) -> Result<Lyrics, TranslateError> {
+    let now = now_secs();
+    let json = state.db.get_lyrics(video_id, now, 0).flatten().ok_or(TranslateError::NoLyrics)?;
+    let mut lyrics: Lyrics =
+        serde_json::from_str(&json).map_err(|e| TranslateError::Corrupt(e.to_string()))?;
+
+    let missing: Vec<usize> = lyrics
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.gloss.is_none() && words_of(&l.text).len() > 1)
+        .map(|(i, _)| i)
+        .collect();
+    if missing.is_empty() {
+        return Ok(lyrics);
+    }
+
+    let target = google_target(state.db.get_setting("locale").as_deref().unwrap_or("en"));
+    let sent: Vec<String> =
+        missing.iter().map(|&i| words_of(&lyrics.lines[i].text).join("\n")).collect();
+    let answers = translate_lines(&sent, &target).await;
+    let mut changed = false;
+    for (&i, answer) in missing.iter().zip(answers) {
+        let want = words_of(&lyrics.lines[i].text).len();
+        let Some(gloss) = answer else { continue };
+        let words: Vec<&str> = gloss.split('\n').map(str::trim).collect();
+        if words.len() == want && words.iter().all(|w| !w.is_empty()) {
+            lyrics.lines[i].gloss = Some(words.into_iter().map(str::to_owned).collect());
+            changed = true;
+        }
+    }
+    if changed {
+        if let Ok(updated) = serde_json::to_string(&lyrics) {
+            state.db.put_lyrics(video_id, Some(&updated), now);
+        }
+    }
+    Ok(lyrics)
+}
+
+/// Must agree with `wordsOf` in `ui/src/lib/lyricmotion.ts`, which renders the words a gloss
+/// aligns with.
+fn words_of(line: &str) -> Vec<&str> {
+    line.split_whitespace().collect()
+}
+
 /// Translate each line, up to `CONCURRENCY` in flight, order preserved. `None` for a request that
 /// failed outright (network, a shape Google changed, ...) — never blocks the rest of the song.
 async fn translate_lines(lines: &[String], target: &str) -> Vec<Option<String>> {
@@ -123,5 +175,13 @@ mod tests {
         assert_eq!(google_target("zh_Hans"), "zh-CN");
         assert_eq!(google_target("zh_Hant"), "zh-TW");
         assert_eq!(google_target("fil"), "tl");
+    }
+
+    #[test]
+    fn splits_a_line_into_words_the_same_way_the_frontend_does() {
+        assert_eq!(words_of("hello world"), vec!["hello", "world"]);
+        assert_eq!(words_of("  extra   space  "), vec!["extra", "space"]);
+        assert_eq!(words_of("alone"), vec!["alone"]);
+        assert!(words_of("").is_empty());
     }
 }

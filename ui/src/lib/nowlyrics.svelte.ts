@@ -1,4 +1,5 @@
 import * as api from './api';
+import { wordsOf } from './lyricmotion';
 import { playback, prefs } from './player.svelte';
 
 /** "3:21" / "1:02:03" → seconds. */
@@ -19,21 +20,34 @@ export function setNowLyrics(id: string, lyrics: api.Lyrics | null) {
 	if (playback.now?.videoId !== id) return;
 	nowLyrics.id = id;
 	nowLyrics.lyrics = lyrics;
-	if (lyrics && prefs.lyricsTranslate && lyrics.lines.some((l) => !l.translation && l.text)) {
-		translateNowLyrics(id);
+	if (lyrics && prefs.lyricsTranslate) enrichNowLyrics(id, lyrics);
+}
+
+/** Fire-and-forget: translation first, then the word-by-word gloss — sequenced, not run
+ *  together, because both read-modify-write the same cached lyrics row (`db.put_lyrics`); run
+ *  concurrently, the one that lands second would overwrite the other's work. Each merges back in
+ *  only if this is still the song playing, same late-answer guard as `setNowLyrics` itself. Never
+ *  throws: a failed call just leaves the lyrics as they were, same as a source with none at all. */
+async function enrichNowLyrics(id: string, lyrics: api.Lyrics) {
+	let current = lyrics;
+	if (current.lines.some((l) => !l.translation && l.text)) {
+		current = (await fetchEnriched(id, api.translateLyrics)) ?? current;
+	}
+	if (current.lines.some((l) => !l.gloss && l.text && wordsOf(l.text).length > 1)) {
+		await fetchEnriched(id, api.glossLyrics);
 	}
 }
 
-/** Fire-and-forget: asks Rust to translate whatever lines don't already have one (cached after
- *  the first call, per `translate_lyrics`), then merges the result back in if this is still the
- *  song playing — same late-answer guard as `setNowLyrics` itself. Never throws: a failed
- *  translation just leaves the lyrics as they were, same as a source with none at all. */
-async function translateNowLyrics(id: string) {
+async function fetchEnriched(
+	id: string,
+	call: (videoId: string) => Promise<api.Lyrics>
+): Promise<api.Lyrics | null> {
 	try {
-		const translated = await api.translateLyrics(id);
-		if (playback.now?.videoId === id && nowLyrics.id === id) nowLyrics.lyrics = translated;
+		const result = await call(id);
+		if (playback.now?.videoId === id && nowLyrics.id === id) nowLyrics.lyrics = result;
+		return result;
 	} catch {
-		// Best-effort, same as a lyrics provider that errors (lyrics.rs's own doc comment on that).
+		return null;
 	}
 }
 
