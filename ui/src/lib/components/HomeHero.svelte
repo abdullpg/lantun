@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { HistoryIcon, Search01Icon } from '@hugeicons/core-free-icons';
+	import { HistoryIcon, Search01Icon, UserCircleIcon } from '@hugeicons/core-free-icons';
 	import SearchSuggest from '$lib/components/SearchSuggest.svelte';
 	import { auth, personal, playback } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
@@ -32,6 +32,14 @@
 	$effect(() => {
 		playback.now?.thumbnail; // re-arm when the track changes
 		artFailed = false;
+	});
+
+	// Same story for the account avatar: a dead or expired Google photo URL must fall back to the
+	// plain person glyph (AccountMenu's own fallback), never the browser's broken-image icon.
+	let avatarFailed = $state(false);
+	$effect(() => {
+		auth.account?.thumbnail; // re-arm if the account (or its photo) changes
+		avatarFailed = false;
 	});
 
 </script>
@@ -80,7 +88,7 @@
 
 	<div class="flex items-center justify-between gap-6 px-6 pb-4 pt-10">
 		<div class="flex min-w-0 items-center gap-4">
-			{#if auth.account?.signedIn && auth.account.thumbnail}
+			{#if auth.account?.signedIn && auth.account.thumbnail && !avatarFailed}
 				<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
 				     clamps width to the content-box while height stays fixed → a vertical oval. Inline so
 				     it's immune to Preflight and to stale dev CSS. -->
@@ -89,7 +97,15 @@
 					alt=""
 					style="width:3rem;height:3rem;max-width:none"
 					class="shrink-0 rounded-full object-cover shadow-md"
+					onerror={() => (avatarFailed = true)}
 				/>
+			{:else if auth.account?.signedIn}
+				<div
+					class="flex shrink-0 items-center justify-center rounded-full bg-muted shadow-md"
+					style="width:3rem;height:3rem"
+				>
+					<HugeiconsIcon icon={UserCircleIcon} class="h-6 w-6 text-muted-foreground" />
+				</div>
 			{/if}
 			<h1 class="truncate font-heading text-4xl font-bold tracking-tight drop-shadow-sm">
 				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}

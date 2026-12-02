@@ -24,6 +24,15 @@
 	let menuOpen = $state(false);
 	let anchor = $state(NO_ANCHOR);
 	let accounts = $state<api.SavedAccount[]>([]);
+	// A dead or expired Google photo URL must fall back to the plain person glyph, never the
+	// browser's own broken-image icon. The active account's own flag re-arms on `$effect` below;
+	// the others list reloads as a whole (`loadAccounts`), so its failures are cleared there too.
+	let avatarFailed = $state(false);
+	let otherAvatarsFailed = $state<Set<string>>(new Set());
+	$effect(() => {
+		auth.account?.thumbnail; // re-arm if the account (or its photo) changes
+		avatarFailed = false;
+	});
 	let busy = $state(false);
 	// The account the confirm dialog is asking about. Deliberately not cleared when the dialog
 	// closes, so its name doesn't blank out mid close-animation; `confirmOpen` is the real state.
@@ -44,6 +53,7 @@
 
 	/** Fetch the saved accounts for the menu; on failure show a toast and an empty list. */
 	async function loadAccounts() {
+		otherAvatarsFailed = new Set();
 		try {
 			accounts = await api.getGoogleAccounts();
 		} catch (e) {
@@ -124,7 +134,7 @@
 	aria-expanded={menuOpen}
 	class="flex h-full cursor-pointer items-center gap-2 px-2.5 text-xs transition-colors hover:bg-muted aria-expanded:bg-muted"
 >
-	{#if auth.account?.signedIn && auth.account.thumbnail}
+	{#if auth.account?.signedIn && auth.account.thumbnail && !avatarFailed}
 		<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
 		     clamps width to the content-box while height stays fixed → a vertical oval. Inline so it's
 		     immune to Preflight and to stale dev CSS. -->
@@ -133,6 +143,7 @@
 			alt=""
 			style="width:1.25rem;height:1.25rem;max-width:none"
 			class="shrink-0 rounded-full object-cover ring-1 ring-border"
+			onerror={() => (avatarFailed = true)}
 		/>
 	{:else}
 		<HugeiconsIcon icon={UserCircleIcon} class="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -180,12 +191,13 @@
 							disabled={busy}
 							class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-wait"
 						>
-							{#if account.thumbnail}
+							{#if account.thumbnail && !otherAvatarsFailed.has(account.id)}
 								<img
 									src={thumb(account.thumbnail, 48)}
 									alt=""
 									style="width:1.25rem;height:1.25rem;max-width:none"
 									class="shrink-0 rounded-full object-cover ring-1 ring-border"
+									onerror={() => (otherAvatarsFailed = new Set(otherAvatarsFailed).add(account.id))}
 								/>
 							{:else}
 								<HugeiconsIcon
