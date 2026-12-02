@@ -13,6 +13,11 @@
 //! starting a second worker loop, the same shape as `orchestrator::claim_heal`'s "one at a time".
 //! `AppState::resolve` checks this table before ever asking YouTube, so a finished download plays
 //! with no network at all, the same way a local file does (`local.rs`).
+//!
+//! `enqueue` also checks `playcache`'s automatic long-term cache before queuing anything: a track
+//! already cached there (because the user actually listened to it once) is promoted straight into
+//! a download by renaming the file, rather than fetched over the network a second time. See
+//! `docs/OFFLINE-DOWNLOADS.md` for the full picture, including that cache.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

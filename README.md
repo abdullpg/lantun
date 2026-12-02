@@ -55,6 +55,7 @@ Discord.
 - Tempo, pitch and reverb, with presets
 - Your own local files too
 - Download a track for offline playback, and an Offline Mode that never touches the network
+- Tracks you actually listen to are cached automatically, so a replay never re-fetches them
 - A sleep timer, fading out before it pauses
 
 </td>
@@ -284,7 +285,23 @@ the throttled rate a plain download would get from YouTube.
 Once a track is downloaded it plays straight from disk, before anything is
 asked of YouTube. **Offline Mode**, in that same settings page, goes further:
 with it on, only downloaded and local tracks play at all, and nothing else is
-even attempted.
+even attempted — and a small badge on the player bar says so, so a track that
+refuses to play reads as the setting working, not as a bug.
+
+A track every finished Downloads list leaves out still doesn't mean a replay
+costs data: once a play runs long enough to count as a real listen (the same
+threshold watch history uses, not every track you skim past), its audio is
+cached automatically. A replay — including right after Offline Mode or a
+lost connection — plays from that cache with no network at all. It's capped
+(1 GB by default, adjustable in **Settings ▸ Data & storage**, which also
+shows how much of it is in use) and least-recently-played tracks are the
+first to go once it's full; "Clear caches" wipes it outright. Clicking
+Download on a track already in this cache just moves the file into Downloads
+instead of fetching it again.
+
+Downloads also show up in **Library ▸ Downloads**, not just Settings, with
+the same delete/cancel controls and a toast confirming what happened — and a
+small dot on a track's cover marks it as downloaded wherever it's listed.
 
 ---
 

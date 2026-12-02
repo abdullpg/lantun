@@ -72,10 +72,40 @@ reaches that check, so Offline Mode doesn't block the things it exists to allow.
 as `affects_every_track()` (same bucket as `Unreachable`), so a queue walk doesn't skip past tracks
 or delete rows because of it the way it would for a track YouTube actually refused.
 
+## The automatic long-term cache (`playcache.rs`)
+
+A download is something the user asked for; this is a courtesy copy the app keeps on its own, so a
+track already heard once doesn't cost the network again on a replay — including right after
+Offline Mode or a dropped connection comes back. Same chunked fetch as a real download
+(`download::download_one`, parameterized on the destination dir so both share it), written to
+`<app-data-dir>/audio-longcache/` and tracked in the `audio_cache` table (`video_id`, `file_path`,
+`bytes`, `last_played_at`).
+
+**Trigger.** `AppState::on_position` calls `playcache::remember` at the exact point a play crosses
+`state::history_threshold` — the same latch that gates the watch-history ping and the local play
+count, not every track that's merely opened. A track skipped after five seconds never reaches it,
+so a quick skim through a playlist doesn't spend data filling the cache for nothing.
+
+**Reading it back.** `AppState::resolve` checks `audio_cache` right after the `downloads` table and
+*before* the Offline Mode guard — a cache hit plays with no network at all, same as a download,
+which is also why Offline Mode doesn't block it. A row whose file is gone (evicted since, or
+deleted by hand) is dropped and resolution falls through to streaming, the same self-healing
+`local.rs` and the `downloads` check above both already do.
+
+**Eviction.** One at a time — `CACHING`, the same shape as `download.rs`'s `WORKER_RUNNING` — and
+capped by `audio_cache_limit_mb` (Settings ▸ Data & storage, default 1024 = 1 GiB).
+`Db::evict_audio_cache_lru` drops the least-recently-*played* rows (touched on every cache hit, not
+just on write) until the total fits; lowering the limit in Settings re-runs this immediately
+(`playcache::apply_new_limit`) rather than waiting for the next fetch. "Clear caches" wipes it
+outright (`playcache::clear`), as does its own button in the Storage tab.
+
+**Promotion.** `download::enqueue` checks `audio_cache` before queuing anything: if the track is
+already cached, the file is *renamed* into `downloads/` and the row marked `done` on the spot — no
+second fetch. Explicitly downloading a track you've already listened to once should never cost the
+network twice.
+
 ## Not done yet
 
-- **No playlist/album "Download all" button.** The backend command (`download_tracks`, which just
-  calls `download::enqueue` once per track in order) exists; nothing in the UI calls it yet.
 - **No priority by play count.** B3 in the original feature list asked for "most-listened downloads
   first"; the queue is plain FIFO by `queued_at`.
 - **Cancel latency**, noted above.
