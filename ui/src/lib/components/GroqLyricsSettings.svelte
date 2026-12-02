@@ -2,6 +2,14 @@
 	import * as api from '$lib/api';
 	import { refreshNowLyricsTranslation } from '$lib/nowlyrics.svelte';
 
+	// The codes `translate.rs`'s TARGETS accepts, named by the platform.
+	const targets = 'id en ms ja ko zh-CN zh-TW es pt fr de it ru ar hi th vi tr pl uk nl'.split(' ');
+	const names = new Intl.DisplayNames(['id'], { type: 'language' });
+	const directions = [
+		{ key: 'lyrics_translate_id_to', label: 'Lirik Indonesia ke', fallback: 'en' },
+		{ key: 'lyrics_translate_to', label: 'Lirik bahasa lain ke', fallback: 'id' }
+	];
+
 	let { settings }: { settings: Record<string, string> } = $props();
 	let models = $state<string[]>([]);
 	let key = $state('');
@@ -22,7 +30,13 @@
 	async function save(keyName: string, value: string) {
 		settings[keyName] = value;
 		await api.setSetting(keyName, value);
-		if (['lyrics_translate_provider', 'lyrics_translate_model', 'groq_api_key'].includes(keyName)) {
+		if ([
+				'lyrics_translate_provider',
+				'lyrics_translate_model',
+				'lyrics_translate_to',
+				'lyrics_translate_id_to',
+				'groq_api_key'
+			].includes(keyName)) {
 			refreshNowLyricsTranslation();
 		}
 	}
@@ -48,9 +62,28 @@
 	<div>
 		<p class="text-sm font-medium">Penerjemah lirik</p>
 		<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-			Google tanpa key. Groq memakai API key Anda (disimpan terenkripsi).
+			Google tanpa key, hanya menerima teks lirik. Groq memakai API key Anda (disimpan terenkripsi)
+			dan menerima lirik beserta judul, artis, dan album agar lebih akurat.
 		</p>
 	</div>
+	<div class="grid gap-2 sm:grid-cols-2">
+		{#each directions as d (d.key)}
+			<label class="grid gap-1 text-xs text-muted-foreground">
+				<span>{d.label}</span>
+				<select
+					class="h-9 rounded-md border bg-background px-2 text-sm text-foreground"
+					value={settings[d.key] ?? d.fallback}
+					onchange={(e) => save(d.key, e.currentTarget.value)}
+				>
+					<option value="off">Tidak diterjemahkan</option>
+					{#each targets as code (code)}<option value={code}>{names.of(code)}</option>{/each}
+				</select>
+			</label>
+		{/each}
+	</div>
+	<p class="text-[11px] text-muted-foreground">
+		Lirik yang bahasanya sudah sama dengan tujuan tidak diterjemahkan.
+	</p>
 	<div class="grid gap-2 sm:grid-cols-2">
 		<label class="grid gap-1 text-xs text-muted-foreground">
 			<span>Provider</span>

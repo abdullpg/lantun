@@ -1,14 +1,12 @@
 <script module lang="ts">
-	import { refreshNowLyricsTranslation } from '$lib/nowlyrics.svelte';
 
 	// Romanization (#202) and translations (#329) are one switch each: on stays on across every song
 	// until it is turned off. Shared by every lyrics view and the lyric editor's hint (#676), and the
 	// `storage` event carries a change over to the mini player window. Translations start on, the
 	// way they always showed.
-	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated', gloss: 'lyrics_gloss' } as const;
+	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated' } as const;
 	type Pref = keyof typeof KEYS;
-	// Gloss starts off: a word row on top of the line translation crowds the lyric.
-	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true, gloss: false };
+	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true };
 	const SIZE_KEY = 'lyrics_size';
 	const SIZES = [0.85, 1, 1.15, 1.3, 1.5];
 
@@ -45,8 +43,7 @@
 
 	export const prefs = $state({
 		romanized: load('romanized'),
-		translated: load('translated'),
-		gloss: load('gloss')
+		translated: load('translated')
 	});
 	window.addEventListener('storage', (e) => {
 		for (const pref of Object.keys(KEYS) as Pref[]) if (e.key === KEYS[pref]) prefs[pref] = load(pref);
@@ -57,7 +54,6 @@
 		prefs[pref] = !prefs[pref];
 		try {
 			localStorage.setItem(KEYS[pref], prefs[pref] ? '1' : '0');
-			if (pref === 'gloss' && prefs.gloss) refreshNowLyricsTranslation();
 		} catch {
 			// Private storage: the toggle still works for this session.
 		}
@@ -73,7 +69,6 @@
 		MusicNote01Icon,
 		PlusSignIcon,
 		Search01Icon,
-		SpellCheckIcon,
 		TextFontIcon,
 		TranslateIcon
 	} from '@hugeicons/core-free-icons';
@@ -88,7 +83,7 @@
 	import { link } from '$lib/link.svelte';
 	import { turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
-	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep as sweepStyle, wordsOf, type Anchor } from '$lib/lyricmotion';
+	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -118,10 +113,6 @@
 			!!lyrics?.lines.some((l) => l.translation)
 	);
 	const showTranslation = $derived(canTranslate && prefs.translated);
-	const canGloss = $derived(
-		playerPrefs.lyricsTranslate && !!lyrics?.lines.some((l) => l.gloss?.length)
-	);
-	const showGloss = $derived(canGloss && prefs.gloss);
 	/** Where each line sits and which of its words are background vocals. Null for a lyric with
 	 *  neither (most of them): its lines are drawn by the same markup as before, with nothing
 	 *  added. Worked out once per lyric, never per frame. */
@@ -193,7 +184,7 @@
 		return () => void sub.then((u) => u());
 	});
 
-	// Translation and gloss arrive asynchronously after the initial lyric fetch. Keep this view's
+	// Translations arrive asynchronously after the initial lyric fetch. Keep this view's
 	// local render model attached to the shared model so every mounted view updates in-place, just
 	// like Liner's lyric store subscribers, without a refetch or scroll reset.
 	$effect(() => {
@@ -292,7 +283,7 @@
 		const i = scrollIndex;
 		// Re-place after the layout width/font changes or the romanized lines come and go, and
 		// jump rather than glide across it. (Also fires on the first run.)
-		const layout = `${expanded} ${showRomanized} ${showTranslation} ${showGloss} ${size.value}`;
+		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
@@ -577,15 +568,15 @@
 				<button
 					data-line={i}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
-						? 'text-foreground motion-safe:scale-100'
+						? 'text-foreground duration-[320ms] motion-safe:scale-100'
 						: isPast
-							? 'text-muted-foreground opacity-55 motion-safe:scale-[0.96] dark:opacity-40'
-							: 'text-muted-foreground opacity-90 motion-safe:scale-[0.96] dark:opacity-70'}"
+							? 'text-muted-foreground opacity-55 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-40'
+							: 'text-muted-foreground opacity-90 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-70'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
@@ -646,7 +637,6 @@
 							{translationOf(line)}
 						</p>
 					{/if}
-					{@render glossRow(line)}
 				</button>
 			{/each}
 		</div>
@@ -670,7 +660,6 @@
 								{translationOf(line)}
 							</p>
 						{/if}
-						{@render glossRow(line)}
 					</div>
 				{:else}
 					<div class="h-4"></div>
@@ -709,9 +698,6 @@
 				t('lyrics.translation'),
 				t('lyrics.translation_hint')
 			)}
-		{/if}
-		{#if canTranslate && playerPrefs.lyricsTranslate}
-			{@render prefToggle('gloss', showGloss, SpellCheckIcon, t('lyrics.gloss'), t('lyrics.gloss_hint'))}
 		{/if}
 		{#if canRomanize}
 			{@render prefToggle(
@@ -798,22 +784,6 @@
 	</button>
 {/snippet}
 
-<!-- Word-by-word gloss (ported from liner's GlossRow.tsx): the original word dim above its
-     translation, wrapped as its own row so the word spans, their timing and the sweep above are
-     never touched. `wordsOf` must split `line.text` exactly as `translate.rs`'s `words_of` did
-     when it sent the words out, or a gloss lines up with the wrong word. -->
-{#snippet glossRow(line: api.LyricLine)}
-	{#if showGloss && line.gloss?.length}
-		<div class="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1" dir="auto">
-			{#each wordsOf(line.text) as word, i (i)}
-				<span class="inline-flex flex-col text-[0.6875rem] font-medium leading-tight">
-					<span class="text-muted-foreground/55">{word}</span>
-					<span class="text-muted-foreground">{line.gloss[i]}</span>
-				</span>
-			{/each}
-		</div>
-	{/if}
-{/snippet}
 
 <!-- Word-by-word karaoke sweep (Better Lyrics style), for the line and for the timed
      romanization under it. A word is the same element whether its line is being sung or not, so a

@@ -1641,7 +1641,6 @@ pub fn run() {
             commands::link_play_on,
             commands::get_lyrics,
             commands::translate_lyrics,
-            commands::gloss_lyrics,
             commands::groq_models,
             commands::choose_lyrics_source,
             commands::set_lyrics_offset,

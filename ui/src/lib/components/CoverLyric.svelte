@@ -116,10 +116,10 @@
 
 	const still = new MediaQuery('prefers-reduced-motion: reduce');
 	// Long enough to read as travel, short enough that fast lines don't queue.
-	const dur = $derived(still.current ? 0 : 420);
+	const dur = $derived(still.current ? 0 : 650);
 
-	/** The handoff between two lines (Better Lyrics' one-line stage): the old line rises away and is
-	 *  gone in 220 ms, out of the way, while the new one rises in from a third of the slot below,
+	/** The handoff between two lines (Better Lyrics' one-line stage): the old line rises away and
+	 *  fades over 480 ms while the new one rises in from a third of the slot below,
 	 *  a beat later, and sharpens out of a slight blur as it settles. The two share the cell, so the
 	 *  quick fade out is what keeps them from reading as one smear. */
 	function handoff(_: Element, { out }: { out: boolean }) {
@@ -130,8 +130,8 @@
 				const gone = (out ? 1 - t : t) * dur;
 				const move = quintOut(gone / dur);
 				const fade = out
-					? Math.min(1, gone / 220)
-					: cubicOut(Math.min(1, Math.max(0, (gone - 70) / 300)));
+					? Math.min(1, gone / 480)
+					: cubicOut(Math.min(1, Math.max(0, (gone - 180) / 450)));
 				const shown = out ? 1 - fade : fade;
 				const y = out ? -35 * move : 35 * (1 - move);
 				return `translate:0 ${y}%;opacity:${shown};filter:blur(${(3 * (1 - shown)).toFixed(2)}px)`;

@@ -313,7 +313,7 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-const UI_SETTINGS: [&str; 40] = [
+const UI_SETTINGS: [&str; 42] = [
     "volume",
     "offline_mode",
     "audio_cache_limit_mb",
@@ -341,6 +341,8 @@ const UI_SETTINGS: [&str; 40] = [
     "lyrics_translate",
     "lyrics_translate_provider",
     "lyrics_translate_model",
+    "lyrics_translate_to",
+    "lyrics_translate_id_to",
     "groq_api_key",
     "music_videos",
     "videos_first",
@@ -599,6 +601,12 @@ pub async fn set_setting(
         if model.is_empty() || model.len() > 200 || model.chars().any(char::is_whitespace) {
             return Err("lyrics translation model is invalid".into());
         }
+    }
+    if matches!(key.as_str(), "lyrics_translate_to" | "lyrics_translate_id_to")
+        && value != "off"
+        && !crate::translate::is_target(&value)
+    {
+        return Err("lyrics translation language is not supported".into());
     }
     if key == "groq_api_key" && value.len() > 400 {
         return Err("Groq API key is too long".into());
@@ -3217,21 +3225,11 @@ pub async fn get_lyrics(
 pub async fn translate_lyrics(
     state: St<'_>,
     video_id: String,
+    song: Option<crate::translate::SongInfo>,
 ) -> Result<crate::lyrics::Lyrics, String> {
-    crate::translate::translate_cached_lyrics(state.inner(), &video_id)
+    crate::translate::translate_cached_lyrics(state.inner(), &video_id, song)
         .await
         .map_err(|e| e.to_string())
-}
-
-/// Word-by-word gloss for whatever lines of this song's cached lyrics don't have one yet — the
-/// lyrics view's "Words" toggle, next to the line translation `translate_lyrics` already fills.
-/// Same gate (`lyrics_translate`) and endpoint, so it's a no-op once every eligible line has one.
-#[tauri::command]
-pub async fn gloss_lyrics(
-    state: St<'_>,
-    video_id: String,
-) -> Result<crate::lyrics::Lyrics, String> {
-    crate::translate::gloss_cached_lyrics(state.inner(), &video_id).await.map_err(|e| e.to_string())
 }
 
 /// Keep one provider's lyrics for this song (`source`), or hand it back to the provider order

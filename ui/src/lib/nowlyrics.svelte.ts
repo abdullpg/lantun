@@ -34,27 +34,24 @@ export function refreshNowLyricsTranslation() {
 	if (nowLyrics.lyrics) setNowLyrics(nowLyrics.id, nowLyrics.lyrics);
 }
 
-/** Fire-and-forget: translation first, then the word-by-word gloss — sequenced, because both
- *  rewrite the same cached row. The backend answers at once when a song is already done for the
- *  current language and provider, and redoes it when either changed. A failed call leaves the
- *  lyrics as they were. */
+/** Fire-and-forget. The backend answers at once when a song is already done for the current
+ *  destination and engine, and redoes it when either changed. A failed call leaves the lyrics as
+ *  they were. */
 async function enrich(id: string, lyrics: api.Lyrics) {
-	const key = `${id}|${lyrics.provider}|${lyrics.lines.length}|${currentLocale.id}`;
+	const key = `${id}|${lyrics.provider}|${lyrics.lines.length}`;
 	if (key === running) return;
 	running = key;
 	const mine = ++round;
-	// The gloss costs a second round of requests, so only for readers who switched it on
-	// (`lyrics_gloss` is LyricsView's own preference key).
-	const gloss = localStorage.getItem('lyrics_gloss') === '1';
-	for (const call of gloss ? [api.translateLyrics, api.glossLyrics] : [api.translateLyrics]) {
-		try {
-			const result = await call(id);
-			if (mine !== round || !prefs.lyricsTranslate || nowLyrics.id !== playback.now?.videoId)
-				break;
+	// What the song is, for Groq to read the lyric in context. Only when it is the one playing.
+	const now = playback.now;
+	const song =
+		now?.videoId === id ? { title: now.title, artists: now.artists, album: now.album } : undefined;
+	try {
+		const result = await api.translateLyrics(id, song);
+		if (mine === round && prefs.lyricsTranslate && nowLyrics.id === playback.now?.videoId)
 			nowLyrics.lyrics = result;
-		} catch {
-			break;
-		}
+	} catch {
+		// the untranslated lyric stays up
 	}
 	if (mine === round) running = '';
 }
