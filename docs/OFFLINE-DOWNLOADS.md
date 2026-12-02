@@ -27,9 +27,20 @@ mid-transfer (which removes its own row rather than leaving a `failed` one behin
 
 ## The download itself (`download.rs`)
 
-A track resolves exactly like a play would: `AppState::resolve(video_id, is_upload, duration_secs)`,
-the same cache, the same WEB_REMIX → VISIONOS → TVHTML5_SIMPLY → rustypipe fallback chain, the same
-PoToken and cipher handling (`orchestrator.rs`). Downloading never re-implements any of that.
+A track resolves almost exactly like a play would — `AppState::resolve_for_keeping`, a thin
+wrapper over the same `resolve_with_quality` the ordinary `resolve(video_id, is_upload,
+duration_secs)` calls, the same cache, the same WEB_REMIX → VISIONOS → TVHTML5_SIMPLY → rustypipe
+fallback chain, the same PoToken and cipher handling (`orchestrator.rs`). Downloading never
+re-implements any of that.
+
+The one difference: `resolve_for_keeping` always asks for `AudioQuality::High`, never whatever the
+live "quality" setting (Settings ▸ Playback) is set to for ordinary streaming — Spotify's own split
+between a lower streaming quality to save data while listening and a better one for a copy you're
+keeping. `orchestrator::better` already prefers Opus over AAC at the same quality rank, so a High
+resolve picks it whenever YouTube offers it for that track; nothing extra was needed for Opus
+itself. This also means a forced-quality resolve skips `stream_url_cache` — see
+`resolve_with_quality`'s own doc comment for why a cache keyed by videoId alone can't be allowed to
+mix qualities.
 
 What's different is what happens to the resolved stream. Instead of a loopback proxy feeding mpv,
 the bytes are written to a `.part` file, fetched in the same bounded-range chunks

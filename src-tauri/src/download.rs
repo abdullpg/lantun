@@ -333,7 +333,9 @@ pub(crate) async fn download_one(
     cancel: &Arc<karaoke::download::Cancel>,
     dir: &Path,
 ) -> Result<(String, u64), DlError> {
-    let data = state.resolve(video_id, false, duration_secs).await?;
+    // Best quality available, not whatever the live streaming "quality" setting is — a kept copy
+    // (download or long-term cache, both land here) should never be worse than it has to be.
+    let data = state.resolve_for_keeping(video_id, false, duration_secs).await?;
     let ext = content_ext(data.itag);
     let stem = sanitize(video_id);
     let dest = dir.join(format!("{stem}.{ext}"));

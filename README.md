@@ -299,6 +299,13 @@ first to go once it's full; "Clear caches" wipes it outright. Clicking
 Download on a track already in this cache just moves the file into Downloads
 instead of fetching it again.
 
+Both a real download and this automatic cache always keep the best audio
+YouTube offers for the track — Opus over AAC where both exist — regardless
+of whatever lower streaming quality you've picked to save data while
+listening. **Library ▸ Songs** has a small toggle next to its search box to
+show only what's downloaded or local, for checking what's actually safe to
+play with no signal before you lose it.
+
 Downloads also show up in **Library ▸ Downloads**, not just Settings, with
 the same delete/cancel controls and a toast confirming what happened — and a
 small dot on a track's cover marks it as downloaded wherever it's listed.

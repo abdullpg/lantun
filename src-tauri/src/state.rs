@@ -1425,6 +1425,32 @@ impl AppState {
         is_upload: bool,
         duration_secs: i64,
     ) -> Result<PlaybackData, ResolveError> {
+        self.resolve_with_quality(video_id, is_upload, duration_secs, None).await
+    }
+
+    /// A download, or the automatic long-term cache (`playcache.rs`), wants the best quality
+    /// available no matter what the live "quality" setting is set to for ordinary streaming —
+    /// Spotify's own split between streaming quality and download quality. Forcing a quality here
+    /// also skips the quality-agnostic `stream_url_cache` on both ends: that cache is keyed by
+    /// videoId alone, so reading it could hand back whatever itag an earlier *ordinary* play at a
+    /// lower quality left there, and writing a forced-High URL into it would silently upgrade that
+    /// same user's next ordinary stream past the quality they actually chose.
+    pub(crate) async fn resolve_for_keeping(
+        &self,
+        video_id: &str,
+        is_upload: bool,
+        duration_secs: i64,
+    ) -> Result<PlaybackData, ResolveError> {
+        self.resolve_with_quality(video_id, is_upload, duration_secs, Some(AudioQuality::High)).await
+    }
+
+    async fn resolve_with_quality(
+        &self,
+        video_id: &str,
+        is_upload: bool,
+        duration_secs: i64,
+        forced_quality: Option<AudioQuality>,
+    ) -> Result<PlaybackData, ResolveError> {
         // A local file is its own "stream": no network, no cache, no extraction (local.rs).
         if let Some(path) = crate::local::song_path(video_id) {
             return crate::local::playback_data(video_id, path).map_err(|_| {
@@ -1480,7 +1506,9 @@ impl AppState {
         // which is why seeking in long videos died while short ones were fine. Issue #188.
         // The cost of asking for more life than a row has is one resolve.
         let now = now_secs();
-        if let Some(c) = self.db.get_stream(video_id, cache_horizon(now, duration_secs)) {
+        let cached_stream =
+            if forced_quality.is_none() { self.db.get_stream(video_id, cache_horizon(now, duration_secs)) } else { None };
+        if let Some(c) = cached_stream {
             tracing::debug!(video_id, "stream url cache hit");
             // Cached URL carries no fresh metadata; the UI already has it from the queue item.
             //
@@ -1523,10 +1551,8 @@ impl AppState {
                 stream_client: c.client.unwrap_or_else(|| "cache".to_owned()),
             });
         }
-        let data = self
-            .orchestrator
-            .resolve(video_id, is_upload, self.quality(), &self.disabled_clients())
-            .await?;
+        let quality = forced_quality.unwrap_or_else(|| self.quality());
+        let data = self.orchestrator.resolve(video_id, is_upload, quality, &self.disabled_clients()).await?;
         // Never cache rustypipe URLs: googlevideo serves them only for bounded-Range requests,
         // which mpv doesn't send → LOADING_FAILED(-13). Caching one poisons the videoId for ~6h.
         //
@@ -1535,7 +1561,11 @@ impl AppState {
         //
         // Nor a live playlist (#424): the broadcast it describes can end and the recording take
         // its videoId within the cache window, and a replay then needs a real `/player` answer.
-        if data.stream_client != "rustypipe" && !is_upload && !data.live {
+        //
+        // Nor a forced-quality resolve: this cache is quality-agnostic (keyed by videoId alone),
+        // so writing a download's forced-High URL into it would have the next ordinary stream at
+        // this user's chosen lower quality silently play the wrong itag instead.
+        if forced_quality.is_none() && data.stream_client != "rustypipe" && !is_upload && !data.live {
             self.db.put_stream(
                 video_id,
                 &crate::db::CachedStream {

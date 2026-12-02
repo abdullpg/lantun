@@ -10,6 +10,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		CloudUploadIcon,
+		Download04Icon,
 		MusicNote01Icon,
 		PlayIcon,
 		ShuffleIcon
@@ -24,6 +25,7 @@
 	import { getCached, putCached, LIBRARY_SONGS_KEY } from '$lib/pagecache';
 	import { thumb } from '$lib/thumb';
 	import {
+		downloadedIds,
 		openAddToPlaylist,
 		openPlayer,
 		playback,
@@ -74,9 +76,22 @@
 	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
 	// the query is still being typed (#316).
 	let searchOpened = $state(false);
-	const shownSongs = $derived(filterTracks(songs, query));
+	// Downloaded or local only — never the automatic long-term cache (`playcache.rs`): that one is
+	// evictable on its own schedule, so a song it lists here could be gone by the time you actually
+	// pick it, which is exactly the surprise this toggle exists to avoid.
+	let offlineOnly = $state(false);
+	// Either kind of filter walks the rest of the library the same way, so most of the file treats
+	// them as one condition — only the empty-state message below needs to tell them apart.
+	const narrowed = $derived(filtering || offlineOnly);
+	const shownSongs = $derived.by(() => {
+		const matched = filterTracks(songs, query);
+		return offlineOnly
+			? matched.filter((s) => api.isLocalId(s.video_id) || downloadedIds.ids.has(s.video_id))
+			: matched;
+	});
 	$effect(() => {
 		query; // a narrower list starts from the first page again
+		offlineOnly;
 		shown = PAGE;
 	});
 
@@ -85,7 +100,7 @@
 	// been scrolled in", which reads as 25+ on a library of thousands. Match counts are honest (the
 	// filter walks every page), and say so while that walk is still running.
 	const line = $derived(
-		filtering
+		narrowed
 			? token && !moreError
 				? t('library.matching_songs_so_far', { count: shownSongs.length.toLocaleString() })
 				: t('library.matching_songs', { count: shownSongs.length.toLocaleString() })
@@ -176,7 +191,7 @@
 	// it guards the effect, it shouldn't re-run it).
 	let walking = false;
 	$effect(() => {
-		if ((!filtering && !searchOpened) || !token || moreError || walking) return;
+		if ((!narrowed && !searchOpened) || !token || moreError || walking) return;
 		walking = true;
 		(async () => {
 			while (token && !moreError) {
@@ -287,11 +302,24 @@
 					</Button>
 				</div>
 			</div>
-			<TrackFilter
-				bind:value={query}
-				placeholder={t('common.search_your_songs')}
-				onfocus={() => (searchOpened = true)}
-			/>
+			<div class="flex shrink-0 items-center gap-2">
+				<Button
+					variant={offlineOnly ? 'default' : 'outline'}
+					size="icon"
+					class="rounded-full"
+					aria-pressed={offlineOnly}
+					aria-label={t('library.offline_only')}
+					title={t('library.offline_only_hint')}
+					onclick={() => (offlineOnly = !offlineOnly)}
+				>
+					<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" />
+				</Button>
+				<TrackFilter
+					bind:value={query}
+					placeholder={t('common.search_your_songs')}
+					onfocus={() => (searchOpened = true)}
+				/>
+			</div>
 		</div>
 	</div>
 
@@ -317,6 +345,12 @@
 		<p class="text-sm text-muted-foreground">
 			{t('library.no_tracks_match_loading', {
 				query: query.trim(),
+				loading: token && !moreError ? t('library.still_loading') : ''
+			})}
+		</p>
+	{:else if offlineOnly}
+		<p class="text-sm text-muted-foreground">
+			{t('library.no_offline_songs_loading', {
 				loading: token && !moreError ? t('library.still_loading') : ''
 			})}
 		</p>
