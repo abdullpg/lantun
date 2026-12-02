@@ -23,6 +23,7 @@
 		SlidersVerticalIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { Button } from '$lib/components/ui/button';
@@ -36,6 +37,7 @@
 		fadeOutAndSkip,
 		fadingOutToSkip,
 		openAddToPlaylist,
+		pendingPlay,
 		prefs,
 		SKIP_SECS,
 		skipBy,
@@ -386,16 +388,23 @@
 				data-play-button
 				class="rounded-full"
 				onclick={() => api.togglePause()}
+				disabled={!!pendingPlay.videoId}
 				aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			>
-				<!-- HugeiconsIcon only re-renders `altIcon`/`showAlt`, not `icon` (frozen at mount) —
-			     so toggle via showAlt, not a ternary on `icon`. -->
-			<HugeiconsIcon
-				icon={PauseIcon}
-				altIcon={PlayIcon}
-				showAlt={playback.paused}
-				class="h-5 w-5"
-			/>
+				{#if pendingPlay.videoId}
+					<!-- A play request is in flight somewhere (any row, any card) — pause/resume on
+					     whatever track is still "now playing" would race the switch about to land. -->
+					<LimusicLoader class="h-5 w-5 text-primary-foreground" />
+				{:else}
+					<!-- HugeiconsIcon only re-renders `altIcon`/`showAlt`, not `icon` (frozen at mount) —
+				     so toggle via showAlt, not a ternary on `icon`. -->
+				<HugeiconsIcon
+					icon={PauseIcon}
+					altIcon={PlayIcon}
+					showAlt={playback.paused}
+					class="h-5 w-5"
+				/>
+				{/if}
 			</Button>
 			{#if episode}
 				<Button

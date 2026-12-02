@@ -30,6 +30,7 @@
 		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import * as api from '$lib/api';
 	import {
@@ -37,6 +38,7 @@
 		commitVolume,
 		cycleRepeat,
 		dragVolume,
+		pendingPlay,
 		SKIP_SECS,
 		skipBy,
 		toggleMute,
@@ -194,11 +196,16 @@
 					<HugeiconsIcon icon={PreviousIcon} class="h-4 w-4" />
 				</button>
 				<button
-					class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80"
+					class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80 disabled:cursor-wait disabled:opacity-60"
 					onclick={() => api.togglePause()}
+					disabled={!!pendingPlay.videoId}
 					aria-label={playback.paused ? t('player.play') : t('player.pause')}
 				>
-					<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-4 w-4" />
+					{#if pendingPlay.videoId}
+						<LimusicLoader class="h-4 w-4 text-primary-foreground" />
+					{:else}
+						<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-4 w-4" />
+					{/if}
 				</button>
 				<button class={panelBtn} onclick={() => api.nextTrack()} aria-label={t('a11y.next')}>
 					<HugeiconsIcon icon={NextIcon} class="h-4 w-4" />
@@ -488,13 +495,18 @@
 					</button>
 				{/if}
 				<button
-					class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80"
+					class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80 disabled:cursor-wait disabled:opacity-60"
 					onclick={() => api.togglePause()}
+					disabled={!!pendingPlay.videoId}
 					aria-label={playback.paused ? t('player.play') : t('player.pause')}
 				>
-					<!-- HugeiconsIcon freezes `icon` at mount, so the swap has to go through
-					     altIcon/showAlt — a ternary on `icon` would never repaint. -->
-					<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-4 w-4" />
+					{#if pendingPlay.videoId}
+						<LimusicLoader class="h-4 w-4 text-primary-foreground" />
+					{:else}
+						<!-- HugeiconsIcon freezes `icon` at mount, so the swap has to go through
+						     altIcon/showAlt — a ternary on `icon` would never repaint. -->
+						<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-4 w-4" />
+					{/if}
 				</button>
 				{#if episode}
 					<button
