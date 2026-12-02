@@ -7,6 +7,7 @@
 		PlayListAddIcon,
 		ThumbsDownIcon,
 		ThumbsUpIcon,
+		Tick02Icon,
 		VolumeHighIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
@@ -17,7 +18,7 @@
 	import { SuggestedIcon } from '$lib/shuffleIcons';
 	import { lt } from '$lib/lt.svelte';
 	import { goto } from '$app/navigation';
-	import { anySaved, beginPlayFeedback, isLiked, openAddManyToPlaylist, pendingPlay, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
+	import { anySaved, beginPlayFeedback, downloadedIds, isLiked, openAddManyToPlaylist, pendingPlay, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
 	import { addedLabel, addedTitle, CELL, END, TITLE, type TrackColumn } from '$lib/trackcolumns';
 	import { tagOf } from '$lib/stats';
 	import { myPlays } from './TrackColumns.svelte';
@@ -325,17 +326,29 @@
 				</span>
 			{/if}
 			{#if !hideThumb}
-				{#if song.thumbnail}
-					<img src={thumb(song.thumbnail, 96)} alt="" class="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />
-				{:else}
-					<!-- An untagged file has no artwork of its own. The logo keeps the row aligned with
-					     its neighbours. -->
-					<div
-						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground/20"
-					>
-						<LogoMark class="size-3/4" />
-					</div>
-				{/if}
+				<div class="relative shrink-0">
+					{#if song.thumbnail}
+						<img src={thumb(song.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" loading="lazy" />
+					{:else}
+						<!-- An untagged file has no artwork of its own. The logo keeps the row aligned with
+						     its neighbours. -->
+						<div
+							class="flex h-10 w-10 items-center justify-center rounded-md bg-muted text-muted-foreground/20"
+						>
+							<LogoMark class="size-3/4" />
+						</div>
+					{/if}
+					{#if downloadedIds.ids.has(song.video_id)}
+						<!-- Downloaded tracks never need the ⋯ menu to find out: the dot is always on, not
+						     hover-only — it's a property of the track, same reasoning as the explicit mark. -->
+						<span
+							class="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+							title={t('player.downloaded_badge')}
+						>
+							<HugeiconsIcon icon={Tick02Icon} class="h-2 w-2" />
+						</span>
+					{/if}
+				</div>
 			{/if}
 		</div>
 		<div class="min-w-0 flex-1">

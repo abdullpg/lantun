@@ -619,6 +619,7 @@
 	const offlineOn = $derived(settings.offline_mode === 'true');
 	async function setOfflineMode(on: boolean) {
 		settings.offline_mode = on ? 'true' : 'false';
+		prefs.offlineMode = on;
 		await api.setSetting('offline_mode', settings.offline_mode);
 	}
 

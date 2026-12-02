@@ -36,6 +36,7 @@
 		fadeOutAndSkip,
 		fadingOutToSkip,
 		openAddToPlaylist,
+		prefs,
 		SKIP_SECS,
 		skipBy,
 		toggleMute,
@@ -55,6 +56,7 @@
 	import { link } from '$lib/link.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import LiveBadge from './LiveBadge.svelte';
+	import OfflineBadge from './OfflineBadge.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
 	import { SuggestedIcon } from '$lib/shuffleIcons';
 
@@ -267,6 +269,9 @@
 					>
 						<HugeiconsIcon icon={SuggestedIcon} class="h-3 w-3" />
 					</span>
+				{/if}
+				{#if prefs.offlineMode}
+					<OfflineBadge />
 				{/if}
 			</div>
 			<ArtistLine

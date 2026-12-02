@@ -333,6 +333,7 @@
 		"sleep_cancel": "Turn off",
 		"download": "Download",
 		"remove_download": "Remove download",
+		"downloaded_badge": "Downloaded",
 		"download_needs_internet": "Connect to the internet to download",
 		"open_player": "Open player",
 		"minimize_player": "Minimise player",

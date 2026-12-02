@@ -85,6 +85,20 @@ export const pageCover = $state({ player: false, theater: false });
  *  three-trigger ladder is overkill for a button's disabled state. */
 export const net = $state({ online: typeof navigator === 'undefined' || navigator.onLine });
 
+/** Every videoId with a finished download, kept in sync with the `downloads` table instead of
+ *  asking `api.isDownloaded` per row — a list of hundreds of tracks would otherwise fire hundreds
+ *  of IPC calls just to paint a small thumbnail badge (`TrackRow.svelte`). */
+export const downloadedIds = $state({ ids: new Set<string>() });
+
+async function refreshDownloadedIds() {
+	try {
+		const rows = await api.listDownloads();
+		downloadedIds.ids = new Set(rows.filter((r) => r.state === 'done').map((r) => r.videoId));
+	} catch {
+		// Left as it was: a stale badge is harmless, unlike clearing it out from under a real download.
+	}
+}
+
 export const karaokeStatus = $state({
 	state: 'off' as 'off' | 'needs-model' | 'preparing' | 'ready' | 'error' | 'too-long',
 	progress: undefined as number | undefined,
@@ -345,7 +359,11 @@ export const prefs = $state({
 	scrobbling: true,
 	/** `lyrics_translate`: off by default (sends each untranslated line to Google Translate —
 	 *  see the setting's own hint). `nowlyrics.svelte.ts` reads this once a song's lyrics load. */
-	lyricsTranslate: false
+	lyricsTranslate: false,
+	/** `offline_mode`: only downloaded and local tracks play (`AppState::resolve`). Mirrored here,
+	 *  not just read inside the Settings dialog, so the player bar can show a persistent reminder
+	 *  that it's on — otherwise a track that refuses to start looks broken instead of expected. */
+	offlineMode: false
 });
 
 /** Rust drops the upcoming autoplay tracks when this goes off, and tops a short queue up when it
@@ -2287,6 +2305,8 @@ export function initApp(mini = false): () => void {
 		})
 		.catch(() => {});
 	if (mini) return teardown;
+	refreshDownloadedIds();
+	subs.push(api.onDownloadsChanged(refreshDownloadedIds));
 	api.getSettings()
 		.then((s) => {
 			prefs.musicVideos = s.music_videos === 'true';
@@ -2296,6 +2316,7 @@ export function initApp(mini = false): () => void {
 			prefs.autoplay = s.autoplay !== 'false';
 			prefs.scrobbling = parseScrobbleConfig(s.lastfm_config).enabled;
 			prefs.lyricsTranslate = s.lyrics_translate === 'true';
+			prefs.offlineMode = s.offline_mode === 'true';
 			// Half of what the app shows is YouTube's own text, and Rust asks for it in the language
 			// this setting holds (#274). It reads the setting at startup, before the SPA exists to
 			// tell it anything, so the two disagree on a fresh install, on a language taken from the
