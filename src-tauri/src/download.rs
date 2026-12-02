@@ -164,12 +164,8 @@ fn reconcile_finished(state: &AppState) {
 }
 
 fn downloads_dir(state: &AppState) -> PathBuf {
-    let dir = state
-        .app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("downloads");
+    let dir =
+        state.app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir()).join("downloads");
     std::fs::create_dir_all(&dir).ok();
     cleanup_stale_parts(&dir);
     dir
@@ -250,7 +246,9 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
     state.db.set_download_downloading(&video_id);
     let _ = state.app.emit("downloads-changed", ());
 
-    let result = download_one(state, &video_id, row.duration_secs, &cancel_flag, &downloads_dir(state)).await;
+    let result =
+        download_one(state, &video_id, row.duration_secs, &cancel_flag, &downloads_dir(state))
+            .await;
     *ACTIVE.lock().unwrap() = None;
 
     match result {
@@ -377,7 +375,9 @@ fn content_ext(itag: i64) -> &'static str {
 /// Only what a filesystem on any of the three platforms accepts; a videoId is already this, an
 /// upload's `set_video_id` might not be.
 fn sanitize(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
+    id.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect()
 }
 
 /// Fetches a track's audio into `dir`, named after its videoId. Shared by the explicit Downloads
@@ -397,7 +397,8 @@ pub(crate) async fn download_one(
     let ext = content_ext(data.itag);
     let stem = sanitize(video_id);
     let dest = dir.join(format!("{stem}.{ext}"));
-    let part = dir.join(format!("{stem}.{ext}.part"));
+    // The itag is in the name so a resume never splices two different streams together.
+    let part = dir.join(format!("{stem}.{}.{ext}.part", data.itag));
 
     let client = crate::http::client();
     let mut have = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
@@ -432,6 +433,10 @@ pub(crate) async fn download_one(
                 .and_then(|r| r.map_err(|e| DlError::Network(e.without_url().to_string())))?,
         };
         if !resp.status().is_success() {
+            // The part is longer than the stream: it can never resume, so the next try starts over.
+            if have > 0 && resp.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+                let _ = tokio::fs::remove_file(&part).await;
+            }
             return Err(DlError::Network(format!("HTTP {}", resp.status())));
         }
         // A resumed download must receive the requested range. If an upstream or proxy ignores
@@ -446,6 +451,7 @@ pub(crate) async fn download_one(
                     .and_then(parse_range_start)
                     == Some(have);
             if !valid_resume {
+                let _ = tokio::fs::remove_file(&part).await;
                 return Err(DlError::Network("upstream did not honor the resume range".into()));
             }
         }

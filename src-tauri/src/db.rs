@@ -463,7 +463,7 @@ impl Db {
                 r.get::<_, String>(0)
             })
             .ok()
-            .map(|value| Self::decode_setting("session_cookie", value));
+            .and_then(|value| Self::decode_setting("session_cookie", value));
         if let (Some(cookie), Some(id)) =
             (legacy_cookie.as_deref(), legacy_cookie.as_deref().and_then(account_key))
         {
@@ -473,7 +473,7 @@ impl Db {
                 let get = |key: &str| -> Option<String> {
                     conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
                         .ok()
-                        .map(|value| Self::decode_setting(key, value))
+                        .and_then(|value| Self::decode_setting(key, value))
                 };
                 let _ = conn.execute(
                     "INSERT OR IGNORE INTO accounts(id, session_cookie, data_sync_id, \
@@ -514,7 +514,9 @@ impl Db {
             found
         };
         for (old_id, cookie, added_at) in rows {
-            let Some(new_id) = account_key(&crate::account_crypto::decrypt(&cookie)) else {
+            let Some(new_id) =
+                crate::account_crypto::decrypt(&cookie).and_then(|c| account_key(&c))
+            else {
                 continue;
             };
             if new_id == old_id {
@@ -553,24 +555,57 @@ impl Db {
                 let _ = tx.commit();
             }
         }
+        Self::encrypt_leftovers(&conn);
         Ok(Db(Mutex::new(conn)))
     }
 
     // --- settings ---------------------------------------------------------------------------
 
+    const PROTECTED_SETTINGS: [&'static str; 9] = [
+        "session_cookie",
+        "visitor_data",
+        "data_sync_id",
+        "selected_identity_json",
+        "listenbrainz_token",
+        "lastfm_session_key",
+        "limusic_token",
+        "potoken_session",
+        "groq_api_key",
+    ];
+
     fn protected_setting(key: &str) -> bool {
-        matches!(
-            key,
-            "session_cookie"
-                | "visitor_data"
-                | "data_sync_id"
-                | "selected_identity_json"
-                | "listenbrainz_token"
-                | "lastfm_session_key"
-                | "limusic_token"
-                | "potoken_session"
-                | "groq_api_key"
-        )
+        Self::PROTECTED_SETTINGS.contains(&key)
+    }
+
+    /// Encrypts what an older build left in the clear, instead of waiting for its next write
+    /// (some of it, `visitor_data` for one, may never be written again).
+    fn encrypt_leftovers(conn: &Connection) {
+        const PLAIN: &str = "value != '' AND value NOT LIKE 'enc1:%'";
+        for key in Self::PROTECTED_SETTINGS {
+            let sql = format!("SELECT value FROM settings WHERE key = ?1 AND {PLAIN}");
+            if let Ok(value) = conn.query_row(&sql, [key], |r| r.get::<_, String>(0)) {
+                let _ = conn.execute(
+                    "UPDATE settings SET value = ?1 WHERE key = ?2",
+                    [crate::account_crypto::encrypt(&value).as_str(), key],
+                );
+            }
+        }
+        for column in ["session_cookie", "data_sync_id", "selected_identity_json", "visitor_data"] {
+            let sql = format!(
+                "SELECT id, {column} FROM accounts WHERE {column} != '' AND {column} NOT LIKE 'enc1:%'"
+            );
+            let Ok(mut stmt) = conn.prepare(&sql) else { continue };
+            let rows: Vec<(String, String)> = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default();
+            for (id, value) in rows {
+                let _ = conn.execute(
+                    &format!("UPDATE accounts SET {column} = ?1 WHERE id = ?2"),
+                    [crate::account_crypto::encrypt(&value), id],
+                );
+            }
+        }
     }
 
     fn encode_setting(key: &str, value: &str) -> String {
@@ -581,19 +616,21 @@ impl Db {
         }
     }
 
-    fn decode_setting(key: &str, value: String) -> String {
+    fn decode_setting(key: &str, value: String) -> Option<String> {
         if Self::protected_setting(key) {
             crate::account_crypto::decrypt(&value)
         } else {
-            value
+            Some(value)
         }
     }
 
     pub fn get_setting(&self, key: &str) -> Option<String> {
         let conn = self.0.lock().unwrap();
-        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get::<_, String>(0))
-            .ok()
-            .map(|value| Self::decode_setting(key, value))
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+            r.get::<_, String>(0)
+        })
+        .ok()
+        .and_then(|value| Self::decode_setting(key, value))
     }
 
     pub fn set_setting(&self, key: &str, value: &str) {
@@ -727,10 +764,7 @@ impl Db {
                 account.id,
                 crate::account_crypto::encrypt(&account.session_cookie),
                 account.data_sync_id.as_deref().map(crate::account_crypto::encrypt),
-                account
-                    .selected_identity_json
-                    .as_deref()
-                    .map(crate::account_crypto::encrypt),
+                account.selected_identity_json.as_deref().map(crate::account_crypto::encrypt),
                 account.account_json,
                 account.visitor_data.as_deref().map(crate::account_crypto::encrypt),
                 account.added_at
@@ -751,13 +785,18 @@ impl Db {
             if let Ok(rows) = stmt.query_map([], |r| {
                 Ok(StoredAccount {
                     id: r.get(0)?,
-                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
-                    data_sync_id: r.get::<_, Option<String>>(2)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?)
+                        .unwrap_or_default(),
+                    data_sync_id: r
+                        .get::<_, Option<String>>(2)?
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     selected_identity_json: r
                         .get::<_, Option<String>>(3)?
-                        .map(|v| crate::account_crypto::decrypt(&v)),
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     account_json: r.get(4)?,
-                    visitor_data: r.get::<_, Option<String>>(5)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    visitor_data: r
+                        .get::<_, Option<String>>(5)?
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     added_at: r.get(6)?,
                 })
             }) {
@@ -777,13 +816,18 @@ impl Db {
             |r| {
                 Ok(StoredAccount {
                     id: r.get(0)?,
-                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?),
-                    data_sync_id: r.get::<_, Option<String>>(2)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    session_cookie: crate::account_crypto::decrypt(&r.get::<_, String>(1)?)
+                        .unwrap_or_default(),
+                    data_sync_id: r
+                        .get::<_, Option<String>>(2)?
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     selected_identity_json: r
                         .get::<_, Option<String>>(3)?
-                        .map(|v| crate::account_crypto::decrypt(&v)),
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     account_json: r.get(4)?,
-                    visitor_data: r.get::<_, Option<String>>(5)?.map(|v| crate::account_crypto::decrypt(&v)),
+                    visitor_data: r
+                        .get::<_, Option<String>>(5)?
+                        .and_then(|v| crate::account_crypto::decrypt(&v)),
                     added_at: r.get(6)?,
                 })
             },
@@ -1098,10 +1142,8 @@ impl Db {
     /// playback had instead before this: a broken image the moment it's actually needed.
     pub fn set_download_thumbnail(&self, video_id: &str, path: &str) {
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute(
-            "UPDATE downloads SET thumbnail = ?1 WHERE video_id = ?2",
-            [path, video_id],
-        );
+        let _ = conn
+            .execute("UPDATE downloads SET thumbnail = ?1 WHERE video_id = ?2", [path, video_id]);
     }
 
     pub fn set_download_failed(&self, video_id: &str, error: &str) {
@@ -1124,7 +1166,8 @@ impl Db {
     /// Put back in the queue so the worker gives it another try instead of leaving it stuck.
     pub fn requeue_stuck_downloads(&self) {
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute("UPDATE downloads SET state = 'queued' WHERE state = 'downloading'", []);
+        let _ =
+            conn.execute("UPDATE downloads SET state = 'queued' WHERE state = 'downloading'", []);
     }
 
     // --- audio cache (automatic, long-term) --------------------------------------------------
@@ -1147,7 +1190,9 @@ impl Db {
     /// until that exact song is played again.
     pub fn audio_cache_entries(&self) -> Vec<(String, AudioCacheRow)> {
         let conn = self.0.lock().unwrap();
-        let Ok(mut stmt) = conn.prepare("SELECT video_id, file_path, bytes, thumbnail FROM audio_cache") else {
+        let Ok(mut stmt) =
+            conn.prepare("SELECT video_id, file_path, bytes, thumbnail FROM audio_cache")
+        else {
             return Vec::new();
         };
         stmt.query_map([], |r| {
@@ -1164,8 +1209,10 @@ impl Db {
     /// regular rotation never ages out ahead of one played once and forgotten.
     pub fn touch_audio_cache(&self, video_id: &str, now: i64) {
         let conn = self.0.lock().unwrap();
-        let _ = conn
-            .execute("UPDATE audio_cache SET last_played_at = ?1 WHERE video_id = ?2", rusqlite::params![now, video_id]);
+        let _ = conn.execute(
+            "UPDATE audio_cache SET last_played_at = ?1 WHERE video_id = ?2",
+            rusqlite::params![now, video_id],
+        );
     }
 
     pub fn put_audio_cache(&self, video_id: &str, file_path: &str, bytes: i64, now: i64) {
@@ -1183,10 +1230,8 @@ impl Db {
     /// caller had one) is what the queue already shows either way.
     pub fn set_audio_cache_thumbnail(&self, video_id: &str, path: &str) {
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute(
-            "UPDATE audio_cache SET thumbnail = ?1 WHERE video_id = ?2",
-            [path, video_id],
-        );
+        let _ = conn
+            .execute("UPDATE audio_cache SET thumbnail = ?1 WHERE video_id = ?2", [path, video_id]);
     }
 
     /// The row's file vanished since it was cached (same story as a `downloads` row whose file
@@ -1202,8 +1247,9 @@ impl Db {
     /// the bookkeeping, same division as [`Db::delete_download`].
     pub fn evict_audio_cache_lru(&self, limit_bytes: i64) -> Vec<String> {
         let conn = self.0.lock().unwrap();
-        let total: i64 =
-            conn.query_row("SELECT COALESCE(SUM(bytes), 0) FROM audio_cache", [], |r| r.get(0)).unwrap_or(0);
+        let total: i64 = conn
+            .query_row("SELECT COALESCE(SUM(bytes), 0) FROM audio_cache", [], |r| r.get(0))
+            .unwrap_or(0);
         if total <= limit_bytes {
             return Vec::new();
         }
@@ -1238,7 +1284,9 @@ impl Db {
             let Ok(mut stmt) = conn.prepare("SELECT file_path FROM audio_cache") else {
                 return Vec::new();
             };
-            stmt.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
+            stmt.query_map([], |r| r.get(0))
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
         };
         let _ = conn.execute("DELETE FROM audio_cache", []);
         paths
@@ -1329,11 +1377,9 @@ impl Db {
     /// offline, so a cached file does not lose its identity just because YouTube is unavailable.
     pub fn listen_song_json(&self, video_id: &str) -> Option<String> {
         let conn = self.0.lock().unwrap();
-        conn.query_row(
-            "SELECT song_json FROM listen_songs WHERE video_id = ?1",
-            [video_id],
-            |r| r.get(0),
-        )
+        conn.query_row("SELECT song_json FROM listen_songs WHERE video_id = ?1", [video_id], |r| {
+            r.get(0)
+        })
         .ok()
     }
 
@@ -2061,12 +2107,11 @@ mod tests {
         ] {
             d.set_setting(key, value);
             assert_eq!(d.get_setting(key).as_deref(), Some(value));
-            let raw: String = d
-                .0
-                .lock()
-                .unwrap()
-                .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
-                .unwrap();
+            let raw: String =
+                d.0.lock()
+                    .unwrap()
+                    .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+                    .unwrap();
             assert_ne!(raw, value, "{key} must not be stored in plaintext");
             assert!(raw.starts_with("enc1:"), "{key} must be encrypted");
         }
@@ -3185,7 +3230,11 @@ mod tests {
         // "a" is older, so a limit that only fits one row drops it first — unless it was touched.
         d.touch_audio_cache("a", 2_000);
         let dropped = d.evict_audio_cache_lru(100);
-        assert_eq!(dropped, vec!["/cache/b.m4a".to_string()], "the untouched row goes, not the touched one");
+        assert_eq!(
+            dropped,
+            vec!["/cache/b.m4a".to_string()],
+            "the untouched row goes, not the touched one"
+        );
         assert_eq!(d.get_audio_cache("a").map(|r| r.file_path), Some("/cache/a.m4a".to_string()));
         assert_eq!(d.get_audio_cache("b"), None);
     }

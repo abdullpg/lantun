@@ -503,8 +503,10 @@ fn init_logging(dir: &std::path::Path) {
     use tracing_subscriber::Layer;
 
     let filter = || {
-        tracing_subscriber::EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| "info,app_lib=debug,ort=warn,flacenc=warn".into())
+        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(
+            |_| // discord_rich_presence warns on every retry while Discord isn't running.
+                "info,app_lib=debug,ort=warn,flacenc=warn,discord_rich_presence=error".into(),
+        )
     };
     let path = dir.join("limusic.log");
     let _ = std::fs::rename(&path, dir.join("limusic.log.1"));

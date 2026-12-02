@@ -844,7 +844,8 @@ fn scrub_thumbnail(t: &mut Track) {
     if !shareable(t) {
         t.id.clear();
         t.thumbnail = None;
-    } else if !matches!(t.thumbnail.as_deref(), Some(u) if u.starts_with("https://") || u.starts_with("http://")) {
+    } else if !matches!(t.thumbnail.as_deref(), Some(u) if u.starts_with("https://") || u.starts_with("http://"))
+    {
         t.thumbnail = None;
     }
 }

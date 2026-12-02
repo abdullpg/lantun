@@ -95,8 +95,17 @@ const LRCLIB_ROOT: &str = "https://lrclib.net/api";
 /// Every provider, in the order a fresh install asks them. The user's order lives in the
 /// `lyrics_providers` setting; this is the default and the list of what exists.
 pub const PROVIDERS: [&str; 11] = [
-    "limusic", "boidu", "unison", "lyricsplus", "lrclib", "youtube", "netease", "qq", "kugou",
-    "genius", "lyricsovh",
+    "limusic",
+    "boidu",
+    "unison",
+    "lyricsplus",
+    "lrclib",
+    "youtube",
+    "netease",
+    "qq",
+    "kugou",
+    "genius",
+    "lyricsovh",
 ];
 
 /// The attribution a provider's lyrics carry (`Lyrics::source`), also its name in Settings.
@@ -981,7 +990,8 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
         match answer {
             Ok(Some(l)) if l.synced || l.instrumental => match settled.take() {
                 Some((by, cur_id, cur)) => {
-                    settled = Some(if better(&l, &cur, req) { (by, id, l) } else { (by, cur_id, cur) });
+                    settled =
+                        Some(if better(&l, &cur, req) { (by, id, l) } else { (by, cur_id, cur) });
                 }
                 None if settles(&l, prefer_words) => {
                     settled = Some((tokio::time::Instant::now() + GRACE, id, l));
@@ -2061,10 +2071,9 @@ async fn genius_search_url(req: &LyricsRequest) -> Result<Option<String>, reqwes
         .filter_map(|h| h.get("result"))
         .find(|r| {
             r.get("lyrics_state").and_then(|v| v.as_str()) == Some("complete")
-                && r
-                    .get("url")
-                    .and_then(|v| v.as_str())
-                    .is_some_and(|u| u.starts_with("https://genius.com/") && !u.contains(['?', '#']))
+                && r.get("url").and_then(|v| v.as_str()).is_some_and(|u| {
+                    u.starts_with("https://genius.com/") && !u.contains(['?', '#'])
+                })
         })
         .and_then(|r| r.get("url")?.as_str())
         .map(str::to_owned))
@@ -2083,10 +2092,7 @@ async fn genius_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Erro
     let Some(text) = genius_extract(&html).and_then(|t| genius_clean(&t)) else {
         return Ok(None);
     };
-    Ok(from_parsed(
-        "Genius",
-        text.lines().map(|l| LyricLine::simple(None, l.to_owned())).collect(),
-    ))
+    Ok(from_parsed("Genius", text.lines().map(|l| LyricLine::simple(None, l.to_owned())).collect()))
 }
 
 /// The raw text of every `<div data-lyrics-container="true">` block on the page, `<br>` and the
@@ -2143,9 +2149,15 @@ fn genius_block_text(html: &str) -> String {
         regex::Regex::new(r#"(?is)<div[^>]*data-exclude-from-selection="true"[^>]*>.*?</div>"#)
             .unwrap()
     });
-    static DROP_TAG: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?is)<(script|style|svg|button)\b[^>]*>.*?</\1>").unwrap());
-    static BR: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)<br\s*/?>").unwrap());
+    static DROP_TAG: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+            // No backreferences in `regex`, so one alternative per tag.
+            r"(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<svg\b[^>]*>.*?</svg>|<button\b[^>]*>.*?</button>",
+        )
+        .unwrap()
+    });
+    static BR: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(?i)<br\s*/?>").unwrap());
     static TAG: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"<[^>]+>").unwrap());
 
     let s = EXCLUDED.replace_all(html, "");
@@ -2160,10 +2172,13 @@ fn genius_block_text(html: &str) -> String {
 /// short to be a real lyric (same thresholds as liner's `extractGeniusLyrics`).
 fn genius_clean(text: &str) -> Option<String> {
     use std::sync::LazyLock;
-    static HEADER: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"^\[[^\]]*\]$").unwrap());
+    static HEADER: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"^\[[^\]]*\]$").unwrap());
     static NOISE: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(r"(?i)^(you might also like|see .+ live|get tickets as low as .*|\d*embed)$")
-            .unwrap()
+        regex::Regex::new(
+            r"(?i)^(you might also like|see .+ live|get tickets as low as .*|\d*embed)$",
+        )
+        .unwrap()
     });
     static GAPS: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"\n{3,}").unwrap());
 

@@ -1441,7 +1441,8 @@ impl AppState {
         is_upload: bool,
         duration_secs: i64,
     ) -> Result<PlaybackData, ResolveError> {
-        self.resolve_with_quality(video_id, is_upload, duration_secs, Some(AudioQuality::High)).await
+        self.resolve_with_quality(video_id, is_upload, duration_secs, Some(AudioQuality::High))
+            .await
     }
 
     async fn resolve_with_quality(
@@ -1525,8 +1526,11 @@ impl AppState {
         // which is why seeking in long videos died while short ones were fine. Issue #188.
         // The cost of asking for more life than a row has is one resolve.
         let now = now_secs();
-        let cached_stream =
-            if forced_quality.is_none() { self.db.get_stream(video_id, cache_horizon(now, duration_secs)) } else { None };
+        let cached_stream = if forced_quality.is_none() {
+            self.db.get_stream(video_id, cache_horizon(now, duration_secs))
+        } else {
+            None
+        };
         if let Some(c) = cached_stream {
             tracing::debug!(video_id, "stream url cache hit");
             // Cached URL carries no fresh metadata; the UI already has it from the queue item.
@@ -1571,7 +1575,10 @@ impl AppState {
             });
         }
         let quality = forced_quality.unwrap_or_else(|| self.quality());
-        let data = self.orchestrator.resolve(video_id, is_upload, quality, &self.disabled_clients()).await?;
+        let data = self
+            .orchestrator
+            .resolve(video_id, is_upload, quality, &self.disabled_clients())
+            .await?;
         // Never cache rustypipe URLs: googlevideo serves them only for bounded-Range requests,
         // which mpv doesn't send → LOADING_FAILED(-13). Caching one poisons the videoId for ~6h.
         //
@@ -1584,7 +1591,8 @@ impl AppState {
         // Nor a forced-quality resolve: this cache is quality-agnostic (keyed by videoId alone),
         // so writing a download's forced-High URL into it would have the next ordinary stream at
         // this user's chosen lower quality silently play the wrong itag instead.
-        if forced_quality.is_none() && data.stream_client != "rustypipe" && !is_upload && !data.live {
+        if forced_quality.is_none() && data.stream_client != "rustypipe" && !is_upload && !data.live
+        {
             self.db.put_stream(
                 video_id,
                 &crate::db::CachedStream {
@@ -7335,7 +7343,9 @@ pub fn saved_equalizer(db: &Db) -> [f64; 10] {
     let parsed: Option<Vec<f64>> =
         db.get_setting("eq_bands").and_then(|s| serde_json::from_str(&s).ok());
     match parsed {
-        Some(v) if v.len() == 10 && v.iter().all(|g| g.is_finite() && (-12.0..=12.0).contains(g)) => {
+        Some(v)
+            if v.len() == 10 && v.iter().all(|g| g.is_finite() && (-12.0..=12.0).contains(g)) =>
+        {
             v.try_into().unwrap()
         }
         _ => [0.0; 10],

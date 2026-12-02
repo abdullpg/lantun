@@ -39,15 +39,14 @@ pub async fn translate_cached_lyrics(
     let (row, mut lyrics, segments) =
         crate::lyrics::cached_row(state, video_id).await.ok_or(TranslateError::NoLyrics)?;
     let target = google_target(state.db.get_setting("locale").as_deref().unwrap_or("en"));
-    let groq = (state.db.get_setting("lyrics_translate_provider").as_deref() == Some("groq")).then(
-        || {
+    let groq =
+        (state.db.get_setting("lyrics_translate_provider").as_deref() == Some("groq")).then(|| {
             state
                 .db
                 .get_setting("lyrics_translate_model")
                 .filter(|m| !m.trim().is_empty())
                 .unwrap_or_else(|| "openai/gpt-oss-120b".to_owned())
-        },
-    );
+        });
     let mut want = format!("{target}|{}", groq.as_deref().unwrap_or("google"));
     let stale = lyrics.translated_to.as_deref() != Some(want.as_str());
     let missing: Vec<usize> = lyrics
@@ -120,7 +119,10 @@ pub async fn translate_cached_lyrics(
 /// as many non-empty words as were sent: otherwise it would not line up with the originals, and
 /// the line translation is left to stand alone. Always Google: the Groq contract is one numbered
 /// line per input, which a multi-line input can't satisfy.
-pub async fn gloss_cached_lyrics(state: &AppState, video_id: &str) -> Result<Lyrics, TranslateError> {
+pub async fn gloss_cached_lyrics(
+    state: &AppState,
+    video_id: &str,
+) -> Result<Lyrics, TranslateError> {
     let (row, mut lyrics, segments) =
         crate::lyrics::cached_row(state, video_id).await.ok_or(TranslateError::NoLyrics)?;
     let target = google_target(state.db.get_setting("locale").as_deref().unwrap_or("en"));
@@ -418,7 +420,13 @@ async fn translate_lines_groq(
 }
 
 fn response_text(json: &serde_json::Value) -> Option<String> {
-    json.get("choices")?.as_array()?.first()?.get("message")?.get("content")?.as_str().map(str::to_owned)
+    json.get("choices")?
+        .as_array()?
+        .first()?
+        .get("message")?
+        .get("content")?
+        .as_str()
+        .map(str::to_owned)
 }
 
 fn parse_numbered_lines(text: &str, expected: usize) -> Option<Vec<String>> {
@@ -468,8 +476,7 @@ async fn translate_one(text: &str, target: &str) -> Option<String> {
     // the text into several segments, each with its own `[0]`; joined, they're the text, line
     // breaks included.
     let segments = json.get(0)?.as_array()?;
-    let translated: String =
-        segments.iter().filter_map(|seg| seg.get(0)?.as_str()).collect();
+    let translated: String = segments.iter().filter_map(|seg| seg.get(0)?.as_str()).collect();
     (!translated.trim().is_empty()).then_some(translated)
 }
 
@@ -532,7 +539,8 @@ mod tests {
         assert!(already_in(id, "id"));
         assert!(!already_in(id, "en"));
 
-        let en = "just this time with you and me we are not what we used to be but i'm still here for \
+        let en =
+            "just this time with you and me we are not what we used to be but i'm still here for \
                    the one that i love and my heart knows it is not the same for what we had";
         assert_eq!(guess_language(en), Some("en"));
     }
@@ -541,12 +549,16 @@ mod tests {
     fn a_short_or_ambiguous_lyric_guesses_nothing() {
         assert_eq!(guess_language("na na na na na na na"), None, "too few real tokens");
         assert_eq!(guess_language(""), None);
-        assert_eq!(guess_language("오빠 강남스타일"), None, "not Latin or Cyrillic enough to score");
+        assert_eq!(
+            guess_language("오빠 강남스타일"),
+            None,
+            "not Latin or Cyrillic enough to score"
+        );
     }
 
     #[test]
     fn tells_russian_and_ukrainian_apart_by_their_own_letters() {
-        assert_eq!(guess_language("привіт як справи все добре їжак" ), Some("uk"));
+        assert_eq!(guess_language("привіт як справи все добре їжак"), Some("uk"));
         assert_eq!(guess_language("привет как дела всё хорошо объявление"), Some("ru"));
     }
 }

@@ -1211,7 +1211,14 @@ fn equalizer_filter(bands: &[f64; 10]) -> Option<String> {
     }
     let stages: Vec<String> =
         EQ_BANDS.iter().zip(bands).map(|(f, g)| format!("equalizer=f={f}:t=o:w=1:g={g}")).collect();
-    Some(format!("lavfi=[{}]", stages.join(",")))
+    let stages = stages.join(",");
+    if bands.iter().all(|&g| g <= 0.0) {
+        return Some(format!("lavfi=[{stages}]"));
+    }
+    // A boost overshoots full scale: filter in float so the bands don't clip, then limit.
+    Some(format!(
+        "lavfi=[aformat=sample_fmts=dblp,{stages},alimiter=limit=1:level=disabled:latency=1]"
+    ))
 }
 
 fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, eq: Option<&[f64; 10]>) -> String {
@@ -1852,8 +1859,8 @@ mod tests {
         bands[0] = 6.0;
         bands[9] = -3.0;
         let chain = af_chain(None, 0, 1.0, Some(&bands));
-        assert!(chain.starts_with("lavfi=[equalizer=f=31:t=o:w=1:g=6,"), "{chain}");
-        assert!(chain.ends_with("equalizer=f=16000:t=o:w=1:g=-3]"), "{chain}");
+        assert!(chain.starts_with("lavfi=[aformat=sample_fmts=dblp,equalizer=f=31:t=o:w=1:g=6,"));
+        assert!(chain.contains("equalizer=f=16000:t=o:w=1:g=-3,alimiter="), "{chain}");
         assert_eq!(chain.matches("equalizer=").count(), 10);
     }
 

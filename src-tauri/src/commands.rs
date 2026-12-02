@@ -512,7 +512,9 @@ pub async fn get_settings(state: St<'_>) -> Result<serde_json::Value, String> {
     map.insert("native_video".into(), crate::state::native_video().to_string().into());
     map.insert(
         "groq_api_key_configured".into(),
-        (state.db.get_setting("groq_api_key").is_some_and(|v| !v.trim().is_empty())).to_string().into(),
+        (state.db.get_setting("groq_api_key").is_some_and(|v| !v.trim().is_empty()))
+            .to_string()
+            .into(),
     );
     if let Some(layout) = BUTTON_LAYOUT.get() {
         map.insert("button_layout".into(), layout.clone().into());
@@ -524,7 +526,10 @@ pub async fn get_settings(state: St<'_>) -> Result<serde_json::Value, String> {
 /// returns only model ids so the Settings selector can follow Groq's current catalog.
 #[tauri::command]
 pub async fn groq_models(state: St<'_>) -> Result<Vec<String>, String> {
-    let key = state.db.get_setting("groq_api_key").filter(|v| !v.trim().is_empty())
+    let key = state
+        .db
+        .get_setting("groq_api_key")
+        .filter(|v| !v.trim().is_empty())
         .ok_or_else(|| "groq_api_key_missing".to_owned())?;
     let response = crate::http::client()
         .get("https://api.groq.com/openai/v1/models")
@@ -578,9 +583,7 @@ pub async fn set_setting(
         }
     }
     if key == "crossfade_secs" {
-        let seconds = value
-            .parse::<f64>()
-            .map_err(|_| "crossfade must be a number".to_owned())?;
+        let seconds = value.parse::<f64>().map_err(|_| "crossfade must be a number".to_owned())?;
         if !seconds.is_finite() || !(0.0..=60.0).contains(&seconds) {
             return Err("crossfade must be between 0 and 60 seconds".into());
         }
@@ -600,7 +603,8 @@ pub async fn set_setting(
     if key == "groq_api_key" && value.len() > 400 {
         return Err("Groq API key is too long".into());
     }
-    if key == "groq_api_key" && !value.trim().is_empty()
+    if key == "groq_api_key"
+        && !value.trim().is_empty()
         && !(value.trim().starts_with("gsk_") && value.trim().len() >= 20)
     {
         return Err("Groq API key format is invalid".into());
@@ -3223,10 +3227,11 @@ pub async fn translate_lyrics(
 /// lyrics view's "Words" toggle, next to the line translation `translate_lyrics` already fills.
 /// Same gate (`lyrics_translate`) and endpoint, so it's a no-op once every eligible line has one.
 #[tauri::command]
-pub async fn gloss_lyrics(state: St<'_>, video_id: String) -> Result<crate::lyrics::Lyrics, String> {
-    crate::translate::gloss_cached_lyrics(state.inner(), &video_id)
-        .await
-        .map_err(|e| e.to_string())
+pub async fn gloss_lyrics(
+    state: St<'_>,
+    video_id: String,
+) -> Result<crate::lyrics::Lyrics, String> {
+    crate::translate::gloss_cached_lyrics(state.inner(), &video_id).await.map_err(|e| e.to_string())
 }
 
 /// Keep one provider's lyrics for this song (`source`), or hand it back to the provider order

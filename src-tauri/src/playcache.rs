@@ -128,7 +128,12 @@ pub fn playback_data(
 /// Called as a track starts playing. Fire-and-forget: this never blocks
 /// playback and never reports failure anywhere but the log — missing the cache just means the
 /// next play streams like it always did.
-pub fn remember(state: &Arc<AppState>, video_id: &str, duration_secs: i64, thumbnail: Option<String>) {
+pub fn remember(
+    state: &Arc<AppState>,
+    video_id: &str,
+    duration_secs: i64,
+    thumbnail: Option<String>,
+) {
     if crate::local::is_local_song(video_id) {
         return;
     }
@@ -169,9 +174,7 @@ fn spawn_worker_if_idle(state: &Arc<AppState>) {
                 // ownership of the worker again instead of leaving the queue dormant until
                 // another unrelated trigger happens.
                 CACHING.store(false, Ordering::SeqCst);
-                if !QUEUE.lock().unwrap().is_empty()
-                    && !CACHING.swap(true, Ordering::SeqCst)
-                {
+                if !QUEUE.lock().unwrap().is_empty() && !CACHING.swap(true, Ordering::SeqCst) {
                     continue;
                 }
                 break;
@@ -247,7 +250,10 @@ pub fn reconcile(state: &AppState) {
             .is_some_and(|m| m.is_file() && row.bytes > 0 && m.len() == row.bytes as u64);
         if !valid {
             state.db.delete_audio_cache(&video_id);
-            tracing::debug!(video_id, "removed invalid long-term cache entry during startup reconciliation");
+            tracing::debug!(
+                video_id,
+                "removed invalid long-term cache entry during startup reconciliation"
+            );
         } else {
             kept.insert(std::path::PathBuf::from(&row.file_path));
             if let Some(cover) = row.thumbnail {

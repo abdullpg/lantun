@@ -662,12 +662,16 @@ fn read_zip(bytes: &[u8], lib: &mut Library) -> Result<(), String> {
         base.trim_start_matches("Playlist").trim_end_matches(".json").parse().unwrap_or(0)
     };
     names.sort_by_key(|n| (n.ends_with("YourLibrary.json"), number(n), n.clone()));
+    // A cap on the unpacked total, so a zip bomb can't exhaust memory.
+    let mut budget: u64 = 256 * 1024 * 1024;
     for name in names {
         let mut buf = Vec::new();
         zip.by_name(&name)
             .map_err(|e| e.to_string())?
+            .take(budget + 1)
             .read_to_end(&mut buf)
             .map_err(|e| e.to_string())?;
+        budget = budget.checked_sub(buf.len() as u64).ok_or_else(|| "unreadable".to_string())?;
         read_json(&buf, lib)?;
     }
     Ok(())

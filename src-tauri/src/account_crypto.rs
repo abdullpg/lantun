@@ -43,24 +43,22 @@ fn key() -> &'static LessSafeKey {
 }
 
 fn load_or_create_key() -> [u8; 32] {
-    if let Some(k) = keyring_entry().ok().and_then(|e| read_keyring(&e)) {
+    let stored = keyring_entry().and_then(|e| e.get_password());
+    // Only a definite "no such entry" lets a new key be written to the keyring below. Any other
+    // error (locked, service not up yet) may be hiding the real key, which must not be overwritten.
+    let keyring_empty = matches!(stored, Err(keyring::Error::NoEntry));
+    if let Some(k) = stored.ok().and_then(|v| BASE64.decode(v).ok()?.try_into().ok()) {
         return k;
     }
-    // The keyring has nothing (unreachable, or never written to) — a key from a previous launch
-    // that also couldn't reach it is more likely than not one, and using it is the difference
-    // between every row staying readable and this overwriting all of them with a fresh key on
-    // every single restart.
+    // A key from a previous launch that couldn't reach the keyring either.
     if let Some(k) = read_fallback_file() {
         return k;
     }
-    // Truly nothing anywhere: first launch, or both the keyring and the fallback file were wiped
-    // since the last one. A fresh key here never loses data that was ever readable this launch —
-    // `decrypt` on a value this key can't open hands the caller back the undecodable blob, same
-    // as the no-prefix case, and the next sign-in's `encrypt` overwrites it under the new key.
+    // Nothing usable anywhere: first launch, or the keyring is unreachable and there is no file.
     let mut bytes = [0u8; 32];
     SystemRandom::new().fill(&mut bytes).expect("the system RNG");
     match keyring_entry() {
-        Ok(entry) if write_keyring(&entry, &bytes).is_ok() => {}
+        Ok(entry) if keyring_empty && write_keyring(&entry, &bytes).is_ok() => {}
         _ => {
             tracing::warn!(
                 "no OS keyring reachable; the account encryption key is kept in a local file \
@@ -74,12 +72,6 @@ fn load_or_create_key() -> [u8; 32] {
 
 fn keyring_entry() -> Result<keyring::Entry, keyring::Error> {
     keyring::Entry::new(SERVICE, KEYRING_USER)
-}
-
-fn read_keyring(entry: &keyring::Entry) -> Option<[u8; 32]> {
-    let stored = entry.get_password().ok()?;
-    let bytes = BASE64.decode(stored).ok()?;
-    bytes.try_into().ok()
 }
 
 fn write_keyring(entry: &keyring::Entry, bytes: &[u8; 32]) -> Result<(), keyring::Error> {
@@ -150,27 +142,22 @@ pub fn encrypt(plaintext: &str) -> String {
     format!("{PREFIX}{}", BASE64.encode(blob))
 }
 
-/// Reverses [`encrypt`]. A value with no `enc1:` prefix — never `encrypt`'s own output — is
-/// handed back unchanged, which is what makes an unmigrated row (or the legacy single-session
-/// cookie this never touches) safe to pass through this function on every read regardless.
-pub fn decrypt(value: &str) -> String {
-    let Some(b64) = value.strip_prefix(PREFIX) else { return value.to_owned() };
-    let Ok(blob) = BASE64.decode(b64) else { return value.to_owned() };
+/// Reverses [`encrypt`]. A value with no `enc1:` prefix (a row from an older build) is handed
+/// back unchanged. `None` means it is encrypted but this key cannot open it (reset keyring, copied
+/// database): callers treat that as absent, never as a credential to send anywhere.
+pub fn decrypt(value: &str) -> Option<String> {
+    let Some(b64) = value.strip_prefix(PREFIX) else { return Some(value.to_owned()) };
+    let blob = BASE64.decode(b64).ok()?;
     if blob.len() <= NONCE_LEN {
-        return value.to_owned();
+        return None;
     }
     let (nonce_bytes, ciphertext) = blob.split_at(NONCE_LEN);
-    let Ok(nonce_bytes): Result<[u8; NONCE_LEN], _> = nonce_bytes.try_into() else {
-        return value.to_owned();
-    };
+    let nonce_bytes: [u8; NONCE_LEN] = nonce_bytes.try_into().ok()?;
     let mut buf = ciphertext.to_vec();
-    // The keyring/fallback key changed underneath this row (a reset keyring, a copied database
-    // file) — the honest answer is "can't read it", not a panic; the caller treats this exactly
-    // like a row that was never encrypted, and the next sign-in re-encrypts it under this key.
-    match key().open_in_place(Nonce::assume_unique_for_key(nonce_bytes), Aad::empty(), &mut buf) {
-        Ok(plain) => String::from_utf8(plain.to_vec()).unwrap_or_else(|_| value.to_owned()),
-        Err(_) => value.to_owned(),
-    }
+    let plain = key()
+        .open_in_place(Nonce::assume_unique_for_key(nonce_bytes), Aad::empty(), &mut buf)
+        .ok()?;
+    String::from_utf8(plain.to_vec()).ok()
 }
 
 #[cfg(test)]
@@ -178,7 +165,8 @@ mod tests {
     use super::*;
 
     fn with_fallback_key(f: impl FnOnce()) {
-        let dir = std::env::temp_dir().join(format!("limusic_account_crypto_{:?}", std::thread::current().id()));
+        let dir = std::env::temp_dir()
+            .join(format!("limusic_account_crypto_{:?}", std::thread::current().id()));
         std::fs::create_dir_all(&dir).unwrap();
         let _ = FALLBACK_DIR.set(dir);
         f();
@@ -191,7 +179,7 @@ mod tests {
             let enc = encrypt(cookie);
             assert_ne!(enc, cookie);
             assert!(enc.starts_with(PREFIX));
-            assert_eq!(decrypt(&enc), cookie);
+            assert_eq!(decrypt(&enc).as_deref(), Some(cookie));
         });
     }
 
@@ -207,16 +195,19 @@ mod tests {
     #[test]
     fn decrypting_an_unencrypted_value_is_a_no_op() {
         with_fallback_key(|| {
-            assert_eq!(decrypt("SAPISID=plain-legacy-cookie"), "SAPISID=plain-legacy-cookie");
-            assert_eq!(decrypt(""), "");
+            assert_eq!(
+                decrypt("SAPISID=plain-legacy-cookie").as_deref(),
+                Some("SAPISID=plain-legacy-cookie")
+            );
+            assert_eq!(decrypt("").as_deref(), Some(""));
         });
     }
 
     #[test]
-    fn decrypting_garbage_with_the_prefix_hands_it_back_rather_than_panicking() {
+    fn decrypting_garbage_with_the_prefix_is_none_rather_than_a_credential() {
         with_fallback_key(|| {
-            assert_eq!(decrypt("enc1:not-valid-base64!!!"), "enc1:not-valid-base64!!!");
-            assert_eq!(decrypt(&format!("{PREFIX}{}", BASE64.encode("too short"))), format!("{PREFIX}{}", BASE64.encode("too short")));
+            assert_eq!(decrypt("enc1:not-valid-base64!!!"), None);
+            assert_eq!(decrypt(&format!("{PREFIX}{}", BASE64.encode("too short"))), None);
         });
     }
 }

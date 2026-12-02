@@ -103,7 +103,10 @@ impl ResolveError {
     /// forward, or to delete a row, has to know: skipping is right for a track YouTube refused and
     /// wrong for an outage, where it walks the whole queue and deletes what it passes.
     pub fn affects_every_track(&self) -> bool {
-        matches!(self, ResolveError::Unreachable(_) | ResolveError::SignInRequired(_) | ResolveError::Offline)
+        matches!(
+            self,
+            ResolveError::Unreachable(_) | ResolveError::SignInRequired(_) | ResolveError::Offline
+        )
     }
 }
 
