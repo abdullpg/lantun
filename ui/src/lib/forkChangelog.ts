@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.0.0-rc.20261203050033',
+		date: '2026-12-03',
+		body: `- Translation sits under each line, with a direction per language (Indonesian to English, others to Indonesian by default); the per-word translation is gone
+- Groq now gets the song's title, artist and album and the whole lyric; Google is told the source language and retries lines it left untouched
+- Word highlighting fills the way Liner does it, lines fade out slowly and nearby lines have a light blur
+- Kugou works again and times lyrics word by word where it can; search hits must match by title and length
+- Every song that starts playing is cached for offline replay
+- Fixed: Genius lyrics crashed the lookup, a resumed download could corrupt a file, equalizer boosts clipped, and encrypted credentials are handled more safely`
+	},
+	{
 		version: '1.0.0-rc.202612022026',
 		date: '2026-12-02',
 		body: `- Downloads and the automatic long-term cache always keep the best audio available (Opus over AAC where YouTube offers both), regardless of the streaming quality you've picked to save data while listening

@@ -574,6 +574,7 @@
 					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
+						{!isActive && Math.abs(i - activeIndex) <= 5 ? 'blur-[0.6px] hover:blur-none' : ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
 						? 'text-foreground duration-[320ms] motion-safe:scale-[1.02]'
@@ -829,7 +830,7 @@
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
 		class="inline-block {extra} {active
 			? `bg-clip-text text-transparent [-webkit-text-fill-color:transparent] ${extra === 'lyric-held' && posMs >= word.start_ms ? 'sung' : ''}`
-			: ''}"
+			: 'transition-[filter] duration-700 ease-out'}"
 		style={!active
 			? undefined
 			: enhanced

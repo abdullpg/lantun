@@ -962,6 +962,8 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
     // Line-synced, held while a source further down may have it word by word.
     let mut lines: Option<Lyrics> = None;
     let mut plain: Option<Lyrics> = None;
+    // Synced to something longer than this track: used only when nothing else answers.
+    let mut misfit: Option<Lyrics> = None;
     // The answer that settled the walk, and until when providers already running may still
     // beat it (`GRACE`). `None` before anything has settled.
     let mut settled: Option<(tokio::time::Instant, &'static str, Lyrics)> = None;
@@ -982,6 +984,10 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
             "lyrics: answered"
         );
         match answer {
+            Ok(Some(l)) if overruns(&l, req.duration) => {
+                definitive = true;
+                misfit = misfit.or(Some(l));
+            }
             Ok(Some(l)) if l.synced || l.instrumental => match settled.take() {
                 Some((by, cur_id, cur)) => {
                     settled =
@@ -1010,7 +1016,7 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
         send_hint(state, req, &l);
         return (Some(l), keep(cacheable(id)));
     }
-    match lines.or(plain) {
+    match lines.or(plain).or(misfit) {
         Some(l) => {
             send_hint(state, req, &l);
             let cache = cacheable(&l.provider);
@@ -1039,6 +1045,17 @@ fn better(new: &Lyrics, cur: &Lyrics, req: &LyricsRequest) -> bool {
     // otherwise the first answer stays — merely arriving a few hundred ms later is not, on its
     // own, a reason to prefer one synced answer over another.
     word_timed(new) && !word_timed(cur)
+}
+
+/// Whether a synced lyric still has lines to sing well after the track is over, which means it was
+/// timed to another cut. Lyrics filed by video id are timed to this upload and are trusted.
+fn overruns(l: &Lyrics, duration: Option<f64>) -> bool {
+    l.synced
+        && !matches!(l.provider.as_str(), "limusic" | "unison")
+        && duration
+            .filter(|d| *d > 0.0)
+            .zip(last_cue_secs(l))
+            .is_some_and(|(d, last)| last > d + 8.0)
 }
 
 /// A synced lyric's own last cue, in seconds: the cheapest signal for "is this actually the same
@@ -1864,6 +1881,23 @@ fn best_by_duration<T>(
         .map(|(_, c)| c)
 }
 
+/// A title down to what two catalogues agree on: no bracketed asides, tags or punctuation.
+fn bare_title(title: &str) -> String {
+    let untagged = title.replace("<em>", "").replace("</em>", "");
+    search_title(&untagged).to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// Whether a search hit is this song by name. Length alone lets another song of the same length
+/// through. A YouTube title often carries the artist too, so containing the other is enough.
+fn title_fits(ours: &str, theirs: Option<&str>) -> bool {
+    let (a, b) = (bare_title(ours), bare_title(theirs.unwrap_or_default()));
+    a.is_empty()
+        || b.is_empty()
+        || a.contains(&b)
+        || b.contains(&a)
+        || strsim::normalized_levenshtein(&a, &b) >= 0.5
+}
+
 /// Netease Cloud Music provider (supports LRC, word timestamps, & translations)
 async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
     let query = format!("{} {}", req.title, req.artists);
@@ -1883,9 +1917,13 @@ async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Err
         .and_then(|v| v.as_array())
         .map(|v| v.as_slice())
         .unwrap_or_default();
+    let songs: Vec<_> = songs
+        .iter()
+        .filter(|s| title_fits(&req.title, s.get("name").and_then(|v| v.as_str())))
+        .collect();
     // Netease reports track length in milliseconds.
     let hit =
-        best_by_duration(req.duration, songs, |s| Some(s.get("duration")?.as_f64()? / 1000.0));
+        best_by_duration(req.duration, &songs, |s| Some(s.get("duration")?.as_f64()? / 1000.0));
     let Some(id) = hit.and_then(|s| s.get("id")).and_then(|v| v.as_u64()) else {
         return Ok(None);
     };
@@ -1959,8 +1997,12 @@ async fn qqmusic_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Err
     .await?;
     let songs = detail.get("data").and_then(|v| v.as_array()).map(|v| v.as_slice());
     // QQ reports track length in whole seconds, as `interval`.
-    let hit =
-        best_by_duration(req.duration, songs.unwrap_or_default(), |s| s.get("interval")?.as_f64());
+    let songs: Vec<_> = songs
+        .unwrap_or_default()
+        .iter()
+        .filter(|s| title_fits(&req.title, s.get("name").and_then(|v| v.as_str())))
+        .collect();
+    let hit = best_by_duration(req.duration, &songs, |s| s.get("interval")?.as_f64());
     let Some(mid) = hit.and_then(|s| s.get("mid")).and_then(|v| v.as_str()) else {
         return Ok(None);
     };
@@ -1985,20 +2027,25 @@ async fn qqmusic_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Err
 /// Kugou provider
 async fn kugou_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
     let query = format!("{} {}", req.title, req.artists);
+    // The mobile search, as liner uses: `song_search_v2` now answers with an empty list.
     let resp = get_json(crate::http::client().get(format!(
-        "https://songsearch.kugou.com/song_search_v2?keyword={}&page=1&pagesize=5",
+        "https://mobileservice.kugou.com/api/v3/search/song?format=json&keyword={}&page=1&pagesize=5",
         urlencoding::encode(&query)
     )))
     .await?;
 
     let songs = resp
-        .pointer("/data/lists")
+        .pointer("/data/info")
         .and_then(|v| v.as_array())
         .map(|v| v.as_slice())
         .unwrap_or_default();
-    // Kugou reports track length in whole seconds, as `Duration`.
-    let hit = best_by_duration(req.duration, songs, |s| s.get("Duration")?.as_f64());
-    let Some(h) = hit.and_then(|s| s.get("FileHash")).and_then(|v| v.as_str()) else {
+    let songs: Vec<_> = songs
+        .iter()
+        .filter(|s| title_fits(&req.title, s.get("songname").and_then(|v| v.as_str())))
+        .collect();
+    // Kugou reports track length in whole seconds, as `duration`.
+    let hit = best_by_duration(req.duration, &songs, |s| s.get("duration")?.as_f64());
+    let Some(h) = hit.and_then(|s| s.get("hash")).and_then(|v| v.as_str()) else {
         return Ok(None);
     };
 
@@ -2017,10 +2064,23 @@ async fn kugou_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error
         return Ok(None);
     };
 
-    let dl_resp = get_json(crate::http::client().get(format!(
-        "https://lyrics.kugou.com/download?ver=1&client=pc&id={id_str}&accesskey={key_str}&fmt=lrc"
-    )))
-    .await?;
+    let download = |fmt: &str| {
+        get_json(crate::http::client().get(format!(
+            "https://lyrics.kugou.com/download?ver=1&client=pc&id={id_str}&accesskey={key_str}&fmt={fmt}"
+        )))
+    };
+    // KRC first: it times every word. Not every song has one.
+    if let Ok(resp) = download("krc").await {
+        let words = resp
+            .get("content")
+            .and_then(|v| v.as_str())
+            .and_then(decode_krc)
+            .and_then(|krc| from_parsed("Kugou", parse_krc(&krc, &req.title)));
+        if words.is_some() {
+            return Ok(words);
+        }
+    }
+    let dl_resp = download("lrc").await?;
 
     let b64_content = dl_resp.get("content").and_then(|v| v.as_str()).unwrap_or("");
     if let Ok(bytes) =
@@ -2031,6 +2091,91 @@ async fn kugou_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error
         }
     }
     Ok(None)
+}
+
+/// A KRC download's `content`: base64 of "krc1" and a zlib stream XORed with Kugou's fixed key
+/// (ported from liner's `kugou.ts`). Both sizes are capped: the service isn't trusted to be small.
+fn decode_krc(content: &str) -> Option<String> {
+    use std::io::Read;
+    const KEY: [u8; 16] = [64, 71, 97, 119, 94, 50, 116, 71, 81, 54, 49, 45, 206, 210, 110, 105];
+    const MAX_ENCODED: usize = 512 * 1024;
+    const MAX_TEXT: u64 = 1024 * 1024;
+    if content.len() > MAX_ENCODED {
+        return None;
+    }
+    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, content).ok()?;
+    let packed: Vec<u8> =
+        bytes.strip_prefix(b"krc1")?.iter().zip(KEY.iter().cycle()).map(|(b, k)| b ^ k).collect();
+    let mut text = String::new();
+    flate2::read::ZlibDecoder::new(&packed[..]).take(MAX_TEXT).read_to_string(&mut text).ok()?;
+    Some(text.trim_start_matches('\u{feff}').to_owned())
+}
+
+/// `[start,length]<offset,length,0>word...` into word-timed lines, without the credit lines a file
+/// opens with. Empty when too little of it is lyric to be worth using.
+fn parse_krc(krc: &str, title: &str) -> Vec<LyricLine> {
+    const CREDITS: [&str; 12] = [
+        "lyrics by",
+        "written by",
+        "composed by",
+        "composer",
+        "produced by",
+        "arranged by",
+        "作词",
+        "作曲",
+        "词：",
+        "曲：",
+        "编曲",
+        "制作",
+    ];
+    let title = bare_title(title);
+    let mut lines: Vec<LyricLine> = Vec::new();
+    for raw in krc.lines() {
+        let Some((head, body)) = raw.strip_prefix('[').and_then(|r| r.split_once(']')) else {
+            continue;
+        };
+        let Some(start) = head.split_once(',').and_then(|(s, _)| s.parse::<u64>().ok()) else {
+            continue;
+        };
+        let words: Vec<LyricWord> = body
+            .split('<')
+            .filter_map(|part| {
+                let (times, text) = part.split_once('>')?;
+                let mut times = times.split(',').map(str::parse::<u64>);
+                let (offset, length) = (times.next()?.ok()?, times.next()?.ok()?);
+                let at = start.saturating_add(offset);
+                Some(LyricWord {
+                    text: text.to_owned(),
+                    start_ms: at,
+                    end_ms: at.saturating_add(length),
+                    bg: false,
+                })
+            })
+            .collect();
+        let Some(end) = words.last().map(|w| w.end_ms) else { continue };
+        let text = words.iter().map(|w| w.text.as_str()).collect::<String>().trim().to_owned();
+        let lower = text.to_lowercase();
+        let credit = lines.is_empty()
+            && (text.is_empty()
+                || CREDITS.iter().any(|c| lower.starts_with(c))
+                || (text.contains(" - ")
+                    && !title.is_empty()
+                    && bare_title(&text).contains(&title)));
+        if credit {
+            continue;
+        }
+        lines.push(LyricLine {
+            time_ms: Some(start),
+            end_time_ms: Some(end),
+            words: Some(words),
+            text,
+            ..Default::default()
+        });
+    }
+    if lines.len() < 4 {
+        lines.clear();
+    }
+    lines
 }
 
 // --- Genius (plain text, last resort) --------------------------------------------------------
@@ -2063,6 +2208,7 @@ async fn genius_search_url(req: &LyricsRequest) -> Result<Option<String>, reqwes
         .filter_map(|s| s.get("hits")?.as_array())
         .flatten()
         .filter_map(|h| h.get("result"))
+        .filter(|r| title_fits(&req.title, r.get("title").and_then(|v| v.as_str())))
         .find(|r| {
             r.get("lyrics_state").and_then(|v| v.as_str()) == Some("complete")
                 && r.get("url").and_then(|v| v.as_str()).is_some_and(|u| {

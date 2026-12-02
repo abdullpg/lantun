@@ -179,6 +179,10 @@ lyric where every line ends on one. Moving whole lines is cheap: the lyrics' cas
 the letters under a fixed `text-shadow`, faded by opacity: a `drop-shadow` filter over the swept
 letters glowed as a box.
 
+The lyrics view blurs (`blur-[0.6px]`) only the lines within five of the sung one, never the sung
+line itself, and does not transition the blur, so a filtered line is not redrawn by the sweep. Its
+cost has **not** been measured; measure it before widening the range or the radius.
+
 **A scroller next to animated content gets its own stacking context.** On WebKitGTK, a transform
 transition blanks the scrollbar of a scroller painted after it in the same stacking context, for as
 long as the transition runs. The lyrics run one per sung word, so theater mode's queue scrollbar

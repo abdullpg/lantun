@@ -64,7 +64,8 @@ Discord.
 **Lyrics**
 
 - Synced, word by word where the source has it
-- Duets, background vocals and translations
+- Duets, background vocals, and a translation under each line, in the direction you set
+- Translate with Google (no key) or your own Groq Console Cloud key, which reads the song in context
 - Eleven sources, in the order you choose
 - [Limusic Lyrics](https://limusic.app/lyrics/): sync a song yourself in the editor
 - Karaoke takes the vocals out, on your computer
@@ -214,16 +215,30 @@ higher up, and plain text is the fallback when nobody has a synced version.
 Matching is keyed on the track's exact length, because popular songs exist as
 several cuts and the wrong one drifts a few seconds out — and when two
 sources answer close together, the one that actually fits the track's length
-is picked over whichever happened to answer first. Results are cached
+is picked over whichever happened to answer first. A search hit also has to match
+by title, and a lyric whose lines run past the end of the track is only used when
+nothing else answers. Results are cached
 locally, so replaying a track is instant.
 
-The first four have per-word timings, which is what lets a line highlight word
+The first four have per-word timings, and Kugou does for the songs it holds a KRC
+file for, which is what lets a line highlight word
 by word as it's sung. Reorder the sources or switch any of them off in
 **Settings ▸ Playback ▸ Lyrics sources**, and turn on **Prefer word-by-word
 lyrics** there to have word timings win over line timings from a source above.
 To pick another source for one song, click the source name under the lyrics.
 Netease additionally supplies translations, shown under each line where it has
 them.
+
+### Translation
+
+Switch it on in **Settings ▸ Playback**. Each line gets its translation
+underneath. By default Indonesian lyrics are translated into English and
+everything else into Indonesian; both directions can be changed or switched off,
+and a lyric already in its destination language is left alone. Google needs no
+key and receives only the lyric text. Groq Console Cloud (not xAI's Grok) uses
+your own API key, kept encrypted, and receives the lyric with the song's title,
+artist and album. The language of a lyric is guessed from common words, so a very
+short or slang-heavy one can be guessed wrong.
 
 Note that YouTube Music's lyrics are licensed per region and are missing
 entirely in some countries. Where that's the case, the other sources do all the

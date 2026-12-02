@@ -86,16 +86,17 @@ or delete rows because of it the way it would for a track YouTube actually refus
 ## The automatic long-term cache (`playcache.rs`)
 
 A download is something the user asked for; this is a courtesy copy the app keeps on its own, so a
-track already heard once doesn't cost the network again on a replay — including right after
+track already played once doesn't cost the network again on a replay — including right after
 Offline Mode or a dropped connection comes back. Same chunked fetch as a real download
 (`download::download_one`, parameterized on the destination dir so both share it), written to
 `<app-data-dir>/audio-longcache/` and tracked in the `audio_cache` table (`video_id`, `file_path`,
 `bytes`, `last_played_at`).
 
-**Trigger.** `AppState::on_position` calls `playcache::remember` at the exact point a play crosses
-`state::history_threshold` — the same latch that gates the watch-history ping and the local play
-count, not every track that's merely opened. A track skipped after five seconds never reaches it,
-so a quick skim through a playlist doesn't spend data filling the cache for nothing.
+**Trigger.** `AppState::keep_for_later` (from `emit_now_playing`) calls `playcache::remember` as
+soon as a track starts playing, skipped or not, and fetches its lyrics too; a live broadcast has no
+end to keep. The fetch is separate from playback, so a first play uses about twice the data of
+streaming alone. A `.part` file is named by videoId and itag, so a resume never joins two different
+streams.
 
 **Reading it back.** `AppState::resolve` checks `audio_cache` right after the `downloads` table and
 *before* the Offline Mode guard — a cache hit plays with no network at all, same as a download,
@@ -112,7 +113,7 @@ outright (`playcache::clear`), as does its own button in the Storage tab.
 
 **Promotion.** `download::enqueue` checks `audio_cache` before queuing anything: if the track is
 already cached, the file is *renamed* into `downloads/` and the row marked `done` on the spot — no
-second fetch. Explicitly downloading a track you've already listened to once should never cost the
+second fetch. Explicitly downloading a track you've already played once should never cost the
 network twice.
 
 ## Not done yet
