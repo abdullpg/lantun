@@ -206,8 +206,8 @@ Open the panel with the microphone button in the player bar, next to the queue
 button. It takes the same side of the window as the queue, so opening one closes
 the other.
 
-Eleven sources are asked in order: [Limusic Lyrics](https://limusic.app/lyrics/), [Boidu](https://boidu.dev),
-Unison, LyricsPlus, [LRCLIB](https://lrclib.net), YouTube Music's own lyrics,
+Eleven sources are asked in order: [Limusic Lyrics](https://limusic.app/lyrics/), Unison,
+LyricsPlus, [Lrc.Red](https://lrc.red), [LRCLIB](https://lrclib.net), YouTube Music's own lyrics,
 then Netease, QQ Music, Kugou, [Genius](https://genius.com) and
 [lyrics.ovh](https://lyricsovh.docs.apiary.io) (the last two, plain text only, as a
 final fallback). Synced lyrics from any of them beat plain text from one

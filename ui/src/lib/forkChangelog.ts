@@ -16,6 +16,13 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261204220948',
+		date: '2026-12-04',
+		body: `- This build is now **1.2.0**
+- Brought in upstream Limusic 1.5.0: crossfade when you change songs, a playlist hotkey, Listen Together room links, Lrc.Red as a lyrics source in Boidu's place, and lyric editor drafts. Genius and lyrics.ovh stay
+- Scrolling lyrics by hand is lighter, and the way back to the sung line is a smooth scroll`
+	},
+	{
 		version: '1.0.0-rc.20261204214554',
 		date: '2026-12-04',
 		body: `- Offline: Home, the library, playlists, albums, artists and history now show the copy from the last time you opened them online, and your account photo stays
