@@ -182,7 +182,7 @@ lyric where every line ends on one. Moving whole lines is cheap: the lyrics' cas
 the letters under a fixed `text-shadow`, faded by opacity: a `drop-shadow` filter over the swept
 letters glowed as a box.
 
-The lyrics view blurs (`blur-[0.6px]`) only the lines within five of the sung one, never the sung
+The lyrics view blurs (`blur-[0.03em]`, so it is as thin on the widget as in theater mode) only the lines within five of the sung one, never the sung
 line itself, and does not transition the blur, so a filtered line is not redrawn by the sweep. Its
 cost has **not** been measured; measure it before widening the range or the radius.
 

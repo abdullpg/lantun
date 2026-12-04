@@ -30,8 +30,7 @@
 		prefs,
 		toggleNowPlayingRating,
 		ui,
-		wheelVolume
-	} from '$lib/player.svelte';
+		wheelVolume, prefs as playerPrefs } from '$lib/player.svelte';
 	import {
 		canSwitch,
 		claimVideo,
@@ -151,7 +150,12 @@
 	// ponytail: 11rem is the block under the picture at its largest (the lyric line's two lines
 	// and its gaps, two lines of title, the artist line) added up, not measured. Raise it if that
 	// grows. `wantedVideoHeight` in player.svelte.ts mirrors the video budget.
-	const ART_SIDE = 'min(100cqw, 100cqh - 11rem, 44rem)';
+	// A translated cover lyric is a line taller.
+	const ART_SIDE = $derived(
+		appearance.coverLyric && playerPrefs.lyricsTranslate
+			? 'min(100cqw, 100cqh - 12.5rem, 44rem)'
+			: 'min(100cqw, 100cqh - 11rem, 44rem)'
+	);
 	const VIDEO_SIDE = 'min(100cqw, (100cqh - 11rem) * 16 / 9, 80rem)';
 
 	// Clicking the artwork toggles playback, and flashes the action just taken over it so the click

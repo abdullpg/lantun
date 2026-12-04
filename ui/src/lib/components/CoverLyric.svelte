@@ -11,6 +11,9 @@
 	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyricmotion';
 	import { groups } from '$lib/lyricvoices';
 	import { appearance } from '$lib/theme.svelte';
+	import { enhancedWordStyle } from '$lib/wordstyle';
+	import { prefs as lyricPrefs } from './LyricsView.svelte';
+	import { prefs as playerPrefs } from '$lib/player.svelte';
 
 	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine). Two lines
 	// tall whatever line it holds, so the title under it never moves when a line ends. A one-line
@@ -85,6 +88,20 @@
 		return wasOpen;
 	});
 	const text = $derived(line?.text.trim().replace(/^♪$/, ''));
+
+	// The translation, under the same rules as the lyrics tab: its toggle, ours hidden once
+	// translating is switched off, and none that only repeats the line.
+	const translationOf = (l: api.LyricLine | undefined) => {
+		const t = l?.translation?.trim();
+		return t && t.toLowerCase() !== l?.text.trim().toLowerCase() ? t : undefined;
+	};
+	// For the whole song, not per line, so the title below doesn't hop between lines.
+	const translated = $derived(
+		!showVideo() &&
+			lyricPrefs.translated &&
+			(playerPrefs.lyricsTranslate || !lyrics?.translated_to) &&
+			!!lines?.some((l) => translationOf(l))
+	);
 	const roman = $derived(appearance.coverLyricRomanized ? line?.romanized?.trim() : undefined);
 	// Background vocals stay in the lyrics tab: here they'd read as part of the lead line. A line
 	// that is nothing but them (an "Oh, oh" answering the lead) sweeps them, or it would show flat.
@@ -149,14 +166,16 @@
 		? ''
 		: 'transition-[height] duration-300 ease-out'}"
 	style="font-size:clamp(0.9375rem, var(--side) * 0.032, 1.125rem);height:{open
-		? 'calc(2.7em + 0.75rem)'
+		? `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`
 		: '0.75rem'}"
 >
 	<button
 		type="button"
 		onclick={onopen}
 		disabled={!lines}
-		class="grid h-[2.7em] w-full cursor-pointer text-left disabled:cursor-default"
+		class="grid w-full cursor-pointer text-left disabled:cursor-default {translated
+			? 'h-[3.9em]'
+			: 'h-[2.7em]'}"
 	>
 		<!-- The old line and the new share the one cell while they cross: the new one rises in from a
 		     third of the slot below as the old one rises away, the way the lyrics tab scrolls. Spans, not
@@ -181,14 +200,14 @@
 						<span class="sr-only">{t('lyrics.instrumental')}</span>
 					</span>
 				{:else if key}
-					<span class="line-clamp-2 text-start [overflow-wrap:anywhere]">
+					<span class="{translated ? 'line-clamp-1' : 'line-clamp-2'} text-start [overflow-wrap:anywhere]">
 						{#if words.length}
 							<!-- Each word lights the way it does in the lyrics tab (`lyricmotion.ts`), a
 							     held note letter by letter, cresting and glowing. -->
 							<!-- A word split on `|` is one nowrap box (`groups`), so the clamp wraps
 							     between words, never between its halves. -->
 							{#each groups(words) as g, gi (gi)}<span class={g.length > 1 ? 'whitespace-nowrap' : undefined}
-									>{#each g as w, i (i)}{@const held = letters(w)}{#if held}<span
+									>{#each g as w, i (i)}{@const held = appearance.enhancedLyrics ? null : letters(w)}{#if held}<span
 												class="relative isolate inline-block whitespace-nowrap"
 												><span class="lyric-halo" aria-hidden="true"
 													>{#each held as l, k (k)}<span class={glowing(l, w, ms) ? 'lit' : ''}
@@ -201,6 +220,11 @@
 							<span class="text-foreground">{roman || text}</span>
 						{/if}
 					</span>
+					{#if translated && translationOf(line)}
+						<span class="line-clamp-1 text-start text-[0.8em] font-medium text-muted-foreground">
+							{translationOf(line)}
+						</span>
+					{/if}
 				{/if}
 			</span>
 		{/key}
@@ -213,5 +237,7 @@
 		ms >= w.start_ms
 			? 'sung'
 			: ''}"
-		style={sweep(w, ms)}>{w.text.trimEnd()}</span
+		style={appearance.enhancedLyrics
+			? enhancedWordStyle(w, ms, still.current)
+			: sweep(w, ms)}>{w.text.trimEnd()}</span
 	>{/snippet}

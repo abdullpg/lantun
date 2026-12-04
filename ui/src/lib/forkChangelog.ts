@@ -16,6 +16,12 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261204234150',
+		date: '2026-12-04',
+		body: `- The line under the cover now follows your lyric style and shows the translation, like the lyrics views
+- The light blur scales with the text, so the widget is as readable as theater mode`
+	},
+	{
 		version: '1.2.0-rc.20261204223432',
 		date: '2026-12-04',
 		body: `- **Fixed: your sign-in and Groq key were lost at every restart.** The key that encrypts them was never really saved. Sign in and enter the Groq key **once more**; they stay from then on
