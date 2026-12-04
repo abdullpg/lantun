@@ -2359,6 +2359,15 @@ export function initApp(mini = false): () => void {
 			}
 		})
 		.catch(() => {});
+	// Offline the pages show their stored copy, so nothing fails and nothing retries by itself.
+	if (!mini) {
+		const refresh = () => {
+			loadLibrary(true);
+			if (auth.account?.signedIn) loadLibraryExtras(true);
+		};
+		window.addEventListener('online', refresh);
+		subs.push(Promise.resolve(() => window.removeEventListener('online', refresh)));
+	}
 	api.getAccount()
 		.then((a) => {
 			auth.account = a;

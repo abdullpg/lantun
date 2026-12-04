@@ -44,6 +44,7 @@ mod potoken;
 mod preview;
 mod romanize;
 mod session;
+mod snapshot;
 mod spotify;
 mod state;
 mod stats;

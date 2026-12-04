@@ -16,6 +16,12 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.0.0-rc.20261204214554',
+		date: '2026-12-04',
+		body: `- Offline: Home, the library, playlists, albums, artists and history now show the copy from the last time you opened them online, and your account photo stays
+- **Library ▸ Downloads** is a song list like **Songs**: play all, shuffle, search and remove, with downloads in progress above it`
+	},
+	{
 		version: '1.0.0-rc.20261203053805',
 		date: '2026-12-03',
 		body: `- Fixed a lyrics source picked by hand going back to Automatic: a translation still running for the old source wrote over the pick

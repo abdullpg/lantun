@@ -116,6 +116,14 @@ already cached, the file is *renamed* into `downloads/` and the row marked `done
 second fetch. Explicitly downloading a track you've already played once should never cost the
 network twice.
 
+## Offline pages (`snapshot.rs`)
+
+Home, the library grids, history, playlists, albums and artists keep their last good answer in the
+`api_snapshot` table, keyed by account. YouTube is asked first; the copy is served only when that
+fails, or without asking under Offline Mode. Only pages (and further pages) opened while online
+have one, at most 600, and removing an account deletes its copies. Search, comments and
+suggestions have none.
+
 ## Not done yet
 
 - **No priority by play count.** B3 in the original feature list asked for "most-listened downloads

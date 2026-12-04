@@ -1337,6 +1337,8 @@ impl AppState {
         let active = live.as_deref() == Some(id)
             || self.db.get_setting("active_account").as_deref() == Some(id);
         self.db.remove_account(id);
+        // Its library and playlists go with it.
+        self.db.delete_snapshots(&crate::snapshot::prefix(Some(id)));
         if active {
             self.clear_session();
         }

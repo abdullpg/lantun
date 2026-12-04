@@ -1,5 +1,6 @@
 <script lang="ts">
-	// The Library page's Songs tab (and, with `uploads`, its Uploads tab): one flat list with a
+	// The Library page's Songs tab (with `uploads`, its Uploads tab; with `downloads`, its Downloads
+	// tab, read off this machine so it works offline): one flat list with a
 	// Shuffle all over the whole thing (issue #73).
 	//
 	// `FEmusic_liked_videos` is YouTube's own Library ▸ Songs despite the name, and
@@ -30,7 +31,8 @@
 		openPlayer,
 		playback,
 		removeSongFromLibrary,
-		songLibraryRemoval
+		songLibraryRemoval,
+		toast
 	} from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 
@@ -41,9 +43,10 @@
 	// with no paging, so what sits below it on that page stays reachable.
 	let {
 		uploads = false,
+		downloads = false,
 		limit,
 		onSeeAll
-	}: { uploads?: boolean; limit?: number; onSeeAll?: () => void } = $props();
+	}: { uploads?: boolean; downloads?: boolean; limit?: number; onSeeAll?: () => void } = $props();
 	const BROWSE_ID = $derived(uploads ? api.LIBRARY_UPLOADS_ID : api.LIBRARY_SONGS_ID);
 
 	// Cached like every other browse page, so switching tabs (or leaving the Library and coming
@@ -99,8 +102,13 @@
 	// No total: this browse carries no header, so the only number there is is "how many pages have
 	// been scrolled in", which reads as 25+ on a library of thousands. Match counts are honest (the
 	// filter walks every page), and say so while that walk is still running.
+	const heading = $derived(
+		downloads ? t('library.downloads_tab') : uploads ? t('library.uploads_tab') : t('common.songs')
+	);
 	const line = $derived(
-		narrowed
+		downloads && !narrowed
+			? t('library.matching_songs', { count: songs.length.toLocaleString() })
+			: narrowed
 			? token && !moreError
 				? t('library.matching_songs_so_far', { count: shownSongs.length.toLocaleString() })
 				: t('library.matching_songs', { count: shownSongs.length.toLocaleString() })
@@ -124,9 +132,32 @@
 
 	// The queue this tab builds. Not a `playFrom`: there is no page behind "the songs in your
 	// library", so it has no business landing in recents or the sidebar's last-played order.
-	const SOURCE = $derived(uploads ? 'Your uploads' : 'Your songs');
+	const SOURCE = $derived(downloads ? 'Your downloads' : uploads ? 'Your uploads' : 'Your songs');
+
+	const clock = (s: number) =>
+		s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : undefined;
+
+	/** The finished downloads, newest first, as rows the rest of this list understands. */
+	async function downloadedSongs(): Promise<SongItem[]> {
+		return (await api.listDownloads())
+			.filter((r) => r.state === 'done')
+			.sort((a, b) => b.queuedAt - a.queuedAt)
+			.map((r) => ({
+				video_id: r.videoId,
+				title: r.title,
+				artists: r.artists,
+				thumbnail: r.thumbnail ?? undefined,
+				duration: clock(r.durationSecs)
+			}));
+	}
 
 	onMount(() => {
+		if (downloads) {
+			load();
+			// Quietly: a finished or removed download changes the list without a skeleton flash.
+			const sub = api.onDownloadsChanged(async () => (songs = await downloadedSongs()));
+			return () => void sub.then((off) => off());
+		}
 		const cached = getCached<Cached>(KEY);
 		if (cached) {
 			songs = cached.items;
@@ -146,6 +177,10 @@
 		error = null;
 		moreError = false;
 		try {
+			if (downloads) {
+				songs = await downloadedSongs();
+				return;
+			}
 			const page = await api.getPlaylist(BROWSE_ID);
 			songs = page.items;
 			token = page.continuation;
@@ -226,14 +261,22 @@
 	// Only where there is a way out: YouTube sends no menu for a song that is in this list because
 	// its album is saved, and the album is what holds it. The Uploads tab is a different list
 	// entirely, and removing from it would be deleting the upload.
-	const removable = (song: SongItem) => !uploads && !!songLibraryRemoval(song);
+	const removable = (song: SongItem) => downloads || (!uploads && !!songLibraryRemoval(song));
 
 	// Drop the row on success only, and write the shortened list back to the page cache: coming
 	// back to the tab paints from there, and a row that is gone from YouTube must not reappear.
 	async function remove(song: SongItem) {
-		if (!(await removeSongFromLibrary(song))) return;
+		if (downloads) {
+			try {
+				await api.removeDownload(song.video_id);
+				toast.success(t('downloads.removed'));
+			} catch (e) {
+				toast.error(String(e));
+				return;
+			}
+		} else if (!(await removeSongFromLibrary(song))) return;
 		songs = songs.filter((s) => s !== song);
-		cache();
+		if (!downloads) cache();
 	}
 
 	function play(start: number | null, shuffle = false) {
@@ -278,12 +321,15 @@
 				<img src={thumb(covers[0], 400)} alt="" class="h-28 w-28 shrink-0 rounded-xl object-cover shadow-lg" />
 			{:else}
 				<div class="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-					<HugeiconsIcon icon={uploads ? CloudUploadIcon : MusicNote01Icon} class="h-10 w-10" />
+					<HugeiconsIcon
+						icon={downloads ? Download04Icon : uploads ? CloudUploadIcon : MusicNote01Icon}
+						class="h-10 w-10"
+					/>
 				</div>
 			{/if}
 			<div class="min-w-0 flex-1">
 				<h2 class="font-heading text-2xl font-bold tracking-tight">
-					{uploads ? t('library.uploads_tab') : t('common.songs')}
+					{heading}
 				</h2>
 				<p class="mt-0.5 text-sm text-muted-foreground">
 					{line}
@@ -303,6 +349,7 @@
 				</div>
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
+				{#if !downloads}
 				<Button
 					variant={offlineOnly ? 'default' : 'outline'}
 					size="icon"
@@ -314,6 +361,7 @@
 				>
 					<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" />
 				</Button>
+				{/if}
 				<TrackFilter
 					bind:value={query}
 					placeholder={t('common.search_your_songs')}
@@ -333,11 +381,13 @@
 					index={i}
 					lazy
 					active={song.video_id === nowId}
-					inLibraryList={!uploads}
+					inLibraryList={!uploads && !downloads}
 					onplay={() => play(songs.indexOf(song))}
 					onAdd={() => openAddToPlaylist(song)}
 					onRemove={removable(song) ? () => remove(song) : undefined}
-					removeLabel={t('library.remove_from_library')}
+					removeLabel={downloads
+						? t('player.remove_download')
+						: t('library.remove_from_library')}
 				/>
 			{/each}
 		</div>
@@ -356,7 +406,11 @@
 		</p>
 	{:else}
 		<p class="text-sm text-muted-foreground">
-			{uploads ? t('library.no_uploads') : t('library.no_library_songs')}
+			{downloads
+			? t('downloads.empty')
+			: uploads
+				? t('library.no_uploads')
+				: t('library.no_library_songs')}
 		</p>
 	{/if}
 

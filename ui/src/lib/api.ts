@@ -124,6 +124,8 @@ export interface Account {
 	handle?: string | null;
 	email?: string | null;
 	thumbnail?: string | null;
+	/** The photo saved on this machine, for when the web address can't load. */
+	localThumbnail?: string;
 	channelId?: string | null;
 	canSwitch?: boolean;
 	/** The cookie authenticated, but a multi-channel login is not complete until one is chosen. */

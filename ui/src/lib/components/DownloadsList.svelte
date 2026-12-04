@@ -19,7 +19,11 @@
 		api.cancelDownload(id).then(() => toast(t('downloads.canceled'))).catch((e) => toast.error(String(e)));
 	}
 
+	// `pendingOnly`: just what isn't finished, for the Library tab, which lists the rest as songs.
+	let { pendingOnly = false }: { pendingOnly?: boolean } = $props();
+
 	let rows = $state<DownloadRow[]>([]);
+	const visible = $derived(pendingOnly ? rows.filter((r) => r.state !== 'done') : rows);
 	// A thumbnail that fails to load (a stale remote URL, or a local copy deleted outside the app)
 	// must fall back to the plain music-note tile, never the browser's broken-image icon.
 	let failedThumbs = $state<Set<string>>(new Set());
@@ -66,7 +70,9 @@
 	const downloadedBytes = $derived(rows.reduce((sum, r) => sum + r.bytesDone, 0));
 </script>
 
-{#if rows.length === 0}
+{#if pendingOnly && !visible.length}
+	<!-- nothing in flight -->
+{:else if rows.length === 0}
 	<p class="px-1 py-3 text-xs text-muted-foreground">{t('downloads.empty')}</p>
 {:else}
 	<p class="px-1 pb-2 text-xs text-muted-foreground">
@@ -75,7 +81,7 @@
 			: t('downloads.summary_done', { done, size: bytes(downloadedBytes) })}
 	</p>
 	<div class="space-y-1">
-		{#each rows as row (row.videoId)}
+		{#each visible as row (row.videoId)}
 			<div class="flex items-center gap-2.5 rounded-lg px-1 py-1.5">
 				{#if row.thumbnail && !failedThumbs.has(row.videoId)}
 					<img

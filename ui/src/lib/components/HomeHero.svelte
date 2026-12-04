@@ -98,7 +98,7 @@
 				     clamps width to the content-box while height stays fixed → a vertical oval. Inline so
 				     it's immune to Preflight and to stale dev CSS. -->
 				<img
-					src={thumb(auth.account.thumbnail, 128)}
+					src={thumb(auth.account.localThumbnail ?? auth.account.thumbnail, 128)}
 					alt=""
 					style="width:3rem;height:3rem;max-width:none"
 					class="shrink-0 rounded-full object-cover shadow-md"

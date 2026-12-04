@@ -356,6 +356,11 @@ impl Db {
                 thumbnail      TEXT
             );
             CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
+            CREATE TABLE IF NOT EXISTS api_snapshot (
+                key        TEXT PRIMARY KEY,
+                json       TEXT NOT NULL,
+                fetched_at INTEGER NOT NULL
+            );
             "#,
         )?;
         // Migrate pre-Phase-4 DBs that predate the loudness_db column. Errors ("duplicate column")
@@ -1041,6 +1046,35 @@ impl Db {
     }
 
     /// Forget one song's lyrics, a hand-picked source included.
+    // --- offline page snapshots (snapshot.rs) -------------------------------------------------
+
+    pub fn get_snapshot(&self, key: &str) -> Option<String> {
+        let conn = self.0.lock().unwrap();
+        conn.query_row("SELECT json FROM api_snapshot WHERE key = ?1", [key], |r| r.get(0)).ok()
+    }
+
+    pub fn put_snapshot(&self, key: &str, json: &str, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO api_snapshot(key, json, fetched_at) VALUES(?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at",
+            rusqlite::params![key, json, now],
+        );
+        // Bounded: every album and artist ever opened would otherwise stay for good.
+        let _ = conn.execute(
+            "DELETE FROM api_snapshot WHERE key NOT IN
+                 (SELECT key FROM api_snapshot ORDER BY fetched_at DESC LIMIT 600)",
+            [],
+        );
+    }
+
+    /// Drops every snapshot whose key starts with `prefix` (an account that was removed).
+    pub fn delete_snapshots(&self, prefix: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn
+            .execute("DELETE FROM api_snapshot WHERE substr(key, 1, length(?1)) = ?1", [prefix]);
+    }
+
     pub fn delete_lyrics(&self, video_id: &str) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("DELETE FROM lyrics_cache WHERE video_id = ?1", [video_id]);

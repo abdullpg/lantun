@@ -1066,8 +1066,30 @@ pub async fn storage_usage(app: tauri::AppHandle) -> Result<StorageUsage, String
 // --- auth (context/15) ---------------------------------------------------------------------
 
 #[tauri::command]
-pub async fn get_account(state: St<'_>) -> Result<serde_json::Value, String> {
-    Ok(state.account_snapshot())
+pub async fn get_account(
+    app: tauri::AppHandle,
+    state: St<'_>,
+) -> Result<serde_json::Value, String> {
+    let mut account = state.account_snapshot();
+    // The photo is a web address, which offline reads as signed out. Keep a copy beside the covers
+    // and name it in a field of its own, so the local path never travels anywhere else.
+    let url = account["thumbnail"].as_str().map(str::to_owned);
+    if let (Some(url), Ok(dir)) = (url, app.path().app_data_dir().map(|d| d.join("covers"))) {
+        use sha2::Digest;
+        let name = format!("account-{:x}", sha2::Sha256::digest(url.as_bytes()));
+        let file = dir.join(format!("{name}.jpg"));
+        if file.is_file() {
+            account["localThumbnail"] = file.to_string_lossy().into_owned().into();
+        } else {
+            let _ = std::fs::create_dir_all(&dir);
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = crate::download::fetch_thumbnail(&name, &url, &dir).await {
+                    tracing::debug!(error = %e, "account photo not saved for offline use");
+                }
+            });
+        }
+    }
+    Ok(account)
 }
 
 #[tauri::command]
@@ -1193,14 +1215,21 @@ pub async fn show_main(state: St<'_>, window: tauri::WebviewWindow) -> Result<bo
 
 // --- browse / library (context/08) ---------------------------------------------------------
 
+fn to_value(v: impl serde::Serialize) -> Result<serde_json::Value, String> {
+    serde_json::to_value(v).map_err(|e| e.to_string())
+}
+
 fn metadata_client(state: &Arc<AppState>) -> Result<&innertube::YouTubeClient, String> {
     state.clients.get(innertube::METADATA_CLIENT).ok_or_else(|| "metadata client missing".into())
 }
 
 #[tauri::command]
-pub async fn get_home(state: St<'_>, params: Option<String>) -> Result<HomePage, String> {
+pub async fn get_home(state: St<'_>, params: Option<String>) -> Result<serde_json::Value, String> {
     let client = metadata_client(&state)?;
-    state.it.home(client, params.as_deref()).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, &format!("home:{}", params.as_deref().unwrap_or("")), async {
+        state.it.home(client, params.as_deref()).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Home's Live section (#424): broadcasts on air from official artist channels, most watched
@@ -1260,9 +1289,12 @@ fn pick_live(mut all: Vec<innertube::LiveVideo>) -> Vec<BrowseItem> {
 }
 
 #[tauri::command]
-pub async fn get_home_more(state: St<'_>, token: String) -> Result<HomePage, String> {
+pub async fn get_home_more(state: St<'_>, token: String) -> Result<serde_json::Value, String> {
     let client = metadata_client(&state)?;
-    state.it.home_continuation(client, &token).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, &format!("home_more:{token}"), async {
+        state.it.home_continuation(client, &token).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Whether YouTube Music answers at all, for the UI's offline retries (#483): it asks this until
@@ -1571,15 +1603,20 @@ pub async fn comment_delete(state: St<'_>, comment_id: String) -> Result<(), Com
 }
 
 #[tauri::command]
-pub async fn get_library(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
+pub async fn get_library(state: St<'_>) -> Result<Vec<serde_json::Value>, String> {
     let client = metadata_client(&state)?;
     // Signed out there is no YouTube library to ask for (the browse would come back as a sign-in
     // shell), but On Repeat is built from this machine's play history and is still real.
-    let mut items = if state.it.is_logged_in() {
-        state.it.library_playlists(client).await.map_err(|e| e.to_string())?
+    let remote = if state.it.is_logged_in() {
+        let fetched = crate::snapshot::serve(&state.db, "library", async {
+            state.it.library_playlists(client).await.map_err(|e| e.to_string())
+        })
+        .await?;
+        fetched.as_array().cloned().unwrap_or_default()
     } else {
         Vec::new()
     };
+    let mut items: Vec<BrowseItem> = Vec::new();
     // On Repeat leads the library once there's anything in it. Hidden while empty rather than
     // shown as a dead tile on a fresh install.
     let songs = on_repeat_songs(&state);
@@ -1607,63 +1644,81 @@ pub async fn get_library(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
     let local: Vec<BrowseItem> =
         state.db.local_playlists().iter().map(|p| local_playlist_card(&state, p)).collect();
     items.splice(at..at, local);
+    // Local entries lead, then the account's.
+    let mut all = items.into_iter().map(to_value).collect::<Result<Vec<_>, _>>()?;
+    all.extend(remote);
     // A card has nowhere to put two images, so a custom cover simply is the artwork here.
-    for item in &mut items {
-        if let Some(cover) = custom_cover(&state, &item.id) {
-            item.thumbnail = Some(cover);
+    for item in &mut all {
+        if let Some(cover) = item["id"].as_str().and_then(|id| custom_cover(&state, id)) {
+            item["thumbnail"] = cover.into();
         }
     }
-    Ok(items)
+    Ok(all)
 }
 
 /// Empty rather than an error when signed out: the Library page merges the user's local saves into
 /// these grids, so "nothing of yours on YouTube" is an answer, not a failure.
 #[tauri::command]
-pub async fn get_library_albums(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
+pub async fn get_library_albums(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
-        return Ok(Vec::new());
+        return Ok(serde_json::json!([]));
     }
     let client = metadata_client(&state)?;
-    state.it.library_albums(client).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, "library_albums", async {
+        state.it.library_albums(client).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// The user's own uploaded albums (Library ▸ Uploads ▸ Albums).
 #[tauri::command]
-pub async fn get_upload_albums(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
+pub async fn get_upload_albums(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
-        return Ok(Vec::new());
+        return Ok(serde_json::json!([]));
     }
     let client = metadata_client(&state)?;
-    state.it.upload_albums(client).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, "upload_albums", async {
+        state.it.upload_albums(client).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// The account's YouTube Music play history, grouped by day. Empty when signed out, same as the
 /// library grids: history lives on the account, and there is nothing to fail about not having one.
 #[tauri::command]
-pub async fn get_history(state: St<'_>) -> Result<Vec<HistoryGroup>, String> {
+pub async fn get_history(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
-        return Ok(Vec::new());
+        return Ok(serde_json::json!([]));
     }
     let client = metadata_client(&state)?;
-    state.it.history(client).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, "history", async {
+        state.it.history(client).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn get_library_artists(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
+pub async fn get_library_artists(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
-        return Ok(Vec::new());
+        return Ok(serde_json::json!([]));
     }
     let client = metadata_client(&state)?;
-    state.it.library_artists(client).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, "library_artists", async {
+        state.it.library_artists(client).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn get_library_subscriptions(state: St<'_>) -> Result<Vec<BrowseItem>, String> {
+pub async fn get_library_subscriptions(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
-        return Ok(Vec::new());
+        return Ok(serde_json::json!([]));
     }
     let client = metadata_client(&state)?;
-    state.it.library_subscriptions(client).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, "library_subscriptions", async {
+        state.it.library_subscriptions(client).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// A playlist or album page. `id` is the browseId (`VL…` / `MPRE…`); Liked Songs is `VLLM`, and
@@ -1677,10 +1732,10 @@ pub async fn get_playlist(
     id: String,
     sort: Option<PlaylistSort>,
     desc: Option<bool>,
-) -> Result<PlaylistPage, String> {
+) -> Result<serde_json::Value, String> {
     if id == ON_REPEAT_ID {
         let items = on_repeat_songs(&state);
-        return Ok(PlaylistPage {
+        return to_value(PlaylistPage {
             title: Some("On Repeat".into()),
             subtitle: Some(format!("{} songs you've played most this month", items.len())),
             thumbnail: None,
@@ -1697,20 +1752,25 @@ pub async fn get_playlist(
         });
     }
     if is_local_playlist(&id) {
-        return local_playlist_page(&state, &id);
+        return to_value(local_playlist_page(&state, &id)?);
     }
     let client = metadata_client(&state)?;
-    let sort = sort.map(|s| (s, desc.unwrap_or(false)));
-    let mut page = state.it.playlist(client, &id, sort).await.map_err(|e| e.to_string())?;
-    // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.
-    page.cover = custom_cover(&state, &id);
-    // YouTube's header only calls a playlist collaborative once someone has joined it, so one
-    // opened from here reads closed until then. Read only: a private playlist can't take collaborators, so the
-    // mark doesn't count there, and only the commands that change it ever write it.
-    if !page.collaborative && page.privacy.as_deref() != Some("PRIVATE") {
-        page.collaborative = state.db.get_setting(&collab_key(&id)).is_some();
-    }
-    Ok(page)
+    let key =
+        format!("playlist:{id}:{}:{desc:?}", serde_json::to_string(&sort).unwrap_or_default());
+    crate::snapshot::serve(&state.db, &key, async {
+        let sort = sort.map(|s| (s, desc.unwrap_or(false)));
+        let mut page = state.it.playlist(client, &id, sort).await.map_err(|e| e.to_string())?;
+        // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.
+        page.cover = custom_cover(&state, &id);
+        // YouTube's header only calls a playlist collaborative once someone has joined it, so one
+        // opened from here reads closed until then. Read only: a private playlist can't take collaborators, so the
+        // mark doesn't count there, and only the commands that change it ever write it.
+        if !page.collaborative && page.privacy.as_deref() != Some("PRIVATE") {
+            page.collaborative = state.db.get_setting(&collab_key(&id)).is_some();
+        }
+        Ok::<_, String>(page)
+    })
+    .await
 }
 
 /// Store a sort order on a playlist, so YouTube Music and every other client show it the same way.
@@ -1854,13 +1914,16 @@ pub async fn get_playlist_more(
     state: St<'_>,
     token: String,
     total: Option<usize>,
-) -> Result<PlaylistContinuation, String> {
+) -> Result<serde_json::Value, String> {
     let client = metadata_client(&state)?;
-    match total {
-        Some(total) => state.it.playlist_pages(client, &token, total).await,
-        None => state.it.playlist_continuation(client, &token).await,
-    }
-    .map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, &format!("playlist_more:{total:?}:{token}"), async {
+        match total {
+            Some(total) => state.it.playlist_pages(client, &token, total).await,
+            None => state.it.playlist_continuation(client, &token).await,
+        }
+        .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// A batch of suggestions for a playlist you own (#395). `token` is the page's `suggestions`, the
@@ -1881,33 +1944,36 @@ pub async fn get_playlist_suggestions(
 
 /// An album page. `id` is the album browseId (`MPRE…`).
 #[tauri::command]
-pub async fn get_album(state: St<'_>, id: String) -> Result<AlbumPage, String> {
+pub async fn get_album(state: St<'_>, id: String) -> Result<serde_json::Value, String> {
     // A local album is built from SQLite, so it opens the same page while offline (local.rs).
     if let Some(key) = id.strip_prefix(crate::local::ALBUM_PREFIX) {
-        return Ok(crate::local::album_page(&state.db, key));
+        return to_value(crate::local::album_page(&state.db, key));
     }
     // A local artist rides this route too: same page shape, and none of the artist route's
     // YouTube furniture applies to files on disk (see `local::artist_page`).
     if let Some(name) = id.strip_prefix(crate::local::ARTIST_PREFIX) {
-        return Ok(crate::local::artist_page(&state.db, name));
+        return to_value(crate::local::artist_page(&state.db, name));
     }
     let client = metadata_client(&state)?;
-    let mut page = state.it.album(client, &id).await.map_err(|e| e.to_string())?;
-    // No header and no tracks: YouTube took the album down, which it does when it re-releases one
-    // under a new id (#797). The old tracks still play and still link here.
-    if page.title.is_none() && page.items.is_empty() {
-        if let Some(moved) = relocate_album(&state, client, &id).await {
-            page = moved;
+    crate::snapshot::serve(&state.db, &format!("album:{id}"), async {
+        let mut page = state.it.album(client, &id).await.map_err(|e| e.to_string())?;
+        // No header and no tracks: YouTube took the album down, which it does when it re-releases one
+        // under a new id (#797). The old tracks still play and still link here.
+        if page.title.is_none() && page.items.is_empty() {
+            if let Some(moved) = relocate_album(&state, client, &id).await {
+                page = moved;
+            }
         }
-    }
-    // `album()` hands back the album audio for rows YouTube linked to a music video. With music
-    // videos on, those rows play the video, as on YouTube Music, with the song a switch away (#442),
-    // unless `videos_first` is off: some videos carry intros and extra scenes the song doesn't (#464).
-    let video = crate::state::wants_video(&state.db);
-    for item in &mut page.items {
-        crate::state::prefer_version(item, video);
-    }
-    Ok(page)
+        // `album()` hands back the album audio for rows YouTube linked to a music video. With music
+        // videos on, those rows play the video, as on YouTube Music, with the song a switch away (#442),
+        // unless `videos_first` is off: some videos carry intros and extra scenes the song doesn't (#464).
+        let video = crate::state::wants_video(&state.db);
+        for item in &mut page.items {
+            crate::state::prefer_version(item, video);
+        }
+        Ok::<_, String>(page)
+    })
+    .await
 }
 
 /// Where a taken-down album went, as `settings` remembers it: old browseId → new.
@@ -1993,9 +2059,12 @@ fn pair_tracks(heard: &[SongItem], tracks: &[SongItem]) -> Vec<(String, String, 
 
 /// An artist page. `id` is the channel browseId (`UC…`).
 #[tauri::command]
-pub async fn get_artist(state: St<'_>, id: String) -> Result<ArtistPage, String> {
+pub async fn get_artist(state: St<'_>, id: String) -> Result<serde_json::Value, String> {
     let client = metadata_client(&state)?;
-    state.it.artist(client, &id).await.map_err(|e| e.to_string())
+    crate::snapshot::serve(&state.db, &format!("artist:{id}"), async {
+        state.it.artist(client, &id).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// The artist page's "Appears on" shelf (#456). `songs_id` is the page's `topSongsId`. Its own

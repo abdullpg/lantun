@@ -321,14 +321,14 @@
 		<Tabs.Content value="local">{#if tab === 'local'}<LocalMusic />{/if}</Tabs.Content>
 		<Tabs.Content value="downloads">
 			{#if tab === 'downloads'}
-				<!-- The same list and remove/cancel actions as Settings ▸ Data & storage (`DownloadsList`),
-				     not a second implementation: capped to a reading width here, where the row has no
-				     settings panel narrowing it for free. -->
-				<div class="max-w-2xl"><DownloadsList /></div>
+				<!-- What is still downloading or failed, with its cancel and remove, then everything
+				     finished as the same list the Songs tab uses. -->
+				<div class="mb-4 max-w-2xl empty:hidden"><DownloadsList pendingOnly /></div>
+				<LibrarySongs downloads />
 			{/if}
 		</Tabs.Content>
-		{#if tab === 'local' || tab === 'songs' || tab === 'uploads'}
-			<!-- nothing else: the grid states below have no bearing on these three -->
+		{#if tab === 'local' || tab === 'songs' || tab === 'uploads' || tab === 'downloads'}
+			<!-- nothing else: the grid states below have no bearing on these four -->
 		{:else if loading}
 			<div class="card-grid">
 				{#each Array(12) as _, i (i)}
