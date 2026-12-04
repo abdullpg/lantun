@@ -273,18 +273,46 @@
 	// Tracked via input events, not `scroll`, so our own scrolls don't trip it.
 	let userScrollUntil = 0;
 	let hasScrolled = false;
-	/** The reader is scrolling: the line blur comes off, since WebKitGTK redraws a filtered line as
-	 *  it moves and that made the scroll drag, and it is what they are trying to read. */
+	/** The reader is scrolling. Everything that competes with the scroll for the frame stops until
+	 *  they are done: the line blur (WebKitGTK redraws a filtered line as it moves), the line
+	 *  transitions, and the per-frame sweep clock, so the highlight steps with the position ticks. */
 	let browsing = $state(false);
 	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
 	function onUserScroll() {
 		userScrollUntil = Date.now() + 3000;
 		browsing = true;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(() => (browsing = false), 3000);
+		browsingTimer = setTimeout(returnToActive, 3000);
 		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
+	}
+
+	/** Until when the way back from a manual scroll is still travelling. */
+	let returningUntil = 0;
+	/** The reader is done: scroll back to the sung line all the way, where they can follow it. A
+	 *  line glide would jump there and animate only the last screenful. */
+	function returnToActive() {
+		browsing = false;
+		userScrollUntil = 0;
+		const i = scrollIndex;
+		if (i < 0 || !scroller) return;
+		returningUntil = Date.now() + 900;
+		travel(scroller, i);
+	}
+
+	/** Where `box` sits with line `i` a bit above the middle. */
+	function restingTop(box: HTMLElement, line: HTMLElement) {
+		const h = box.clientHeight;
+		const centred = line.offsetTop + line.offsetHeight / 2 - h * 0.37;
+		return Math.max(0, Math.min(box.scrollHeight - h, centred));
+	}
+
+	function travel(box: HTMLElement, i: number) {
+		const line = box.querySelectorAll<HTMLElement>('[data-line]')[i];
+		if (!line) return;
+		const behavior = reducedMotion.current ? 'instant' : 'smooth';
+		box.scrollTo({ top: restingTop(box, line), behavior });
 	}
 
 	let wasLayout: string | undefined;
@@ -298,8 +326,11 @@
 			wasLayout = layout;
 			hasScrolled = false;
 			userScrollUntil = 0;
+			returningUntil = 0;
 		}
 		if (i < 0 || !scroller || Date.now() < userScrollUntil) return;
+		// A line change while still travelling back retargets it: gliding now would cut it short.
+		if (Date.now() < returningUntil) return travel(scroller, i);
 		// Opening mid-song jumps straight to the line; after that, glide.
 		glide(scroller, i, hasScrolled);
 		hasScrolled = true;
@@ -322,10 +353,7 @@
 		if (!line) return;
 		const h = box.clientHeight;
 		const from = box.scrollTop;
-		const to = Math.max(
-			0,
-			Math.min(box.scrollHeight - h, line.offsetTop + line.offsetHeight / 2 - h * 0.37)
-		);
+		const to = restingTop(box, line);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
 		box.scrollTo({ top: to, behavior: 'instant' });
@@ -377,6 +405,7 @@
 		playback.position = secs; // optimistic — the mpv tick confirms
 		userScrollUntil = 0; // jump the view along with the seek
 		browsing = false;
+		clearTimeout(browsingTimer);
 		api.seek(secs);
 	}
 
@@ -402,7 +431,7 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
-		if (playback.paused || !needsFrameClock) {
+		if (playback.paused || !needsFrameClock || browsing) {
 			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
@@ -537,7 +566,7 @@
 	onwheel={onUserScroll}
 	ontouchmove={onUserScroll}
 	onpointerdown={onUserScroll}
-	class="relative min-h-0 flex-1 overflow-y-auto {compact
+	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[&_[data-line]]:!transition-none' : ''} {compact
 		? 'px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 		: expanded
 			? 'px-10 py-6'
