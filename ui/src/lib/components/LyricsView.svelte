@@ -61,6 +61,7 @@
 </script>
 
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -315,13 +316,29 @@
 		box.scrollTo({ top: restingTop(box, line), behavior });
 	}
 
+	// Lines built while the window is hidden (started into the tray) came up without their blur and
+	// glide until the next song rebuilt them, as reported on WebKitGTK. So build them again when the
+	// window is first seen, and each time it comes back.
+	let shownRound = $state(0);
+	onMount(() => {
+		const rebuild = () => {
+			if (document.visibilityState === 'visible') shownRound++;
+		};
+		document.addEventListener('visibilitychange', rebuild);
+		window.addEventListener('focus', rebuild, { once: true });
+		return () => {
+			document.removeEventListener('visibilitychange', rebuild);
+			window.removeEventListener('focus', rebuild);
+		};
+	});
+
 	let wasLayout: string | undefined;
 
 	$effect(() => {
 		const i = scrollIndex;
 		// Re-place after the layout width/font changes or the romanized lines come and go, and
 		// jump rather than glide across it. (Also fires on the first run.)
-		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value}`;
+		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value} ${shownRound}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
@@ -587,6 +604,7 @@
 		     top and centering starts once there is room above, the way every other lyrics view
 		     behaves. -->
 		<div class="pb-[55vh] {expanded ? 'mx-auto max-w-3xl' : ''}">
+			{#key shownRound}
 			{#each lyrics.lines as line, i (i)}
 				{@const isActive = activeLines.has(i)}
 				{@const isPast = i < activeIndex && !isActive}
@@ -685,6 +703,7 @@
 					{/if}
 				</button>
 			{/each}
+			{/key}
 		</div>
 	{:else if lyrics}
 		<div
