@@ -20,7 +20,8 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 		date: '2026-12-04',
 		body: `- This build is now **1.2.0**
 - Brought in upstream Limusic 1.5.0: crossfade when you change songs, a playlist hotkey, Listen Together room links, Lrc.Red as a lyrics source in Boidu's place, and lyric editor drafts. Genius and lyrics.ovh stay
-- Scrolling lyrics by hand is lighter, and the way back to the sung line is a smooth scroll`
+- Scrolling lyrics by hand is lighter, and the way back to the sung line is a smooth scroll
+- Lyric lines are rebuilt when the window appears, for the blur and scroll that stayed off after starting into the tray`
 	},
 	{
 		version: '1.0.0-rc.20261204214554',
