@@ -89,7 +89,15 @@ ring = "0.17"
 # The AES-256 key account_crypto.rs encrypts with, held by the OS: Secret Service (Linux),
 # Credential Manager (Windows), Keychain (macOS). Never the cookies themselves — one key, reused
 # for every account, so this is one keyring round trip per launch, not one per account.
-keyring = "3"
+# The backend features are not optional: without one, keyring 3 silently uses an in-memory mock, so
+# the key was gone at every restart and everything encrypted with it (sign-in, API keys) with it.
+keyring = { version = "3", features = [
+  "apple-native",
+  "windows-native",
+  "async-secret-service",
+  "async-io",
+  "crypto-rust",
+] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -333,12 +333,26 @@
 	});
 
 	let wasLayout: string | undefined;
+	let wasShape: string | undefined;
+
+	/** Runs `place` once the scroller has a size: a tab just switched to has none for a frame or
+	 *  two, and a position worked out then lands at the top. */
+	function whenLaidOut(box: HTMLElement, place: () => void, tries = 30) {
+		requestAnimationFrame(() => {
+			if (box.clientHeight > 0) place();
+			else if (tries > 0) whenLaidOut(box, place, tries - 1);
+		});
+	}
 
 	$effect(() => {
 		const i = scrollIndex;
 		// Re-place after the layout width/font changes or the romanized lines come and go, and
 		// jump rather than glide across it. (Also fires on the first run.)
-		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value} ${shownRound}`;
+		const shape = `${expanded} ${showRomanized} ${showTranslation} ${size.value}`;
+		// A new width or font jumps into place; opening the view or a new song scrolls there.
+		const reshaped = wasShape !== undefined && shape !== wasShape;
+		wasShape = shape;
+		const layout = `${shape} ${shownRound}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
@@ -347,9 +361,15 @@
 		}
 		if (i < 0 || !scroller || Date.now() < userScrollUntil) return;
 		// A line change while still travelling back retargets it: gliding now would cut it short.
-		if (Date.now() < returningUntil) return travel(scroller, i);
-		// Opening mid-song jumps straight to the line; after that, glide.
-		glide(scroller, i, hasScrolled);
+		if (hasScrolled && Date.now() < returningUntil) return travel(scroller, i);
+		if (hasScrolled || reshaped) {
+			glide(scroller, i, hasScrolled);
+		} else {
+			// Opening mid-song: scroll there where it can be seen, once there is a layout to scroll.
+			const box = scroller;
+			returningUntil = Date.now() + 900;
+			whenLaidOut(box, () => travel(box, i));
+		}
 		hasScrolled = true;
 	});
 

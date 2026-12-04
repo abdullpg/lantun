@@ -43,7 +43,7 @@ fn key() -> &'static LessSafeKey {
 }
 
 fn load_or_create_key() -> [u8; 32] {
-    let stored = keyring_entry().and_then(|e| e.get_password());
+    let stored = off_runtime(|| keyring_entry().and_then(|e| e.get_password()));
     // Only a definite "no such entry" lets a new key be written to the keyring below. Any other
     // error (locked, service not up yet) may be hiding the real key, which must not be overwritten.
     let keyring_empty = matches!(stored, Err(keyring::Error::NoEntry));
@@ -57,25 +57,39 @@ fn load_or_create_key() -> [u8; 32] {
     // Nothing usable anywhere: first launch, or the keyring is unreachable and there is no file.
     let mut bytes = [0u8; 32];
     SystemRandom::new().fill(&mut bytes).expect("the system RNG");
-    match keyring_entry() {
-        Ok(entry) if keyring_empty && write_keyring(&entry, &bytes).is_ok() => {}
-        _ => {
-            tracing::warn!(
-                "no OS keyring reachable; the account encryption key is kept in a local file \
-                 instead, which is weaker but still not a cookie sitting in the clear"
-            );
-            write_fallback_file(&bytes);
-        }
+    // Read back through a fresh entry: only a key that is really there counts as stored.
+    let kept = keyring_empty
+        && off_runtime(|| {
+            let encoded = BASE64.encode(bytes);
+            keyring_entry()?.set_password(&encoded)?;
+            Ok(keyring_entry()?.get_password()? == encoded)
+        })
+        .unwrap_or(false);
+    if !kept {
+        tracing::warn!(
+            "no OS keyring reachable; the account encryption key is kept in a local file \
+             instead, which is weaker but still not a cookie sitting in the clear"
+        );
+        write_fallback_file(&bytes);
     }
     bytes
 }
 
-fn keyring_entry() -> Result<keyring::Entry, keyring::Error> {
-    keyring::Entry::new(SERVICE, KEYRING_USER)
+/// Runs a keyring call on its own thread: the Secret Service client blocks on an executor of its
+/// own, which must not happen on a thread already inside the async runtime.
+fn off_runtime<T: Send>(
+    call: impl FnOnce() -> Result<T, keyring::Error> + Send,
+) -> Result<T, keyring::Error> {
+    // Tests never touch the person's real keyring.
+    if cfg!(test) {
+        return Err(keyring::Error::NoStorageAccess("test build".into()));
+    }
+    std::thread::scope(|s| s.spawn(call).join())
+        .unwrap_or_else(|_| Err(keyring::Error::NoStorageAccess("keyring thread failed".into())))
 }
 
-fn write_keyring(entry: &keyring::Entry, bytes: &[u8; 32]) -> Result<(), keyring::Error> {
-    entry.set_password(&BASE64.encode(bytes))
+fn keyring_entry() -> Result<keyring::Entry, keyring::Error> {
+    keyring::Entry::new(SERVICE, KEYRING_USER)
 }
 
 fn fallback_path() -> PathBuf {

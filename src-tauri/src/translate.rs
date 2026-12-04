@@ -216,7 +216,7 @@ const STOP_WORDS: &[(&str, &str)] = &[
     ("en", "the and you your my that with we but just this are not don't i'm it's is of for what"),
     (
         "id",
-        "yang dan aku kamu di ini itu tak tidak ada untuk dengan saat kau ku mu dari pada akan bisa juga apa kita lagi kan sudah hanya aja gak nggak enggak gue lo sampai karena tapi jangan dirimu diriku cinta hati",
+        "yang dan aku kamu di ini itu tak tidak ada untuk dengan saat kau ku mu dari pada akan bisa juga apa kita lagi kan sudah hanya aja gak nggak enggak gue lo sampai karena tapi jangan dirimu diriku cinta hati seperti begitu lalu mereka kadang selalu pernah telah bila hingga bukan sebuah sendiri rasa kini bahagia melihat",
     ),
     (
         "es",
@@ -312,7 +312,10 @@ fn guess_language(text: &str) -> Option<&'static str> {
     scores.sort_by(|a, b| b.1.cmp(&a.1));
     let (best_lang, best) = scores[0];
     let second = scores.get(1).map_or(0, |&(_, n)| n);
-    (best >= 3 && best as f64 / tokens.len() as f64 >= 0.18 && best as f64 >= 1.5 * second as f64)
+    // Indonesian sings with few of its function words (particles hang off the word as -ku, -mu,
+    // -nya), and the others here rarely appear elsewhere, so less of it is needed to be sure.
+    let enough = if best_lang == "id" { 0.10 } else { 0.18 };
+    (best >= 3 && best as f64 / tokens.len() as f64 >= enough && best as f64 >= 1.5 * second as f64)
         .then_some(best_lang)
 }
 
@@ -489,6 +492,7 @@ async fn translate_lines_groq(
     // Most songs fit one request, which keeps wording consistent from verse to verse.
     const BATCH: usize = 64;
     let Some(key) = state.db.get_setting("groq_api_key").filter(|v| !v.trim().is_empty()) else {
+        tracing::warn!("groq is selected but there is no readable API key; using Google");
         return vec![None; lines.len()];
     };
     let mut out = Vec::with_capacity(lines.len());
@@ -665,6 +669,16 @@ mod tests {
             None,
             "not Latin or Cyrillic enough to score"
         );
+    }
+
+    #[test]
+    fn an_indonesian_lyric_with_few_function_words_is_still_indonesian() {
+        // About one word in eight is a function word, as in the cached lyrics it was missed on.
+        let lyric = "menatap wajahmu membuatku terdiam senyummu menghapus gelisahku \
+                     genggam tanganku jangan lepaskan berjalan berdua menyusuri malam \
+                     bintang yang menjadi saksi janjiku untukmu takkan pergi meninggalkanmu \
+                     dan aku menunggu";
+        assert_eq!(guess_language(lyric), Some("id"));
     }
 
     #[test]

@@ -16,6 +16,13 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261204223432',
+		date: '2026-12-04',
+		body: `- **Fixed: your sign-in and Groq key were lost at every restart.** The key that encrypts them was never really saved. Sign in and enter the Groq key **once more**; they stay from then on
+- Indonesian lyrics are recognised more reliably, so they are translated to English instead of back into Indonesian
+- Opening the lyrics tab scrolls smoothly to the sung line`
+	},
+	{
 		version: '1.2.0-rc.20261204220948',
 		date: '2026-12-04',
 		body: `- This build is now **1.2.0**
