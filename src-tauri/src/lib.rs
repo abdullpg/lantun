@@ -4,6 +4,7 @@ mod account_crypto;
 mod appicon;
 mod audioproxy;
 mod autopause;
+mod backup;
 mod blocked;
 mod cipher;
 mod commands;
@@ -1791,6 +1792,10 @@ pub fn run() {
             commands::limusic_revert,
             commands::lyrics_parse,
             commands::save_synced_lyrics,
+            commands::backup_export,
+            commands::backup_live,
+            commands::backup_manifest,
+            commands::backup_restore,
             commands::lastfm_connect,
             commands::lastfm_disconnect,
             commands::lastfm_status,
