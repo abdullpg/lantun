@@ -143,6 +143,31 @@ pub fn remember(
     if state.db.get_audio_cache(video_id).is_some() {
         return; // already cached — resolve() touches it, nothing to fetch
     }
+    // Written down first, so a fetch that fails or is cut off by quitting is taken up again.
+    state.db.put_pending_cache(video_id, duration_secs, thumbnail.as_deref());
+    enqueue(state, video_id, duration_secs, thumbnail);
+}
+
+/// How many failed fetches, with the network up, before a song is given up on.
+const MAX_ATTEMPTS: i64 = 5;
+
+/// Takes up what is still owed from earlier failures and earlier runs.
+pub fn resume(state: &Arc<AppState>) {
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return;
+    }
+    for (video_id, duration_secs, thumbnail) in state.db.pending_cache() {
+        if state.db.get_audio_cache(&video_id).is_some()
+            || state.db.get_download(&video_id).is_some_and(|d| d.state == "done")
+        {
+            state.db.delete_pending_cache(&video_id);
+        } else {
+            enqueue(state, &video_id, duration_secs, thumbnail);
+        }
+    }
+}
+
+fn enqueue(state: &Arc<AppState>, video_id: &str, duration_secs: i64, thumbnail: Option<String>) {
     {
         let mut q = QUEUE.lock().unwrap();
         if q.iter().any(|p| p.video_id == video_id) {
@@ -187,6 +212,11 @@ fn spawn_worker_if_idle(state: &Arc<AppState>) {
 async fn fetch_one(state: &Arc<AppState>, item: Pending) {
     // Announced again while its first fetch was in flight.
     if state.db.get_audio_cache(&item.video_id).is_some() {
+        state.db.delete_pending_cache(&item.video_id);
+        return;
+    }
+    // Left owed: `resume` takes it up when the network may be used again.
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
         return;
     }
     let cancel = Arc::new(karaoke::download::Cancel::new());
@@ -204,6 +234,7 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
     match result {
         Ok((path, bytes)) => {
             state.db.put_audio_cache(&item.video_id, &path, bytes as i64, now_secs());
+            state.db.delete_pending_cache(&item.video_id);
             // Best-effort and separate from the audio's own success, same division as the
             // explicit Downloads queue: a thumbnail that fails to fetch just leaves the track
             // without a local cover, never why the audio itself is dropped from the cache.
@@ -219,7 +250,11 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
         }
         Err(DlError::Cancelled) => {} // never cancelled from here, kept for the match's sake
         Err(e) => {
-            tracing::debug!(video_id = %item.video_id, error = %e, "long-term cache fetch skipped")
+            tracing::debug!(video_id = %item.video_id, error = %e, "long-term cache fetch skipped");
+            // A dead network says nothing about the song.
+            if crate::http::network_reachable().await {
+                state.db.failed_pending_cache(&item.video_id, MAX_ATTEMPTS);
+            }
         }
     }
 }
@@ -233,6 +268,8 @@ pub fn evict(state: &AppState) {
 
 /// Settings "Clear caches" + the Storage tab's own clear action.
 pub fn clear(state: &AppState) {
+    state.db.clear_pending_cache();
+    QUEUE.lock().unwrap().clear();
     for path in state.db.clear_audio_cache() {
         remove_cached_file_and_cover(&path);
     }

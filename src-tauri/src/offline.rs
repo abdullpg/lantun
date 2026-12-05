@@ -89,7 +89,10 @@ const EVERY: Duration = Duration::from_secs(15 * 60);
 /// Refreshes the copies for as long as the app runs.
 pub fn start(state: Arc<AppState>) {
     tauri::async_runtime::spawn(async move {
+        // Shortly after launch, not during it: what the last run left unfetched.
+        tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
+            crate::playcache::resume(&state);
             tokio::time::sleep(EVERY).await;
             sync(state.clone());
         }

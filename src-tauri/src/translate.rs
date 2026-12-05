@@ -37,6 +37,10 @@ pub async fn translate_cached_lyrics(
     video_id: &str,
     song: Option<SongInfo>,
 ) -> Result<Lyrics, TranslateError> {
+    // One at a time per song: playback and a view both ask, and the second must find it done
+    // rather than send the same requests again. Its own name, not the one the cache writes take.
+    let turn = crate::lyrics::song_lock(&format!("translate:{video_id}"));
+    let _turn = turn.lock().await;
     let (row, mut lyrics, segments) =
         crate::lyrics::cached_row(state, video_id).await.ok_or(TranslateError::NoLyrics)?;
     // Offline Mode never touches the network: what is already translated is what there is.
@@ -163,6 +167,12 @@ pub struct SongInfo {
     artists: String,
     #[serde(default)]
     album: Option<String>,
+}
+
+impl SongInfo {
+    pub fn new(title: &str, artists: &str, album: Option<&str>) -> Self {
+        Self { title: title.into(), artists: artists.into(), album: album.map(str::to_owned) }
+    }
 }
 
 struct Context<'a> {

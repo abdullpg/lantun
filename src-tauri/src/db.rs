@@ -356,6 +356,12 @@ impl Db {
                 thumbnail      TEXT
             );
             CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
+            CREATE TABLE IF NOT EXISTS pending_cache (
+                video_id      TEXT PRIMARY KEY,
+                duration_secs INTEGER NOT NULL,
+                thumbnail     TEXT,
+                attempts      INTEGER NOT NULL DEFAULT 0
+            );
             CREATE TABLE IF NOT EXISTS song_meta (
                 video_id  TEXT PRIMARY KEY,
                 song_json TEXT NOT NULL
@@ -1086,6 +1092,51 @@ impl Db {
             "INSERT INTO song_meta(video_id, song_json) VALUES(?1, ?2)
              ON CONFLICT(video_id) DO UPDATE SET song_json = excluded.song_json",
             [video_id, song_json],
+        );
+    }
+
+    // --- songs waiting for the long-term cache (playcache.rs) ---------------------------------
+
+    /// Remembers a song the cache still owes, across restarts. Keeps its attempt count.
+    pub fn put_pending_cache(&self, video_id: &str, duration_secs: i64, thumbnail: Option<&str>) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO pending_cache(video_id, duration_secs, thumbnail) VALUES(?1, ?2, ?3)
+             ON CONFLICT(video_id) DO NOTHING",
+            rusqlite::params![video_id, duration_secs, thumbnail],
+        );
+    }
+
+    /// `(video_id, duration_secs, thumbnail)`, oldest first.
+    pub fn pending_cache(&self) -> Vec<(String, i64, Option<String>)> {
+        let conn = self.0.lock().unwrap();
+        let sql = "SELECT video_id, duration_secs, thumbnail FROM pending_cache ORDER BY rowid";
+        let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn delete_pending_cache(&self, video_id: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM pending_cache WHERE video_id = ?1", [video_id]);
+    }
+
+    pub fn clear_pending_cache(&self) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM pending_cache", []);
+    }
+
+    /// Counts a failed fetch, and gives the song up after `limit` of them.
+    pub fn failed_pending_cache(&self, video_id: &str, limit: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "UPDATE pending_cache SET attempts = attempts + 1 WHERE video_id = ?1",
+            [video_id],
+        );
+        let _ = conn.execute(
+            "DELETE FROM pending_cache WHERE video_id = ?1 AND attempts >= ?2",
+            rusqlite::params![video_id, limit],
         );
     }
 
@@ -2276,6 +2327,18 @@ pub struct LocalPlaylist {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_song_owed_to_the_cache_survives_failures_until_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = Db::open(&dir.path().join("t.db")).unwrap();
+        d.put_pending_cache("a", 100, None);
+        d.failed_pending_cache("a", 2);
+        d.put_pending_cache("a", 100, None); // played again: the count stays
+        assert_eq!(d.pending_cache().len(), 1);
+        d.failed_pending_cache("a", 2);
+        assert!(d.pending_cache().is_empty());
+    }
+
     use super::*;
 
     fn db() -> Db {

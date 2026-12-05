@@ -3999,8 +3999,16 @@ impl AppState {
             duration: (secs > 0).then_some(secs as f64),
             searched: false,
         };
+        let song = crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
         tauri::async_runtime::spawn(async move {
+            let video_id = req.video_id.clone();
+            let again = req.clone();
             let _ = crate::lyrics::get_lyrics(&me, req, None).await;
+            crate::lyrics::upgrade_plain(&me, again).await;
+            // Translated now, not when a view first shows it, so it is there offline too.
+            if me.db.get_setting("lyrics_translate").as_deref() == Some("true") {
+                let _ = crate::translate::translate_cached_lyrics(&me, &video_id, Some(song)).await;
+            }
         });
     }
 

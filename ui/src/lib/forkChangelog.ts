@@ -16,6 +16,14 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261205143346',
+		date: '2026-12-05',
+		body: `- Fixed the Recap's share card showing blank
+- A song that failed to cache, or was cut off by quitting, is fetched again later
+- Songs are translated as they play, so the translation is there offline
+- Untimed lyrics are looked up again after a few days for a timed version`
+	},
+	{
 		version: '1.2.0-rc.20261205141442',
 		date: '2026-12-05',
 		body: `- Offline: your playlists, Liked and Library songs are saved in full while you are online and refreshed every 15 minutes; search finds the songs stored on this device

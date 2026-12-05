@@ -259,6 +259,7 @@ pub struct Lyrics {
     pub translated_to: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct LyricsRequest {
     pub video_id: String,
     pub title: String,
@@ -566,6 +567,38 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
         state.db.put_lyrics(&video_id, json.as_deref(), at);
     }
     lyrics
+}
+
+/// How long an untimed lyric stands before the sources are asked again for a timed one.
+const RECHECK_PLAIN_SECS: i64 = 3 * 24 * 3600;
+
+/// A song cached with an untimed lyric is walked again now and then, and takes the answer only if
+/// it is timed. Never one picked by hand. ("No lyrics" already expires on its own.)
+pub async fn upgrade_plain(state: &AppState, req: LyricsRequest) {
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return;
+    }
+    let video_id = req.video_id.clone();
+    let lock = song_lock(&video_id);
+    let _one = lock.lock().await;
+    let now = now_secs();
+    let Some((Some(json), at)) = state.db.get_lyrics_row(&video_id, now, MISS_TTL_SECS) else {
+        return;
+    };
+    let Ok(old) = serde_json::from_str::<Lyrics>(&json) else { return };
+    if old.synced || old.instrumental || old.pinned || now - at < RECHECK_PLAIN_SECS {
+        return;
+    }
+    // Stamped first: whatever comes back, the next look is days away.
+    state.db.touch_lyrics(&video_id, now);
+    let (Some(new), _) = fetch(state, req).await else { return };
+    if !new.synced {
+        return;
+    }
+    if let Ok(json) = serde_json::to_string(&new) {
+        state.db.put_lyrics(&video_id, Some(&json), now);
+        let _ = state.app.emit("lyrics-updated", &video_id);
+    }
 }
 
 /// What a cached lyric is due.

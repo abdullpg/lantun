@@ -367,7 +367,7 @@ fn parse_range_start(content_range: &str) -> Option<u64> {
 /// (249/250/251); anything else defaults to the more common of the two.
 fn content_ext(itag: i64) -> &'static str {
     match itag {
-        249 | 250 | 251 | 171 | 172 => "webm",
+        249 | 250 | 251 | 774 | 171 | 172 => "webm",
         _ => "m4a",
     }
 }
