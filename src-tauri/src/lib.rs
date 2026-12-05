@@ -38,6 +38,7 @@ mod nativevideo;
 #[path = "nativevideo_windows.rs"]
 mod nativevideo;
 mod notify;
+mod offline;
 mod orchestrator;
 mod playcache;
 mod potoken;
@@ -1444,6 +1445,8 @@ pub fn run() {
                 });
             }
 
+            offline::start(app_state.clone());
+
             // Pump mpv events → UI events + queue advance. context/11 events, context/14 §TrackEnded.
             #[cfg(any(target_os = "linux", windows))]
             let video_state = app_state.clone();
@@ -1541,6 +1544,7 @@ pub fn run() {
         })
         .invoke_handler(only_ui(tauri::generate_handler![
             commands::search,
+            commands::search_offline,
             commands::search_all,
             commands::search_suggestions,
             commands::search_cards,

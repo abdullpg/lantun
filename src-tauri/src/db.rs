@@ -356,6 +356,10 @@ impl Db {
                 thumbnail      TEXT
             );
             CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
+            CREATE TABLE IF NOT EXISTS song_meta (
+                video_id  TEXT PRIMARY KEY,
+                song_json TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS api_snapshot (
                 key        TEXT PRIMARY KEY,
                 json       TEXT NOT NULL,
@@ -1058,8 +1062,32 @@ impl Db {
         let _ = conn.execute(CLEAR_LYRICS, []);
     }
 
-    /// Forget one song's lyrics, a hand-picked source included.
     // --- offline page snapshots (snapshot.rs) -------------------------------------------------
+
+    /// Every stored page, for the details of the songs on them (offline.rs).
+    pub fn snapshot_jsons(&self) -> Vec<String> {
+        self.strings("SELECT json FROM api_snapshot ORDER BY fetched_at")
+    }
+
+    /// The song details seen while listening and while caching, the latter last so it wins.
+    pub fn song_jsons(&self) -> Vec<String> {
+        self.strings("SELECT song_json FROM listen_songs UNION ALL SELECT song_json FROM song_meta")
+    }
+
+    fn strings(&self, sql: &str) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+        stmt.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
+    }
+
+    pub fn put_song_meta(&self, video_id: &str, song_json: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO song_meta(video_id, song_json) VALUES(?1, ?2)
+             ON CONFLICT(video_id) DO UPDATE SET song_json = excluded.song_json",
+            [video_id, song_json],
+        );
+    }
 
     pub fn get_snapshot(&self, key: &str) -> Option<String> {
         let conn = self.0.lock().unwrap();
@@ -1081,6 +1109,20 @@ impl Db {
         );
     }
 
+    pub fn snapshot_keys(&self, prefix: &str) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let sql = "SELECT key FROM api_snapshot WHERE substr(key, 1, length(?1)) = ?1";
+        let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+        stmt.query_map([prefix], |r| r.get(0))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn delete_snapshot(&self, key: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM api_snapshot WHERE key = ?1", [key]);
+    }
+
     /// Drops every snapshot whose key starts with `prefix` (an account that was removed).
     pub fn delete_snapshots(&self, prefix: &str) {
         let conn = self.0.lock().unwrap();
@@ -1088,6 +1130,7 @@ impl Db {
             .execute("DELETE FROM api_snapshot WHERE substr(key, 1, length(?1)) = ?1", [prefix]);
     }
 
+    /// Forget one song's lyrics, a hand-picked source included.
     pub fn delete_lyrics(&self, video_id: &str) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("DELETE FROM lyrics_cache WHERE video_id = ?1", [video_id]);

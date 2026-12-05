@@ -121,8 +121,13 @@ network twice.
 Home, the library grids, history, playlists, albums and artists keep their last good answer in the
 `api_snapshot` table, keyed by account. YouTube is asked first; the copy is served only when that
 fails, or without asking under Offline Mode. Only pages (and further pages) opened while online
-have one, at most 600, and removing an account deletes its copies. Search, comments and
-suggestions have none.
+have one, at most 600, and removing an account deletes its copies. Comments and suggestions have
+none.
+
+Playlists don't need visiting: `offline.rs` saves every library playlist, Liked and Library songs
+in full (`full:<id>`), at launch and every 15 minutes while signed in and online, writes what
+changed and drops the ones that left the library. Offline search (`search_offline`) matches only
+songs whose audio is on this machine.
 
 ## Not done yet
 

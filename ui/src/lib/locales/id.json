@@ -1284,6 +1284,7 @@
 		"adds": "+{count}"
 	},
 	"search": {
+		"offline_results": "Offline: menampilkan lagu yang tersimpan di perangkat",
 		"recent": "Pencarian terbaru",
 		"clear_recent": "Hapus",
 		"forget": "Hapus “{query}” dari pencarian terbaru",

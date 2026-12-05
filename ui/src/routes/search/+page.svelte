@@ -69,6 +69,8 @@
 	let searched = $state('');
 	let searching = $state(false);
 	let error = $state<string | null>(null);
+	/** Matches from this machine, shown instead of YouTube's when it can't be reached. */
+	let offline = $state<SongItem[] | null>(null);
 	let cat = $state<Cat>(lastCat);
 
 	// The query of the most recent runSearch call, so an older in-flight one can't clobber it.
@@ -92,6 +94,7 @@
 			searching = true;
 		}
 		error = null;
+		offline = null;
 		try {
 			// In parallel, and the filtered one may fail on its own: the list falls back to the
 			// unfiltered rows rather than the whole search erroring out.
@@ -112,7 +115,13 @@
 			putCached(key, { res: fresh, songs: freshSongs, videos: freshVideos });
 		} catch (e) {
 			if (latest !== q) return;
-			if (!hit) error = String(e);
+			if (!hit) {
+				// No network (or Offline Mode): answer from what is on this machine.
+				const found = await api.searchOffline(q).catch(() => [] as SongItem[]);
+				if (latest !== q) return;
+				if (found.length) offline = found;
+				else error = String(e);
+			}
 		} finally {
 			if (latest === q) searching = false;
 		}
@@ -140,6 +149,7 @@
 		res = null;
 		songs = [];
 		videos = [];
+		offline = null;
 		error = null;
 		searching = false;
 		setCat('all');
@@ -149,7 +159,7 @@
 	// Emptying the field by hand is the same as the X (#647): back to the browse page, not the old
 	// results under an empty box.
 	$effect(() => {
-		if (query || !(res || searching || error)) return;
+		if (query || !(res || searching || error || offline)) return;
 		untrack(() => {
 			clearSearch();
 			goto('/search', { keepFocus: true });
@@ -489,7 +499,12 @@
 	</div>
 
 	<div class="px-6 pb-10 pt-4">
-		{#if error}
+		{#if offline}
+			<p class="mb-3 text-sm text-muted-foreground">{t('search.offline_results')}</p>
+			{#each offline as song, i (song.video_id)}
+				<TrackRow {song} index={i} lazy onplay={() => playSong(song)} />
+			{/each}
+		{:else if error}
 			<ErrorState message={error} onRetry={runSearch} />
 		{:else if searching}
 			<div class="flex flex-col gap-10" aria-hidden="true">

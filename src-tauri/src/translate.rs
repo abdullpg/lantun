@@ -39,6 +39,10 @@ pub async fn translate_cached_lyrics(
 ) -> Result<Lyrics, TranslateError> {
     let (row, mut lyrics, segments) =
         crate::lyrics::cached_row(state, video_id).await.ok_or(TranslateError::NoLyrics)?;
+    // Offline Mode never touches the network: what is already translated is what there is.
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return Ok(crate::lyrics::as_shown(lyrics, &segments));
+    }
     // The source decides the destination: Indonesian lyrics have their own, everything else
     // shares one, and a lyric already in its destination isn't translated at all.
     let source = guess_language(&whole_text(&lyrics));

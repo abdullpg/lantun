@@ -220,6 +220,7 @@
 		"all_results_for": "All results for “{query}”"
 	},
 	"search": {
+		"offline_results": "Offline: showing songs saved on this device",
 		"recent": "Recent searches",
 		"clear_recent": "Clear",
 		"forget": "Remove “{query}” from recent searches",

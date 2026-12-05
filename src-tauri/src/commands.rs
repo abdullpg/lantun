@@ -4,10 +4,9 @@
 use std::sync::Arc;
 
 use innertube::{
-    ActionError, AlbumPage, ArtistPage, BrowseItem, Comment, CommentAction, CommentReplies,
-    CommentThread, CommentWrite, CommentsPage, HistoryGroup, HomePage, MoodSection,
-    PlaylistContinuation, PlaylistPage, PlaylistSort, PlaylistSuggestions, Provenance, Rating,
-    SearchResults, SearchSuggestions, SongItem, VoteState,
+    ActionError, AlbumPage, BrowseItem, Comment, CommentAction, CommentReplies, CommentThread,
+    CommentWrite, CommentsPage, MoodSection, PlaylistPage, PlaylistSort, PlaylistSuggestions,
+    Provenance, Rating, SearchResults, SearchSuggestions, SongItem, VoteState,
 };
 use tauri::{Emitter, Manager, State};
 
@@ -31,6 +30,12 @@ pub async fn search(
     let result =
         state.it.search_songs(client, &query, record_history).await.map_err(|e| e.to_string())?;
     Ok(result.items)
+}
+
+/// The search box with no network: only songs whose audio is on this machine.
+#[tauri::command]
+pub async fn search_offline(state: St<'_>, query: String) -> Result<Vec<SongItem>, String> {
+    Ok(crate::offline::search(&state.db, &query))
 }
 
 /// Search video uploads only: the Videos shelf and its "Show more" page (#209, #266). Never
@@ -58,6 +63,10 @@ pub async fn search_all(
     query: String,
     record_history: bool,
 ) -> Result<SearchResults, String> {
+    // Offline Mode asks nothing; the page then searches this machine (`search_offline`).
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return Err("offline".into());
+    }
     let client = metadata_client(&state)?;
     state.it.search_all(client, &query, record_history).await.map_err(|e| e.to_string())
 }
@@ -1104,7 +1113,7 @@ pub async fn get_account(
         let file = dir.join(format!("{name}.jpg"));
         if file.is_file() {
             account["localThumbnail"] = file.to_string_lossy().into_owned().into();
-        } else {
+        } else if state.db.get_setting("offline_mode").as_deref() != Some("true") {
             let _ = std::fs::create_dir_all(&dir);
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = crate::download::fetch_thumbnail(&name, &url, &dir).await {
@@ -1668,6 +1677,8 @@ pub async fn get_library(state: St<'_>) -> Result<Vec<serde_json::Value>, String
     let local: Vec<BrowseItem> =
         state.db.local_playlists().iter().map(|p| local_playlist_card(&state, p)).collect();
     items.splice(at..at, local);
+    // While there is a network, keep every playlist saved in full for when there is none.
+    crate::offline::sync(state.inner().clone());
     // Local entries lead, then the account's.
     let mut all = items.into_iter().map(to_value).collect::<Result<Vec<_>, _>>()?;
     all.extend(remote);
@@ -1781,7 +1792,8 @@ pub async fn get_playlist(
     let client = metadata_client(&state)?;
     let key =
         format!("playlist:{id}:{}:{desc:?}", serde_json::to_string(&sort).unwrap_or_default());
-    crate::snapshot::serve(&state.db, &key, async {
+    let full = crate::offline::full_copy(&id);
+    crate::snapshot::serve_preferring(&state.db, Some(&full), &key, async {
         let sort = sort.map(|s| (s, desc.unwrap_or(false)));
         let mut page = state.it.playlist(client, &id, sort).await.map_err(|e| e.to_string())?;
         // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.

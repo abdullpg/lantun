@@ -50,6 +50,9 @@
 		if (e.key === SIZE_KEY) size.value = loadSize();
 	});
 
+	/** Whether the window has had focus since the app started (it may start into the tray). */
+	let windowSeen = false;
+
 	export function toggle(pref: Pref) {
 		prefs[pref] = !prefs[pref];
 		try {
@@ -299,7 +302,7 @@
 		userScrollUntil = 0;
 		const i = scrollIndex;
 		if (i < 0 || !scroller) return;
-		returningUntil = Date.now() + 900;
+		returningUntil = Date.now() + 1400;
 		travel(scroller, i);
 	}
 
@@ -322,16 +325,21 @@
 	// window is first seen, and each time it comes back.
 	let shownRound = $state(0);
 	onMount(() => {
+		// Only until the window has been seen once: rebuilding on every return threw the scroll to
+		// the top and back each time.
+		if (windowSeen || document.hasFocus()) {
+			windowSeen = true;
+			return;
+		}
 		const rebuild = () => {
-			if (document.visibilityState === 'visible') shownRound++;
+			if (windowSeen) return;
+			windowSeen = true;
+			shownRound++;
 		};
-		document.addEventListener('visibilitychange', rebuild);
 		window.addEventListener('focus', rebuild, { once: true });
-		return () => {
-			document.removeEventListener('visibilitychange', rebuild);
-			window.removeEventListener('focus', rebuild);
-		};
+		return () => window.removeEventListener('focus', rebuild);
 	});
+	onMount(() => () => clearTimeout(browsingTimer));
 
 	let wasLayout: string | undefined;
 	let wasShape: string | undefined;
@@ -368,7 +376,7 @@
 		} else {
 			// Opening mid-song: scroll there where it can be seen, once there is a layout to scroll.
 			const box = scroller;
-			returningUntil = Date.now() + 900;
+			returningUntil = Date.now() + 1400;
 			whenLaidOut(box, () => travel(box, i));
 		}
 		hasScrolled = true;
@@ -499,7 +507,10 @@
 	style="font-size:{size.value}rem"
 	onwheel={onUserScroll}
 	ontouchmove={onUserScroll}
-	onpointerdown={onUserScroll}
+	onpointerdown={(e) => {
+		// Only the scrollbar: a click on the blank beside a line is not a scroll.
+		if (e.target === e.currentTarget && e.offsetX >= e.currentTarget.clientWidth) onUserScroll();
+	}}
 	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[&_[data-line]]:!transition-none' : ''} {compact
 		? 'px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 		: expanded

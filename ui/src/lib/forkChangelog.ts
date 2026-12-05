@@ -16,6 +16,13 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261205141442',
+		date: '2026-12-05',
+		body: `- Offline: your playlists, Liked and Library songs are saved in full while you are online and refreshed every 15 minutes; search finds the songs stored on this device
+- Fixed the lyrics jumping when the window came back, and after a click beside a line
+- Offline Mode no longer sends lyrics to be translated`
+	},
+	{
 		version: '1.2.0-rc.20261204234150',
 		date: '2026-12-04',
 		body: `- The line under the cover now follows your lyric style and shows the translation, like the lyrics views

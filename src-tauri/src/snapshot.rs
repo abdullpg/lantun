@@ -24,8 +24,21 @@ pub async fn serve<T: Serialize>(
     name: &str,
     fetch: impl Future<Output = Result<T, String>>,
 ) -> Result<Value, String> {
-    let key = format!("{}{name}", prefix(db.get_setting("active_account").as_deref()));
-    let stored = || db.get_snapshot(&key).and_then(|json| serde_json::from_str(&json).ok());
+    serve_preferring(db, None, name, fetch).await
+}
+
+/// [`serve`], falling back to the copy named `better` before the one under `name`: a playlist's
+/// full copy holds more than the first page a visit stored.
+pub async fn serve_preferring<T: Serialize>(
+    db: &Db,
+    better: Option<&str>,
+    name: &str,
+    fetch: impl Future<Output = Result<T, String>>,
+) -> Result<Value, String> {
+    let prefix = prefix(db.get_setting("active_account").as_deref());
+    let key = format!("{prefix}{name}");
+    let read = |key: &str| db.get_snapshot(key).and_then(|json| serde_json::from_str(&json).ok());
+    let stored = || better.and_then(|b| read(&format!("{prefix}{b}"))).or_else(|| read(&key));
     if db.get_setting("offline_mode").as_deref() == Some("true") {
         return stored().ok_or_else(|| "offline".to_owned());
     }

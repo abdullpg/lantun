@@ -3983,6 +3983,10 @@ impl AppState {
             return;
         };
         let secs = parse_duration_ms(item.duration.as_deref()) / 1000;
+        // A cached file alone has no title: keep it, so the song is findable offline.
+        if let Ok(json) = serde_json::to_string(item) {
+            me.db.put_song_meta(&item.video_id, &json);
+        }
         crate::playcache::remember(&me, &item.video_id, secs, item.thumbnail.clone());
         if item.is_episode {
             return;
