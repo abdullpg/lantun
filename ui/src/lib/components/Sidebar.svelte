@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { scale } from 'svelte/transition';
+	import { slideMark } from '$lib/slidemark';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -193,7 +193,7 @@
 		</div>
 	</div>
 
-	<nav class="mt-2 flex flex-col gap-1">
+	<nav class="mt-2 flex flex-col gap-1" use:slideMark>
 		{#each nav as n (n.href)}
 			<a
 				href={n.href}
@@ -212,16 +212,9 @@
 				class="group relative flex items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors {wide(
 					'lg:justify-start'
 				)} {isActive(n.href)
-					? 'bg-primary/10 text-primary'
+					? 'text-primary'
 					: 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'}"
 			>
-				{#if isActive(n.href)}
-					<span
-						data-nav-indicator
-						transition:scale={{ duration: 200, start: 0.4 }}
-						class="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
-					></span>
-				{/if}
 				<HugeiconsIcon
 					icon={n.icon}
 					class="h-5 w-5 shrink-0"

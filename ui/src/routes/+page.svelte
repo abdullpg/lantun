@@ -46,6 +46,7 @@
 		recentItems
 	} from '$lib/personal';
 	import { getCached, putCached } from '$lib/pagecache';
+	import { slideMark } from '$lib/slidemark';
 
 	const FORGOTTEN_KEY = 'home:forgotten';
 
@@ -78,7 +79,7 @@
 	const chipClass = (active: boolean) =>
 		`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
 			active
-				? 'bg-primary text-primary-foreground'
+				? 'text-primary-foreground'
 				: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'
 		}`;
 
@@ -415,13 +416,14 @@
 		</button>
 		<div class="min-w-0 flex-1">
 			{#if showChips}
-				<div class="rail flex gap-2 overflow-x-auto">
+				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex gap-2 overflow-x-auto">
 					<!-- An explicit "All" is the way out of a filter. Clicking the active chip again also
 					     clears it, but nobody discovers that, and nothing else on screen says you're filtered. -->
-					<button onclick={() => load(null)} class={chipClass(!selected)}>{t('common.all')}</button>
+					<button onclick={() => load(null)} aria-pressed={!selected} class={chipClass(!selected)}>{t('common.all')}</button>
 					{#each chips as chip (chip.params)}
 						<button
 							onclick={() => load(selected === chip.params ? null : chip.params)}
+							aria-pressed={selected === chip.params}
 							class={chipClass(selected === chip.params)}
 						>
 							{chip.title}
