@@ -298,6 +298,7 @@
 		"video": "Video",
 		"playing_from": "Playing from",
 		"exit_theater": "Exit theater mode",
+		"bare_hint": "Press F1 to bring the controls back",
 		"fullscreen_video": "Fullscreen video",
 		"exit_fullscreen_video": "Exit fullscreen video",
 		"up_next": "Up next",

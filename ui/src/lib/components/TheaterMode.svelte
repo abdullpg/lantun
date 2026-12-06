@@ -204,6 +204,10 @@
 	let fx = $state(false);
 	let fxTimer: ReturnType<typeof setTimeout>;
 	let picInner: HTMLElement | undefined = $state();
+	let line: HTMLElement | undefined = $state();
+	let hint = $state(false);
+	let hintTimer: ReturnType<typeof setTimeout>;
+	onMount(() => () => clearTimeout(hintTimer));
 	function flip(el: HTMLElement | undefined, first: DOMRect | undefined, scaled: boolean) {
 		const ms = motionMs(360);
 		if (!el || !first || !ms) return;
@@ -226,6 +230,19 @@
 		clearTimeout(fxTimer);
 		fxTimer = setTimeout(() => (fx = false), motionMs(700));
 		await tick();
+		if (bare) {
+			// The implicit end keyframe is the live value, so a tick during the draw is not a jump.
+			line?.animate([{ transform: 'scaleX(0)' }, {}], {
+				duration: motionMs(700),
+				delay: motionMs(180),
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+				fill: 'backwards'
+			});
+			// A pointer to the way home, once: gone inside 1.8 s.
+			clearTimeout(hintTimer);
+			hint = true;
+			hintTimer = setTimeout(() => (hint = false), 1800);
+		} else hint = false;
 		flip(picInner, pic, true);
 		flip(lyricsCol, col, false);
 		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
@@ -1207,12 +1224,23 @@
 	<!-- In calm, the dock's scrubber comes down to a hairline along the bottom edge: how far into the
 	     song, with nothing to click. A transform, so a tick moves a layer instead of repainting. -->
 	<div
-		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
+		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm
 			? ''
 			: 'opacity-0'}"
 	>
-		<div class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
+		<div bind:this={line} class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
 	</div>
+	<!-- The one thing F1 leaves: with the chrome gone the hairline draws itself in (scaleX from 0 to
+	     where the song is) and is a plain progress line after that. -->
+	{#if hint}
+		<p
+			role="status"
+			transition:fade={{ duration: motionMs(160) }}
+			class="pointer-events-none absolute inset-x-0 bottom-8 z-10 text-center text-xs font-medium tracking-wide text-muted-foreground"
+		>
+			{t('player.bare_hint')}
+		</p>
+	{/if}
 </section>
 
 {#snippet mode(on: boolean, label: string)}
