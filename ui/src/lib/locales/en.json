@@ -224,7 +224,8 @@
 		"recent": "Recent searches",
 		"clear_recent": "Clear",
 		"forget": "Remove “{query}” from recent searches",
-		"filters": "Result types"
+		"filters": "Result types",
+		"in_lyrics": "In lyrics"
 	},
 	"errors": {
 		"unreachable": "Can't reach YouTube Music. Check your connection.",

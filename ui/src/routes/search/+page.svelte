@@ -71,6 +71,8 @@
 	let error = $state<string | null>(null);
 	/** Matches from this machine, shown instead of YouTube's when it can't be reached. */
 	let offline = $state<SongItem[] | null>(null);
+	/** Songs found by their cached lyrics. Local, so it fills in on its own, ahead of YouTube. */
+	let lyricHits = $state<api.LyricHit[]>([]);
 	let cat = $state<Cat>(lastCat);
 
 	// The query of the most recent runSearch call, so an older in-flight one can't clobber it.
@@ -95,6 +97,16 @@
 		}
 		error = null;
 		offline = null;
+		lyricHits = [];
+		// Not awaited: it must not hold up, or be held up by, the online search.
+		let fellBack = false; // the offline fetch below owns the list from then on
+		api
+			.searchLyrics(q, false)
+			.then((found) => {
+				if (latest !== q || fellBack) return;
+				lyricHits = found;
+			})
+			.catch(() => {}); // the section just doesn't show
 		try {
 			// In parallel, and the filtered one may fail on its own: the list falls back to the
 			// unfiltered rows rather than the whole search erroring out.
@@ -117,9 +129,15 @@
 			if (latest !== q) return;
 			if (!hit) {
 				// No network (or Offline Mode): answer from what is on this machine.
-				const found = await api.searchOffline(q).catch(() => [] as SongItem[]);
+				fellBack = true;
+				lyricHits = []; // may hold songs that can't be played right now
+				const [found, lines] = await Promise.all([
+					api.searchOffline(q).catch(() => [] as SongItem[]),
+					api.searchLyrics(q, true).catch(() => [] as api.LyricHit[])
+				]);
 				if (latest !== q) return;
-				if (found.length) offline = found;
+				lyricHits = lines;
+				if (found.length || lines.length) offline = found;
 				else error = String(e);
 			}
 		} finally {
@@ -150,6 +168,7 @@
 		songs = [];
 		videos = [];
 		offline = null;
+		lyricHits = [];
 		error = null;
 		searching = false;
 		setCat('all');
@@ -336,6 +355,7 @@
 		() => videoList,
 		() => `${auth.epoch}:videos:${cat}:${searched}`
 	);
+	const showLyrics = $derived(cat === 'all' && lyricHits.length > 0);
 	const nothing = $derived(
 		!!res &&
 			!top &&
@@ -390,6 +410,27 @@
 	{:else}
 		<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 	{/each}
+{/snippet}
+
+{#snippet inLyrics()}
+	<section>
+		<SectionHeading title={t('search.in_lyrics')} icon={MusicNote01Icon} />
+		{#each lyricHits as hit (hit.song.video_id)}
+			<TrackRow
+				song={hit.song}
+				active={playback.now?.videoId === hit.song.video_id}
+				onplay={() => playSong(hit.song, hit.start ?? undefined)}
+				onAdd={() => openAddToPlaylist(hit.song)}
+			/>
+			<!-- Indented to the title's column: row padding, thumbnail, gap. -->
+			<div class="mb-2 pl-[3.75rem] pr-2 text-sm">
+				<p class="text-foreground/80">{hit.line}</p>
+				{#if hit.translation}
+					<p class="text-xs text-muted-foreground">{hit.translation}</p>
+				{/if}
+			</div>
+		{/each}
+	</section>
 {/snippet}
 
 {#snippet cover(params: string)}
@@ -504,6 +545,12 @@
 			{#each offline as song, i (song.video_id)}
 				<TrackRow {song} index={i} lazy onplay={() => playSong(song)} />
 			{/each}
+			{#if showLyrics}
+				<div class={offline.length ? 'mt-10' : ''}>{@render inLyrics()}</div>
+			{:else if !offline.length}
+				<!-- Only lyrics matched, and this tab doesn't list them. -->
+				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
+			{/if}
 		{:else if error}
 			<ErrorState message={error} onRetry={runSearch} />
 		{:else if searching}
@@ -523,7 +570,7 @@
 					</div>
 				</section>
 			</div>
-		{:else if res && nothing}
+		{:else if res && nothing && !showLyrics}
 			<p class="text-sm text-muted-foreground">{t('common.no_results', { query: searched })}</p>
 		{:else if res && cat === 'all'}
 			<div class="content-in @container flex flex-col gap-10">
@@ -577,6 +624,9 @@
 						items={res.playlists}
 						onMore={() => pickCat('playlists')}
 					/>
+				{/if}
+				{#if showLyrics}
+					{@render inLyrics()}
 				{/if}
 			</div>
 		{:else if res && cat === 'songs'}

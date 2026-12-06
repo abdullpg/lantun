@@ -1288,7 +1288,8 @@
 		"recent": "Pencarian terbaru",
 		"clear_recent": "Hapus",
 		"forget": "Hapus “{query}” dari pencarian terbaru",
-		"filters": "Jenis hasil"
+		"filters": "Jenis hasil",
+		"in_lyrics": "Di lirik"
 	},
 	"errors": {
 		"unreachable": "Tidak dapat menjangkau YouTube Music. Periksa koneksi Anda.",
