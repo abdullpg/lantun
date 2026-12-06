@@ -55,6 +55,7 @@
 	import Marquee from './Marquee.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
 	import SleepTimerMenu from './SleepTimerMenu.svelte';
+	import PlayerOverflow from './PlayerOverflow.svelte';
 	import TrackMenu from './TrackMenu.svelte';
 	import DevicePicker from './DevicePicker.svelte';
 	import { link } from '$lib/link.svelte';
@@ -214,7 +215,7 @@
 >
 	<!-- Now playing. data-ctx: right-clicking the cover or the title opens the ⋮ menu for the track
 	     that's playing (not the buttons beside them — those keep their own meaning). -->
-	<div class="flex min-w-0 flex-1 items-center gap-3" data-ctx>
+	<div class="flex min-w-40 flex-1 basis-0 items-center gap-3" data-ctx>
 		{#key playback.now?.videoId}
 			{#if playback.now?.thumbnail}
 				<img
@@ -234,7 +235,7 @@
 				</div>
 			{/if}
 		{/key}
-		<div class="min-w-0">
+		<div class="min-w-0 flex-1">
 			<div class="flex items-center gap-1.5">
 				{#snippet title()}
 					<Marquee
@@ -537,6 +538,7 @@
 			<!-- Speed, pitch, reverb and the sleep timer are this desktop's player's; hidden while it
 			     controls a linked device. -->
 			{#if !link.remote}
+			<span class="hidden min-[1100px]:contents">
 			<Button
 				variant={ui.tempoPitchOpen ? 'secondary' : 'ghost'}
 				size="icon-sm"
@@ -559,7 +561,9 @@
 				<HugeiconsIcon icon={SlidersVerticalIcon} class="h-5 w-5" />
 			</Button>
 			<SleepTimerMenu />
+			</span>
 			{/if}
+			<PlayerOverflow {onToggleComments} {commentsOpen} />
 			<Button
 				variant={lyricsOpen ? 'secondary' : 'ghost'}
 				size="icon-sm"
@@ -578,6 +582,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
+				class="hidden min-[1100px]:inline-flex"
 				onclick={() => api.toggleLyricsWindow().catch((e) => toast.error(String(e)))}
 				aria-label={t('floating_lyrics.toggle')}
 				title={t('floating_lyrics.toggle')}
@@ -589,6 +594,7 @@
 				<Button
 					variant={commentsOpen ? 'secondary' : 'ghost'}
 					size="icon-sm"
+					class="hidden min-[1100px]:inline-flex"
 					onclick={onToggleComments}
 					aria-label={t('player.comments')}
 				>
