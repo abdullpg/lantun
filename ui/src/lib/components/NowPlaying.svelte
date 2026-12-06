@@ -86,21 +86,9 @@
 	// it back. beforeNavigate (not a pathname effect) so clicking the tab you're already on counts.
 	beforeNavigate(() => (np.open = false));
 
-	// Clicking the empty space around the artwork closes the view (#302), the way a dialog's
-	// backdrop does. `data-np-keep` marks the regions that own their clicks: the picture (with its
-	// title, in the new layout), the Song/Video switch, and the queue/lyrics column. Anything added
-	// straight to the view outside those closes it.
-	// Same press-not-release rule as the player bar: dragging a queue row (or a lyrics scroll) and
-	// releasing over the backdrop retargets the click at the common ancestor, which is this. Both
-	// ends of the drag are checked, because the retarget happens whichever way it ran: a selection
-	// started on the backdrop and finished over the lyrics lands the click here too.
-	const keeps = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[data-np-keep]');
-	let pressedKeep = false;
-	let releasedKeep = false;
-	function onBackdropClick(e: MouseEvent) {
-		if (!appearance.emptyClickTogglesPlayer || pressedKeep || releasedKeep || keeps(e.target)) return;
-		np.open = false;
-	}
+	// Clicking the empty space around the artwork does NOT close the view: a stray click minimised it
+	// by accident. The chevron, E and Esc do that. (`appearance.emptyClickTogglesPlayer` still opens it
+	// from the player bar.)
 
 	// Enlarged lyrics take the whole view, the picture and the tab strip included. A class swap
 	// rather than unmounting the tabs: LyricsView must survive it or it refetches and loses its
@@ -491,20 +479,15 @@
      The player bar and the queue/lyrics panels come later/higher, so they still paint above.
      ponytail: left offsets mirror Sidebar's w-16/lg:w-60 (and its manual collapse), keep in sync
      if those change. -->
-<!-- The player bar's chevron, E, Esc (and the new layout's collapse button) are the keyboard
-     equivalents of clicking the backdrop, so this stays a plain region rather than a control
-     wrapping the whole view. -->
+<!-- The player bar's chevron, E, Esc (and the new layout's collapse button) minimise the view;
+     clicking the backdrop does not. -->
 <!-- -bottom-px: at a fractional zoom (110%) the view rounded a pixel short of the player bar and
      the page behind showed through as a line (#661). The bar paints over the extra pixel. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
 	transition:fly={{ y: '100%', duration: 320, easing: cubicOut }}
 	onoutrostart={() => ((settled = pageCover.player = false), setHole(null))}
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
-	onpointerdown={(e) => ((pressedKeep = keeps(e.target)), (releasedKeep = false))}
-	onpointerup={(e) => (releasedKeep = keeps(e.target))}
-	onclick={onBackdropClick}
 	data-np-view
 	class="absolute top-0 -bottom-px left-16 right-0 z-20 flex overflow-hidden inert:bg-background {video.hole
 		? ''
