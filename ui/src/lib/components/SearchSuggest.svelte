@@ -193,8 +193,8 @@
 						aria-selected={i === active}
 						class="flex w-full cursor-pointer items-center gap-3 px-3 text-left transition-colors {i ===
 						active
-							? 'bg-accent/60'
-							: 'hover:bg-accent/40'} py-1.5"
+							? 'bg-accent ring-1 ring-inset ring-primary/30'
+							: 'hover:bg-accent/30'} py-1.5"
 						onmousedown={(e) => e.preventDefault()}
 						onmouseenter={() => {
 							// The pointer takes over from the arrow keys but never arms Enter: hovering a row
@@ -247,8 +247,8 @@
 						aria-selected={row === active}
 						class="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm transition-colors {row ===
 						active
-							? 'bg-accent/60'
-							: 'hover:bg-accent/40'} {i === 0 && items.length ? 'border-t' : ''}"
+							? 'bg-accent ring-1 ring-inset ring-primary/30'
+							: 'hover:bg-accent/30'} {i === 0 && items.length ? 'border-t' : ''}"
 						onmousedown={(e) => e.preventDefault()}
 						onmouseenter={() => (active = -1)}
 						onclick={() => search(q.text)}
