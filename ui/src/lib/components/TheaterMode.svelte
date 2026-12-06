@@ -147,7 +147,7 @@
 	const calm = $derived(bare || (idle && !playback.paused && !overDock));
 	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
 	// Out faster than in. Opacity only.
-	const dur = $derived(reduced.current ? 'duration-0' : bare ? 'duration-150' : 'duration-250');
+	const dur = $derived(reduced.current ? 'duration-0' : bare ? 'duration-150' : 'duration-500');
 	// Cinema: the picture fills the screen, the title, lyrics and queue step aside and the header
 	// and dock float over it.
 	const cinema = $derived(cinemaOn());
@@ -574,7 +574,7 @@
 				class="flex min-w-0 items-center justify-center [container-type:size] {lyricsFull
 					? 'w-[clamp(10rem,20vw,18rem)] flex-none'
 					: 'flex-1'}"
-				style="padding-bottom:{dockH}px"
+				style="padding-bottom:{lyricsFull ? headerH : `${dockH}px`}"
 				data-theater-pic
 			>
 				<div style="--side:{side};width:var(--side)">
@@ -733,7 +733,7 @@
 				<div
 					bind:this={lyricsCol}
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {lyricsFull
-					? 'flex-[4] [&_.mx-auto]:mx-0 [&_.mx-auto]:max-w-4xl [&_[data-line]]:text-[2.25em]'
+					? 'flex-[4] [&_.mx-auto]:mx-0 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
 					: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
 						? 'hidden'
 						: 'flex'}"
