@@ -113,7 +113,7 @@ export const LYRICS_DEFAULTS = {
 	lyricsAnim: 'none' as LyricsAnim,
 	lyricsStyle: 'liner' as LyricsStyle,
 	lyricsAnimStrength: 100,
-	lyricsGlow: 50
+	lyricsGlow: 0
 };
 
 /**
