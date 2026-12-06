@@ -20,12 +20,7 @@ fn known_songs(db: &Db) -> (HashMap<String, SongItem>, Vec<String>) {
     let mut learn = |song: SongItem| {
         known.insert(song.video_id.clone(), song);
     };
-    for json in db.snapshot_jsons() {
-        let Ok(page) = serde_json::from_str::<Value>(&json) else { continue };
-        let items = page.get("items").and_then(Value::as_array).into_iter().flatten();
-        items.filter_map(|v| serde_json::from_value(v.clone()).ok()).for_each(&mut learn);
-    }
-    for json in db.song_jsons() {
+    for json in db.snapshot_songs().into_iter().chain(db.song_jsons()) {
         if let Ok(song) = serde_json::from_str(&json) {
             learn(song);
         }
@@ -263,6 +258,24 @@ mod tests {
         let found = search(&db, "sahabat sheila");
         assert_eq!(found.iter().map(|s| s.video_id.as_str()).collect::<Vec<_>>(), ["a"]);
         assert!(search(&db, "  ").is_empty());
+    }
+
+    #[test]
+    fn search_knows_songs_from_stored_pages() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let page = |title: &str| {
+            serde_json::json!({ "title": "P", "items": [
+                { "video_id": "a", "title": title, "artists": "Sheila" },
+                { "kind": "album", "id": "MPRE1", "title": "Sahabat" },
+            ]})
+            .to_string()
+        };
+        db.put_snapshot("a|playlist:old", &page("Sahabat Lama"), 1);
+        db.put_snapshot("a|playlist:new", &page("Sahabat Sejati"), 2);
+        db.put_audio_cache("a", "/nowhere", 1, 1);
+        let found = search(&db, "sahabat");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].title, "Sahabat Sejati", "the newest page's details win");
     }
 
     #[test]

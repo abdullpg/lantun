@@ -1095,9 +1095,14 @@ impl Db {
 
     // --- offline page snapshots (snapshot.rs) -------------------------------------------------
 
-    /// Every stored page, for the details of the songs on them (offline.rs).
-    pub fn snapshot_jsons(&self) -> Vec<String> {
-        self.strings("SELECT json FROM api_snapshot ORDER BY fetched_at")
+    /// The song rows of every stored page, oldest page first, for their details (offline.rs).
+    /// SQLite picks them out, rather than every page being parsed whole on each offline search.
+    pub fn snapshot_songs(&self) -> Vec<String> {
+        self.strings(
+            "SELECT item.value FROM api_snapshot AS page, json_each(page.json, '$.items') AS item
+             WHERE json_valid(page.json) AND json_type(item.value, '$.video_id') = 'text'
+             ORDER BY page.fetched_at",
+        )
     }
 
     /// The song details seen while listening and while caching, the latter last so it wins.
@@ -1202,10 +1207,14 @@ impl Db {
              ON CONFLICT(key) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at",
             rusqlite::params![key, json, now],
         );
-        // Bounded: every album and artist ever opened would otherwise stay for good.
+        // Bounded: every album and artist ever opened would otherwise stay for good. "Show more"
+        // pages go first: their token is new on every visit, so most are never asked for again.
         let _ = conn.execute(
             "DELETE FROM api_snapshot WHERE key NOT IN
-                 (SELECT key FROM api_snapshot ORDER BY fetched_at DESC LIMIT 600)",
+                 (SELECT key FROM api_snapshot
+                  ORDER BY instr(key, '|home_more:') > 0 OR instr(key, '|playlist_more:') > 0,
+                           fetched_at DESC
+                  LIMIT 600)",
             [],
         );
     }
@@ -2450,6 +2459,21 @@ pub struct LocalPlaylist {
 
 #[cfg(test)]
 mod tests {
+
+    /// A "show more" page is fetched by a token that is new on every visit: at the bound, those
+    /// go before any page a visit opens by name.
+    #[test]
+    fn snapshot_pruning_drops_continuation_pages_first() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        db.put_snapshot("a|home_more:tok", "{}", 10_000);
+        db.put_snapshot("a|playlist_more:None:tok", "{}", 10_000);
+        for i in 0..600 {
+            db.put_snapshot(&format!("a|album:{i}"), "{}", i);
+        }
+        assert!(!db.has_snapshot("a|home_more:tok"));
+        assert!(!db.has_snapshot("a|playlist_more:None:tok"));
+        assert!(db.has_snapshot("a|album:0"));
+    }
     #[test]
     fn a_song_owed_to_the_cache_survives_failures_until_the_limit() {
         let dir = tempfile::tempdir().unwrap();

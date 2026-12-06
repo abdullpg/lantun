@@ -148,19 +148,13 @@ pub async fn reach_if_up<T>(fetch: impl Future<Output = Result<T, String>>) -> R
     reach(fetch, network_down().then_some(PATIENCE_DOWN)).await
 }
 
-/// A copy shown without a network lists only the songs that play without one, each with the cover
-/// saved beside its audio when there is one: a web address shows nothing offline.
+/// A copy shown without a network lists only the songs that play without one, wherever the page
+/// lists them (an album's tracks, Quick picks, an artist's top songs), and drops the shelves that
+/// leaves empty. Each shows the cover saved beside its audio when there is one: a web address
+/// shows nothing offline.
 fn playable(db: &Db, mut page: Value) -> Value {
-    if let Some(items) = page.get_mut("items").and_then(Value::as_array_mut) {
-        let ids: HashSet<String> = db.playable_ids().into_iter().collect();
-        items.retain(|i| {
-            i.get("video_id").and_then(Value::as_str).map_or(true, |id| ids.contains(id))
-        });
-    }
-    let covers = db.local_covers();
-    if !covers.is_empty() {
-        local_covers(&mut page, &covers);
-    }
+    let ids: HashSet<String> = db.playable_ids().into_iter().collect();
+    offline_view(&mut page, &ids, &db.local_covers());
     page
 }
 
@@ -171,18 +165,33 @@ fn song_id(item: &Value) -> Option<&str> {
     id.and_then(Value::as_str)
 }
 
-fn local_covers(value: &mut Value, covers: &HashMap<String, String>) {
-    let cover = song_id(value).and_then(|id| covers.get(id)).cloned();
-    match value {
-        Value::Array(items) => items.iter_mut().for_each(|v| local_covers(v, covers)),
-        Value::Object(fields) => {
-            if let Some(cover) = cover {
-                fields.insert("thumbnail".into(), cover.into());
-            }
-            fields.values_mut().for_each(|v| local_covers(v, covers));
+/// [`playable`] for one value. False when the row or shelf should go.
+fn offline_view(
+    value: &mut Value,
+    ids: &HashSet<String>,
+    covers: &HashMap<String, String>,
+) -> bool {
+    if let Some(id) = song_id(value).map(str::to_owned) {
+        if !ids.contains(&id) {
+            return false;
         }
-        _ => {}
+        if let Some(cover) = covers.get(&id) {
+            value["thumbnail"] = cover.clone().into();
+        }
     }
+    let filled =
+        |v: &Value| v.get("items").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    if let Value::Array(items) = value {
+        items.retain_mut(|v| offline_view(v, ids, covers));
+        return true;
+    }
+    let had = filled(value);
+    if let Value::Object(fields) = value {
+        fields.values_mut().for_each(|v| {
+            offline_view(v, ids, covers);
+        });
+    }
+    !had || filled(value)
 }
 
 #[cfg(test)]
@@ -290,6 +299,42 @@ mod tests {
             "an album took a song's cover"
         );
         assert_eq!(copy["thumbnail"], web);
+    }
+
+    /// Offline, Home's Quick picks and an artist's top songs list only what plays, and a shelf
+    /// left with nothing goes.
+    #[tokio::test]
+    async fn an_offline_copy_drops_shelves_of_songs_that_need_a_network() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(Db::open(&dir.path().join("t.db")).unwrap());
+        db.set_setting("active_account", "a");
+        let song = |id: &str| serde_json::json!({ "kind": "song", "id": id, "title": id });
+        let home = serde_json::json!({ "sections": [
+            { "title": "Quick picks", "items": [song("cached"), song("streamed")] },
+            { "title": "Mixed for you", "items": [song("streamed")] },
+            { "title": "Albums", "items": [{ "kind": "album", "id": "MPRE1", "title": "A" }] },
+        ]});
+        let artist = serde_json::json!({ "name": "X", "topSongs": [
+            { "video_id": "cached", "title": "c" }, { "video_id": "streamed", "title": "s" },
+        ], "sections": [] });
+        for (name, page) in [("home:", home), ("artist:X", artist)] {
+            serve(&db, name, async move { Ok::<_, String>(page) }).await.unwrap();
+        }
+        db.put_audio_cache("cached", "/c/cached.webm", 1, 1);
+        db.set_setting("offline_mode", "true");
+
+        let never = || async { panic!("Offline Mode must not ask the network") };
+        let home = serve::<Value>(&db, "home:", never()).await.unwrap();
+        let titles: Vec<&str> = home["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["title"].as_str())
+            .collect();
+        assert_eq!(titles, ["Quick picks", "Albums"]);
+        assert_eq!(home["sections"][0]["items"], serde_json::json!([song("cached")]));
+        let artist = serve::<Value>(&db, "artist:X", never()).await.unwrap();
+        assert_eq!(artist["topSongs"], serde_json::json!([{ "video_id": "cached", "title": "c" }]));
     }
 
     /// A slow network, not a dead one: the copy shows at the patience mark, and the answer still
