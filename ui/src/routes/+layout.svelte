@@ -49,6 +49,7 @@
 	import KaraokeSetupDialog from '$lib/components/KaraokeSetupDialog.svelte';
 	import { handleImportDrop, initImport } from '$lib/import.svelte';
 	import MiniPlayer from '$lib/components/MiniPlayer.svelte';
+	import FloatingLyrics from '$lib/components/FloatingLyrics.svelte';
 	import NowPlaying from '$lib/components/NowPlaying.svelte';
 	import TheaterMode from '$lib/components/TheaterMode.svelte';
 	import Recap from '$lib/components/Recap.svelte';
@@ -201,6 +202,8 @@
 	// what tells the two apart: `mini` gets the widget instead of the app chrome, and none of the
 	// routes below it are ever rendered. Constant for the window's lifetime.
 	const isMini = browser && getCurrentWindow().label === 'mini';
+	// The floating lyrics window (Rust `lyricswindow.rs`) branches the same way.
+	const isLyrics = browser && getCurrentWindow().label === 'lyrics';
 
 	// Apply the saved accent color before the first paint (ssr=false → nothing renders until now).
 	if (browser) initTheme();
@@ -221,6 +224,8 @@
 				teardownMiniKeys();
 			};
 		}
+		// Playback state only: no keys (it is a display, it rarely has focus) and none of the rest.
+		if (isLyrics) return initApp(true);
 		// First: it reveals the window (see initWin).
 		const teardownWin = initWin();
 		checkForUpdatesQuiet();
@@ -264,6 +269,8 @@
      and no toasts (a banner would cover most of a 560x180 widget). -->
 {#if isMini}
 	<MiniPlayer />
+{:else if isLyrics}
+	<FloatingLyrics />
 {:else}
 	<!-- The window itself is transparent; this root paints the background and, when not maximized,
 	     rounds the corners (the compositor can't round an undecorated window for us on Linux).

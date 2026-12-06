@@ -22,7 +22,9 @@
 	// (`coverLyricRomanized`) swaps the line for its reading: two lines hold one script, not both.
 	// The sizes are in `em` off the font size set here, which NowPlaying's title budget (`ART_SIDE`)
 	// counts. Clicking it opens the lyrics.
-	let { onopen }: { onopen: () => void } = $props();
+	// `floating`: the floating lyrics window (FloatingLyrics). It sizes the text itself, and no video
+	// shares that window, so the translation never steps aside for one.
+	let { onopen, floating = false }: { onopen?: () => void; floating?: boolean } = $props();
 
 	// Asked only when nothing in this window has the song's lyrics yet. The lyrics tab asks too when
 	// it is open, and `lyricsFor` makes the two one request.
@@ -97,7 +99,7 @@
 	};
 	// For the whole song, not per line, so the title below doesn't hop between lines.
 	const translated = $derived(
-		!showVideo() &&
+		(floating || !showVideo()) &&
 			lyricPrefs.translated &&
 			(playerPrefs.lyricsTranslate || !lyrics?.translated_to) &&
 			!!lines?.some((l) => translationOf(l))
@@ -165,7 +167,9 @@
 	class="overflow-hidden pt-3 font-heading leading-[1.35] font-semibold {showVideo() || still.current
 		? ''
 		: 'transition-[height] duration-300 ease-out'}"
-	style="font-size:clamp(0.9375rem, var(--side) * 0.032, 1.125rem);height:{open
+	style="font-size:{floating
+		? '1em'
+		: 'clamp(0.9375rem, var(--side) * 0.032, 1.125rem)'};height:{open
 		? `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`
 		: '0.75rem'}"
 >

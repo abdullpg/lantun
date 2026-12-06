@@ -1,6 +1,6 @@
-//! System tray: app icon + menu (Show / Play-Pause / Next / Previous / Restart / Quit). Menu actions
-//! route into the same [`AppState`] methods the OS media keys use (see media.rs), so the tray
-//! can never behave differently from MPRIS.
+//! System tray: app icon + menu (Show / Floating Lyrics / Play-Pause / Next / Previous / Restart /
+//! Quit). Menu actions route into the same [`AppState`] methods the OS media keys use (see
+//! media.rs), so the tray can never behave differently from MPRIS.
 //!
 //! Two backends, because clicking the icon to restore the window is unreachable on Linux
 //! otherwise: Tauri's `tray-icon` talks to **libappindicator**, whose D-Bus item exposes no
@@ -84,6 +84,14 @@ pub fn sync_main_visible(window: &tauri::Window) {
 fn handle_menu(app: &AppHandle, id: &str) {
     match id {
         "show" => show_main(app),
+        "lyrics" => {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if let Err(e) = crate::lyricswindow::toggle(&handle) {
+                    tracing::warn!("tray: {e}");
+                }
+            });
+        }
         "quit" | "restart" => {
             if id == "restart" {
                 // `request_restart`, not `restart`: it goes through RunEvent::Exit, which is
@@ -180,6 +188,7 @@ mod imp {
             };
             vec![
                 item("Show Limusic", "show"),
+                item("Floating Lyrics", "lyrics"),
                 MenuItem::Separator,
                 item(if self.playing { "Pause" } else { "Play" }, "play_pause"),
                 item("Next", "next"),
@@ -254,6 +263,7 @@ mod imp {
 
     pub fn init(app: &AppHandle) -> tauri::Result<()> {
         let show = MenuItem::with_id(app, "show", "Show Limusic", true, None::<&str>)?;
+        let lyrics = MenuItem::with_id(app, "lyrics", "Floating Lyrics", true, None::<&str>)?;
         let play_pause = MenuItem::with_id(app, "play_pause", "Play", true, None::<&str>)?;
         let next = MenuItem::with_id(app, "next", "Next", true, None::<&str>)?;
         let prev = MenuItem::with_id(app, "prev", "Previous", true, None::<&str>)?;
@@ -263,6 +273,7 @@ mod imp {
             app,
             &[
                 &show,
+                &lyrics,
                 &PredefinedMenuItem::separator(app)?,
                 &play_pause,
                 &next,

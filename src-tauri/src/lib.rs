@@ -29,6 +29,7 @@ mod listenbrainz;
 mod listentogether;
 mod local;
 mod lyrics;
+mod lyricswindow;
 mod matugen;
 mod media;
 mod mini;
@@ -1633,6 +1634,7 @@ pub fn run() {
             commands::open_mini,
             commands::close_mini,
             commands::set_mini_compact,
+            commands::toggle_lyrics_window,
             commands::show_main,
             commands::karaoke_model_status,
             commands::karaoke_model_download,
@@ -1890,7 +1892,10 @@ fn only_ui<R: tauri::Runtime>(
     handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     move |invoke| {
-        if matches!(invoke.message.webview_ref().label(), "main" | mini::LABEL) {
+        if matches!(
+            invoke.message.webview_ref().label(),
+            "main" | mini::LABEL | lyricswindow::LABEL
+        ) {
             return handler(invoke);
         }
         invoke.resolver.reject("not allowed from this webview");
@@ -2067,7 +2072,9 @@ mod tests {
             .invoke_handler(super::only_ui(tauri::generate_handler![ping]))
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
-        for (label, allowed) in [("main", true), ("mini", true), ("cipher", false)] {
+        for (label, allowed) in
+            [("main", true), ("mini", true), ("lyrics", true), ("cipher", false)]
+        {
             let wv =
                 tauri::WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
             let res = tauri::test::get_ipc_response(

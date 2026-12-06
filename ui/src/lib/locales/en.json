@@ -1592,6 +1592,12 @@
 			"lyricsovh": "Plain text, last resort. A free, keyless, community-run lyrics API."
 		}
 	},
+	"floating_lyrics": {
+		"toggle": "Floating lyrics",
+		"close": "Close floating lyrics",
+		"loading": "Looking for lyrics…",
+		"none": "No synced lyrics for this song"
+	},
 	"lyrics_editor": {
 		"step_text": "Text",
 		"step_timing": "Timing",

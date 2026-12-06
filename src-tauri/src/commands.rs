@@ -1229,6 +1229,19 @@ pub async fn close_mini(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Open or close the floating lyrics window (lyricswindow.rs). The main window stays as it is.
+#[tauri::command]
+pub async fn toggle_lyrics_window(app: tauri::AppHandle) -> Result<(), String> {
+    // Main-thread hop with the result posted back, as in `open_mini`.
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::lyricswindow::toggle(&handle));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|_| "the floating lyrics never answered".to_string())?
+}
+
 /// The widget's shrink/expand button (#301).
 #[tauri::command]
 pub async fn set_mini_compact(app: tauri::AppHandle, compact: bool) -> Result<(), String> {

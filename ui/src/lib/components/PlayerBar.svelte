@@ -20,7 +20,8 @@
 		PreferenceVerticalIcon,
 		GoBackward15SecIcon,
 		GoForward15SecIcon,
-		SlidersVerticalIcon
+		SlidersVerticalIcon,
+		SubtitleIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
@@ -41,6 +42,7 @@
 		prefs,
 		SKIP_SECS,
 		skipBy,
+		toast,
 		toggleMute,
 		toggleNowPlayingRating,
 		ui,
@@ -571,6 +573,16 @@
 				{#if playback.karaoke}
 					<span class="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
 				{/if}
+			</Button>
+			<!-- A window of its own (lyricswindow.rs), so it can float over other apps. -->
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				onclick={() => api.toggleLyricsWindow().catch((e) => toast.error(String(e)))}
+				aria-label={t('floating_lyrics.toggle')}
+				title={t('floating_lyrics.toggle')}
+			>
+				<HugeiconsIcon icon={SubtitleIcon} class="h-5 w-5" />
 			</Button>
 			<!-- A local file has no YouTube comment thread to open. -->
 			{#if playback.now && !api.isLocalId(playback.now.videoId)}

@@ -733,6 +733,8 @@ export const openMini = () => invoke<void>('open_mini');
 export const closeMini = () => invoke<void>('close_mini');
 /** Shrink the widget to its compact size, or back (#301). Remembered for the next open. */
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
+/** Open the floating lyrics window (Rust lyricswindow.rs), or close it. The app stays as it is. */
+export const toggleLyricsWindow = () => invoke<void>('toggle_lyrics_window');
 
 // --- browse / library (context/08) ---------------------------------------------------------
 /** `params` is a `HomeChip.params` token — omit for the unfiltered feed. */
