@@ -11,7 +11,8 @@
 const ACTIVE =
 	'[data-active],[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-nav-active]';
 
-export function slideMark(node: HTMLElement, options: { item?: string } = {}) {
+// `underline`: a bar of that thickness (px) under the active item instead of a pill behind it.
+export function slideMark(node: HTMLElement, options: { item?: string; underline?: number } = {}) {
 	const selector = options.item ?? ACTIVE;
 	const mark = document.createElement('span');
 	mark.className = 'slide-mark';
@@ -33,10 +34,12 @@ export function slideMark(node: HTMLElement, options: { item?: string } = {}) {
 		const r = el.getBoundingClientRect();
 		// The first placement jumps there; only later changes slide.
 		if (!placed) mark.style.transition = 'none';
-		mark.style.translate = `${r.left - p.left - node.clientLeft + node.scrollLeft}px ${r.top - p.top - node.clientTop + node.scrollTop}px`;
+		const u = options.underline;
+		const y = (u ? r.bottom + 3 - u : r.top) - p.top - node.clientTop + node.scrollTop;
+		mark.style.translate = `${r.left - p.left - node.clientLeft + node.scrollLeft}px ${y}px`;
 		mark.style.width = `${r.width}px`;
-		mark.style.height = `${r.height}px`;
-		mark.style.borderRadius = getComputedStyle(el).borderRadius;
+		mark.style.height = `${u ?? r.height}px`;
+		mark.style.borderRadius = u ? '0' : getComputedStyle(el).borderRadius;
 		mark.style.opacity = '1';
 		if (!placed) {
 			void mark.offsetWidth; // flush, then give the transition back
