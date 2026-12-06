@@ -112,7 +112,7 @@
 					<HugeiconsIcon icon={UserCircleIcon} class="h-6 w-6 text-muted-foreground" />
 				</div>
 			{/if}
-			<h1 class="truncate font-heading text-4xl font-bold tracking-tight drop-shadow-sm">
+			<h1 class="line-clamp-2 text-balance font-heading text-[clamp(1.75rem,3.2vw,2.25rem)] font-bold tracking-tight drop-shadow-sm">
 				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}
 			</h1>
 		</div>
