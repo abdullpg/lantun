@@ -2064,6 +2064,17 @@ mod tests {
         }
     }
 
+    /// A lyrics edit is announced to the floating lyrics window only (commands.rs), and it is
+    /// usually not open: that has to be a quiet no-op, not an error.
+    #[test]
+    fn lyrics_update_to_a_closed_floating_window_is_harmless() {
+        use tauri::Emitter;
+        let app = tauri::test::mock_builder()
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        assert!(app.emit_to(super::lyricswindow::LABEL, "lyrics-updated", "abc").is_ok());
+    }
+
     /// The hidden cipher webview runs YouTube's player.js on a local origin, so Tauri lets it
     /// reach app commands unless `only_ui` turns it away.
     #[test]

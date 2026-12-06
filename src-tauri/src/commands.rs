@@ -3460,8 +3460,13 @@ pub async fn choose_lyrics_source(
     source: Option<String>,
 ) -> Result<Option<crate::lyrics::Lyrics>, String> {
     let searched = searched.unwrap_or(false);
+    let id = video_id.clone();
     let req = crate::lyrics::LyricsRequest { video_id, title, artists, album, duration, searched };
-    Ok(crate::lyrics::choose_source(state.inner(), req, source).await)
+    let lyrics = crate::lyrics::choose_source(state.inner(), req, source).await;
+    // The floating lyrics window shows the same song from its own copy, so tell it. Only it: the
+    // view that picked already holds the answer.
+    let _ = state.app.emit_to(crate::lyricswindow::LABEL, "lyrics-updated", &id);
+    Ok(lyrics)
 }
 
 #[tauri::command]
@@ -3471,6 +3476,9 @@ pub async fn set_lyrics_offset(
     offset_ms: i64,
 ) -> Result<(), String> {
     crate::lyrics::set_offset(state.inner(), &video_id, offset_ms).await;
+    // Only the floating lyrics window: main's lyrics view is the one nudging, and a refetch there
+    // would land mid-nudge (the offset is saved after a debounce). A no-op when it isn't open.
+    let _ = state.app.emit_to(crate::lyricswindow::LABEL, "lyrics-updated", &video_id);
     Ok(())
 }
 

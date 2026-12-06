@@ -36,6 +36,8 @@ pub fn toggle(app: &AppHandle) -> Result<(), String> {
         .always_on_top(true)
         // A square WM shadow around text floating on nothing looks broken.
         .shadow(false)
+        // Opening it from the bar or the tray must not take the keyboard from what the user is in.
+        .focused(false)
         .visible(false);
     let win = crate::http::proxied(win)
         .build()

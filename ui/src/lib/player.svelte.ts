@@ -2066,6 +2066,7 @@ if (typeof window !== 'undefined' && !onlineListenerRegistered) {
  * `mini` is the floating-widget window (mini.rs): it runs this same module, and the events are
  * emitted app-wide so it gets playback for free — but it has no library, no local tab, no account
  * menu and no Listen Together UI, so it skips those fetches rather than duplicating the app's.
+ * The floating lyrics window (lyricswindow.rs) passes `true` as well, for the same reasons.
  */
 export function initApp(mini = false): () => void {
 	if (started) return () => {};
@@ -2086,9 +2087,13 @@ export function initApp(mini = false): () => void {
 			// Feeds Shortcuts recency. Every track start lands here, gapless advances included, so
 			// it's the one hook that sees them all. Never count plays here: skips and the track
 			// restored at launch land here too. Plays are counted in Rust, past the history
-			// threshold (#497).
-			pl.touchPick(personal, n.videoId);
-			savePersonal();
+			// threshold (#497). Main only: the mini player and the floating lyrics window
+			// (both `mini` here) hold a copy of `personal` loaded once, and saving it would write
+			// that stale copy over main's searches, pins and recents. Main gets this event too.
+			if (!mini) {
+				pl.touchPick(personal, n.videoId);
+				savePersonal();
+			}
 			// Warm the music video now rather than when the view opens: the resolve is a round trip
 			// to YouTube, and paid here it overlaps the track starting instead of the user's click.
 			// Not in the mini player, which has no player view to show it in.

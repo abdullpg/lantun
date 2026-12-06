@@ -24,7 +24,7 @@ const code = stripTypeScriptTypes(
 	{ mode: 'strip' }
 ).replaceAll('export function ', 'function ');
 
-function harness() {
+function harness(extra = {}) {
 	const snapshot = deferred();
 	const requests = [];
 	const callbacks = {};
@@ -47,7 +47,8 @@ function harness() {
 		}
 	});
 	const context = { api, playback, toast: { error: (e) => errors.push(e) },
-		forgetLocal() {}, applyLtState() {}, applyLinkState() {}, refreshKaraokeModels: async () => {}, performance };
+		forgetLocal() {}, applyLtState() {}, applyLinkState() {}, refreshKaraokeModels: async () => {}, performance,
+		...extra };
 	const handlers = runInNewContext(code + '\n({ setTempoPitch, initApp })', context);
 	handlers.initApp(true);
 	return { ...handlers, playback, snapshot, requests, callbacks, errors };
@@ -103,4 +104,14 @@ await failed;
 ok(rejected.playback.speed === 1.2 && rejected.playback.reverb.wet === 25 &&
 	rejected.playback.reverb !== confirmedReverb && rejected.errors[0] === 'unavailable',
 	'Rejected effects retain confirmed values, reset slider drafts and surface the error');
+// The mini player and the floating lyrics window run initApp(true) with a copy of `personal` loaded
+// once; saving it on a track change would write that stale copy over the main window's.
+let saves = 0;
+const second = harness({
+	clearPendingPlay() {}, syncKaraokeStatus() {}, personal: {}, pl: { touchPick() {} },
+	savePersonal: () => saves++, prefs: {}, videoUrlFor() {}
+});
+second.callbacks.onNowPlaying({ videoId: 'v' });
+ok(second.playback.now?.videoId === 'v' && saves === 0,
+	'A second window shows the new track but never saves personal data');
 console.log('ok — backend-confirmed effects and startup snapshot');

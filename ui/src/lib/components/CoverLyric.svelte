@@ -31,7 +31,12 @@
 	$effect(() => {
 		const now = playback.now;
 		if (!now || nowLyrics.id === now.videoId) return;
-		lyricsFor(now).then((l) => setNowLyrics(now.videoId, l), () => {});
+		// A failed fetch counts as none, so nothing waits on it for good (the floating window
+		// would say "Looking for lyrics" forever).
+		lyricsFor(now).then(
+			(l) => setNowLyrics(now.videoId, l),
+			() => setNowLyrics(now.videoId, null)
+		);
 	});
 	// The cache brought the song's lyrics up to date behind the ones on screen (`refresh_stale`).
 	$effect(() => {
