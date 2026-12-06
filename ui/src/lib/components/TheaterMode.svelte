@@ -106,7 +106,7 @@
 	// === Entering ===
 	// A circle grows from the button that was pressed (Recap's wipe, shorter), the picture flies
 	// in from where the player had it, and the rest rises in a few steps (`data-in`, tokens in the
-	// <style>). All of it runs once and stops: `data-stage` is only there while it plays.
+	// the style block). All of it runs once and stops: `data-stage` is only there while it plays.
 	// Leaving is a plain opacity fade.
 	const press = performance.now() - lastPress.at < 600 ? lastPress : null;
 	const from = press ? `${press.x}px ${press.y}px` : '50% 100%';
@@ -198,7 +198,7 @@
 	// but does not time out and does not wake on the pointer. F1 or Esc brings it back.
 	let bare = $state(false);
 	let beforeBare: Element | null = null;
-	// `fx` is on while the chrome moves out or back (the choreography is CSS, see <style>); the
+	// `fx` is on while the chrome moves out or back (the choreography is CSS, see the style block); the
 	// picture and the lyrics change room instead, and FLIP covers that: measure, flip the state,
 	// measure again, then animate the difference as translate/scale (never the layout).
 	let fx = $state(false);
