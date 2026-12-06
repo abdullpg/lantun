@@ -133,7 +133,21 @@
 		wake();
 		return () => clearTimeout(idleTimer);
 	});
-	const calm = $derived(idle && !playback.paused && !overDock);
+	// F1: hide every piece of chrome (dock, top strip, clock, pointer) and keep the lyrics and the
+	// picture. It rides on `calm`, which already fades the chrome and hands the room to the lyrics,
+	// but does not time out and does not wake on the pointer. F1 or Esc brings it back.
+	let bare = $state(false);
+	let beforeBare: Element | null = null;
+	function toggleBare() {
+		if (!bare) beforeBare = document.activeElement;
+		bare = !bare;
+		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
+		if (!bare && beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
+	}
+	const calm = $derived(bare || (idle && !playback.paused && !overDock));
+	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
+	// Out faster than in. Opacity only.
+	const dur = $derived(reduced.current ? 'duration-0' : bare ? 'duration-150' : 'duration-250');
 	// Cinema: the picture fills the screen, the title, lyrics and queue step aside and the header
 	// and dock float over it.
 	const cinema = $derived(cinemaOn());
@@ -170,9 +184,15 @@
 		// took the key: bits-ui listens on the document and preventDefaults it, and its Escape should
 		// only close itself, not the view underneath.
 		if (e.defaultPrevented) return;
+		if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) {
+			e.preventDefault();
+			toggleBare();
+			return;
+		}
 		if (e.key === 'Escape') {
 			e.preventDefault();
-			close();
+			if (bare) toggleBare();
+			else close();
 		}
 		// F toggles cinema. keyOf reads the physical key for non-Latin layouts, like the app-wide
 		// shortcuts do.
@@ -262,6 +282,8 @@
 		if (!lyricsShown) noLyrics = false;
 	});
 	const lyricsColumn = $derived(lyricsShown && !noLyrics);
+	// The lyrics screen: the picture shrinks to a corner of the stage and the lyrics take the rest.
+	const lyricsFull = $derived(bare && lyricsColumn);
 	// The column rises in when it appears, as the queue does with `in:fly`, and again each time a
 	// song with lyrics follows one without, which `in:` can't do for a column that was only hidden.
 	// Transform and opacity only (tw-animate's `animate-in` also animates `filter`).
@@ -495,10 +517,11 @@
 	<header
 		class="{cinema
 			? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity duration-500 xl:px-14 {calm
+			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
 			? 'opacity-0'
 			: ''}"
 		style="height:{headerH}"
+		inert={bare}
 	>
 		<div
 			bind:this={headerTextEl}
@@ -526,12 +549,14 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<TheaterClock
-			height={headerH}
-			{calm}
-			hasHeaderText={!queueShown}
-			textWidth={headerTextWidth}
-		/>
+		<div class="transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+			<TheaterClock
+				height={headerH}
+				{calm}
+				hasHeaderText={!queueShown}
+				textWidth={headerTextWidth}
+			/>
+		</div>
 	{/if}
 
 	<!-- === The stage. The picture and what's playing, and beside it at most one column. ===
@@ -546,7 +571,9 @@
 			<!-- A size container, so the picture is sized against the space actually left for it
 			     (cqw/cqh) instead of guessing at the window. -->
 			<div
-				class="flex min-w-0 flex-1 items-center justify-center [container-type:size]"
+				class="flex min-w-0 items-center justify-center [container-type:size] {lyricsFull
+					? 'w-[clamp(10rem,20vw,18rem)] flex-none'
+					: 'flex-1'}"
 				style="padding-bottom:{dockH}px"
 				data-theater-pic
 			>
@@ -705,7 +732,9 @@
 			{#if lyricsShown}
 				<div
 					bind:this={lyricsCol}
-					class="min-h-0 min-w-0 flex-[1.2] flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
+					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {lyricsFull
+					? 'flex-[4] [&_.mx-auto]:mx-0 [&_.mx-auto]:max-w-4xl [&_[data-line]]:text-[2.25em]'
+					: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
 						? 'hidden'
 						: 'flex'}"
 					style="padding-bottom:{roomFree ? headerH : `${dockH}px`}"
@@ -734,7 +763,7 @@
 
 			<!-- What comes next, in the last seconds of a track. Stays up through calm: it is for the
 			     screen nobody is touching. -->
-			{#if upNext}
+			{#if upNext && !bare}
 				<button
 					type="button"
 					transition:fly={{ x: 24, duration: 350, easing: cubicOut }}
@@ -796,7 +825,7 @@
 		<!-- The floor under the dock, the full width of the screen (the dock itself stops at
 		     110rem). Strong enough that the controls read over a white frame. -->
 		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/85 via-black/50 to-transparent transition-opacity duration-500 {calm
+			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/85 via-black/50 to-transparent transition-opacity {dur} {calm
 				? 'opacity-0'
 				: ''}"
 		></div>
@@ -806,7 +835,8 @@
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
-		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity duration-500 xl:px-14 {short.current
+		inert={bare}
+		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
 			? 'pt-2 pb-4'
 			: 'pt-3 pb-7'} {calm ? 'opacity-0' : ''}"
 	>
@@ -1080,7 +1110,7 @@
 	<!-- In calm, the dock's scrubber comes down to a hairline along the bottom edge: how far into the
 	     song, with nothing to click. A transform, so a tick moves a layer instead of repainting. -->
 	<div
-		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity duration-500 {calm
+		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
 			? ''
 			: 'opacity-0'}"
 	>

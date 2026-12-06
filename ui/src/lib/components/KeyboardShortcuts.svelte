@@ -31,6 +31,7 @@
 				[t('dialogs.shortcuts.refresh_page'), 'F5'],
 				[t('dialogs.shortcuts.search_anywhere'), `${MOD}K`],
 				[t('dialogs.shortcuts.toggle_now_playing'), `${MOD}E`],
+			[t('dialogs.shortcuts.theater_controls'), 'F1'],
 				[t('dialogs.shortcuts.zoom_in'), `${MOD}+`],
 				[t('dialogs.shortcuts.zoom_out'), `${MOD}-`],
 				[t('dialogs.shortcuts.reset_zoom'), `${MOD}0`],
