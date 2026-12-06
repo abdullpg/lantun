@@ -269,16 +269,15 @@
 		</div>
 
 		{#if showRecap}
-			<!-- The Recap's own lime and ink, not the theme's: it is an event, and the two colours are
-			     set together, so no theme can hide the words. -->
+			<!-- The theme's own primary and its foreground: they are set together, so the words stay readable. -->
 			<div class="content-in px-6 pt-6">
 				<button
 					type="button"
 					onclick={() => (ui.recapOpen = true)}
-					class="relative flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-2xl bg-[#B8F53A] p-4 pr-5 text-left text-[#0D0B14]"
+					class="relative flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-2xl bg-primary p-4 pr-5 text-left text-primary-foreground"
 				>
 					<div
-						class="pointer-events-none absolute -right-8 -top-16 size-56 bg-[radial-gradient(#0D0B14_1.3px,transparent_1.5px)] bg-[length:14px_14px] opacity-15 [mask-image:radial-gradient(closest-side,#000,transparent)]"
+						class="pointer-events-none absolute -right-8 -top-16 size-56 bg-[radial-gradient(currentColor_1.3px,transparent_1.5px)] bg-[length:14px_14px] opacity-15 [mask-image:radial-gradient(closest-side,#000,transparent)]"
 						aria-hidden="true"
 					></div>
 					<div class="relative h-14 w-[5.5rem] shrink-0" aria-hidden="true">
@@ -290,7 +289,7 @@
 								<img src={thumb(src, 120)} alt="" draggable="false" class="aspect-square w-full object-cover" />
 							</div>
 						{:else}
-							<div class="grid size-14 place-items-center rounded-lg bg-[#0D0B14] text-[#B8F53A]">
+							<div class="grid size-14 place-items-center rounded-lg bg-primary-foreground text-primary">
 								<HugeiconsIcon strokeWidth={STROKE} icon={Chart02Icon} class="size-6" />
 							</div>
 						{/each}
@@ -302,7 +301,7 @@
 						<div class="truncate text-sm font-medium opacity-75">{t('recap.banner_body')}</div>
 					</div>
 					<span
-						class="relative inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0D0B14] px-4 py-2 text-sm font-bold text-[#B8F53A]"
+						class="relative inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-foreground px-4 py-2 text-sm font-bold text-primary"
 					>
 						{t('recap.open')}
 						<HugeiconsIcon strokeWidth={STROKE} icon={ArrowRight01Icon} class="size-4" />
