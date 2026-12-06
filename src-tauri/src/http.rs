@@ -141,10 +141,21 @@ pub fn network_down() -> bool {
 
 pub fn note_network(up: bool) {
     if DOWN.swap(!up, Ordering::Relaxed) == up {
-        if let Some(app) = WATCHER.get() {
-            use tauri::Emitter;
-            let _ = app.emit("network", up);
-        }
+        tell(up);
+    }
+}
+
+/// A page answered after its saved copy was shown (`snapshot.rs`): the network is up, and the
+/// windows fetch the page on screen again (`network` true), even if it was never noted down.
+pub fn note_late_answer() {
+    DOWN.store(false, Ordering::Relaxed);
+    tell(true);
+}
+
+fn tell(up: bool) {
+    if let Some(app) = WATCHER.get() {
+        use tauri::Emitter;
+        let _ = app.emit("network", up);
     }
 }
 

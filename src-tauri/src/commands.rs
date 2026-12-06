@@ -1295,9 +1295,10 @@ fn metadata_client(state: &Arc<AppState>) -> Result<&innertube::YouTubeClient, S
 
 #[tauri::command]
 pub async fn get_home(state: St<'_>, params: Option<String>) -> Result<serde_json::Value, String> {
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, &format!("home:{}", params.as_deref().unwrap_or("")), async {
-        state.it.home(client, params.as_deref()).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    let name = format!("home:{}", params.as_deref().unwrap_or(""));
+    crate::snapshot::serve(&state.db, &name, async move {
+        s.it.home(metadata_client(&s)?, params.as_deref()).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1360,9 +1361,9 @@ fn pick_live(mut all: Vec<innertube::LiveVideo>) -> Vec<BrowseItem> {
 
 #[tauri::command]
 pub async fn get_home_more(state: St<'_>, token: String) -> Result<serde_json::Value, String> {
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, &format!("home_more:{token}"), async {
-        state.it.home_continuation(client, &token).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, &format!("home_more:{token}"), async move {
+        s.it.home_continuation(metadata_client(&s)?, &token).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1674,12 +1675,12 @@ pub async fn comment_delete(state: St<'_>, comment_id: String) -> Result<(), Com
 
 #[tauri::command]
 pub async fn get_library(state: St<'_>) -> Result<Vec<serde_json::Value>, String> {
-    let client = metadata_client(&state)?;
     // Signed out there is no YouTube library to ask for (the browse would come back as a sign-in
     // shell), but On Repeat is built from this machine's play history and is still real.
     let remote = if state.it.is_logged_in() {
-        let fetched = crate::snapshot::serve(&state.db, "library", async {
-            state.it.library_playlists(client).await.map_err(|e| e.to_string())
+        let s = state.inner().clone();
+        let fetched = crate::snapshot::serve(&state.db, "library", async move {
+            s.it.library_playlists(metadata_client(&s)?).await.map_err(|e| e.to_string())
         })
         .await?;
         fetched.as_array().cloned().unwrap_or_default()
@@ -1735,9 +1736,9 @@ pub async fn get_library_albums(state: St<'_>) -> Result<serde_json::Value, Stri
     if !state.it.is_logged_in() {
         return Ok(serde_json::json!([]));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, "library_albums", async {
-        state.it.library_albums(client).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, "library_albums", async move {
+        s.it.library_albums(metadata_client(&s)?).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1748,9 +1749,9 @@ pub async fn get_upload_albums(state: St<'_>) -> Result<serde_json::Value, Strin
     if !state.it.is_logged_in() {
         return Ok(serde_json::json!([]));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, "upload_albums", async {
-        state.it.upload_albums(client).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, "upload_albums", async move {
+        s.it.upload_albums(metadata_client(&s)?).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1762,9 +1763,9 @@ pub async fn get_history(state: St<'_>) -> Result<serde_json::Value, String> {
     if !state.it.is_logged_in() {
         return Ok(serde_json::json!([]));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, "history", async {
-        state.it.history(client).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, "history", async move {
+        s.it.history(metadata_client(&s)?).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1774,9 +1775,9 @@ pub async fn get_library_artists(state: St<'_>) -> Result<serde_json::Value, Str
     if !state.it.is_logged_in() {
         return Ok(serde_json::json!([]));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, "library_artists", async {
-        state.it.library_artists(client).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, "library_artists", async move {
+        s.it.library_artists(metadata_client(&s)?).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1786,9 +1787,9 @@ pub async fn get_library_subscriptions(state: St<'_>) -> Result<serde_json::Valu
     if !state.it.is_logged_in() {
         return Ok(serde_json::json!([]));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, "library_subscriptions", async {
-        state.it.library_subscriptions(client).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, "library_subscriptions", async move {
+        s.it.library_subscriptions(metadata_client(&s)?).await.map_err(|e| e.to_string())
     })
     .await
 }
@@ -1826,12 +1827,13 @@ pub async fn get_playlist(
     if is_local_playlist(&id) {
         return to_value(local_playlist_page(&state, &id)?);
     }
-    let client = metadata_client(&state)?;
     let key =
         format!("playlist:{id}:{}:{desc:?}", serde_json::to_string(&sort).unwrap_or_default());
     let full = crate::offline::full_copy(&id);
-    crate::snapshot::serve_preferring(&state.db, Some(&full), &key, async {
+    let state = state.inner().clone();
+    crate::snapshot::serve_preferring(&state.db.clone(), Some(&full), &key, async move {
         let sort = sort.map(|s| (s, desc.unwrap_or(false)));
+        let client = metadata_client(&state)?;
         let mut page = state.it.playlist(client, &id, sort).await.map_err(|e| e.to_string())?;
         // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.
         page.cover = custom_cover(&state, &id);
@@ -1988,11 +1990,12 @@ pub async fn get_playlist_more(
     token: String,
     total: Option<usize>,
 ) -> Result<serde_json::Value, String> {
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, &format!("playlist_more:{total:?}:{token}"), async {
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, &format!("playlist_more:{total:?}:{token}"), async move {
+        let client = metadata_client(&s)?;
         match total {
-            Some(total) => state.it.playlist_pages(client, &token, total).await,
-            None => state.it.playlist_continuation(client, &token).await,
+            Some(total) => s.it.playlist_pages(client, &token, total).await,
+            None => s.it.playlist_continuation(client, &token).await,
         }
         .map_err(|e| e.to_string())
     })
@@ -2027,8 +2030,10 @@ pub async fn get_album(state: St<'_>, id: String) -> Result<serde_json::Value, S
     if let Some(name) = id.strip_prefix(crate::local::ARTIST_PREFIX) {
         return to_value(crate::local::artist_page(&state.db, name));
     }
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, &format!("album:{id}"), async {
+    let name = format!("album:{id}");
+    let state = state.inner().clone();
+    crate::snapshot::serve(&state.db.clone(), &name, async move {
+        let client = metadata_client(&state)?;
         let mut page = state.it.album(client, &id).await.map_err(|e| e.to_string())?;
         // No header and no tracks: YouTube took the album down, which it does when it re-releases one
         // under a new id (#797). The old tracks still play and still link here.
@@ -2133,9 +2138,9 @@ fn pair_tracks(heard: &[SongItem], tracks: &[SongItem]) -> Vec<(String, String, 
 /// An artist page. `id` is the channel browseId (`UC…`).
 #[tauri::command]
 pub async fn get_artist(state: St<'_>, id: String) -> Result<serde_json::Value, String> {
-    let client = metadata_client(&state)?;
-    crate::snapshot::serve(&state.db, &format!("artist:{id}"), async {
-        state.it.artist(client, &id).await.map_err(|e| e.to_string())
+    let s = state.inner().clone();
+    crate::snapshot::serve(&state.db, &format!("artist:{id}"), async move {
+        s.it.artist(metadata_client(&s)?, &id).await.map_err(|e| e.to_string())
     })
     .await
 }

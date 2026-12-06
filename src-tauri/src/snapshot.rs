@@ -6,9 +6,10 @@
 //! Offline Mode; with no network it lists only the songs that play without one. Keys carry the
 //! active account, so one account never sees another's library.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::future::Future;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -23,23 +24,27 @@ pub fn prefix(account: Option<&str>) -> String {
 
 /// `fetch`'s answer, or the last one stored under `name` when it fails. `Err` only when there is
 /// neither.
-pub async fn serve<T: Serialize>(
-    db: &Db,
+pub async fn serve<T: Serialize + Send + 'static>(
+    db: &Arc<Db>,
     name: &str,
-    fetch: impl Future<Output = Result<T, String>>,
+    fetch: impl Future<Output = Result<T, String>> + Send + 'static,
 ) -> Result<Value, String> {
     serve_preferring(db, None, name, fetch).await
 }
 
 /// [`serve`], falling back to the copy named `better` before the one under `name`: a playlist's
 /// full copy holds more than the first page a visit stored.
-pub async fn serve_preferring<T: Serialize>(
-    db: &Db,
+///
+/// A fetch given up on keeps running: an answer that lands late becomes the copy and the windows
+/// fetch the page again (`http::note_late_answer`), which then shows that copy (see [`HOLD`]).
+pub async fn serve_preferring<T: Serialize + Send + 'static>(
+    db: &Arc<Db>,
     better: Option<&str>,
     name: &str,
-    fetch: impl Future<Output = Result<T, String>>,
+    fetch: impl Future<Output = Result<T, String>> + Send + 'static,
 ) -> Result<Value, String> {
-    let prefix = prefix(db.get_setting("active_account").as_deref());
+    let account = db.get_setting("active_account");
+    let prefix = prefix(account.as_deref());
     let key = format!("{prefix}{name}");
     let read = |key: &str| db.get_snapshot(key).and_then(|json| serde_json::from_str(&json).ok());
     let stored = || better.and_then(|b| read(&format!("{prefix}{b}"))).or_else(|| read(&key));
@@ -48,18 +53,61 @@ pub async fn serve_preferring<T: Serialize>(
     }
     let has_copy =
         better.is_some_and(|b| db.has_snapshot(&format!("{prefix}{b}"))) || db.has_snapshot(&key);
-    // ponytail: a network slower than PATIENCE reads as down too; the UI's reconnect probe then
-    // finds it up and reloads. Keep the fetch running in the background if that ever matters.
-    let patience = if network_down() { Some(PATIENCE_DOWN) } else { has_copy.then_some(PATIENCE) };
-    match reach(fetch, patience).await {
-        Ok(fresh) => {
-            let value = serde_json::to_value(fresh).map_err(|e| e.to_string())?;
-            db.put_snapshot(&key, &value.to_string(), now_secs());
-            Ok(value)
-        }
-        Err(error) if network_down() => stored().map(|page| playable(db, page)).ok_or(error),
-        Err(error) => stored().ok_or(error),
+    let copy = |error: String| match stored() {
+        Some(page) if network_down() => Ok(playable(db, page)),
+        Some(page) => Ok(page),
+        None => Err(error),
+    };
+    if has_copy && !start(&key) {
+        return copy(UNREACHABLE.into());
     }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let (db2, key2) = (db.clone(), key.clone());
+    tauri::async_runtime::spawn(async move {
+        let result = fetch.await.and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()));
+        // Filed under the account it was asked for, never another's (as `offline::refresh`).
+        if let Ok(value) = &result {
+            if db2.get_setting("active_account") == account {
+                db2.put_snapshot(&key2, &value.to_string(), now_secs());
+            }
+        }
+        RUNNING.lock().unwrap().remove(&key2);
+        // Nobody waits any more: the page showed its copy.
+        if let Err(late) = tx.send(result) {
+            match late {
+                Ok(_) => {
+                    RUNNING.lock().unwrap().insert(key2, (Instant::now(), true));
+                    crate::http::note_late_answer();
+                }
+                Err(e) => note(&e),
+            }
+        }
+    });
+    let answer = async { rx.await.unwrap_or_else(|_| Err(UNREACHABLE.into())) };
+    let patience = if network_down() { Some(PATIENCE_DOWN) } else { has_copy.then_some(PATIENCE) };
+    reach(answer, patience).await.or_else(copy)
+}
+
+/// The pages with a fetch running (`false`) or one that landed late (`true`), and since when.
+static RUNNING: Mutex<BTreeMap<String, (Instant, bool)>> = Mutex::new(BTreeMap::new());
+/// How long either stands in for a new fetch of the same page: a late answer is shown rather than
+/// asked for again on the refetch it causes (which would loop on a slow network), and repeated
+/// visits do not pile up requests. A fetch hung on DNS fails by itself in about 30s.
+const HOLD: Duration = Duration::from_secs(60);
+/// Fetches running at once, past which pages with a copy show it without asking.
+const MAX_RUNNING: usize = 3;
+
+/// Claims a fetch of `key`. False when one runs or just landed, or too many run.
+fn start(key: &str) -> bool {
+    let mut running = RUNNING.lock().unwrap();
+    running.retain(|_, (at, _)| at.elapsed() < HOLD);
+    if running.contains_key(key)
+        || running.values().filter(|(_, landed)| !landed).count() >= MAX_RUNNING
+    {
+        return false;
+    }
+    running.insert(key.to_owned(), (Instant::now(), false));
+    true
 }
 
 /// How long a page waits for YouTube while it has a copy to show instead: well past a normal
@@ -82,11 +130,17 @@ pub async fn reach<T>(
     };
     match &result {
         Ok(_) => note_network(true),
-        // reqwest words every DNS, connect and timeout failure this way.
-        Err(e) if e == UNREACHABLE || e.contains("error sending request") => note_network(false),
-        Err(_) => {}
+        Err(e) => note(e),
     }
     result
+}
+
+/// Notes the network down when `error` says it did not answer.
+fn note(error: &str) {
+    // reqwest words every DNS, connect and timeout failure this way.
+    if error == UNREACHABLE || error.contains("error sending request") {
+        note_network(false);
+    }
 }
 
 /// [`reach`] for a request with no copy to fall back on: quick only once the network is known gone.
@@ -116,7 +170,7 @@ mod tests {
     async fn a_page_seen_online_is_served_when_the_network_is_gone() {
         let _turn = NETWORK.lock().await;
         let dir = tempfile::tempdir().unwrap();
-        let db = Db::open(&dir.path().join("t.db")).unwrap();
+        let db = Arc::new(Db::open(&dir.path().join("t.db")).unwrap());
         db.set_setting("active_account", "a");
         let down = || async { Err::<Vec<u8>, String>("no network".into()) };
 
@@ -139,14 +193,15 @@ mod tests {
         use std::time::Instant;
         let _turn = NETWORK.lock().await;
         let dir = tempfile::tempdir().unwrap();
-        let db = Db::open(&dir.path().join("t.db")).unwrap();
+        let db = Arc::new(Db::open(&dir.path().join("t.db")).unwrap());
         db.set_setting("active_account", "a");
         note_network(true);
         let page = serde_json::json!({
             "title": "Liked",
             "items": [{ "video_id": "cached" }, { "video_id": "streamed" }]
         });
-        serve(&db, "liked", async { Ok::<_, String>(page.clone()) }).await.unwrap();
+        let fresh = page.clone();
+        serve(&db, "liked", async move { Ok::<_, String>(fresh) }).await.unwrap();
         db.put_audio_cache("cached", "/nowhere", 1, 1);
         let hang = || std::future::pending::<Result<Value, String>>();
 
@@ -161,10 +216,52 @@ mod tests {
         assert_eq!(serve(&db, "never_seen", hang()).await, Err(UNREACHABLE.to_owned()));
         assert!(at.elapsed() < PATIENCE_DOWN + Duration::from_secs(1));
 
-        // The failures left the stored copy whole, and the network coming back serves it fresh.
+        // The failures left the stored copy whole, and the network coming back serves it fresh
+        // (once the hung fetch no longer stands in for one: it would fail by itself in ~30s).
+        RUNNING.lock().unwrap().clear();
         let kept: Value = serde_json::from_str(&db.get_snapshot("a|liked").unwrap()).unwrap();
         assert_eq!(kept, page);
-        assert_eq!(serve(&db, "liked", async { Ok::<_, String>(page.clone()) }).await, Ok(page));
+        let fresh = page.clone();
+        assert_eq!(serve(&db, "liked", async move { Ok::<_, String>(fresh) }).await, Ok(page));
         assert!(!network_down());
+    }
+
+    /// A slow network, not a dead one: the copy shows at the patience mark, and the answer still
+    /// lands afterwards and becomes the copy. One that fails late writes nothing.
+    #[tokio::test]
+    async fn a_slow_answer_lands_after_the_copy_and_replaces_it() {
+        use std::time::Instant;
+        let _turn = NETWORK.lock().await;
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(Db::open(&dir.path().join("t.db")).unwrap());
+        db.set_setting("active_account", "a");
+        note_network(true);
+        let old = serde_json::json!({ "title": "old" });
+        let page = |v: Value| async move { Ok::<_, String>(v) };
+        serve(&db, "album:slow", page(old.clone())).await.unwrap();
+        serve(&db, "album:gone", page(old.clone())).await.unwrap();
+        let after = |secs: u64, answer: Result<Value, String>| async move {
+            tokio::time::sleep(Duration::from_secs(secs)).await;
+            answer
+        };
+        let new = serde_json::json!({ "title": "new" });
+
+        let at = Instant::now();
+        let (slow, gone) = tokio::join!(
+            serve(&db, "album:slow", after(8, Ok(new.clone()))),
+            serve(&db, "album:gone", after(7, Err("error sending request".into()))),
+        );
+        assert!(at.elapsed() < PATIENCE + Duration::from_secs(1));
+        assert_eq!((slow, gone), (Ok(old.clone()), Ok(old.clone())));
+        // Visited again while it runs: the copy at once, no second request.
+        let again = serve(&db, "album:slow", page(serde_json::json!({ "title": "again" }))).await;
+        assert_eq!(again, Ok(old.clone()));
+
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let stored =
+            |key: &str| serde_json::from_str::<Value>(&db.get_snapshot(key).unwrap()).unwrap();
+        assert_eq!(stored("a|album:slow"), new);
+        assert_eq!(stored("a|album:gone"), old, "a failure overwrote the copy");
+        assert!(!network_down(), "a slow network still reads as offline");
     }
 }
