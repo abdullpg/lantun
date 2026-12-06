@@ -693,11 +693,13 @@
 	border-radius: 0.75rem;
 }
 .theme-material [data-nav-rail] nav a[data-nav-active] {
-	background: var(--secondary);
 	color: var(--secondary-foreground);
 	font-weight: 600;
 }
-.theme-material [data-nav-rail] nav a [data-nav-indicator] {
+.theme-material [data-nav-rail] nav {
+	--mark-bg: var(--secondary);
+}
+.theme-material [data-nav-rail] nav .slide-mark::before {
 	display: none;
 }
 .theme-material [data-nav-rail] > [data-nav-playlists] {
@@ -762,8 +764,10 @@
 }
 .theme-material [data-player-bar] [data-slot='button'][aria-pressed='true'] {
 	border-radius: 0.625rem;
-	background: var(--secondary);
 	color: var(--secondary-foreground);
+}
+.theme-material [data-player-bar] button[aria-pressed]::before {
+	background: var(--secondary);
 }
 .theme-material [data-player-bar] [data-slot='button']:not([data-play-button]):active {
 	border-radius: 0.5625rem;
@@ -1720,4 +1724,45 @@ input[type='range'].range:active::-webkit-slider-thumb {
 		width var(--dur-base) var(--ease-move),
 		height var(--dur-base) var(--ease-move),
 		opacity var(--dur-fast) linear;
+}
+
+/* Sidebar: one pill slides between links; the accent bar rides along with it (hidden in Material). */
+[data-nav-rail] nav {
+	--mark-bg: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+[data-nav-rail] nav .slide-mark::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 0.25rem;
+	height: 1.25rem;
+	translate: 0 -50%;
+	border-radius: 0 9999px 9999px 0;
+	background: var(--primary);
+}
+
+/* Free toggles in the player bar (shuffle, repeat): not a group, so no sliding; the pill grows in
+   place instead. Behind the icon, which keeps its own layer. */
+[data-player-bar] button[aria-pressed] {
+	position: relative;
+	isolation: isolate;
+}
+[data-player-bar] button[aria-pressed]::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	background: color-mix(in oklab, var(--primary) 10%, transparent);
+	opacity: 0;
+	scale: 0.6;
+	pointer-events: none;
+	transition:
+		scale var(--dur-base) var(--ease-move),
+		opacity var(--dur-base) linear;
+}
+[data-player-bar] button[aria-pressed='true']::before {
+	opacity: 1;
+	scale: 1;
 }

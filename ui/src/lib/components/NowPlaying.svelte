@@ -23,6 +23,7 @@
 	import LogoMark from './LogoMark.svelte';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as api from '$lib/api';
+	import { slideMark } from '$lib/slidemark';
 	import {
 		np,
 		openAddToPlaylist,
@@ -266,7 +267,7 @@
 		aria-pressed={videoSide() === on}
 		class="cursor-pointer rounded-full px-4 py-1 text-sm font-medium transition-colors {videoSide() ===
 		on
-			? 'bg-background text-foreground shadow-sm'
+			? 'text-foreground'
 			: 'text-muted-foreground hover:text-foreground'}"
 	>
 		{label}
@@ -556,7 +557,7 @@
 					<!-- The user's choice, not what is on screen: "Video" stays picked while the
 					     picture is still loading, and the artwork stands in until it arrives. -->
 					{#if canSwitch()}
-						<div class="flex rounded-full bg-foreground/[0.07] p-1" role="group" data-np-keep>
+						<div use:slideMark class="flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
 						</div>

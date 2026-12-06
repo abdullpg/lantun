@@ -52,6 +52,7 @@
 	import { asSong } from '$lib/browse';
 	import { appIcon } from '$lib/appicon.svelte';
 	import { thumb } from '$lib/thumb';
+import { slideMark } from '$lib/slidemark';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };
@@ -378,7 +379,7 @@
 	const chipClass = (active: boolean) =>
 		`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
 			active
-				? 'bg-primary text-primary-foreground'
+				? 'text-primary-foreground'
 				: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'
 		}`;
 
@@ -511,7 +512,7 @@
 		</form>
 		{#if res || searching}
 			<div class="mt-3 flex items-center gap-2">
-				<div class="rail flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label={t('search.filters')}>
+				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
 						{#if c !== 'videos' || videos.length}
