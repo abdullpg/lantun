@@ -106,7 +106,16 @@ export function artRoom(on: () => boolean = () => true) {
 	// Three blobs off one hue: the near-complement keeps it from reading as a single flat tint, and
 	// staggered sizes/positions are what make it look lit rather than gradient-filled.
 	const mesh = $derived.by(() => {
-		const h = hue ?? 265;
+		if (hue === null) {
+			// No cover hue: the theme's own --primary, as three tints of one colour.
+			const p = (pct: number) => `color-mix(in oklab, var(--primary) ${pct}%, transparent)`;
+			return [
+				`radial-gradient(70% 60% at 12% 18%, ${p(34)}, transparent 68%)`,
+				`radial-gradient(60% 55% at 88% 82%, ${p(28)}, transparent 68%)`,
+				`radial-gradient(55% 50% at 72% 8%, ${p(20)}, transparent 70%)`
+			].join(',');
+		}
+		const h = hue;
 		const a = (deg: number) => (h + deg + 360) % 360;
 		return [
 			`radial-gradient(70% 60% at 12% 18%, hsl(${a(0)} 72% 48% / 0.34), transparent 68%)`,
@@ -117,7 +126,9 @@ export function artRoom(on: () => boolean = () => true) {
 	// The light the cover sits in. A radial gradient, deliberately: this is the shape a big soft
 	// box-shadow would draw, at no filter cost.
 	const glow = $derived(
-		`radial-gradient(closest-side, hsl(${hue ?? 265} 80% 55% / 0.5), transparent)`
+		`radial-gradient(closest-side, ${
+			hue === null ? 'color-mix(in oklab, var(--primary) 50%, transparent)' : `hsl(${hue} 80% 55% / 0.5)`
+		}, transparent)`
 	);
 
 	// How strong the wash may be before text over it stops reading. On a dark theme its brightest
