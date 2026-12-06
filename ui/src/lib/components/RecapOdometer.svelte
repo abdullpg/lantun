@@ -12,7 +12,7 @@
 			<span class="relative inline-block h-[1em] overflow-hidden" aria-hidden="true">
 				<span
 					class="block"
-					style="translate:0 {run ? -(10 + Number(ch)) : 0}em;transition:translate {1500 + i * 140}ms cubic-bezier(0.12, 0.8, 0.2, 1) {i * 50}ms"
+					style="translate:0 {run ? -(10 + Number(ch)) : 0}em;transition:translate calc(var(--dur-enter) * {((1500 + i * 140) / 480).toFixed(3)}) cubic-bezier(0.12, 0.8, 0.2, 1) calc(var(--step) * {i * 1.25})"
 				>
 					{#each Array(20) as _, k (k)}<span class="block h-[1em]">{k % 10}</span>{/each}
 				</span>

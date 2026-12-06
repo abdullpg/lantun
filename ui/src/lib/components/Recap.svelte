@@ -12,11 +12,10 @@
 	//
 	// PERFORMANCE (docs/UI-PERFORMANCE.md): nothing behind the words repaints at rest except the
 	// artist slide's name bands and the album slide's record, which loop as transforms of their own
-	// layers, only while that slide is up, and not at all under reduced motion. Everything else is
+	// layers, only while that slide is up, and not at all unless Motion is Full (Settings > Appearance). Everything else is
 	// an entrance that ends: the colour wipe between slides (a clip-path, 0.7 s), the pieces popping
 	// in, the minutes rolling, one confetti burst.
 	import { onDestroy, onMount } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate } from '$app/navigation';
 	import { fade } from 'svelte/transition';
 	import { cubicInOut } from 'svelte/easing';
@@ -53,6 +52,7 @@
 	import { link } from '$lib/link.svelte';
 	import { typing } from '$lib/shortcuts';
 	import { windowCorners } from '$lib/win.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 	import {
 		backToBack,
 		biggestDay,
@@ -163,16 +163,18 @@
 		e.preventDefault();
 	}
 
-	const reduced = new MediaQuery('prefers-reduced-motion: reduce');
+	/** The setting says no motion (Settings > Appearance > Motion, or the OS): what would roll or
+	 *  loop is shown at rest. */
+	const still = $derived(motionMs(1) === 0);
 	/** The next slide's colour opens over the last one as a circle from the side it came from. */
 	const wipe = (_: Element) => ({
-		duration: reduced.current ? 0 : 700,
+		duration: motionMs(700),
 		easing: cubicInOut,
 		css: (t: number) => `clip-path: circle(${(t * 150).toFixed(2)}% at ${from})`
 	});
 	/** The last slide stays put underneath until the wipe has covered it. */
 	const hold = (_: Element) => ({
-		duration: reduced.current ? 0 : 700,
+		duration: motionMs(700),
 		css: () => 'z-index: 0; pointer-events: none'
 	});
 
@@ -631,7 +633,7 @@
      dialog and the save toast land on top. -->
 <div
 	bind:this={view}
-	transition:fade={{ duration: 220 }}
+	transition:fade={{ duration: motionMs(220) }}
 	onintroend={() => (pageCover.recap = true)}
 	onoutrostart={() => (pageCover.recap = false)}
 	class="recap fixed inset-x-0 bottom-0 top-9 z-40 overflow-hidden outline-none {windowCorners()
@@ -756,7 +758,7 @@
 					<div class="relative m-auto flex w-full max-w-5xl flex-col items-center px-24 py-20 text-center">
 						<p class="rise text-[clamp(1.25rem,2.4vw,2rem)] font-extrabold" style="--d:0">{t('recap.time_lead')}</p>
 						<p class="odometer pop mt-4 text-[clamp(5rem,15vw,13rem)] font-bold tracking-tight" style="--d:1">
-							<RecapOdometer value={minutes} {tag} run={rolled || reduced.current} />
+							<RecapOdometer value={minutes} {tag} run={rolled || still} />
 						</p>
 						<p class="rise -mt-1 text-[clamp(1.75rem,3.5vw,3rem)] font-black uppercase tracking-tight" style="--d:2">
 							{unitWord('minute', minutes)}
@@ -1309,12 +1311,14 @@
 
 	/* --- Entrances, each once. Global inside the view: snippets and the odometer share them.
 	   `translate`, `scale` and `rotate` are animated as their own properties, so a piece with a
-	   resting tilt keeps it. `--d` is the order the pieces arrive in. --- */
+	   resting tilt keeps it. `--d` is the order the pieces arrive in. Durations are the motion
+	   tokens' (layout.css) times a factor, so Calm shortens them and Off ends them at once; the
+	   factors give today's values at Full (--dur-enter 480 ms, --step 40 ms). --- */
 	.recap :global(:is(.rise, .pop, .slap, .drop, .slide-in, .spin-in)) {
-		animation-duration: 650ms;
+		animation-duration: calc(var(--dur-enter) * 1.354); /* 650 ms */
 		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 		animation-fill-mode: both;
-		animation-delay: calc(var(--d, 0) * 80ms);
+		animation-delay: calc(var(--d, 0) * var(--step) * 2);
 	}
 	.recap :global(.rise) {
 		animation-name: recap-rise;
@@ -1326,12 +1330,12 @@
 	.recap :global(.slap) {
 		animation-name: recap-slap;
 		animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1);
-		animation-duration: 450ms;
+		animation-duration: calc(var(--dur-enter) * 0.9375); /* 450 ms */
 	}
 	.recap :global(.drop) {
 		animation-name: recap-drop;
 		animation-timing-function: cubic-bezier(0.3, 1.45, 0.5, 1);
-		animation-duration: 800ms;
+		animation-duration: calc(var(--dur-enter) * 1.667); /* 800 ms */
 	}
 	.recap :global(.slide-in) {
 		animation-name: recap-slide-in;
@@ -1339,10 +1343,10 @@
 	.recap :global(.spin-in) {
 		animation-name: recap-spin-in;
 		animation-timing-function: cubic-bezier(0.25, 1.3, 0.5, 1);
-		animation-duration: 900ms;
+		animation-duration: calc(var(--dur-enter) * 1.875); /* 900 ms */
 	}
 	.recap :global(.shake) {
-		animation: recap-shake 420ms ease-in-out;
+		animation: recap-shake calc(var(--dur-enter) * 0.875) ease-in-out; /* 420 ms */
 	}
 	@keyframes -global-recap-rise {
 		from {
@@ -1419,7 +1423,8 @@
 			repeating-radial-gradient(circle, #141414 0 1.5px, #232323 2px 3.5px);
 	}
 	.recap :global(.record-out) {
-		animation: recap-record-out 1s cubic-bezier(0.2, 0.8, 0.2, 1) 350ms both;
+		animation: recap-record-out calc(var(--dur-enter) * 2.083) cubic-bezier(0.2, 0.8, 0.2, 1)
+			calc(var(--dur-enter) * 0.729) both; /* 1 s after 350 ms */
 	}
 	.recap :global(.spin) {
 		animation: recap-spin 4s linear infinite;
@@ -1435,8 +1440,12 @@
 		}
 	}
 
+	/* The loops belong to Full alone: the tokens only shorten what ends. */
+	:global(:root:is([data-motion='calm'], [data-motion='off'])) .recap :global(:is(.marquee, .spin)) {
+		animation: none;
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.recap :global(:is(.rise, .pop, .slap, .drop, .slide-in, .spin-in, .shake, .marquee, .record-out, .spin)) {
+		.recap :global(:is(.marquee, .spin)) {
 			animation: none;
 		}
 	}
