@@ -545,15 +545,17 @@
 			{#each offline as song, i (song.video_id)}
 				<TrackRow {song} index={i} lazy onplay={() => playSong(song)} />
 			{/each}
-			{#if showLyrics}
+			<!-- Whatever the tab: with no results there are no chips to leave it with. -->
+			{#if lyricHits.length}
 				<div class={offline.length ? 'mt-10' : ''}>{@render inLyrics()}</div>
-			{:else if !offline.length}
-				<!-- Only lyrics matched, and this tab doesn't list them. -->
-				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else if error}
 			<ErrorState message={error} onRetry={runSearch} />
 		{:else if searching}
+			<!-- Local and usually first: not held back while YouTube is still answering. -->
+			{#if showLyrics}
+				<div class="mb-10">{@render inLyrics()}</div>
+			{/if}
 			<div class="flex flex-col gap-10" aria-hidden="true">
 				<section>
 					<Skeleton class="mb-4 h-6 w-40 rounded" />

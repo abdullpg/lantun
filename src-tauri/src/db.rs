@@ -1077,8 +1077,19 @@ impl Db {
     /// has to invalidate what earlier ones already answered, or the setting appears to do nothing
     /// on every track whose lyrics were already fetched (cache hits never expire).
     pub fn clear_lyrics_cache(&self) {
-        let conn = self.0.lock().unwrap();
-        let _ = conn.execute(CLEAR_LYRICS, []);
+        let mut conn = self.0.lock().unwrap();
+        // The index is emptied first and rebuilt from what survives: otherwise the delete trigger
+        // scans all of it once per row (`video_id` is unindexed there).
+        let reindexed = conn.transaction().and_then(|tx| {
+            tx.execute("DELETE FROM lyrics_fts", [])?;
+            tx.execute(CLEAR_LYRICS, [])?;
+            tx.execute(&index_lyrics_sql("lyrics_cache", "lyrics_cache, "), [])?;
+            tx.commit()
+        });
+        // No index (it could not be created): the cache is cleared all the same.
+        if reindexed.is_err() {
+            let _ = conn.execute(CLEAR_LYRICS, []);
+        }
     }
 
     // --- offline page snapshots (snapshot.rs) -------------------------------------------------
@@ -2307,6 +2318,20 @@ fn migrate_plays(conn: &mut Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Indexes the lines of `row`'s lyrics: `new` in a trigger, or every cached row with `from`.
+fn index_lyrics_sql(row: &str, from: &str) -> String {
+    // Anything that is not a lyric document yields no rows instead of an error: a trigger that
+    // fails takes the save down with it.
+    format!(
+        "INSERT INTO lyrics_fts
+         SELECT {row}.video_id, json_extract(value, '$.time_ms'), json_extract(value, '$.text'),
+                json_extract(value, '$.translation'), json_extract(value, '$.romanized')
+         FROM {from}json_each(
+             CASE WHEN json_valid({row}.lyrics) THEN {row}.lyrics ELSE '{{}}' END, '$.lines')
+         WHERE type = 'object';"
+    )
+}
+
 /// The lyric search index: one FTS5 row per cached lyric line, kept in step by triggers so every
 /// write to `lyrics_cache` is covered. Created and filled once, in one transaction.
 fn create_lyrics_index(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -2318,20 +2343,8 @@ fn create_lyrics_index(conn: &mut Connection) -> rusqlite::Result<()> {
     if had {
         return Ok(());
     }
-    // Anything that is not a lyric document yields no rows instead of an error: a trigger that
-    // fails takes the save down with it.
-    let lines = |row: &str, from: &str| {
-        format!(
-            "INSERT INTO lyrics_fts
-             SELECT {row}.video_id, json_extract(value, '$.time_ms'), json_extract(value, '$.text'),
-                    json_extract(value, '$.translation'), json_extract(value, '$.romanized')
-             FROM {from}json_each(
-                 CASE WHEN json_valid({row}.lyrics) THEN {row}.lyrics ELSE '{{}}' END, '$.lines')
-             WHERE type = 'object';"
-        )
-    };
-    let added = lines("new", "");
-    let backfill = lines("lyrics_cache", "lyrics_cache, ");
+    let added = index_lyrics_sql("new", "");
+    let backfill = index_lyrics_sql("lyrics_cache", "lyrics_cache, ");
     let forget = "DELETE FROM lyrics_fts WHERE video_id = old.video_id;";
     let tx = conn.transaction()?;
     tx.execute_batch(&format!(
@@ -2451,6 +2464,37 @@ mod tests {
         assert!(d.search_lyrics("derniere").is_empty());
         d.clear_lyrics_cache();
         assert!(d.search_lyrics("駆ける").is_empty());
+    }
+
+    #[test]
+    fn clearing_lyrics_keeps_only_the_pinned_ones_searchable() {
+        let d = db();
+        let pinned = r#"{"pinned":true,"lines":[{"time_ms":1000,"text":"stay with me"}]}"#;
+        d.put_lyrics("kept", Some(pinned), 1);
+        d.put_lyrics("gone", Some(&lyr("Hold on", 0)), 1);
+        d.clear_lyrics_cache();
+        let found = d.search_lyrics("stay");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].video_id, "kept");
+        assert!(d.search_lyrics("hold").is_empty());
+        // `search_lyrics` could hide a doubled row; count the index itself.
+        let rows: i64 =
+            d.0.lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM lyrics_fts", [], |r| r.get(0))
+                .unwrap();
+        assert_eq!(rows, 1);
+        // Without an index the cache still clears.
+        d.0.lock()
+            .unwrap()
+            .execute_batch(
+                "DROP TRIGGER lyrics_fts_ai; DROP TRIGGER lyrics_fts_au; DROP TRIGGER lyrics_fts_ad; DROP TABLE lyrics_fts;",
+            )
+            .unwrap();
+        d.put_lyrics("gone", Some(&lyr("Hold on", 0)), 1);
+        d.clear_lyrics_cache();
+        assert!(d.get_lyrics("gone", 1, 60).is_none());
+        assert!(d.get_lyrics("kept", 1, 60).is_some());
     }
 
     #[test]

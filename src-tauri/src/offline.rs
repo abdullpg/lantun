@@ -276,5 +276,9 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].song.video_id, "known");
         assert!(lyric_hits(&db, "hold", true).is_empty()); // audionya tidak tersimpan
+        db.put_audio_cache("known", "/nowhere", 1, 1);
+        let playable = lyric_hits(&db, "hold", true);
+        assert_eq!(playable.len(), 1);
+        assert_eq!(playable[0].song.video_id, "known");
     }
 }
