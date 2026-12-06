@@ -557,7 +557,7 @@
 				<button
 					data-line={i}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{!browsing && !isActive && Math.abs(i - activeIndex) <= 5
@@ -565,10 +565,12 @@
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
-						? 'text-foreground duration-[320ms] motion-safe:scale-[1.02]'
+						? 'text-foreground duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:scale-[1.03]'
 						: isPast
-							? 'text-muted-foreground opacity-45 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-35'
-							: 'text-muted-foreground opacity-70 duration-[1100ms] motion-safe:scale-[0.96] dark:opacity-50'}"
+							? 'text-muted-foreground opacity-[.38] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-35'
+							: i === activeIndex + 1
+								? 'text-muted-foreground opacity-70 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-50'
+								: 'text-muted-foreground opacity-60 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-45'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
