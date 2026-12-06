@@ -14,6 +14,7 @@
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { prefs as lyricPrefs } from './LyricsView.svelte';
 	import { prefs as playerPrefs } from '$lib/player.svelte';
+	import { scrolling } from '$lib/scrolling';
 
 	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine). Two lines
 	// tall whatever line it holds, so the title under it never moves when a line ends. A one-line
@@ -68,7 +69,7 @@
 		}
 		const a = (anchor = reanchor(anchor, base, performance.now(), playback.speed));
 		let frame = requestAnimationFrame(function tick() {
-			pos = clockAt(a, performance.now());
+			if (!scrolling()) pos = clockAt(a, performance.now());
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);

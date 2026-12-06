@@ -295,3 +295,5 @@ what removing it would cost.
   `MiniPlayer.svelte` (~line 432). Not measured yet.
 - **Caveat:** these changes were checked in Chromium, not WebKitGTK; numbers do not transfer. Measure in
   WebKitGTK before trusting them (see Measuring).
+
+**Decoration yields to a scroll.** `scrolling()` (`lib/scrolling.ts`) is true for 150 ms after any scroll event; the spectrum canvas, the M3 seek wave and the cover-lyric sweep clock skip their frame while it is. Chromium at 8x throttle, playing, scrolling the lyrics fast: median 27.7 -> 17.5 ms, p95 65 -> 42, frames >33 ms 35 -> 16. Chromium, not WebKitGTK.
