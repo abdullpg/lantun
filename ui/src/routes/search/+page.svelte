@@ -539,7 +539,7 @@
 		{/if}
 	</div>
 
-	<div class="mx-auto w-full max-w-[1400px] px-6 pb-10 pt-4">
+	<div class="w-full max-w-[1400px] px-6 pb-10 pt-4">
 		{#if offline}
 			<p class="mb-3 text-sm text-muted-foreground">{t('search.offline_results')}</p>
 			{#each offline as song, i (song.video_id)}
