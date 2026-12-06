@@ -1766,3 +1766,9 @@ input[type='range'].range:active::-webkit-slider-thumb {
 	opacity: 1;
 	scale: 1;
 }
+
+/* A picture that failed to load (offline): hide WebKit's broken-image glyph; the tile behind it
+   shows. imgfallback.ts sets and clears the attribute. */
+img[data-broken] {
+	visibility: hidden;
+}

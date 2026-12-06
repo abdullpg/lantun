@@ -57,7 +57,8 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, initApp, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { diagnostics, isLocalId } from '$lib/api';
 	import { copyText } from '$lib/clipboard';
 	import { video } from '$lib/video.svelte';
@@ -212,9 +213,15 @@
 
 	// Wire the Tauri event bridge once for the whole app; teardown on destroy. Check for an update
 	// on every app open (silent unless one exists).
+	// Back online: pictures that failed while offline get another go.
+	$effect(() => {
+		if (net.online) retryBrokenImages();
+	});
+
 	onMount(() => {
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
 		initErrorLog();
+		installImgFallback(); // lives as long as the window: no teardown
 		if (isMini) {
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);

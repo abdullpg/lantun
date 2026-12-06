@@ -290,10 +290,15 @@
 									: 'rounded-md'}"
 							>
 								{#if pl.thumbnail && pl.id !== ON_REPEAT_ID}
+									<!-- The placeholder sits behind the picture: offline, a failed image is hidden
+									     (imgfallback.ts) and this shows instead of a broken-image glyph. -->
+									<div class="absolute inset-0 flex items-center justify-center text-muted-foreground/20">
+										<LogoMark class="size-3/4" />
+									</div>
 									<img
 										src={thumb(pl.thumbnail, 96)}
 										alt=""
-										class="h-full w-full object-cover"
+										class="relative h-full w-full object-cover"
 										loading="lazy"
 									/>
 								{:else}
