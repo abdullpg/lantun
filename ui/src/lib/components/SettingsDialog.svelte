@@ -1443,7 +1443,7 @@
 						</section>
 					{:else if tab === 'about'}
 						<div
-							class="mb-7 rounded-xl border bg-gradient-to-br from-primary/8 to-transparent px-4 py-4"
+							class="mb-7 rounded-xl border bg-primary/5 px-4 py-4"
 						>
 							<div class="flex items-center gap-2">
 								<span class="font-heading text-lg font-bold">Limusic</span>
