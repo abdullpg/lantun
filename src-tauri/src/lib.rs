@@ -46,6 +46,7 @@ mod preview;
 mod romanize;
 mod session;
 mod snapshot;
+mod spectrum;
 mod spotify;
 mod state;
 mod stats;
@@ -1582,6 +1583,7 @@ pub fn run() {
             commands::set_equalizer,
             commands::get_equalizer,
             commands::get_equalizer_presets,
+            commands::set_spectrum,
             commands::set_crossfade_hold,
             commands::set_karaoke,
             commands::get_queue,

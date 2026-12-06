@@ -279,6 +279,13 @@ pub async fn set_equalizer(state: St<'_>, bands: [f64; 10]) -> Result<(), String
     Ok(())
 }
 
+/// The spectrum analyzer on or off (`spectrum.rs`). The UI turns it on while a view shows it and
+/// off when the last one goes, so nothing is filtered or sent while nobody is looking.
+#[tauri::command]
+pub async fn set_spectrum(state: St<'_>, on: bool) -> Result<(), String> {
+    crate::spectrum::set(state.inner().clone(), on)
+}
+
 /// The equalizer as it stands now (session state, not necessarily what's saved — matters only
 /// while a change is in flight, which the UI already reflects optimistically either way).
 #[tauri::command]

@@ -2,6 +2,9 @@
 //! a videoId. The orchestrator feeds it a 1-track lookahead, which goes into mpv's own playlist
 //! for a gapless transition, or onto a second mpv instance when crossfading is on: one file at a
 //! time per instance, so an overlap needs a second deck (see [`Decks`]).
+//!
+//! The spectrum analyzer's `@viz` filter ([`viz_filter`]) adapts the approach of
+//! ergosteur/YTMinamp-limusic (branch `ytminamp`), GPL-3.0-or-later like this project.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
@@ -130,6 +133,8 @@ struct AudioFilters {
     /// 10-band graphic equalizer, dB per [`EQ_BANDS`] (−12..=12). All zero is flat and adds no
     /// filter at all — see [`equalizer_filter`].
     eq: [f64; 10],
+    /// The spectrum analyzer's `@viz` filter sits last in the chain (see [`viz_filter`]).
+    viz: bool,
 }
 
 /// Centre frequencies of the 10 bands, the standard octave-spaced graphic-EQ layout (ISO,
@@ -259,6 +264,8 @@ struct Decks {
     live_url: Mutex<Option<String>>,
     cache_dir: String,
     afir_normalization: OnceLock<&'static str>,
+    /// This libmpv accepted the `@viz` graph once, so no deck needs it probed again.
+    viz_ok: AtomicBool,
     tx: UnboundedSender<PlayerEvent>,
     /// Music videos waiting for (or attached to) the audio file they belong to. See `video.rs`.
     videos: Mutex<video::Videos>,
@@ -484,6 +491,7 @@ impl Player {
                 semitones: 0,
                 reverb: Reverb::default(),
                 eq: [0.0; 10],
+                viz: false,
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
             a: a.clone(),
@@ -505,6 +513,7 @@ impl Player {
             live_url: Mutex::new(None),
             cache_dir: cache_dir.to_owned(),
             afir_normalization: OnceLock::new(),
+            viz_ok: AtomicBool::new(false),
             tx,
             videos: Mutex::new(video::Videos::default()),
             video_visible: AtomicBool::new(false),
@@ -1104,6 +1113,53 @@ impl Player {
         self.decks.af.lock().unwrap().eq
     }
 
+    /// The spectrum analyzer's `@viz` filter on both decks, or off both. Rollback-safe like
+    /// [`Self::set_equalizer`]: an mpv that refuses the graph keeps the chain it had, so the
+    /// music plays on and the analyzer stays off.
+    pub fn set_spectrum(&self, on: bool) -> Result<(), Error> {
+        let mut af = self.decks.af.lock().unwrap();
+        let previous = *af;
+        let wanted = AudioFilters { viz: on, ..previous };
+        for deck in 0..2 {
+            if let Err(e) = apply_filters(&self.decks, deck, &wanted) {
+                for rollback in 0..2 {
+                    let _ = apply_filters(&self.decks, rollback, &previous);
+                }
+                return Err(e);
+            }
+        }
+        *af = wanted;
+        Ok(())
+    }
+
+    /// The level of each [`VIZ_BANDS`] band, 0.0..=1.0, from the last audio frame the active
+    /// deck filtered. `None` while the analyzer is off. The values stay put while nothing plays
+    /// (paused, between files): telling a fresh frame from an old one is the caller's job.
+    pub fn band_levels(&self) -> Option<Vec<f32>> {
+        if !self.decks.af.lock().unwrap().viz {
+            return None;
+        }
+        let mut db = vec![None; VIZ_BANDS.len()];
+        if let Some(map) =
+            self.mpv().get_property::<MpvNode>("af-metadata/viz").ok().and_then(MpvNode::map)
+        {
+            for (k, v) in map {
+                // Channels 1 and 2 are the music itself; the bands follow from channel 3.
+                let band = k
+                    .strip_prefix("lavfi.astats.")
+                    .and_then(|k| k.strip_suffix(".RMS_level"))
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|n| n.checked_sub(3));
+                if let (Some(i), Some(s)) = (band, v.str()) {
+                    if let Some(slot) = db.get_mut(i) {
+                        *slot = s.parse::<f64>().ok();
+                    }
+                }
+            }
+        }
+        Some(levels_from_db(&db))
+    }
+
     /// One serialized, rollback-safe update on both decks.
     pub fn set_playback_params(
         &self,
@@ -1246,6 +1302,19 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
         }
         chain.push_str(&stretch);
     }
+    if af.viz {
+        // Last, so it measures what the effects made of the song. Probed once on its own: a cold
+        // deck only stores the chain, and a graph refused at the next load would silence it.
+        let viz = viz_filter();
+        if !decks.viz_ok.load(Ordering::Relaxed) {
+            validate_lavfi(&viz)?;
+            decks.viz_ok.store(true, Ordering::Relaxed);
+        }
+        if !chain.is_empty() {
+            chain.push(',');
+        }
+        chain.push_str(&viz);
+    }
     set_filter_chain(mpv, &chain).map_err(|e| {
         if af.reverb.enabled {
             Error::Reverb(e.to_string())
@@ -1257,6 +1326,74 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     })?;
     mpv.set_property("speed", af.speed)?;
     Ok(())
+}
+
+/// Centre frequencies of the spectrum analyzer's 14 bands: log-spaced, 60 Hz to 16 kHz.
+pub const VIZ_BANDS: [f64; 14] = [
+    60.0, 92.0, 142.0, 218.0, 335.0, 514.0, 790.0, 1215.0, 1867.0, 2869.0, 4408.0, 6775.0, 10411.0,
+    16000.0,
+];
+/// Each band's width in octaves, the spacing between neighbours (log2(16000/60) / 13).
+pub const VIZ_WIDTH: f64 = 0.62;
+/// astats RMS (dBFS) mapped onto 0..1 between these two.
+const VIZ_FLOOR_DB: f64 = -60.0;
+const VIZ_CEIL_DB: f64 = -10.0;
+
+/// The `@viz` filter. The music passes through untouched while a mono copy is split into one
+/// `bandpass` per band; each band becomes an extra channel next to the stereo pair, `astats`
+/// writes every channel's RMS into the frame's metadata (read back as `af-metadata/viz`), and
+/// `pan` drops the extra channels again. Forcing stereo first downmixes a mono or 5.1 source
+/// while the analyzer is on.
+///
+/// Approach adapted from ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`),
+/// GPL-3.0-or-later like this project. Bands, widths and level scaling here are this app's own.
+fn viz_filter() -> String {
+    // Band channels in FFmpeg's native order after FL FR: amerge reorders disjoint layouts into
+    // that order, so astats channel 3 + i is band i only because these already are.
+    const CHANNELS: [&str; 14] =
+        ["FC", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC", "TFL", "TFC", "TFR", "TBL"];
+    let n = VIZ_BANDS.len();
+    let labels: String = (0..n).map(|i| format!("[b{i}]")).collect();
+    let mut parts = vec![
+        "aformat=channel_layouts=stereo,asplit=2[m][x]".to_string(),
+        format!("[x]pan=mono|c0=0.5*c0+0.5*c1,asplit={n}{labels}"),
+    ];
+    for (i, f) in VIZ_BANDS.iter().enumerate() {
+        parts.push(format!(
+            "[b{i}]{}=f={f}:t=o:w={VIZ_WIDTH},pan={}|c0=c0[o{i}]",
+            viz_bandpass(),
+            CHANNELS[i]
+        ));
+    }
+    let outs: String = (0..n).map(|i| format!("[o{i}]")).collect();
+    parts.push(format!(
+        "[m]{outs}amerge=inputs={},\
+         astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,\
+         pan=stereo|c0=c0|c1=c1",
+        n + 1
+    ));
+    let graph = parts.join(";");
+    format!("@viz:lavfi=graph=%{}%{graph}", graph.len())
+}
+
+fn viz_bandpass() -> &'static str {
+    #[cfg(test)]
+    if NO_VIZ.get() {
+        return "bandpass_this_build_does_not_have";
+    }
+    "bandpass"
+}
+
+/// Band levels from astats' dBFS (`None` or `-inf` for silence), clamped onto 0..=1.
+fn levels_from_db(db: &[Option<f64>]) -> Vec<f32> {
+    db.iter()
+        .map(|d| match d {
+            Some(d) if d.is_finite() => {
+                ((d - VIZ_FLOOR_DB) / (VIZ_CEIL_DB - VIZ_FLOOR_DB)).clamp(0.0, 1.0) as f32
+            }
+            _ => 0.0,
+        })
+        .collect()
 }
 
 fn set_filter_chain(mpv: &Mpv, chain: &str) -> Result<(), libmpv2::Error> {
@@ -1429,6 +1566,8 @@ std::thread_local! {
     /// Test seam: force a missing filter so [`Player::set_pitch`] exercises chain rollback.
     /// Thread-local so parallel playback tests keep their real filters. Absent from the app.
     static NO_RUBBERBAND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Test seam: make mpv refuse the spectrum analyzer's graph.
+    static NO_VIZ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Count validation players independently of parallel playback tests.
     static FILTER_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -3078,5 +3217,93 @@ mod tests {
         assert!(!p.set_crossfade(Some(0.5)), "0.5 s is off");
         assert!(p.set_crossfade(Some(3.0)), "off to 3 s");
         assert!(p.set_crossfade(Some(0.5)), "3 s to 0.5 s turns it off");
+    }
+
+    /// The analyzer measures the audio itself: a 1 kHz tone peaks in the band holding 1 kHz,
+    /// both decks carry the filter, and off means no levels and no `@viz` left in either chain.
+    #[test]
+    fn spectrum_peaks_at_the_tone_and_is_none_when_off() {
+        use super::{Player, VIZ_BANDS, VIZ_WIDTH};
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+        p.mpv().set_property("ao", "null").unwrap();
+        p.load("av://lavfi:sine=frequency=1000", &Default::default(), None, None, false).unwrap();
+        let _ = p.play();
+        assert!(p.band_levels().is_none(), "off reports nothing");
+
+        p.set_spectrum(true).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let levels = loop {
+            if let Some(l) = p.band_levels().filter(|l| l.iter().any(|v| *v > 0.0)) {
+                break l;
+            }
+            assert!(Instant::now() < deadline, "no levels arrived");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(levels.len(), 14);
+        eprintln!("1 kHz tone levels: {levels:?}");
+        assert!(levels.iter().all(|v| (0.0..=1.0).contains(v)), "{levels:?}");
+        let peak = (0..14).max_by(|a, b| levels[*a].total_cmp(&levels[*b])).unwrap();
+        let half = 2f64.powf(VIZ_WIDTH / 2.0);
+        assert!(
+            VIZ_BANDS[peak] / half <= 1000.0 && 1000.0 < VIZ_BANDS[peak] * half,
+            "peak in band {peak} ({} Hz): {levels:?}",
+            VIZ_BANDS[peak]
+        );
+
+        // The crossfade deck: built later, it takes the chain over at its preload.
+        let b = p.idle_mpv().unwrap();
+        super::preload(&p.decks, &b, "av://lavfi:sine=frequency=440").unwrap();
+        let af = |m: &libmpv2::Mpv| m.get_property::<String>("af").unwrap();
+        assert!(af(&b).contains("@viz"), "deck b: {}", af(&b));
+
+        p.set_spectrum(false).unwrap();
+        assert!(p.band_levels().is_none(), "off again reports nothing");
+        assert!(!af(p.mpv()).contains("@viz") && !af(&b).contains("@viz"));
+    }
+
+    /// An mpv that refuses the graph keeps playing on the chain it had, reports the refusal
+    /// once, and leaves the analyzer off rather than half on.
+    #[test]
+    fn a_refused_spectrum_leaves_playback_alone() {
+        use super::{Player, NO_VIZ};
+        use std::time::{Duration, Instant};
+
+        NO_VIZ.set(true);
+        let dir = tempfile::tempdir().unwrap();
+        let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+        p.mpv().set_property("ao", "null").unwrap();
+        p.load("av://lavfi:sine=frequency=1000", &Default::default(), None, None, false).unwrap();
+        let _ = p.play();
+        let pos = || p.mpv().get_property::<f64>("time-pos").ok();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pos().is_none() {
+            assert!(Instant::now() < deadline, "file never loaded");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(p.set_spectrum(true).is_err());
+        assert!(p.band_levels().is_none());
+        assert!(!p.mpv().get_property::<String>("af").unwrap().contains("@viz"));
+        let before = pos().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(pos().unwrap() > before + 0.1, "playback stalled");
+        // Other effects still work with the analyzer refused.
+        p.set_equalizer([3.0; 10]).unwrap();
+    }
+
+    #[test]
+    fn band_levels_map_astats_decibels() {
+        use super::levels_from_db;
+        let mut db = vec![None; 14];
+        db[0] = Some(-10.0);
+        db[1] = Some(-60.0);
+        db[2] = Some(-35.0);
+        db[3] = Some(0.0);
+        db[4] = Some(f64::NEG_INFINITY);
+        let l = levels_from_db(&db);
+        assert_eq!(&l[..5], &[1.0, 0.0, 0.5, 1.0, 0.0]);
+        assert!(l[5..].iter().all(|v| *v == 0.0));
     }
 }

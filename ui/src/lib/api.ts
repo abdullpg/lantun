@@ -554,6 +554,12 @@ export const setEqualizer = (bands: number[]) => invoke<void>('set_equalizer', {
 export const getEqualizer = () => invoke<number[]>('get_equalizer');
 /** `[name, bands]` pairs; `name` is a `lyrics.about`-style id, translated as `eq.preset.<name>`. */
 export const getEqualizerPresets = () => invoke<[string, number[]][]>('get_equalizer_presets');
+/** The spectrum analyzer's filter and feed. Use `subscribeSpectrum` (spectrum.svelte.ts), which
+ *  turns it on for the first viewer and off after the last. */
+export const setSpectrum = (on: boolean) => invoke<void>('set_spectrum', { on });
+/** 14 band levels, 0..1, low to high, about 30 times a second while the analyzer is on. */
+export const onSpectrum = (cb: (bands: number[]) => void): Promise<UnlistenFn> =>
+	listen<number[]>('spectrum', (e) => cb(e.payload));
 export const getQueue = () => invoke<QueueState>('get_queue');
 /** A `limusicvideo://` URL for the track's music video, or null when there isn't one. `maxHeight`
  *  caps the picture at what the box on screen can actually show. The bytes are proxied through
