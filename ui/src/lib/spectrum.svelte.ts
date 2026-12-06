@@ -36,10 +36,14 @@ const hold = holdCounter((on) => {
 	}
 	switching = switching.then(() =>
 		setSpectrum(on).catch((e) => {
-			// mpv refused the filter: the music plays on, the bars stay flat. Said once per
-			// switch-on, never per frame.
+			// mpv refused the filter: the music plays on. Said once, and the switch goes back off,
+			// so only the user switching it on again retries (Rust remembers the refusal and
+			// fails that at once).
 			console.warn('spectrum:', e);
-			if (on) toast.error(t('player.spectrum_unavailable'));
+			if (on && spectrum.shown) {
+				showSpectrum(false);
+				toast.error(t('player.spectrum_unavailable'));
+			}
 		})
 	);
 });

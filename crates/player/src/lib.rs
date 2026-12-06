@@ -264,8 +264,9 @@ struct Decks {
     live_url: Mutex<Option<String>>,
     cache_dir: String,
     afir_normalization: OnceLock<&'static str>,
-    /// This libmpv accepted the `@viz` graph once, so no deck needs it probed again.
-    viz_ok: AtomicBool,
+    /// Whether this libmpv accepts the `@viz` graph, probed once: no deck needs it probed again,
+    /// and a refusal fails at once instead of starting another probe mpv on every switch-on.
+    viz_ok: OnceLock<bool>,
     tx: UnboundedSender<PlayerEvent>,
     /// Music videos waiting for (or attached to) the audio file they belong to. See `video.rs`.
     videos: Mutex<video::Videos>,
@@ -513,7 +514,7 @@ impl Player {
             live_url: Mutex::new(None),
             cache_dir: cache_dir.to_owned(),
             afir_normalization: OnceLock::new(),
-            viz_ok: AtomicBool::new(false),
+            viz_ok: OnceLock::new(),
             tx,
             videos: Mutex::new(video::Videos::default()),
             video_visible: AtomicBool::new(false),
@@ -1306,9 +1307,8 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
         // Last, so it measures what the effects made of the song. Probed once on its own: a cold
         // deck only stores the chain, and a graph refused at the next load would silence it.
         let viz = viz_filter();
-        if !decks.viz_ok.load(Ordering::Relaxed) {
-            validate_lavfi(&viz)?;
-            decks.viz_ok.store(true, Ordering::Relaxed);
+        if !*decks.viz_ok.get_or_init(|| validate_lavfi(&viz).is_ok()) {
+            return Err(Error::Mpv(libmpv2::Error::Raw(libmpv2::mpv_error::Command)));
         }
         if !chain.is_empty() {
             chain.push(',');
@@ -1335,12 +1335,10 @@ pub const VIZ_BANDS: [f64; 14] = [
 ];
 /// Each band's width in octaves, the spacing between neighbours (log2(16000/60) / 13).
 pub const VIZ_WIDTH: f64 = 0.62;
-/// astats RMS (dBFS) mapped onto 0..1 between these two.
-const VIZ_FLOOR_DB: f64 = -60.0;
-const VIZ_CEIL_DB: f64 = -10.0;
 
 /// The `@viz` filter. The music passes through untouched while a mono copy is split into one
-/// `bandpass` per band; each band becomes an extra channel next to the stereo pair, `astats`
+/// band per [`VIZ_BANDS`] entry, two cascaded `bandpass` each (one 2-pole stage leaks so widely
+/// that neighbouring bars move together); each band becomes an extra channel next to the stereo pair, `astats`
 /// writes every channel's RMS into the frame's metadata (read back as `af-metadata/viz`), and
 /// `pan` drops the extra channels again. Forcing stereo first downmixes a mono or 5.1 source
 /// while the analyzer is on.
@@ -1360,9 +1358,9 @@ fn viz_filter() -> String {
     ];
     for (i, f) in VIZ_BANDS.iter().enumerate() {
         parts.push(format!(
-            "[b{i}]{}=f={f}:t=o:w={VIZ_WIDTH},pan={}|c0=c0[o{i}]",
-            viz_bandpass(),
-            CHANNELS[i]
+            "[b{i}]{bp}=f={f}:t=o:w={VIZ_WIDTH},{bp}=f={f}:t=o:w={VIZ_WIDTH},pan={}|c0=c0[o{i}]",
+            CHANNELS[i],
+            bp = viz_bandpass(),
         ));
     }
     let outs: String = (0..n).map(|i| format!("[o{i}]")).collect();
@@ -1384,12 +1382,15 @@ fn viz_bandpass() -> &'static str {
     "bandpass"
 }
 
-/// Band levels from astats' dBFS (`None` or `-inf` for silence), clamped onto 0..=1.
+/// Band levels from astats' dBFS (`None` or `-inf` for silence), clamped onto 0..=1: a 32 dB
+/// window from -54 dBFS, tilted 1.5 dB per band around the middle one, since music carries less
+/// energy the higher the band (window and tilt measured on real music in review).
 fn levels_from_db(db: &[Option<f64>]) -> Vec<f32> {
     db.iter()
-        .map(|d| match d {
+        .enumerate()
+        .map(|(i, d)| match d {
             Some(d) if d.is_finite() => {
-                ((d - VIZ_FLOOR_DB) / (VIZ_CEIL_DB - VIZ_FLOOR_DB)).clamp(0.0, 1.0) as f32
+                ((d + 1.5 * (i as f64 - 7.0) + 54.0) / 32.0).clamp(0.0, 1.0) as f32
             }
             _ => 0.0,
         })
@@ -3268,7 +3269,7 @@ mod tests {
     /// once, and leaves the analyzer off rather than half on.
     #[test]
     fn a_refused_spectrum_leaves_playback_alone() {
-        use super::{Player, NO_VIZ};
+        use super::{Player, FILTER_PROBES, NO_VIZ};
         use std::time::{Duration, Instant};
 
         NO_VIZ.set(true);
@@ -3284,6 +3285,12 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(p.set_spectrum(true).is_err());
+        // The refusal is remembered: asking again fails at once, with no second probe mpv.
+        let probes = FILTER_PROBES.get();
+        let asked = Instant::now();
+        assert!(p.set_spectrum(true).is_err());
+        assert_eq!(FILTER_PROBES.get(), probes, "a refused graph was probed again");
+        assert!(asked.elapsed() < Duration::from_millis(50), "{:?}", asked.elapsed());
         assert!(p.band_levels().is_none());
         assert!(!p.mpv().get_property::<String>("af").unwrap().contains("@viz"));
         let before = pos().unwrap();
@@ -3297,13 +3304,16 @@ mod tests {
     fn band_levels_map_astats_decibels() {
         use super::levels_from_db;
         let mut db = vec![None; 14];
-        db[0] = Some(-10.0);
-        db[1] = Some(-60.0);
-        db[2] = Some(-35.0);
+        db[0] = Some(-10.0); // (-10 - 10.5 + 54) / 32 > 1
+        db[1] = Some(-60.0); // below the floor
+        db[2] = Some(-35.0); // (-35 - 7.5 + 54) / 32
         db[3] = Some(0.0);
         db[4] = Some(f64::NEG_INFINITY);
+        db[7] = Some(-38.0); // the middle band has no tilt: (-38 + 54) / 32
+        db[13] = Some(-48.0); // the top band is lifted 9 dB: (-48 + 9 + 54) / 32
         let l = levels_from_db(&db);
-        assert_eq!(&l[..5], &[1.0, 0.0, 0.5, 1.0, 0.0]);
-        assert!(l[5..].iter().all(|v| *v == 0.0));
+        assert_eq!(&l[..5], &[1.0, 0.0, 0.359375, 1.0, 0.0]);
+        assert_eq!((l[7], l[13]), (0.5, 0.46875));
+        assert!([5, 6, 8, 9, 10, 11, 12].iter().all(|i| l[*i] == 0.0));
     }
 }

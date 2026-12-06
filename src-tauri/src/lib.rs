@@ -1124,6 +1124,15 @@ pub fn run() {
                             if payload.event() == tauri::webview::PageLoadEvent::Started {
                                 if let Some(state) = w.try_state::<Arc<AppState>>() {
                                     state.drop_crossfade_hold();
+                                    // Same for the spectrum analyzer's subscription: the new page
+                                    // turns it on again if it shows the bars. Off its own thread:
+                                    // that rewrites both decks' filter chains.
+                                    let state = state.inner().clone();
+                                    std::thread::spawn(move || {
+                                        if state.player.band_levels().is_some() {
+                                            let _ = spectrum::set(state, false);
+                                        }
+                                    });
                                 }
                             }
                         })
