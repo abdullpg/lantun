@@ -16,6 +16,9 @@
 	let pageVisible = $state(false);
 	let laidOut = $state(false);
 	let bands: number[] = [];
+	// Read from the canvas when it mounts, resizes or is subscribed again, not per frame.
+	let color = '';
+	const readColor = () => (color = getComputedStyle(canvas).color);
 	let frame = 0;
 
 	const draw = () => {
@@ -32,7 +35,7 @@
 		ctx.clearRect(0, 0, w, h);
 		if (bands.length === 0 || (radial && still.current)) return;
 		// `text-primary` on the canvas: the bars follow the theme's accent.
-		ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color;
+		ctx.fillStyle = ctx.strokeStyle = color || readColor();
 		if (radial) {
 			const cx = w / 2;
 			const cy = h / 2;
@@ -68,7 +71,8 @@
 		});
 	};
 	const onBands = (b: number[]) => {
-		bands = b;
+		// Radial: a fall of at most 18% per update, so the spokes ease down instead of flickering.
+		bands = radial && b.length ? b.map((v, i) => Math.max(v, (bands[i] ?? 0) * 0.82)) : b;
 		if (!frame) frame = requestAnimationFrame(draw);
 	};
 
@@ -84,7 +88,10 @@
 	});
 
 	onMount(() => {
-		const ro = new ResizeObserver(() => (laidOut = canvas.clientWidth > 0));
+		const ro = new ResizeObserver(() => {
+			laidOut = canvas.clientWidth > 0;
+			readColor();
+		});
 		ro.observe(canvas);
 		return () => {
 			ro.disconnect();
@@ -94,6 +101,7 @@
 
 	$effect(() => {
 		if (!pageVisible || !laidOut) return;
+		readColor();
 		const release = subscribeSpectrum(onBands);
 		return () => {
 			release();
