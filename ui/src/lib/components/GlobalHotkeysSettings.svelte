@@ -65,7 +65,7 @@
 
 	const GROUP = 'mb-7 last:mb-1';
 	const LABEL =
-		'mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 
 	const playbackActions = $derived(HOTKEY_ACTIONS.filter((a) => a.section === 'playback'));

@@ -58,7 +58,7 @@
 
 	const GROUP = 'mb-7 last:mb-1';
 	const LABEL =
-		'mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 	const HINT = 'mb-2 px-1 max-w-prose text-xs leading-relaxed text-muted-foreground';
 
@@ -419,7 +419,7 @@
 						{#each STATS as s (s.label)}
 							<div class="min-w-0 px-4 py-2.5">
 								<div
-									class="truncate text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+									class="truncate text-[10px] font-semibold text-muted-foreground"
 								>
 									{s.label}
 								</div>
@@ -490,7 +490,7 @@
 					<div class="grid grid-cols-1 divide-x divide-border/60 border-t border-border/60">
 						<div class="min-w-0 px-4 py-2.5">
 							<div
-								class="truncate text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+								class="truncate text-[10px] font-semibold text-muted-foreground"
 							>
 								{t('settings.scrobbling.stat_listens')}
 							</div>
@@ -799,7 +799,7 @@
 		class="flex shrink-0 flex-col overflow-y-auto bg-muted/30 px-5 py-5 lg:w-[22rem] lg:border-l max-lg:border-t"
 	>
 		<div class="mb-2.5 flex items-center gap-2">
-			<h3 class="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+			<h3 class="text-[11px] font-semibold text-muted-foreground">
 				{t('settings.discord.preview')}
 			</h3>
 			<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
@@ -822,7 +822,7 @@
 
 		<!-- What YouTube Music calls it, and what changed it on the way. -->
 		<div class="rounded-xl border border-dashed p-3">
-			<p class="mb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+			<p class="mb-1.5 text-[11px] font-semibold text-muted-foreground">
 				{t('settings.scrobbling.from_youtube')}
 			</p>
 			<div class="truncate text-sm">{track.title}</div>
@@ -854,7 +854,7 @@
 
 		{#if editing}
 			<div class="flex flex-col gap-2 rounded-xl border bg-card p-3">
-				<p class="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+				<p class="text-[11px] font-semibold text-muted-foreground">
 					{t('settings.scrobbling.edit_track')}
 				</p>
 				{#each EDIT_ORDER as k (k)}

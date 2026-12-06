@@ -94,7 +94,7 @@
 	// every group looks identical without a wrapper component per row.
 	const GROUP = 'mb-7 last:mb-1';
 	const LABEL =
-		'mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 
 	let tab = $state<TabId>('general');
@@ -853,7 +853,7 @@
 					<span class="text-sm font-medium">{o.title}</span>
 					{#if o.badge}
 						<span
-							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"
+							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
 						>
 							{o.badge}
 						</span>
@@ -1443,7 +1443,7 @@
 						</section>
 					{:else if tab === 'about'}
 						<div
-							class="mb-7 rounded-xl border bg-gradient-to-br from-primary/8 to-transparent px-4 py-4"
+							class="mb-7 rounded-xl border bg-primary/5 px-4 py-4"
 						>
 							<div class="flex items-center gap-2">
 								<span class="font-heading text-lg font-bold">Limusic</span>

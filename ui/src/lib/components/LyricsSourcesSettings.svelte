@@ -153,7 +153,7 @@
 							{row.name}
 						</span>
 						<span
-							class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide {row.on
+							class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold {row.on
 								? KIND_CLASS[kind]
 								: 'bg-muted text-muted-foreground/60'}"
 						>

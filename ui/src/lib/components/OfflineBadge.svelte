@@ -6,7 +6,7 @@
 </script>
 
 <span
-	class="inline-flex h-4 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-[0.6875rem] font-semibold uppercase leading-none tracking-wider text-muted-foreground"
+	class="inline-flex h-4 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-[0.6875rem] font-semibold leading-none text-muted-foreground"
 	title={t('settings.data.offline_mode_hint')}
 >
 	{t('settings.data.offline_mode')}

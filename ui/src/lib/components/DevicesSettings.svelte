@@ -23,7 +23,7 @@
 
 	const GROUP = 'mb-7 last:mb-1';
 	const LABEL =
-		'mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'rounded-xl border bg-card';
 	/** A pairing code lives this long on the server (sync-server's PAIR_TTL). */
 	const CODE_SECS = 120;

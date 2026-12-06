@@ -28,7 +28,7 @@
 					<span class="text-sm font-medium">{o.title}</span>
 					{#if o.badge}
 						<span
-							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"
+							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
 						>
 							{o.badge}
 						</span>

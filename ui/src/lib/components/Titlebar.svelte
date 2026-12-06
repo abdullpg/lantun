@@ -143,7 +143,7 @@
 >
 	<!-- Centred on the window, so below about 800px the icons on the right run into it (#688). -->
 	<span
-		class="pointer-events-none absolute inset-x-0 hidden text-center text-xs font-medium tracking-wide text-muted-foreground min-[50rem]:block"
+		class="pointer-events-none absolute inset-x-0 hidden text-center text-xs font-medium text-muted-foreground min-[50rem]:block"
 	>
 		Limusic
 	</span>

@@ -562,7 +562,7 @@
 	/** The text column beside a picture: a size container, so `fit` measures against it. */
 	const COL = 'min-w-0 [container-type:inline-size]';
 	const BTN =
-		'inline-flex h-12 cursor-pointer items-center gap-2 rounded-full px-6 font-bold transition-transform hover:scale-[1.03] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
+		'inline-flex h-12 cursor-pointer items-center gap-2 rounded-full px-6 font-bold transition-transform active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
 </script>
 
 {#snippet kicker(text: string, d = 0)}
@@ -810,7 +810,7 @@
 									onclick={() => (picked = i)}
 								>
 									<div
-										class="aspect-square w-full overflow-hidden rounded-2xl shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] ring-4 transition-transform group-enabled:group-hover:scale-[1.03] {picked !==
+										class="aspect-square w-full overflow-hidden rounded-2xl shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] ring-4 {picked !==
 											null && right
 											? 'ring-(--pop)'
 											: 'ring-transparent'}"
