@@ -198,9 +198,36 @@
 	// but does not time out and does not wake on the pointer. F1 or Esc brings it back.
 	let bare = $state(false);
 	let beforeBare: Element | null = null;
-	function toggleBare() {
+	// `fx` is on while the chrome moves out or back (the choreography is CSS, see <style>); the
+	// picture and the lyrics change room instead, and FLIP covers that: measure, flip the state,
+	// measure again, then animate the difference as translate/scale (never the layout).
+	let fx = $state(false);
+	let fxTimer: ReturnType<typeof setTimeout>;
+	let picInner: HTMLElement | undefined = $state();
+	function flip(el: HTMLElement | undefined, first: DOMRect | undefined, scaled: boolean) {
+		const ms = motionMs(360);
+		if (!el || !first || !ms) return;
+		const last = el.getBoundingClientRect();
+		const dx = first.left - last.left;
+		const dy = first.top - last.top;
+		const s = scaled && last.width ? first.width / last.width : 1;
+		if (!dx && !dy && s === 1) return;
+		el.animate(
+			[{ translate: `${dx}px ${dy}px`, scale: s }, { translate: '0 0', scale: 1 }],
+			{ duration: ms, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+		);
+	}
+	async function toggleBare() {
+		const pic = picInner?.getBoundingClientRect();
+		const col = lyricsCol?.getBoundingClientRect();
 		if (!bare) beforeBare = document.activeElement;
 		bare = !bare;
+		fx = true;
+		clearTimeout(fxTimer);
+		fxTimer = setTimeout(() => (fx = false), motionMs(700));
+		await tick();
+		flip(picInner, pic, true);
+		flip(lyricsCol, col, false);
 		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
 		if (!bare && beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
 	}
@@ -529,6 +556,8 @@
 	bind:this={view}
 	transition:wipe
 	data-stage={stage}
+	data-bare={bare || undefined}
+	data-fx={fx || undefined}
 	onintroend={() => (settled = pageCover.theater = true)}
 	onoutrostart={leave}
 	class="fixed inset-0 z-40 flex flex-col overflow-hidden text-foreground inert:bg-background {video.hole
@@ -579,10 +608,10 @@
 	<header
 		class="{cinema
 			? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
+			: 'relative z-10'} chrome flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
 			? 'opacity-0'
 			: ''}"
-		style="height:{headerH};--i:2"
+		style="height:{headerH};--i:2;--cy:-16px;--k:0"
 		data-in
 		inert={bare}
 	>
@@ -612,7 +641,7 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<div data-in style="--i:2" class="transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+		<div data-in style="--i:2;--cx:16px;--k:1" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
 			<TheaterClock
 				height={headerH}
 				{calm}
@@ -640,7 +669,7 @@
 				style="padding-bottom:{lyricsFull ? headerH : `${dockH}px`}"
 				data-theater-pic
 			>
-				<div style="--side:{side};width:var(--side)">
+				<div bind:this={picInner} class="origin-top-left" style="--side:{side};width:var(--side)">
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 					<div bind:this={picBox} class="relative origin-top-left" onwheel={onArtWheel}>
 						{#if !showVideo()}
@@ -899,12 +928,12 @@
 	<div
 		role="group"
 		data-in
-		style="--i:2"
+		style="--i:2;--cy:16px;--k:2"
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
 		inert={bare}
-		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
+		class="chrome absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
 			? 'pt-2 pb-4'
 			: 'pt-3 pb-7'} {calm ? 'opacity-0' : ''}"
 	>
@@ -1232,6 +1261,28 @@
 	[data-stage='in'] [data-in] {
 		animation: rise var(--dur-slow) var(--ease-out) backwards;
 		animation-delay: calc(var(--i, 0) * var(--step));
+	}
+	/* F1: header, clock and dock slide a little and fade (out 180 ms ease-in, back 260 ms ease-out,
+	   30 ms apart), then `visibility` flips so they leave the tab order and the hit test. */
+	[data-bare] .chrome {
+		opacity: 0;
+		visibility: hidden;
+		translate: var(--cx, 0) var(--cy, 0);
+	}
+	[data-fx] .chrome {
+		--d: calc(var(--k, 0) * var(--step) * 0.75);
+		--t: calc(var(--dur-slow) * 0.8);
+		transition:
+			opacity var(--t) var(--ease-out) var(--d),
+			translate var(--t) var(--ease-out) var(--d),
+			visibility 0s linear var(--d);
+	}
+	[data-fx][data-bare] .chrome {
+		--t: calc(var(--dur-base) * 0.9);
+		transition:
+			opacity var(--t) var(--ease-in) var(--d),
+			translate var(--t) var(--ease-in) var(--d),
+			visibility 0s linear calc(var(--t) + var(--d));
 	}
 	@keyframes rise {
 		from {
