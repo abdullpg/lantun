@@ -433,10 +433,10 @@ export const openPlayer = () => {
 	if (appearance.openPlayerOnPlay) np.open = true;
 };
 
-/** Play one track (a search row, a song card, a shelf), and show it. */
-export function playSong(song: SongItem) {
+/** Play one track (a search row, a song card, a shelf), and show it. `start` is in seconds. */
+export function playSong(song: SongItem, start?: number) {
 	openPlayer();
-	return api.play(song);
+	return api.play(song, start);
 }
 
 export const auth = $state({

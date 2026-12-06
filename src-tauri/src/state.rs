@@ -1690,6 +1690,12 @@ impl AppState {
     /// Start a fresh queue from one track (a search-result click), then hydrate the radio via
     /// `next` (skipped when autoplay is off) and prime the gapless lookahead.
     pub async fn play_song(self: &std::sync::Arc<Self>, seed: SongItem) {
+        self.play_song_at(seed, None).await;
+    }
+
+    /// [`Self::play_song`], opening the track `start` seconds in (a lyric search hit). A linked
+    /// device and a Listen Together guest play from the top: their actions carry no position.
+    pub async fn play_song_at(self: &std::sync::Arc<Self>, seed: SongItem, start: Option<f64>) {
         if self.link_route(|_| {
             let track = song_to_track(&seed);
             crate::listentogether::shareable(&track).then_some(RemoteAction::PlayTrack { track })
@@ -1737,6 +1743,12 @@ impl AppState {
             // Shuffle carries into the new queue only when it's sticky (re-snapshotted after
             // radio hydration); otherwise a new context starts unshuffled.
             q.shuffle_orig = (sticky && shuffled).then(|| q.items.clone());
+        }
+
+        // Taken by `start_current`, as in `play_index_at`. `latest_position` stays: `keep_context`
+        // above reads it for the queue being replaced.
+        if let Some(pos) = start.filter(|s| s.is_finite() && *s > 0.0) {
+            *self.pending_seek.lock().unwrap() = Some((video_id.clone(), pos));
         }
 
         if !self.start_current(gen).await {

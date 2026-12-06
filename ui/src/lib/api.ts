@@ -387,6 +387,16 @@ export const search = (query: string, recordHistory = false) =>
 	invoke<SongItem[]>('search', { query, recordHistory });
 /** Songs on this machine matching the query, for when YouTube can't be reached. */
 export const searchOffline = (query: string) => invoke<SongItem[]>('search_offline', { query });
+export interface LyricHit {
+	song: SongItem;
+	line: string;
+	translation: string | null;
+	/** Seconds into the song where the line is sung; null for unsynced lyrics. */
+	start: number | null;
+}
+/** Songs whose cached lyrics hold the query, one hit each. `playableOnly` for offline. */
+export const searchLyrics = (query: string, playableOnly: boolean) =>
+	invoke<LyricHit[]>('search_lyrics', { query, playableOnly });
 /** Video uploads only: covers, live sets and remixes with no official release. Empty when the
  *  "hide music videos" setting is on. */
 export const searchVideos = (query: string) => invoke<SongItem[]>('search_videos', { query });
@@ -402,7 +412,8 @@ export const searchSuggestions = (query: string) =>
 /** Filtered "Show more" card search for one category (albums / artists / playlists). */
 export const searchCards = (query: string, category: 'albums' | 'artists' | 'playlists') =>
 	invoke<BrowseItem[]>('search_cards', { query, category });
-export const play = (item: SongItem) => invoke<void>('play', { item });
+/** `start` (seconds) opens the track that far in, for a lyric search hit. */
+export const play = (item: SongItem, start?: number) => invoke<void>('play', { item, start });
 /** `start` (seconds) opens the track that far in, for a timecode link. */
 export const playIndex = (index: number, start?: number) =>
 	invoke<void>('play_index', { index, start });

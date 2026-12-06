@@ -38,6 +38,16 @@ pub async fn search_offline(state: St<'_>, query: String) -> Result<Vec<SongItem
     Ok(crate::offline::search(&state.db, &query))
 }
 
+/// Songs whose cached lyrics hold the query. `playable_only` for when there is no network.
+#[tauri::command]
+pub async fn search_lyrics(
+    state: St<'_>,
+    query: String,
+    playable_only: bool,
+) -> Result<Vec<crate::offline::LyricHit>, String> {
+    Ok(crate::offline::lyric_hits(&state.db, &query, playable_only))
+}
+
 /// Search video uploads only: the Videos shelf and its "Show more" page (#209, #266). Never
 /// records history, the page's other searches already did.
 #[tauri::command]
@@ -90,11 +100,11 @@ pub async fn search_cards(
 }
 
 /// Play a track (from a search result). The UI passes the full item so we can seed the queue
-/// with its metadata without another round-trip.
+/// with its metadata without another round-trip. `start` (seconds) opens it that far in.
 #[tauri::command]
-pub async fn play(state: St<'_>, item: SongItem) -> Result<(), String> {
+pub async fn play(state: St<'_>, item: SongItem, start: Option<f64>) -> Result<(), String> {
     let state = state.inner().clone();
-    state.play_song(item).await;
+    state.play_song_at(item, start).await;
     Ok(())
 }
 

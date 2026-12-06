@@ -1545,6 +1545,7 @@ pub fn run() {
         .invoke_handler(only_ui(tauri::generate_handler![
             commands::search,
             commands::search_offline,
+            commands::search_lyrics,
             commands::search_all,
             commands::search_suggestions,
             commands::search_cards,

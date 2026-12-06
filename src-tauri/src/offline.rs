@@ -7,14 +7,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use innertube::{PlaylistPage, SongItem};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::db::{now_secs, Db};
 use crate::state::AppState;
 
-/// Every song that plays without a network: downloaded first, then the automatic cache, most
-/// recently played first. Details come from wherever the app last saw the song.
-pub fn songs(db: &Db) -> Vec<SongItem> {
+/// Details of every song the app has seen, from wherever it last saw it, plus the ids of the
+/// finished downloads in their list order.
+fn known_songs(db: &Db) -> (HashMap<String, SongItem>, Vec<String>) {
     let mut known: HashMap<String, SongItem> = HashMap::new();
     let mut learn = |song: SongItem| {
         known.insert(song.video_id.clone(), song);
@@ -46,6 +47,13 @@ pub fn songs(db: &Db) -> Vec<SongItem> {
         }
         ids.push(row.video_id);
     }
+    (known, ids)
+}
+
+/// Every song that plays without a network: downloaded first, then the automatic cache, most
+/// recently played first.
+pub fn songs(db: &Db) -> Vec<SongItem> {
+    let (mut known, mut ids) = known_songs(db);
     for (video_id, row) in db.audio_cache_entries() {
         if let (Some(song), Some(cover)) = (known.get_mut(&video_id), row.thumbnail) {
             song.thumbnail = Some(cover);
@@ -73,6 +81,42 @@ pub fn search(db: &Db, query: &str) -> Vec<SongItem> {
                     .to_lowercase();
             words.iter().all(|w| text.contains(w.as_str()))
         })
+        .collect()
+}
+
+/// A song found by one of its lyric lines.
+#[derive(Debug, Serialize)]
+pub struct LyricHit {
+    pub song: SongItem,
+    pub line: String,
+    pub translation: Option<String>,
+    /// Seconds into the song where the line is sung. `None` when the lyrics are unsynced.
+    pub start: Option<f64>,
+}
+
+/// How many songs a lyric search answers with.
+const MAX_LYRIC_HITS: usize = 20;
+
+/// The songs whose cached lyrics match `query`, best first, each with its best line. A song the app
+/// has no details for is left out; `playable_only` also drops those needing a network.
+pub fn lyric_hits(db: &Db, query: &str, playable_only: bool) -> Vec<LyricHit> {
+    let matches = db.search_lyrics(query);
+    if matches.is_empty() {
+        return Vec::new();
+    }
+    let mut known: HashMap<String, SongItem> = if playable_only {
+        songs(db).into_iter().map(|s| (s.video_id.clone(), s)).collect()
+    } else {
+        known_songs(db).0
+    };
+    // Removing the song as it is used keeps it to one hit.
+    matches
+        .into_iter()
+        .filter_map(|m| {
+            let song = known.remove(&m.video_id)?;
+            Some(LyricHit { song, line: m.line, translation: m.translation, start: m.start })
+        })
+        .take(MAX_LYRIC_HITS)
         .collect()
 }
 
@@ -218,5 +262,19 @@ mod tests {
         let found = search(&db, "sahabat sheila");
         assert_eq!(found.iter().map(|s| s.video_id.as_str()).collect::<Vec<_>>(), ["a"]);
         assert!(search(&db, "  ").is_empty());
+    }
+
+    #[test]
+    fn lyric_hits_are_one_per_known_song() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let two = r#"{"lines":[{"time_ms":1000,"text":"hold on"},{"time_ms":2000,"text":"hold on again"}]}"#;
+        db.put_lyrics("known", Some(two), 1);
+        db.put_lyrics("unknown", Some(two), 1);
+        let song = SongItem { video_id: "known".into(), title: "T".into(), ..Default::default() };
+        db.put_song_meta("known", &serde_json::to_string(&song).unwrap());
+        let hits = lyric_hits(&db, "hold", false);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].song.video_id, "known");
+        assert!(lyric_hits(&db, "hold", true).is_empty()); // audionya tidak tersimpan
     }
 }
