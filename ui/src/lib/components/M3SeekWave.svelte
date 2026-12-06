@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { theme } from '$lib/theme.svelte';
+	import { scrolling } from '$lib/scrolling';
 
 	let {
 		pct,
@@ -141,7 +142,7 @@
 			if (waveAmp > 0) {
 				wavePhase = (wavePhase + (dt / 1100) * Math.PI * 2) % (Math.PI * 2);
 			}
-			render();
+			if (curDragging || !scrolling()) render(); // the wave stands still while something scrolls
 			if (curPlaying || waveAmp > 0) {
 				// Half a display frame early: the animation frame it waits for lands up to one later.
 				const wait = waveAmp === target && !curDragging ? now + GAP - 8 - performance.now() : 0;

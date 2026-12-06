@@ -7,6 +7,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
 	import { view } from '$lib/video.svelte';
+	import { scrolling } from '$lib/scrolling';
 
 	// `radial`: the visualizer, a ring of spokes with a pulse that follows the bass. Standing still
 	// under prefers-reduced-motion.
@@ -73,7 +74,8 @@
 	const onBands = (b: number[]) => {
 		// Radial: a fall of at most 18% per update, so the spokes ease down instead of flickering.
 		bands = radial && b.length ? b.map((v, i) => Math.max(v, (bands[i] ?? 0) * 0.82)) : b;
-		if (!frame) frame = requestAnimationFrame(draw);
+		// Not while something scrolls: the levels are kept, the next update after it draws them.
+		if (!frame && !(bands.length && scrolling())) frame = requestAnimationFrame(draw);
 	};
 
 	// WebKitGTK keeps `visibilityState` "visible" for a window hidden to the tray, so Rust's
