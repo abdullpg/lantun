@@ -6,7 +6,7 @@
 //! Offline Mode; with no network it lists only the songs that play without one. Keys carry the
 //! active account, so one account never sees another's library.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -148,7 +148,8 @@ pub async fn reach_if_up<T>(fetch: impl Future<Output = Result<T, String>>) -> R
     reach(fetch, network_down().then_some(PATIENCE_DOWN)).await
 }
 
-/// A copy shown without a network lists only the songs that play without one.
+/// A copy shown without a network lists only the songs that play without one, each with the cover
+/// saved beside its audio when there is one: a web address shows nothing offline.
 fn playable(db: &Db, mut page: Value) -> Value {
     if let Some(items) = page.get_mut("items").and_then(Value::as_array_mut) {
         let ids: HashSet<String> = db.playable_ids().into_iter().collect();
@@ -156,7 +157,32 @@ fn playable(db: &Db, mut page: Value) -> Value {
             i.get("video_id").and_then(Value::as_str).map_or(true, |id| ids.contains(id))
         });
     }
+    let covers = db.local_covers();
+    if !covers.is_empty() {
+        local_covers(&mut page, &covers);
+    }
     page
+}
+
+/// The videoId of a song row anywhere in a page: a `SongItem`, or a `BrowseItem` of a song.
+fn song_id(item: &Value) -> Option<&str> {
+    let browsed = matches!(item.get("kind").and_then(Value::as_str), Some("song" | "video"));
+    let id = if browsed { item.get("id") } else { item.get("video_id") };
+    id.and_then(Value::as_str)
+}
+
+fn local_covers(value: &mut Value, covers: &HashMap<String, String>) {
+    let cover = song_id(value).and_then(|id| covers.get(id)).cloned();
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|v| local_covers(v, covers)),
+        Value::Object(fields) => {
+            if let Some(cover) = cover {
+                fields.insert("thumbnail".into(), cover.into());
+            }
+            fields.values_mut().for_each(|v| local_covers(v, covers));
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -224,6 +250,46 @@ mod tests {
         let fresh = page.clone();
         assert_eq!(serve(&db, "liked", async move { Ok::<_, String>(fresh) }).await, Ok(page));
         assert!(!network_down());
+    }
+
+    /// Offline a web address shows nothing: a song whose cover was saved beside its audio shows
+    /// that file instead, wherever the copy lists it; the rest keep theirs (the UI's placeholder).
+    #[tokio::test]
+    async fn an_offline_copy_shows_the_covers_saved_on_this_machine() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(Db::open(&dir.path().join("t.db")).unwrap());
+        db.set_setting("active_account", "a");
+        let web = "https://i.ytimg.com/vi/x/hqdefault.jpg";
+        let page = serde_json::json!({
+            "thumbnail": web,
+            "items": [
+                { "video_id": "cached", "thumbnail": web },
+                { "video_id": "downloaded", "thumbnail": web },
+            ],
+            "sections": [{ "items": [
+                { "kind": "song", "id": "cached", "thumbnail": web },
+                { "kind": "album", "id": "cached", "thumbnail": web },
+            ]}],
+        });
+        let fresh = page.clone();
+        serve(&db, "home:", async move { Ok::<_, String>(fresh) }).await.unwrap();
+        db.put_audio_cache("cached", "/c/cached.webm", 1, 1);
+        db.set_audio_cache_thumbnail("cached", "/c/cached.jpg");
+        // Its cover never arrived: the row still holds the web address it was queued with.
+        db.enqueue_download("downloaded", "T", "A", Some(web), 1, 1);
+        db.set_download_done("downloaded", "/d/downloaded.m4a", 1);
+
+        db.set_setting("offline_mode", "true");
+        let never = async { panic!("Offline Mode must not ask the network") };
+        let copy = serve::<Value>(&db, "home:", never).await.unwrap();
+        assert_eq!(copy["items"][0]["thumbnail"], "/c/cached.jpg");
+        assert_eq!(copy["items"][1]["thumbnail"], web);
+        assert_eq!(copy["sections"][0]["items"][0]["thumbnail"], "/c/cached.jpg");
+        assert_eq!(
+            copy["sections"][0]["items"][1]["thumbnail"], web,
+            "an album took a song's cover"
+        );
+        assert_eq!(copy["thumbnail"], web);
     }
 
     /// A slow network, not a dead one: the copy shows at the patience mark, and the answer still

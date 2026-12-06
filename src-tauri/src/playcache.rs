@@ -239,7 +239,9 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
             // explicit Downloads queue: a thumbnail that fails to fetch just leaves the track
             // without a local cover, never why the audio itself is dropped from the cache.
             if let Some(url) = item.thumbnail.as_deref() {
-                match crate::download::fetch_thumbnail(&item.video_id, url, &dir).await {
+                match crate::download::fetch_thumbnail(&item.video_id, &small_cover(url), &dir)
+                    .await
+                {
                     Ok(local) => state.db.set_audio_cache_thumbnail(&item.video_id, &local),
                     Err(e) => {
                         tracing::debug!(video_id = %item.video_id, error = %e, "long-term cache: thumbnail fetch failed")
@@ -256,6 +258,22 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
                 state.db.failed_pending_cache(&item.video_id, MAX_ATTEMPTS);
             }
         }
+    }
+}
+
+/// The cover at row size, 10-30 KB rather than the 50-150 KB of the largest one a page lists: a
+/// cache holds hundreds. Only Google's image hosts carry the size in the URL (`=w544-h544…`); a
+/// video's i.ytimg frame comes in fixed files, of which `mqdefault` is 320x180 with no bars.
+fn small_cover(url: &str) -> String {
+    if let Some((id, _)) =
+        url.strip_prefix("https://i.ytimg.com/vi/").and_then(|r| r.split_once('/'))
+    {
+        return format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg");
+    }
+    let sized = url.contains(".googleusercontent.com/") || url.contains(".ggpht.com/");
+    match url.rsplit_once('=') {
+        Some((base, _)) if sized => format!("{base}=w300-h300-l90-rj"),
+        _ => url.to_owned(),
     }
 }
 
@@ -332,4 +350,22 @@ fn remove_cached_file_and_cover(path: &str) {
 pub fn apply_new_limit(state: &Arc<AppState>) {
     let state = state.clone();
     tauri::async_runtime::spawn(async move { evict(&state) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::small_cover;
+
+    #[test]
+    fn a_cached_cover_is_asked_for_small() {
+        let lh3 = "https://lh3.googleusercontent.com/abc_DEF-1=w544-h544-l90-rj";
+        assert_eq!(
+            small_cover(lh3),
+            "https://lh3.googleusercontent.com/abc_DEF-1=w300-h300-l90-rj"
+        );
+        let video = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg?sqp=-oaymwEXCNAF&rs=AOn4CLB";
+        assert_eq!(small_cover(video), "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
+        let other = "https://yt3.ggpht.com/no-size-here";
+        assert_eq!(small_cover(other), other);
+    }
 }

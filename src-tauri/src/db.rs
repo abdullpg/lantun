@@ -1112,6 +1112,19 @@ impl Db {
         )
     }
 
+    /// The covers saved beside kept audio, by videoId: a download's wins over the cache's. A
+    /// download whose cover never arrived still holds the web address, left out here.
+    pub fn local_covers(&self) -> std::collections::HashMap<String, String> {
+        let conn = self.0.lock().unwrap();
+        let sql = "SELECT video_id, thumbnail FROM audio_cache WHERE thumbnail IS NOT NULL
+                   UNION ALL SELECT video_id, thumbnail FROM downloads
+                   WHERE state = 'done' AND thumbnail IS NOT NULL AND thumbnail NOT LIKE 'http%'";
+        let Ok(mut stmt) = conn.prepare(sql) else { return Default::default() };
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
+    }
+
     fn strings(&self, sql: &str) -> Vec<String> {
         let conn = self.0.lock().unwrap();
         let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
