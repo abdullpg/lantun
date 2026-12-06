@@ -55,6 +55,7 @@ Discord.
 - Tempo, pitch and reverb, with presets
 - Your own local files too
 - Download a track for offline playback, and an Offline Mode that never touches the network
+- Pages open from a saved copy within seconds when the network is down
 - Every track that starts playing is cached automatically (skipped ones too), so a replay never re-fetches it
 - A sleep timer, fading out before it pauses
 
@@ -69,6 +70,7 @@ Discord.
 - Eleven sources, in the order you choose
 - [Limusic Lyrics](https://limusic.app/lyrics/): sync a song yourself in the editor
 - Karaoke takes the vocals out, on your computer
+- Search songs by their lyrics, and a floating lyrics window
 
 </td>
 </tr>
@@ -101,7 +103,8 @@ Discord.
 
 **On your desktop**
 
-- Mini player and fullscreen theater mode
+- Mini player and fullscreen theater mode (`F1` hides the UI for full-screen lyrics)
+- A spectrum analyzer from the real audio: bars or a visualizer
 - Tray icon, optional start on login
 - Media keys and now playing on every OS
 - `Ctrl+K` to search, `Ctrl+H` for every shortcut

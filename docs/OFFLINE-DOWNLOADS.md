@@ -129,6 +129,39 @@ in full (`full:<id>`), at launch and every 15 minutes while signed in and online
 changed and drops the ones that left the library. Offline search (`search_offline`) matches only
 songs whose audio is on this machine.
 
+### Offline behaviour, 2026-12-06
+
+With the network down but DNS hanging, a page used to reach its copy only after ~30 s (3 attempts of
+~10 s). Now:
+
+- `snapshot::reach` waits at most 6 s for YouTube when a copy exists, 2 s when the network is already
+  known to be down (also for pages with no copy). The result goes through `http::note_network`, which
+  sends a `network` event to the UI when the state changes; `network_reachable` records it too, so the
+  UI's reconnect probe restores the state. The Titlebar shows an **Offline** pill; on return the
+  library reloads and the YouTube page on screen is remounted (not the lyrics editor etc.).
+  `search_all` and `search_suggestions` fail fast when the network is known down.
+- A fetch that passes the limit is not dropped: it runs in its own task, and a successful late answer is
+  written to the snapshot (same account key, only if the account did not change) and the `network`
+  event fires again. One fetch per key, at most 3 running for pages with a copy; for 60 s after a late
+  landing a revisit gets the copy at once (stops remount loops on a slow network). A late failure
+  writes nothing.
+- A copy served without network only holds playable songs: `Db::playable_ids` (finished downloads +
+  audio cache). `snapshot::playable` filters song rows wherever they appear (album/playlist songs,
+  Quick picks as `BrowseItem` kind song, an artist's top songs) and drops shelves left empty; the
+  parent page stays even if its list is empty.
+- Covers: `Db::local_covers` swaps a song's thumbnail for the local file (`<videoId>.jpg` in
+  `downloads/` or `audio-longcache/`; downloads win). Everything else keeps its web URL and falls back
+  to the placeholder. The audio cache asks for a small cover (`small_cover`: `=w300-h300` on
+  lh3/ggpht, `mqdefault` on i.ytimg); explicit downloads are unchanged.
+- `Db::snapshot_songs` reads song rows with SQLite `json_each`, so offline search no longer parses
+  every snapshot in Rust.
+- At the 600-snapshot limit, `home_more:` / `playlist_more:` keys (a unique token per visit) are pruned
+  first, then the oldest.
+
+Known limits: an album, artist or playlist never opened online has no local data; the header cover of
+an offline album/playlist is still a placeholder; a late answer is suppressed for 60 s after landing,
+so a page may show the older copy for up to that long.
+
 ## Not done yet
 
 - **No priority by play count.** B3 in the original feature list asked for "most-listened downloads

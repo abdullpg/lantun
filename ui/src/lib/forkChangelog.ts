@@ -16,6 +16,38 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261206195343',
+		date: '2026-12-06',
+		body: `**Offline**
+- Home, Library, Liked, playlists and Search now show the saved copy within about 6 seconds instead of ~30 when the network is down
+- A quiet **Offline** pill in the title bar; the page refreshes by itself when the network returns
+- Offline pages only list songs you can actually play, with their cover saved on this device; search looks through those songs locally
+- A fetch that is merely slow still finishes in the background and refreshes the page
+
+**Lyrics**
+- Search finds songs by what they sing, on the Search page (indexed lyric lines)
+- A floating lyrics window that no longer cuts long lines: text wraps and the font shrinks with the window
+- Lyrics open on the line being sung, not the top; scrolling by hand is passive, and the way back to the active line glides
+- New hierarchy and easing for lyric lines, with more readable dim lines on light themes
+
+**Player**
+- Spectrum analyzer from the real audio, with three modes: off, bars, visualizer
+- **F1** hides the UI for a full-screen lyrics view
+- Three-zone player bar; secondary controls move into a "..." menu below 1100px
+- Bigger click area for the seek and volume sliders
+
+**Look**
+- Better contrast on Tokyo Night, Breeze, Neon and the dark Default theme
+- Sentence-case labels, no grow-on-hover, calmer shadows
+- Lyrics glow is off by default (it was costly on the CPU)
+- Search results are capped in width
+
+**Fixes**
+- NVIDIA detection now sees the loaded driver
+- Clear caches is no longer slow
+- Recap share card no longer blank (CSP)`
+	},
+	{
 		version: '1.2.0-rc.20261205143346',
 		date: '2026-12-05',
 		body: `- Fixed the Recap's share card showing blank

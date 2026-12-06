@@ -276,3 +276,22 @@ for its helper processes. No build of the app is needed.
 Measure in the engine the report comes from, with the CPU throttled to 4x or more, and with a song
 playing. Put the before/after numbers in the comment next to the effect, so the next person can see
 what removing it would cost.
+
+## 2026-12-06, lyrics, spectrum and what stays banned
+
+- **Lyrics motion** (`9a1d0453`): active line 320 ms ease-out-expo, fade-out 700 ms, scale 1.03, with an
+  opacity hierarchy. On light themes the dim lines are lifted for contrast: next .85, upcoming .70,
+  past .45 (`4efcebb6`). `CoverLyric` animates opacity and translate only, no blur filter (`5f146a28`).
+- **Scrolling:** the wheel listener is passive; after a manual scroll the return to the active line is
+  the same glide as auto-scroll, not WebKitGTK's smooth `scrollTo`. First placement is instant once the
+  scroller has a size (ResizeObserver) and for 1.5 s after opening (`69ec9d6b`).
+- **Floating lyrics window:** the font shrinks with the window and long lines wrap in full, with no
+  line-clamp (`91527729`).
+- **Spectrum** is event-driven from Rust (~30 Hz, only on change) with no rAF of its own; it subscribes
+  only while visible. The radial visualizer smooths bands (fall at most 18%) and caches its colours
+  (`d29b9aa2`). Lyrics glow now defaults to 0 (per-word drop-shadow is costly on the CPU).
+- **Still banned:** large `blur`, `backdrop-filter` and big masks.
+- **Untested suspect:** the gradient `mask-image` around `<LyricsView compact />` in
+  `MiniPlayer.svelte` (~line 432). Not measured yet.
+- **Caveat:** these changes were checked in Chromium, not WebKitGTK; numbers do not transfer. Measure in
+  WebKitGTK before trusting them (see Measuring).
