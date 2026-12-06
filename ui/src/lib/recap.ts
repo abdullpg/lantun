@@ -1,6 +1,7 @@
 // The Recap: a look back at one calendar year of the plays counted for the stats page. Rust counts
 // (`listening_stats` with an end); this owns the calendar, for the same reason `stats.ts` does.
 // Pure, so `recap.check.ts` can pin the edges.
+import type { ListeningStats } from './api.ts';
 import { DAYPARTS, dayKey, dayparts, type Daypart } from './stats.ts';
 
 /** The year a Recap looks back on: this one in December, the one just ended in January. `null` the
@@ -141,4 +142,113 @@ export function burst(points = 14, inner = 0.8): string {
 		return `${(50 + Math.cos(a) * r).toFixed(2)}% ${(50 + Math.sin(a) * r).toFixed(2)}%`;
 	});
 	return `polygon(${corners.join(',')})`;
+}
+
+/** The index of the largest value; the earliest on a tie, `null` when nothing is above 0. */
+const peakOf = (xs: number[]): number | null => {
+	let top = -1;
+	xs.forEach((x, i) => {
+		if (x > 0 && (top < 0 || x > xs[top])) top = i;
+	});
+	return top < 0 ? null : top;
+};
+
+/** Minutes per month (index 0-11) from `days` (`[2026-10-17, secs]`), and the busiest month. */
+export function byMonth(days: [string, number][]): { minutes: number[]; busiest: number | null } {
+	const secs = Array<number>(12).fill(0);
+	for (const [key, s] of days) {
+		const m = Number(key.slice(5, 7)) - 1;
+		if (m >= 0 && m < 12 && s > 0) secs[m] += s;
+	}
+	return { minutes: secs.map((s) => Math.round(s / 60)), busiest: peakOf(secs) };
+}
+
+/** Seconds per weekday (0 = Sunday, as `hours`) and the busiest one. */
+export function byWeekday(hours: number[]): { secs: number[]; busiest: number | null } {
+	const secs = Array.from({ length: 7 }, (_, d) =>
+		Array.from({ length: 24 }, (_, h) => hours[d * 24 + h] ?? 0).reduce((a, b) => a + b, 0)
+	);
+	return { secs, busiest: peakOf(secs) };
+}
+
+/** The hour of the day (0-23) with the most listening, `null` when nothing was heard. */
+export const peakHour = (hours: number[]): number | null => peakOf(byHour(hours));
+
+/** At least this many days between a year's first and last day with a play, or no comparison. */
+export const YOY_MIN_DAYS = 28;
+
+export interface Yoy {
+	/** Minutes change against the earlier year, whole percent, never NaN or infinite. */
+	percent: number;
+	dir: 'up' | 'down' | 'same';
+	/** This year's #1 artist and song, and how many places up they came from in the earlier
+	 *  year's list (0 = was #1 too); `moved` is `null` when they weren't in it at all. */
+	artist: { name: string; moved: number | null } | null;
+	song: { id: string; moved: number | null } | null;
+}
+
+/** This year against `prev` (the year before, as its own `Stats`). `null` when there is nothing to
+ *  compare honestly: either year empty, or less than `YOY_MIN_DAYS` of history in the earlier one. */
+export function yoy(cur: ListeningStats, prev: ListeningStats): Yoy | null {
+	if (!(prev.secs > 0) || !(cur.secs > 0)) return null;
+	const keys = prev.days.filter(([, s]) => s > 0).map(([k]) => k).sort();
+	if (keys.length < 2) return null;
+	const span = (dateOf(keys[keys.length - 1]).getTime() - dateOf(keys[0]).getTime()) / 864e5;
+	if (!(span >= YOY_MIN_DAYS)) return null;
+	const percent = Math.round(((cur.secs - prev.secs) / prev.secs) * 100);
+	const was = (i: number) => (i < 0 ? null : i);
+	const a = cur.topArtists[0];
+	const s = cur.topSongs[0];
+	return {
+		percent,
+		dir: percent > 0 ? 'up' : percent < 0 ? 'down' : 'same',
+		artist: a ? { name: a.name, moved: was(prev.topArtists.findIndex((x) => x.name === a.name)) } : null,
+		song: s
+			? { id: s.song.video_id, moved: was(prev.topSongs.findIndex((x) => x.song.video_id === s.song.video_id)) }
+			: null
+	};
+}
+
+/** The decade (1990, 2010...) most of the top songs' plays belong to, from their release `year`;
+ *  `null` when no top song carries one (the year is only known for songs seen on an album page or
+ *  a queue byline). `share` is of the plays of songs that have a year. */
+export function decadeOf(songs: ListeningStats['topSongs']): { decade: number; share: number } | null {
+	const by = new Map<number, number>();
+	let total = 0;
+	for (const { song, plays } of songs) {
+		const y = /^\d{4}$/.test(song.year ?? '') ? Number(song.year) : 0;
+		if (y < 1900 || !(plays > 0)) continue;
+		const d = Math.floor(y / 10) * 10;
+		by.set(d, (by.get(d) ?? 0) + plays);
+		total += plays;
+	}
+	let best: [number, number] | null = null;
+	for (const e of by) if (!best || e[1] > best[1] || (e[1] === best[1] && e[0] < best[0])) best = e;
+	return best ? { decade: best[0], share: best[1] / total } : null;
+}
+
+/** The song played most times in a single day, from each candidate's `recapSongDays`
+ *  (`[day, plays]`): the day and its plays, the earlier day on a tie. `null` with no plays. */
+export function repeatsInDay(
+	songs: { id: string; days: [string, number][] }[]
+): { id: string; day: string; plays: number } | null {
+	let top: { id: string; day: string; plays: number } | null = null;
+	for (const { id, days } of songs)
+		for (const [day, plays] of days)
+			if (plays > 0 && (!top || plays > top.plays || (plays === top.plays && day < top.day)))
+				top = { id, day, plays };
+	return top;
+}
+
+/** The share card's chips in a row of `max` px with `gap` between: the left edge of each that
+ *  fits, in order; the first that doesn't (and all after it) is dropped. */
+export function flowChips(widths: number[], max: number, gap: number): number[] {
+	const xs: number[] = [];
+	let at = 0;
+	for (const w of widths) {
+		if (at + w > max) break;
+		xs.push(at);
+		at += w + gap;
+	}
+	return xs;
 }

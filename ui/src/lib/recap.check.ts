@@ -8,6 +8,13 @@ import {
 	biggestDay,
 	burst,
 	byHour,
+	byMonth,
+	byWeekday,
+	decadeOf,
+	flowChips,
+	peakHour,
+	repeatsInDay,
+	yoy,
 	heatWeeks,
 	previewAt,
 	listenerType,
@@ -86,5 +93,48 @@ const march = heatWeeks([], new Date(2026, 2, 1), new Date(2026, 2, 31));
 eq(march.flatMap((w) => w.days).filter((n) => n !== null).length, 31, 'every March day once, clock change or not');
 eq(heatWeeks([], new Date(2026, 10, 8), new Date(2026, 11, 31))[0].month?.getDate(), 8, 'a first column names its month');
 eq(heatWeeks([], new Date(2026, 10, 25), new Date(2026, 11, 31))[0].month, null, 'unless December would sit on it');
+
+// Months, weekdays, the peak hour: empty input is total.
+eq(byMonth([]), { minutes: Array(12).fill(0), busiest: null }, 'no days, no month');
+const mo = byMonth([['2026-03-01', 600], ['2026-03-02', 120], ['2026-07-04', 300], ['2026-07-05', 420]]);
+eq([mo.minutes[2], mo.minutes[6], mo.busiest], [12, 12, 2], 'a tie goes to the earlier month');
+eq(byMonth([['2026-12-31', 60]]).busiest, 11, 'a single month');
+eq(byWeekday([]).busiest, null, 'no hours, no weekday');
+eq([byWeekday(hours).secs[5], byWeekday(hours).busiest, byWeekday(hours).secs.length], [300, 5, 7], 'Friday');
+eq([peakHour(hours), peakHour([])], [23, null], 'the peak hour');
+
+// Year over year never answers +inf% or NaN.
+const mk = (secs: number, days: [string, number][], artists: string[], songs: string[]) =>
+	({
+		secs,
+		days,
+		topArtists: artists.map((name) => ({ name })),
+		topSongs: songs.map((id) => ({ song: { video_id: id }, plays: 1, secs: 1 }))
+	}) as never;
+const wide: [string, number][] = [['2025-01-01', 60], ['2025-06-01', 60]];
+const now = mk(1200, [['2026-01-01', 60]], ['B', 'A'], ['s1']);
+eq(yoy(now, mk(0, [], [], [])), null, 'last year empty');
+eq(yoy(now, mk(600, [['2025-12-01', 600], ['2025-12-10', 60]], [], [])), null, 'under a month of history');
+const y = yoy(now, mk(600, wide, ['A', 'B'], ['s0']));
+eq([y?.percent, y?.dir, y?.artist?.moved, y?.song?.moved], [100, 'up', 1, null], 'doubled, artist was #2, song is new');
+eq(yoy(mk(300, wide, [], []), mk(600, wide, [], []))?.percent, -50, 'half');
+eq(yoy(mk(600, wide, [], []), mk(600, wide, [], []))?.dir, 'same', 'no change');
+
+// The decade of the top songs, by plays.
+const sg = (year: string | undefined, plays: number) => ({ song: { year } as never, plays, secs: 0 });
+eq(decadeOf([]), null, 'no songs');
+eq(decadeOf([sg(undefined, 9), sg('n/a', 9)]), null, 'no year known');
+eq(decadeOf([sg('1994', 5), sg('1999', 3), sg('2021', 7), sg(undefined, 50)]), { decade: 1990, share: 8 / 15 }, 'the 90s');
+
+// The most repeats in one day.
+eq(repeatsInDay([]), null, 'no songs, no repeat');
+eq(
+	repeatsInDay([{ id: 'a', days: [['2026-05-02', 4]] }, { id: 'b', days: [['2026-05-01', 4], ['2026-06-01', 2]] }]),
+	{ id: 'b', day: '2026-05-01', plays: 4 },
+	'the earlier day wins a tie'
+);
+
+eq(flowChips([300, 300, 300], 904, 16), [0, 316], 'the third chip would overflow');
+eq(flowChips([1000], 904, 16), [], 'nothing fits');
 
 console.log('ok');
