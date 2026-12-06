@@ -69,6 +69,7 @@ pub async fn serve_preferring<T: Serialize + Send + 'static>(
         if let Ok(value) = &result {
             if db2.get_setting("active_account") == account {
                 db2.put_snapshot(&key2, &value.to_string(), now_secs());
+                crate::thumbcache::want(&db2, value);
             }
         }
         RUNNING.lock().unwrap().remove(&key2);
@@ -155,11 +156,12 @@ pub async fn reach_if_up<T>(fetch: impl Future<Output = Result<T, String>>) -> R
 fn playable(db: &Db, mut page: Value) -> Value {
     let ids: HashSet<String> = db.playable_ids().into_iter().collect();
     offline_view(&mut page, &ids, &db.local_covers());
+    crate::thumbcache::localize(db, &mut page);
     page
 }
 
 /// The videoId of a song row anywhere in a page: a `SongItem`, or a `BrowseItem` of a song.
-fn song_id(item: &Value) -> Option<&str> {
+pub(crate) fn song_id(item: &Value) -> Option<&str> {
     let browsed = matches!(item.get("kind").and_then(Value::as_str), Some("song" | "video"));
     let id = if browsed { item.get("id") } else { item.get("video_id") };
     id.and_then(Value::as_str)
@@ -374,5 +376,21 @@ mod tests {
         assert_eq!(stored("a|album:slow"), new);
         assert_eq!(stored("a|album:gone"), old, "a failure overwrote the copy");
         assert!(!network_down(), "a slow network still reads as offline");
+    }
+
+    #[test]
+    fn an_offline_page_shows_saved_covers_and_keeps_the_other_addresses() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("t.db")).unwrap();
+        let file = dir.path().join("web-1.jpg");
+        std::fs::write(&file, [1u8]).unwrap();
+        db.put_thumb("https://a/kept", &file.to_string_lossy(), 1, 1);
+        let page = serde_json::json!({ "items": [
+            { "kind": "playlist", "id": "VLa", "thumbnail": "https://a/kept" },
+            { "kind": "playlist", "id": "VLb", "thumbnail": "https://a/never-seen" },
+        ]});
+        let shown = playable(&db, page);
+        assert_eq!(shown["items"][0]["thumbnail"], file.to_string_lossy().as_ref());
+        assert_eq!(shown["items"][1]["thumbnail"], "https://a/never-seen");
     }
 }

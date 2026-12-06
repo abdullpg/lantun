@@ -301,7 +301,7 @@ const THUMB_MAX_BYTES: usize = 8 * 1024 * 1024;
 /// place that URL turns into an outbound request this process makes on its own (not just a `src`
 /// the webview loads), so it gets the same host allowlist `orchestrator::is_youtube_stream` uses
 /// for stream URLs before mpv ever opens one.
-fn is_youtube_thumb_host(url: &str) -> bool {
+pub(crate) fn is_youtube_thumb_host(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|u| {
         u.scheme() == "https"
             && u.host_str().is_some_and(|h| {

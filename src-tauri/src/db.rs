@@ -366,6 +366,14 @@ impl Db {
                 thumbnail      TEXT
             );
             CREATE INDEX IF NOT EXISTS audio_cache_last_played ON audio_cache(last_played_at);
+            -- Small copies of web covers (playlists, albums, artists) for offline pages
+            -- (`thumbcache.rs`). A cache: pruned oldest-used first, wiped by "Clear caches".
+            CREATE TABLE IF NOT EXISTS thumb_cache (
+                url     TEXT PRIMARY KEY,
+                path    TEXT NOT NULL,
+                bytes   INTEGER NOT NULL,
+                used_at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS pending_cache (
                 video_id      TEXT PRIMARY KEY,
                 duration_secs INTEGER NOT NULL,
@@ -1128,6 +1136,75 @@ impl Db {
         stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map(|rows| rows.flatten().collect())
             .unwrap_or_default()
+    }
+
+    // --- web cover copies (thumbcache.rs) -----------------------------------------------------
+
+    /// Every saved web cover, by the address pages carry.
+    pub fn thumb_paths(&self) -> std::collections::HashMap<String, String> {
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) = conn.prepare("SELECT url, path FROM thumb_cache") else {
+            return Default::default();
+        };
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// Marks `url` used now. False when there is no copy of it.
+    pub fn thumb_touch(&self, url: &str, now: i64) -> bool {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE thumb_cache SET used_at = ?2 WHERE url = ?1",
+            rusqlite::params![url, now],
+        )
+        .is_ok_and(|n| n > 0)
+    }
+
+    pub fn put_thumb(&self, url: &str, path: &str, bytes: i64, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO thumb_cache(url, path, bytes, used_at) VALUES(?1, ?2, ?3, ?4)
+             ON CONFLICT(url) DO UPDATE SET path = excluded.path, bytes = excluded.bytes,
+                used_at = excluded.used_at",
+            rusqlite::params![url, path, bytes, now],
+        );
+    }
+
+    /// Forgets the least recently used copies past `max_files` or `max_bytes`; their files, for
+    /// the caller to delete.
+    pub fn prune_thumbs(&self, max_files: usize, max_bytes: i64) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) =
+            conn.prepare("SELECT url, path, bytes FROM thumb_cache ORDER BY used_at DESC, url")
+        else {
+            return Vec::new();
+        };
+        let rows: Vec<(String, String, i64)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default();
+        let (mut files, mut total, mut gone) = (0usize, 0i64, Vec::new());
+        for (url, path, bytes) in rows {
+            files += 1;
+            total += bytes;
+            if files > max_files || total > max_bytes {
+                let _ = conn.execute("DELETE FROM thumb_cache WHERE url = ?1", [&url]);
+                gone.push(path);
+            }
+        }
+        gone
+    }
+
+    /// Forgets every copy; their files, for the caller to delete.
+    pub fn clear_thumbs(&self) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let paths = conn
+            .prepare("SELECT path FROM thumb_cache")
+            .and_then(|mut s| s.query_map([], |r| r.get(0)).map(|r| r.flatten().collect()))
+            .unwrap_or_default();
+        let _ = conn.execute("DELETE FROM thumb_cache", []);
+        paths
     }
 
     fn strings(&self, sql: &str) -> Vec<String> {

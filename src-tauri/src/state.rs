@@ -5217,6 +5217,7 @@ impl AppState {
     pub fn clear_caches(&self) {
         self.db.clear_stream_cache();
         crate::playcache::clear(self);
+        crate::thumbcache::clear(&self.db);
         // The stored PoToken is a cache too, and "clear caches" is where someone goes when
         // playback has started behaving oddly. Dropping it costs one BotGuard bootstrap.
         self.db.delete_setting("potoken_session");

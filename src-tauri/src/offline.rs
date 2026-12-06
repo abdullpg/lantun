@@ -128,6 +128,7 @@ const EVERY: Duration = Duration::from_secs(15 * 60);
 /// Refreshes the copies for as long as the app runs.
 pub fn start(state: Arc<AppState>) {
     crate::http::watch_network(state.app.clone());
+    crate::thumbcache::init(crate::local::covers_dir(&state.app));
     tauri::async_runtime::spawn(async move {
         // Shortly after launch, not during it: what the last run left unfetched.
         tokio::time::sleep(Duration::from_secs(30)).await;
@@ -204,6 +205,9 @@ async fn refresh(state: &AppState, account: Option<&str>) -> bool {
         complete &= whole;
         if whole && store(&state.db, account, id, &mut page) {
             changed += 1;
+        }
+        if let Ok(json) = serde_json::to_value(&page) {
+            crate::thumbcache::want(&state.db, &json);
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }

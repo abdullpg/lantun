@@ -53,6 +53,7 @@ mod state;
 mod stats;
 #[cfg(target_os = "windows")]
 mod taskbar;
+mod thumbcache;
 mod translate;
 mod tray;
 mod videoproxy;

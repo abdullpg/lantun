@@ -162,6 +162,15 @@ Known limits: an album, artist or playlist never opened online has no local data
 an offline album/playlist is still a placeholder; a late answer is suppressed for 60 s after landing,
 so a page may show the older copy for up to that long.
 
+## Playlist and album covers offline (`thumbcache.rs`)
+
+A saved page lists web cover addresses, which show nothing offline. So when a page is stored online (`snapshot::serve_preferring`, and each playlist copy of `offline::refresh`), every cover on it except songs' own is queued: playlists, albums, artists, cards, the header, a YouTube mosaic like any other image.
+
+- One worker fetches one at a time (`small_cover`, about 300px), 400 ms apart, only while the network is up; three failures in a row stop it, a failed address waits 10 minutes. It never blocks a page.
+- Each is saved as `covers/web-<sha256 of the address>.jpg` (the covers directory the asset protocol already allows) and noted in `thumb_cache(url, path, bytes, used_at)`. Over 60 KB: skipped, nothing written. A cut-off file is never kept.
+- A page served from its copy (`snapshot::playable`) swaps each address that has a file for its path. Others stay addresses, so the UI shows the stand-in tile: a cover never seen online has no copy.
+- Pruned oldest-used first past 3000 files or 150 MB. "Clear caches" deletes every copy.
+
 ## Not done yet
 
 - **No priority by play count.** B3 in the original feature list asked for "most-listened downloads

@@ -264,7 +264,7 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
 /// The cover at row size, 10-30 KB rather than the 50-150 KB of the largest one a page lists: a
 /// cache holds hundreds. Only Google's image hosts carry the size in the URL (`=w544-h544…`); a
 /// video's i.ytimg frame comes in fixed files, of which `mqdefault` is 320x180 with no bars.
-fn small_cover(url: &str) -> String {
+pub(crate) fn small_cover(url: &str) -> String {
     if let Some((id, _)) =
         url.strip_prefix("https://i.ytimg.com/vi/").and_then(|r| r.split_once('/'))
     {
