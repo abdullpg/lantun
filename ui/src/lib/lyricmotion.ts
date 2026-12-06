@@ -68,6 +68,13 @@ export function letters(w: LyricWord): LyricWord[] | null {
 /** The lyrics' scroll easing: moves off gently at once, long settle. */
 export const SCROLL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
+/** The scroll offset that rests a line (`top`, `height` in the scroller's content) a bit above the
+ *  middle of a `view` tall viewport, where more of what's coming shows than of what's gone. Clamped
+ *  to what the content (`content` tall) can scroll, so the opening lines stay at the top. */
+export function restingTop(top: number, height: number, view: number, content: number): number {
+	return Math.max(0, Math.min(content - view, top + height / 2 - view * 0.37));
+}
+
 /** How long a line `rel` lines from the one scrolled to takes to get there. The lines ahead of the
  *  motion arrive first, the ones trailing it later the further back they are, so the column moves
  *  with some give instead of as one block. */

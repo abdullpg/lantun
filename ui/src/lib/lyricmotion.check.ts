@@ -1,5 +1,5 @@
 // Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyricmotion.check.ts`
-import { clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
+import { clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -53,3 +53,9 @@ ok(reanchor(a, 10.3, 250, 1) === a, 'tick jitter keeps the anchor');
 ok(reanchor(a, 42, 250, 1) !== a, 'a seek re-anchors');
 ok(reanchor(a, 10.25, 250, 0.5) !== a, 'so does a speed change');
 ok(clockAt(a, 500) === 10.5, 'the clock runs on from the anchor');
+
+// Opening the lyrics on line 40 of 80 (40px lines, a 600px view) rests there at once, not at the top.
+ok(restingTop(40 * 40, 40, 600, 80 * 40 + 330) === 40 * 40 + 20 - 600 * 0.37, 'a line mid-song sits a bit above the middle');
+ok(restingTop(40, 40, 600, 3530) === 0, 'the opening lines stay at the top');
+ok(restingTop(79 * 40, 40, 600, 3200) === 2600, 'the last lines stop where the content ends');
+ok(restingTop(400, 40, 600, 300) === 0, 'content shorter than the view never scrolls');

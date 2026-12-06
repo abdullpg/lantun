@@ -64,7 +64,8 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { on } from 'svelte/events';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -88,7 +89,7 @@
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { groups, turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
-	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
+	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -274,51 +275,59 @@
 	// than sliding in under the first word. Its highlight still waits for its cue.
 	const scrollIndex = $derived.by(() => lineAt(posMs + 500));
 
-	// Auto-scroll pauses while the user is scrolling (wheel/touch/scrollbar), resumes after 3s.
-	// Tracked via input events, not `scroll`, so our own scrolls don't trip it.
-	let userScrollUntil = 0;
 	let hasScrolled = false;
-	/** The reader is scrolling. Everything that competes with the scroll for the frame stops until
-	 *  they are done: the line blur (WebKitGTK redraws a filtered line as it moves), the line
-	 *  transitions, and the per-frame sweep clock, so the highlight steps with the position ticks. */
+	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 3s after the
+	 *  last of it, and everything that competes with the scroll for the frame stops: the line blur
+	 *  (WebKitGTK redraws a filtered line as it moves), the line transitions, and the per-frame sweep
+	 *  clock, so the highlight steps with the position ticks. Clearing it is the way back: the
+	 *  placement effect below glides to the sung line, the same motion as auto-scroll. WebKitGTK's
+	 *  own smooth `scrollTo` crossed a long way back in a few 100-600px steps, a jump. */
 	let browsing = $state(false);
 	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
+	function stopBrowsing() {
+		browsing = false;
+	}
 	function onUserScroll() {
-		userScrollUntil = Date.now() + 3000;
 		browsing = true;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(returnToActive, 3000);
+		browsingTimer = setTimeout(stopBrowsing, 3000);
 		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
 	}
-
-	/** Until when the way back from a manual scroll is still travelling. */
-	let returningUntil = 0;
-	/** The reader is done: scroll back to the sung line all the way, where they can follow it. A
-	 *  line glide would jump there and animate only the last screenful. */
-	function returnToActive() {
-		browsing = false;
-		userScrollUntil = 0;
-		const i = scrollIndex;
-		if (i < 0 || !scroller) return;
-		returningUntil = Date.now() + 1400;
-		travel(scroller, i);
+	/** Every scroll the reader drives keeps them browsing: a scrollbar drag or a touchpad's coast
+	 *  sends no wheel after the first. Ours never run while they browse, so none counts. */
+	function onScroll() {
+		if (!browsing) return;
+		clearTimeout(browsingTimer);
+		browsingTimer = setTimeout(stopBrowsing, 3000);
 	}
+	// Passive, which an `onwheel` attribute is not in Svelte: a wheel listener that may cancel the
+	// scroll makes the engine wait for the main thread before every wheel scroll over the lyrics,
+	// so the reader's scroll stuttered whenever a frame was busy (docs/UI-PERFORMANCE.md).
+	$effect(() => {
+		if (scroller) return on(scroller, 'wheel', onUserScroll, { passive: true });
+	});
 
-	/** Where `box` sits with line `i` a bit above the middle. */
-	function restingTop(box: HTMLElement, line: HTMLElement) {
-		const h = box.clientHeight;
-		const centred = line.offsetTop + line.offsetHeight / 2 - h * 0.37;
-		return Math.max(0, Math.min(box.scrollHeight - h, centred));
-	}
-
-	function travel(box: HTMLElement, i: number) {
-		const line = box.querySelectorAll<HTMLElement>('[data-line]')[i];
-		if (!line) return;
-		const behavior = reducedMotion.current ? 'instant' : 'smooth';
-		box.scrollTo({ top: restingTop(box, line), behavior });
-	}
+	// A scroller with no size yet (a tab or window still hidden, a layout not run) is placed as soon
+	// as it gets one. Only then: theater grows the column into the dock's room each time the dock
+	// fades, and re-centring on that would nudge every line it was meant to leave alone.
+	$effect(() => {
+		const box = scroller;
+		if (!box) return;
+		let unsized = true;
+		const watch = new ResizeObserver(() => {
+			const was = unsized;
+			unsized = box.clientHeight === 0;
+			const i = untrack(() => scrollIndex);
+			if (was && !unsized && i >= 0 && !untrack(() => browsing)) {
+				settleUntil = performance.now() + 1500;
+				glide(box, i, false);
+			}
+		});
+		watch.observe(box);
+		return () => watch.disconnect();
+	});
 
 	// Lines built while the window is hidden (started into the tray) came up without their blur and
 	// glide until the next song rebuilt them, as reported on WebKitGTK. So build them again when the
@@ -342,43 +351,29 @@
 	onMount(() => () => clearTimeout(browsingTimer));
 
 	let wasLayout: string | undefined;
-	let wasShape: string | undefined;
-
-	/** Runs `place` once the scroller has a size: a tab just switched to has none for a frame or
-	 *  two, and a position worked out then lands at the top. */
-	function whenLaidOut(box: HTMLElement, place: () => void, tries = 30) {
-		requestAnimationFrame(() => {
-			if (box.clientHeight > 0) place();
-			else if (tries > 0) whenLaidOut(box, place, tries - 1);
-		});
-	}
+	/** Until when a placement still counts as opening the view (and so jumps rather than glides). */
+	let settleUntil = 0;
 
 	$effect(() => {
 		const i = scrollIndex;
-		// Re-place after the layout width/font changes or the romanized lines come and go, and
-		// jump rather than glide across it. (Also fires on the first run.)
-		const shape = `${expanded} ${showRomanized} ${showTranslation} ${size.value}`;
-		// A new width or font jumps into place; opening the view or a new song scrolls there.
-		const reshaped = wasShape !== undefined && shape !== wasShape;
-		wasShape = shape;
-		const layout = `${shape} ${shownRound}`;
+		// New lines (a song, a source, translations arriving) re-centre: their heights moved.
+		void lyrics;
+		// A new width, font or romanized/translated lines jump into place rather than glide across
+		// it, and so does the first placement (`shownRound` included: the lines were rebuilt).
+		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value} ${shownRound}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
-			userScrollUntil = 0;
-			returningUntil = 0;
 		}
-		if (i < 0 || !scroller || Date.now() < userScrollUntil) return;
-		// A line change while still travelling back retargets it: gliding now would cut it short.
-		if (hasScrolled && Date.now() < returningUntil) return travel(scroller, i);
-		if (hasScrolled || reshaped) {
-			glide(scroller, i, hasScrolled);
-		} else {
-			// Opening mid-song: scroll there where it can be seen, once there is a layout to scroll.
-			const box = scroller;
-			returningUntil = Date.now() + 1400;
-			whenLaidOut(box, () => travel(box, i));
-		}
+		if (i < 0 || !scroller || browsing) return;
+		// The first placement is instant, so the view opens on the sung line instead of on the top
+		// and then a scroll down to it. No size yet: the ResizeObserver above places it once there is.
+		// The widget windows hydrate their position a moment after mount: the line it names then is
+		// still part of opening, so it settles instantly too instead of gliding down from the top.
+		const sized = scroller.clientHeight > 0;
+		if (!hasScrolled && sized) settleUntil = performance.now() + 1500;
+		if (hasScrolled && performance.now() >= settleUntil) glide(scroller, i, true);
+		else if (sized) glide(scroller, i, false);
 		hasScrolled = true;
 	});
 
@@ -399,12 +394,12 @@
 		if (!line) return;
 		const h = box.clientHeight;
 		const from = box.scrollTop;
-		const to = restingTop(box, line);
+		const to = restingTop(line.offsetTop, line.offsetHeight, h, box.scrollHeight);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
 		box.scrollTo({ top: to, behavior: 'instant' });
 		gliding = gliding.filter((a) => a.playState === 'running');
-		if (!smooth) {
+		if (!smooth || reducedMotion.current) {
 			for (const a of gliding) a.cancel();
 			gliding = [];
 			return;
@@ -417,7 +412,7 @@
 			.filter(Boolean)
 			.map((r) => Math.abs(r.offsetTop - line.offsetTop));
 		const step = near.length ? Math.min(...near) : line.offsetHeight;
-		const stagger = reducedMotion.current ? 0 : Math.min(1, step / Math.abs(delta));
+		const stagger = Math.min(1, step / Math.abs(delta));
 		const base = scrollMs(0, false);
 		// A row still gliding may be on screen only by its glide, so it takes the next one whatever
 		// its layout position says, or it would jump by the scroll.
@@ -449,8 +444,7 @@
 		if (line.time_ms === undefined) return;
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
 		playback.position = secs; // optimistic — the mpv tick confirms
-		userScrollUntil = 0; // jump the view along with the seek
-		browsing = false;
+		browsing = false; // the view goes along with the seek
 		clearTimeout(browsingTimer);
 		api.seek(secs);
 	}
@@ -505,7 +499,7 @@
 <div
 	bind:this={scroller}
 	style="font-size:{size.value}rem"
-	onwheel={onUserScroll}
+	onscroll={onScroll}
 	ontouchmove={onUserScroll}
 	onpointerdown={(e) => {
 		// Only the scrollbar: a click on the blank beside a line is not a scroll.
@@ -559,7 +553,7 @@
 				<button
 					data-line={i}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug transition-[color,opacity,scale] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] transition-[color,opacity,scale] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{!browsing && !isActive && Math.abs(i - activeIndex) <= 5
@@ -795,9 +789,10 @@
 			<!-- No gap after the last word: on a far-side line it would hold the text off the edge. -->
 			{@const gap =
 				end !== words[words.length - 1] && end.text.endsWith(' ') ? 'mr-[0.26em]' : ''}
-			<!-- One box per word, or per `|`-split word (`lyricvoices.groups`): a break inside a box
-			     is impossible, so a line only ever wraps between words. -->
-			<span class="inline-flex items-baseline whitespace-nowrap {gap}">
+			<!-- One box per word, or per `|`-split word (`lyricvoices.groups`), so a line wraps between
+			     words. Only a word wider than the line itself (a line of CJK with no spaces, one long
+			     compound) breaks inside, where it would otherwise run off the column and be cut. -->
+			<span class="inline-flex max-w-full flex-wrap items-baseline whitespace-nowrap {gap}">
 				{#each group as word, wIdx (wIdx)}
 					{@const held = enhanced ? null : letters(word)}
 					{#if held}
@@ -829,7 +824,7 @@
      Both colours are theme tokens: the sung half was hardcoded white once, invisible on every
      light theme. -->
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
-		class="inline-block {extra} {active
+		class="inline-block max-w-full whitespace-normal {extra} {active
 			? `bg-clip-text text-transparent [-webkit-text-fill-color:transparent] ${extra === 'lyric-held' && posMs >= word.start_ms ? 'sung' : ''}`
 			: 'transition-[filter] duration-700 ease-out'}"
 		style={!active
