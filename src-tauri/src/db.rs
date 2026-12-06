@@ -1105,6 +1105,13 @@ impl Db {
         self.strings("SELECT song_json FROM listen_songs UNION ALL SELECT song_json FROM song_meta")
     }
 
+    /// The songs whose audio is on this machine: finished downloads and the automatic cache.
+    pub fn playable_ids(&self) -> Vec<String> {
+        self.strings(
+            "SELECT video_id FROM downloads WHERE state = 'done' UNION SELECT video_id FROM audio_cache",
+        )
+    }
+
     fn strings(&self, sql: &str) -> Vec<String> {
         let conn = self.0.lock().unwrap();
         let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
@@ -1168,6 +1175,11 @@ impl Db {
     pub fn get_snapshot(&self, key: &str) -> Option<String> {
         let conn = self.0.lock().unwrap();
         conn.query_row("SELECT json FROM api_snapshot WHERE key = ?1", [key], |r| r.get(0)).ok()
+    }
+
+    pub fn has_snapshot(&self, key: &str) -> bool {
+        let conn = self.0.lock().unwrap();
+        conn.query_row("SELECT 1 FROM api_snapshot WHERE key = ?1", [key], |_| Ok(())).is_ok()
     }
 
     pub fn put_snapshot(&self, key: &str, json: &str, now: i64) {

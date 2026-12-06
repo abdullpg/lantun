@@ -78,14 +78,21 @@ pub async fn search_all(
         return Err("offline".into());
     }
     let client = metadata_client(&state)?;
-    state.it.search_all(client, &query, record_history).await.map_err(|e| e.to_string())
+    // Quick to fail once the network is known gone: the page answers from this machine instead.
+    crate::snapshot::reach_if_up(async {
+        state.it.search_all(client, &query, record_history).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Typeahead completions + a few matching rows, signed in (see `InnerTube::search_suggestions`).
 #[tauri::command]
 pub async fn search_suggestions(state: St<'_>, query: String) -> Result<SearchSuggestions, String> {
     let client = metadata_client(&state)?;
-    state.it.search_suggestions(client, &query).await.map_err(|e| e.to_string())
+    crate::snapshot::reach_if_up(async {
+        state.it.search_suggestions(client, &query).await.map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Filtered "Show more" search for one category (albums / artists / playlists).

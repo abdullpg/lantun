@@ -13,6 +13,7 @@
 //! `crates/innertube` keeps its own client on purpose. It is the other side of the transport
 //! boundary (context/11) and it configures a proxy per session, which is client-level state.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 /// Desktop Chrome. YouTube serves the web `player.js` and the BotGuard endpoints against this, so
@@ -114,12 +115,37 @@ pub fn client() -> &'static reqwest::Client {
 /// Whether YouTube Music answers at all. Any status counts, only getting no reply means the
 /// network is down.
 pub async fn network_reachable() -> bool {
-    client()
+    let up = client()
         .head("https://music.youtube.com/")
         .timeout(std::time::Duration::from_secs(5))
         .send()
         .await
-        .is_ok()
+        .is_ok();
+    note_network(up);
+    up
+}
+
+/// What the last page request (`snapshot::reach`) or probe found: no network. Pages then stop
+/// waiting out the transport's retries, about 30s when DNS hangs, before showing their saved copy.
+static DOWN: AtomicBool = AtomicBool::new(false);
+static WATCHER: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// Tell the windows (`network`, true when it is back) whenever [`note_network`] changes its mind.
+pub fn watch_network(app: tauri::AppHandle) {
+    let _ = WATCHER.set(app);
+}
+
+pub fn network_down() -> bool {
+    DOWN.load(Ordering::Relaxed)
+}
+
+pub fn note_network(up: bool) {
+    if DOWN.swap(!up, Ordering::Relaxed) == up {
+        if let Some(app) = WATCHER.get() {
+            use tauri::Emitter;
+            let _ = app.emit("network", up);
+        }
+    }
 }
 
 /// Waits about a minute for [`network_reachable`], probing again on a backoff. Returns false if
