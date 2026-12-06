@@ -127,19 +127,19 @@
 			putCached(key, { res: fresh, songs: freshSongs, videos: freshVideos });
 		} catch (e) {
 			if (latest !== q) return;
-			if (!hit) {
-				// No network (or Offline Mode): answer from what is on this machine.
-				fellBack = true;
-				lyricHits = []; // may hold songs that can't be played right now
-				const [found, lines] = await Promise.all([
-					api.searchOffline(q).catch(() => [] as SongItem[]),
-					api.searchLyrics(q, true).catch(() => [] as api.LyricHit[])
-				]);
-				if (latest !== q) return;
-				lyricHits = lines;
-				if (found.length || lines.length) offline = found;
-				else error = String(e);
-			}
+			// No network (or Offline Mode): answer from what is on this machine. With a cached
+			// page only the lyric hits are refetched, as those must be playable now.
+			fellBack = true;
+			lyricHits = []; // may hold songs that can't be played right now
+			const [found, lines] = await Promise.all([
+				hit ? [] : api.searchOffline(q).catch(() => [] as SongItem[]),
+				api.searchLyrics(q, true).catch(() => [] as api.LyricHit[])
+			]);
+			if (latest !== q) return;
+			lyricHits = lines;
+			if (hit) return; // the cached page stays (finally still runs)
+			if (found.length || lines.length) offline = found;
+			else error = String(e);
 		} finally {
 			if (latest === q) searching = false;
 		}
