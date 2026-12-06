@@ -122,7 +122,7 @@
 			</div>
 		</div>
 		<button
-			class="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+			class="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
 			disabled={busy}
 			aria-label={item.kind === 'artist' ? t('player.start_radio') : t('player.play')}
 			title={item.kind === 'artist' ? t('player.start_radio') : t('player.play')}

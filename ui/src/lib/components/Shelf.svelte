@@ -308,7 +308,7 @@
 		<button
 			aria-label={t('a11y.scroll_left')}
 			onclick={() => page(-1)}
-			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground opacity-0 shadow-lg transition hover:scale-105 focus-visible:shown group-hover/shelf:shown {canLeft
+			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground opacity-0 shadow-lg transition focus-visible:shown group-hover/shelf:shown {canLeft
 				? ''
 				: 'invisible'}"
 		>
@@ -322,7 +322,7 @@
 		<button
 			aria-label={t('a11y.scroll_right')}
 			onclick={() => page(1)}
-			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground opacity-0 shadow-lg transition hover:scale-105 focus-visible:shown group-hover/shelf:shown {canRight
+			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground opacity-0 shadow-lg transition focus-visible:shown group-hover/shelf:shown {canRight
 				? ''
 				: 'invisible'}"
 		>
