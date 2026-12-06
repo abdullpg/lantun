@@ -38,6 +38,42 @@
 					: t('floating_lyrics.none')
 	);
 
+	// The text is as big as the window allows (`base`), then shrunk until the line and its
+	// translation fit the height, down to a readable floor; below that the window scrolls, with no
+	// bar. Re-run on resize and whenever the line's DOM changes (not on the sweep: styles only).
+	const FLOOR = 12;
+	let box = $state<HTMLElement>();
+	let inner = $state<HTMLElement>();
+	let queued = 0;
+	function fit() {
+		if (!box || !inner) return;
+		const base = Math.max(14, Math.min(box.clientHeight * 0.2, box.clientWidth * 0.06, 72));
+		let px = base;
+		inner.style.fontSize = `${px}px`;
+		// ponytail: step-down loop, a few reflows per line change; a binary search if it ever shows
+		while (px > FLOOR && inner.offsetHeight > box.clientHeight) {
+			px = Math.max(FLOOR, px * 0.9);
+			inner.style.fontSize = `${px}px`;
+		}
+	}
+	const refit = () => {
+		cancelAnimationFrame(queued);
+		queued = requestAnimationFrame(fit);
+	};
+	$effect(() => {
+		if (!box || !inner) return;
+		const ro = new ResizeObserver(refit);
+		ro.observe(box);
+		const mo = new MutationObserver(refit);
+		mo.observe(inner, { childList: true, subtree: true, characterData: true });
+		refit();
+		return () => {
+			ro.disconnect();
+			mo.disconnect();
+			cancelAnimationFrame(queued);
+		};
+	});
+
 	const win = getCurrentWindow();
 	function drag(e: MouseEvent) {
 		if (e.button !== 0 || (e.target as Element).closest('[data-window-control]')) return;
@@ -52,12 +88,15 @@
      text-stroke don't follow. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-	class="group relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-xl px-5 transition-colors hover:bg-black/35"
-	style="--foreground:#fff;--background:#3d3d3d;--muted-foreground:#e6e6e6;font-size:clamp(14px, min(20vh, 6vw), 72px)"
+	bind:this={box}
+	class="group relative flex h-screen select-none flex-col overflow-y-auto overflow-x-hidden rounded-xl px-5 transition-colors [scrollbar-width:none] hover:bg-black/35 [&::-webkit-scrollbar]:hidden"
+	style="--foreground:#fff;--background:#3d3d3d;--muted-foreground:#e6e6e6"
 	onmousedown={drag}
 >
+	<!-- my-auto, not justify-center: a line taller than the window would lose its top to the centring. -->
 	<div
-		class="min-w-0 pb-3 [&_button]:cursor-default"
+		bind:this={inner}
+		class="my-auto min-w-0 pb-3 [&_button]:cursor-default"
 		style="filter:drop-shadow(0 0 1px rgb(0 0 0 / 0.9)) drop-shadow(0 1px 3px rgb(0 0 0 / 0.7))"
 	>
 		<CoverLyric floating />
@@ -72,7 +111,7 @@
 	<button
 		type="button"
 		data-window-control
-		class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/70 focus-visible:opacity-100"
+		class="fixed top-2 right-2 flex size-7 items-center justify-center rounded-md bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/70 focus-visible:opacity-100"
 		onclick={() => win.close().catch(() => {})}
 		aria-label={t('floating_lyrics.close')}
 		title={t('floating_lyrics.close')}

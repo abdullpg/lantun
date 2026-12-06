@@ -174,17 +174,17 @@
 		: 'transition-[height] duration-300 ease-out'}"
 	style="font-size:{floating
 		? '1em'
-		: 'clamp(0.9375rem, var(--side) * 0.032, 1.125rem)'};height:{open
-		? `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`
-		: '0.75rem'}"
+		: 'clamp(0.9375rem, var(--side) * 0.032, 1.125rem)'};height:{!open ? '0.75rem' : floating ? 'auto' : `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`}"
 >
 	<button
 		type="button"
 		onclick={onopen}
 		disabled={!lines}
-		class="grid w-full cursor-pointer text-left disabled:cursor-default {translated
-			? 'h-[3.9em]'
-			: 'h-[2.7em]'}"
+		class="grid w-full cursor-pointer text-left disabled:cursor-default {floating
+			? ''
+			: translated
+				? 'h-[3.9em]'
+				: 'h-[2.7em]'}"
 	>
 		<!-- The old line and the new share the one cell while they cross: the new one rises in from a
 		     third of the slot below as the old one rises away, the way the lyrics tab scrolls. Spans, not
@@ -209,7 +209,7 @@
 						<span class="sr-only">{t('lyrics.instrumental')}</span>
 					</span>
 				{:else if key}
-					<span class="{translated ? 'line-clamp-1' : 'line-clamp-2'} text-start [overflow-wrap:anywhere]">
+					<span class="{floating ? 'block' : translated ? 'line-clamp-1' : 'line-clamp-2'} text-start [overflow-wrap:anywhere]">
 						{#if words.length}
 							<!-- Each word lights the way it does in the lyrics tab (`lyricmotion.ts`), a
 							     held note letter by letter, cresting and glowing. -->
@@ -230,7 +230,7 @@
 						{/if}
 					</span>
 					{#if translated && translationOf(line)}
-						<span class="line-clamp-1 text-start text-[0.8em] font-medium text-muted-foreground">
+						<span class="{floating ? 'block' : 'line-clamp-1'} text-start text-[0.8em] font-medium text-muted-foreground">
 							{translationOf(line)}
 						</span>
 					{/if}
