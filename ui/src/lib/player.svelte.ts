@@ -2384,6 +2384,9 @@ export function initApp(mini = false): () => void {
 		})
 		.catch(() => {});
 	// Offline the pages show their stored copy, so nothing fails and nothing retries by itself.
+	// Rust says when YouTube stops and starts answering (`network`): while it doesn't, the reconnect
+	// ladder probes, and that probe is what tells Rust it is back. Then the library and the page on
+	// screen are fetched again.
 	if (!mini) {
 		const refresh = () => {
 			loadLibrary(true);
@@ -2391,6 +2394,16 @@ export function initApp(mini = false): () => void {
 		};
 		window.addEventListener('online', refresh);
 		subs.push(Promise.resolve(() => window.removeEventListener('online', refresh)));
+		subs.push(
+			api.onNetwork((up) => {
+				net.online = up;
+				if (!up) return void whenBackOnline(() => {});
+				// YouTube's pages only: remounting another (the lyrics editor) could drop unsaved work.
+				if (/^\/(?:$|library|playlist\/|album\/|artist\/|search|list|history)/.test(location.pathname))
+					refreshView();
+				refresh();
+			})
+		);
 	}
 	api.getAccount()
 		.then((a) => {

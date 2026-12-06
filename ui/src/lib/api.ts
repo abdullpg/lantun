@@ -1389,6 +1389,9 @@ export const onImportProgress = (cb: (s: ImportSnapshot) => void): Promise<Unlis
 	listen<ImportSnapshot>('import-progress', (e) => cb(e.payload));
 export const onAuthChanged = (cb: (a: Account) => void): Promise<UnlistenFn> =>
 	listen<Account>('auth-changed', (e) => cb(e.payload));
+/** YouTube stopped (false) or started (true) answering page requests (http.rs `note_network`). */
+export const onNetwork = (cb: (up: boolean) => void): Promise<UnlistenFn> =>
+	listen<boolean>('network', (e) => cb(e.payload));
 export const onAccountSelectionRequired = (cb: () => void): Promise<UnlistenFn> =>
 	listen('account-selection-required', () => cb());
 export interface PlaylistToggleEvent {

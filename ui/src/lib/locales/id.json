@@ -1306,6 +1306,8 @@
 		"unreachable": "Tidak dapat menjangkau YouTube Music. Periksa koneksi Anda.",
 		"offline_title": "Tidak ada koneksi",
 		"offline_body": "Limusic tidak dapat menjangkau YouTube Music. Periksa koneksi internet Anda, lalu coba lagi.",
+		"offline_copy": "Offline",
+		"offline_copy_hint": "Tidak ada koneksi: halaman menampilkan salinan yang tersimpan di perangkat ini, hanya dengan lagu yang bisa diputar offline. Halaman disegarkan saat koneksi kembali.",
 		"generic_title": "Terjadi kesalahan"
 	},
 	"import": {

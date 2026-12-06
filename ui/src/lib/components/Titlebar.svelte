@@ -32,7 +32,7 @@
 	import AccountMenu from './AccountMenu.svelte';
 	import { appIcon } from '$lib/appicon.svelte';
 	import * as api from '$lib/api';
-	import { openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
+	import { net, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { zoom } from '$lib/zoom.svelte';
 	import { lt } from '$lib/lt.svelte';
@@ -191,6 +191,16 @@
 		>
 			<HugeiconsIcon icon={Refresh03Icon} strokeWidth={2.5} class="h-4 w-4" />
 		</button>
+		<!-- No network: the pages are their saved copies (snapshot.rs). A note, not an error; it goes
+		     away by itself, and the page refetches, once YouTube answers again. -->
+		{#if !net.online}
+			<span
+				class="ml-1 inline-flex h-5 items-center rounded-full bg-muted px-2 text-[0.6875rem] font-semibold text-muted-foreground"
+				title={t('errors.offline_copy_hint')}
+			>
+				{t('errors.offline_copy')}
+			</span>
+		{/if}
 	</div>
 
 	<div class="flex h-full items-center">
