@@ -1,0 +1,70 @@
+// One marker that slides to whichever item of a group is active, instead of each item switching
+// its own background on and off. `use:slideMark` on the group; the active item is whatever matches
+// `item` (default: data-active, aria-pressed/selected, data-state=active, data-nav-active). The
+// marker is a single absolutely placed <span class="slide-mark"> behind the items, measured only
+// when the active item changes or the group is resized, never per frame, and moved with `translate`
+// (layout.css has its transition, which the motion setting turns off). The active item must not
+// paint its own background, or it covers the marker. Colour and radius: `--mark-bg`,
+// `--mark-shadow`, and the radius of the active item.
+// ponytail: width/height transition too, on a tiny isolated element, so the pill's radius stays
+// round; `scale` would squash it.
+const ACTIVE =
+	'[data-active],[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-nav-active]';
+
+export function slideMark(node: HTMLElement, options: { item?: string } = {}) {
+	const selector = options.item ?? ACTIVE;
+	const mark = document.createElement('span');
+	mark.className = 'slide-mark';
+	mark.setAttribute('aria-hidden', 'true');
+	node.prepend(mark);
+	if (getComputedStyle(node).position === 'static') node.style.position = 'relative';
+	node.style.isolation = 'isolate';
+
+	let placed = false;
+	let frame = 0;
+	const place = () => {
+		frame = 0;
+		const el = [...node.querySelectorAll<HTMLElement>(selector)].find((e) => e !== mark);
+		if (!el || el.offsetParent === null) {
+			mark.style.opacity = '0';
+			return;
+		}
+		const p = node.getBoundingClientRect();
+		const r = el.getBoundingClientRect();
+		// The first placement jumps there; only later changes slide.
+		if (!placed) mark.style.transition = 'none';
+		mark.style.translate = `${r.left - p.left - node.clientLeft + node.scrollLeft}px ${r.top - p.top - node.clientTop + node.scrollTop}px`;
+		mark.style.width = `${r.width}px`;
+		mark.style.height = `${r.height}px`;
+		mark.style.borderRadius = getComputedStyle(el).borderRadius;
+		mark.style.opacity = '1';
+		if (!placed) {
+			void mark.offsetWidth; // flush, then give the transition back
+			mark.style.transition = '';
+			placed = true;
+		}
+	};
+	const later = () => {
+		if (!frame) frame = requestAnimationFrame(place);
+	};
+
+	const mo = new MutationObserver(later);
+	mo.observe(node, {
+		subtree: true,
+		childList: true,
+		attributes: true,
+		attributeFilter: ['data-active', 'aria-pressed', 'aria-selected', 'data-state', 'data-nav-active']
+	});
+	const ro = new ResizeObserver(later);
+	ro.observe(node);
+	later();
+
+	return {
+		destroy() {
+			mo.disconnect();
+			ro.disconnect();
+			if (frame) cancelAnimationFrame(frame);
+			mark.remove();
+		}
+	};
+}

@@ -464,6 +464,11 @@
 					control: openPlayerSwitch
 				})}
 				{@render row({
+					title: t('settings.themes.motion'),
+					desc: t('settings.themes.motion_hint'),
+					control: motionSelect
+				})}
+				{@render row({
 					title: t('settings.themes.empty_click_player'),
 					desc: t('settings.themes.empty_click_player_hint'),
 					control: emptyClickSwitch
@@ -720,6 +725,28 @@
 		checked={appearance.theaterClock}
 		onCheckedChange={(on) => setAppearance({ theaterClock: on })}
 	/>{/snippet}
+
+{#snippet motionSelect()}
+	{@const label = {
+		full: t('settings.themes.motion_full'),
+		calm: t('settings.themes.motion_calm'),
+		off: t('settings.themes.motion_off')
+	}}
+	<Select.Root
+		type="single"
+		value={appearance.motion}
+		onValueChange={(v) => setAppearance({ motion: v as 'full' | 'calm' | 'off' })}
+	>
+		<Select.Trigger class="w-44 shrink-0" aria-label={t('settings.themes.motion')}>
+			<span class="min-w-0 flex-1 truncate text-left">{label[appearance.motion]}</span>
+		</Select.Trigger>
+		<Select.Content>
+			{#each ['full', 'calm', 'off'] as const as level (level)}
+				<Select.Item value={level} label={label[level]}>{label[level]}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
 
 {#snippet theaterClockSideSelect()}
 	<Select.Root

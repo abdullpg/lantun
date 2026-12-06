@@ -165,6 +165,9 @@ export const appearance = $state({
 	/** Theater mode: a small clock in a top corner, for a screen that hides the system clock. */
 	theaterClock: false,
 	theaterClockSide: 'right' as 'left' | 'right',
+	/** How much the interface moves: all of it, a shorter and quieter version, or none. Drives the
+	 *  `--dur-*` tokens (layout.css) through `data-motion` on <html>, and `motionMs` for JS motion. */
+	motion: 'full' as 'full' | 'calm' | 'off',
 	theaterClockFormat: 'auto' as 'auto' | '12' | '24',
 	enhancedLyrics: false,
 	/** Light line-synced lyrics word by word on estimated timings. */
@@ -182,6 +185,21 @@ export const LYRICS_STYLES: LyricsStyle[] = ['liner', 'feather', 'accent', 'cris
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
 	localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+	if (patch.motion) applyMotion();
+}
+
+const MOTION_LEVELS = ['full', 'calm', 'off'];
+/** `data-motion` on <html>: the CSS tokens read it. */
+export function applyMotion(): void {
+	document.documentElement.dataset.motion = appearance.motion;
+}
+/** A duration for motion done in JS (Svelte transitions, WAAPI): scaled by the setting, 0 when the
+ *  setting is off or the OS asks for reduced motion. The CSS tokens do the same for CSS motion. */
+export function motionMs(ms: number): number {
+	if (appearance.motion === 'off') return 0;
+	if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+		return 0;
+	return appearance.motion === 'calm' ? Math.round(ms * 0.6) : ms;
 }
 
 /**
@@ -616,6 +634,7 @@ export function initTheme(): void {
 		// Not booleans, so they are not in the list above: one value each, checked on its own.
 		if (saved?.theaterClockSide === 'left' || saved?.theaterClockSide === 'right')
 			appearance.theaterClockSide = saved.theaterClockSide;
+		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (['auto', '12', '24'].includes(saved?.theaterClockFormat))
 			appearance.theaterClockFormat = saved.theaterClockFormat;
 		if (LYRICS_ANIMS.includes(saved?.lyricsAnim)) appearance.lyricsAnim = saved.lyricsAnim;
@@ -634,6 +653,7 @@ export function initTheme(): void {
 	} catch {
 		// unparseable — keep the defaults
 	}
+	applyMotion();
 	apply();
 	if (appearance.matugen) syncMatugen();
 	// Async (each file needs its URL granted first), so the app paints in the fallback font for a

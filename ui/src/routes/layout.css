@@ -1650,3 +1650,74 @@ input[type='range'].range:active::-webkit-slider-thumb {
 .dark.theme-default .text-primary:not(.bg-primary-foreground) {
 	color: color-mix(in oklab, var(--primary) 60%, var(--foreground));
 }
+
+
+/* Motion tokens. One set of durations and curves for the whole interface (docs/UI-PERFORMANCE.md):
+   in is --ease-out, out is --ease-in and shorter, what is already on screen moves with --ease-move.
+   Only opacity, translate and scale move. Settings > Appearance > Motion sets `data-motion` on
+   <html>: full (the values here), calm (shorter), off (none); the OS's reduced-motion is "off". */
+:root {
+	--dur-fast: 120ms;
+	--dur-base: 200ms;
+	--dur-slow: 320ms;
+	--dur-enter: 480ms;
+	--step: 40ms;
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--ease-move: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-motion='calm'] {
+	--dur-fast: 80ms;
+	--dur-base: 120ms;
+	--dur-slow: 200ms;
+	--dur-enter: 280ms;
+	--step: 20ms;
+}
+:root[data-motion='off'] {
+	--dur-fast: 0ms;
+	--dur-base: 0ms;
+	--dur-slow: 0ms;
+	--dur-enter: 0ms;
+	--step: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--dur-fast: 0ms;
+		--dur-base: 0ms;
+		--dur-slow: 0ms;
+		--dur-enter: 0ms;
+		--step: 0ms;
+	}
+}
+
+/* Rising into place, a few at a time: `class="enter" style="--i:{n}"` (n counts from 0, capped at 6).
+   It plays once and stops on its own. */
+.enter {
+	animation: enter var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc(min(var(--i, 0), 6) * var(--step));
+}
+@keyframes enter {
+	from {
+		opacity: 0;
+		translate: 0 12px;
+	}
+}
+
+/* The marker that slides between the active items of a group (slidemark.ts). It sits behind the
+   items (the group isolates its stacking context), so the active item must have no background. */
+.slide-mark {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: -1;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+	background: var(--mark-bg, var(--background));
+	box-shadow: var(--mark-shadow, none);
+	transition:
+		translate var(--dur-base) var(--ease-move),
+		width var(--dur-base) var(--ease-move),
+		height var(--dur-base) var(--ease-move),
+		opacity var(--dur-fast) linear;
+}
