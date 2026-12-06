@@ -596,6 +596,13 @@ fn wayland_reachable() -> bool {
     std::os::unix::net::UnixStream::connect(path).is_ok()
 }
 
+/// Whether the proprietary NVIDIA driver is loaded under `root` (`/` outside tests). Not
+/// /dev/nvidiactl: that node can stay behind after the card is removed.
+#[cfg(target_os = "linux")]
+fn nvidia_loaded(root: &std::path::Path) -> bool {
+    ["proc/driver/nvidia", "sys/module/nvidia"].iter().any(|p| root.join(p).exists())
+}
+
 /// The vendor of the EGL that serves the X11 display: "NVIDIA" when the proprietary driver draws
 /// the screen, "Mesa Project" when Intel or AMD does, which is a hybrid laptop's default even with
 /// the NVIDIA driver loaded (#458). WebKit's UI process opens its EGL display the same way, and
@@ -849,12 +856,13 @@ pub fn run() {
         // around was fd exhaustion, fixed by `raise_fd_limit` above. GPU compositing costs about
         // 90 MiB of web-process RSS, which is the whole price.
         //
-        // /dev/nvidiactl is the proprietary driver's control node, present whenever it is loaded
-        // and absent under nouveau, which does not have this bug. Loaded is not drawing, though:
-        // a hybrid laptop has it and draws on Intel by default, where FORCE_SHM made album covers
-        // flicker black on hover and plain DMABUF was fine (#458, UHD 630 + GTX 1050, X11). So the
-        // last check asks EGL which vendor serves the display, and only a clear non-NVIDIA answer
-        // stands the gate down: no answer keeps the old behaviour, since the failure it guards
+        // `nvidia_loaded` is true when the proprietary driver is loaded and false under nouveau,
+        // which does not have this bug. It does not go by /dev/nvidiactl: the node can stay
+        // behind after the card is removed, and everything then painted on the CPU for a GPU
+        // that was gone. Loaded is not drawing, though: a hybrid laptop has it loaded and draws on
+        // Intel by default, where FORCE_SHM made album covers flicker black on hover and plain
+        // DMABUF was fine (#458, UHD 630 + GTX 1050, X11). So the last check asks EGL which
+        // vendor serves the display, and only a clear non-NVIDIA answer stands the gate down: no answer keeps the old behaviour, since the failure it guards
         // against is a window that never paints. Optimus-manager's "nvidia" mode and PRIME
         // offload should both answer NVIDIA, which is right: NVIDIA draws there.
         //
@@ -875,7 +883,7 @@ pub fn run() {
             }
             Err(_) => no_wayland,
         };
-        let nvidia_draws = std::path::Path::new("/dev/nvidiactl").exists()
+        let nvidia_draws = nvidia_loaded(std::path::Path::new("/"))
             && (!on_x11 || x11_egl_vendor().map_or(true, |v| v.contains("NVIDIA")));
         if on_x11
             && nvidia_draws
@@ -2023,6 +2031,22 @@ mod tests {
 
     #[tauri::command]
     fn ping() {}
+
+    /// A removed card leaves /dev/nvidiactl behind; only a loaded driver counts.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn nvidia_is_the_loaded_driver_not_the_device_node() {
+        let empty = tempfile::tempdir().unwrap();
+        assert!(!super::nvidia_loaded(empty.path()));
+        std::fs::create_dir(empty.path().join("dev")).unwrap();
+        std::fs::write(empty.path().join("dev/nvidiactl"), "").unwrap();
+        assert!(!super::nvidia_loaded(empty.path()));
+        for node in ["proc/driver/nvidia", "sys/module/nvidia"] {
+            let root = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(root.path().join(node)).unwrap();
+            assert!(super::nvidia_loaded(root.path()), "{node}");
+        }
+    }
 
     /// The hidden cipher webview runs YouTube's player.js on a local origin, so Tauri lets it
     /// reach app commands unless `only_ui` turns it away.

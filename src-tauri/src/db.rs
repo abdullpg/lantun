@@ -1019,8 +1019,9 @@ impl Db {
     /// Wipe the whole URL cache (settings "Clear caches"). context/11.
     pub fn clear_stream_cache(&self) {
         self.clear_stream_url_cache();
+        // Before taking the lock: it takes it itself.
+        self.clear_lyrics_cache();
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute(CLEAR_LYRICS, []);
         // Spared like a pinned lyrics source: a pick made by hand is the user's, not a cache.
         let _ = conn.execute("DELETE FROM import_matches WHERE manual = 0", []);
     }
@@ -2495,6 +2496,28 @@ mod tests {
         d.clear_lyrics_cache();
         assert!(d.get_lyrics("gone", 1, 60).is_none());
         assert!(d.get_lyrics("kept", 1, 60).is_some());
+    }
+
+    #[test]
+    fn clear_caches_clears_lyrics_the_linear_way() {
+        let d = db();
+        let pinned = r#"{"pinned":true,"lines":[{"time_ms":1000,"text":"stay with me"}]}"#;
+        d.put_lyrics("kept", Some(pinned), 1);
+        d.put_lyrics("gone", Some(&lyr("Hold on", 0)), 1);
+        // A row no lyrics own: the delete triggers leave it, only rebuilding the index drops it.
+        d.0.lock()
+            .unwrap()
+            .execute("INSERT INTO lyrics_fts(video_id, text) VALUES('orphan', 'x')", [])
+            .unwrap();
+        d.clear_stream_cache();
+        assert!(d.search_lyrics("hold").is_empty());
+        assert_eq!(d.search_lyrics("stay").len(), 1);
+        let rows: i64 =
+            d.0.lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM lyrics_fts", [], |r| r.get(0))
+                .unwrap();
+        assert_eq!(rows, 1);
     }
 
     #[test]
