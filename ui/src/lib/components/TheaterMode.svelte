@@ -1,3 +1,16 @@
+<script module lang="ts">
+	// Where the last press landed, for the wipe that opens theater (the button grows the stage).
+	// One capture listener for the whole app; a press older than 600 ms (theater opened by key)
+	// is not the button's, and the wipe grows from the bottom centre instead.
+	let lastPress = { x: 0, y: 0, at: -1e9 };
+	if (typeof document !== 'undefined')
+		document.addEventListener(
+			'pointerdown',
+			(e) => (lastPress = { x: e.clientX, y: e.clientY, at: performance.now() }),
+			true
+		);
+</script>
+
 <script lang="ts">
 	// Theater mode: the window goes fullscreen and the app is replaced by a stage. The stage holds
 	// the picture (the cover, or the music video) and the words, nothing else; every control lives
@@ -19,11 +32,11 @@
 	//   - nothing full-screen animates. A moving viewport-sized layer damages the whole viewport
 	//     every frame and drags every other repaint with it.
 	// Depth comes from radial gradients, which are painted fills and cost nothing.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { fade, fly, scale } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
+	import { cubicOut, quintOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Cancel01Icon,
@@ -73,7 +86,7 @@
 		view as windowView
 	} from '$lib/video.svelte';
 	import { artRoom } from '$lib/artroom.svelte';
-	import { appearance, setAppearance } from '$lib/theme.svelte';
+	import { appearance, motionMs, setAppearance } from '$lib/theme.svelte';
 	import { isMissingThumb, thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from './LiveBadge.svelte';
@@ -89,6 +102,53 @@
 	import ShuffleMark from './ShuffleMark.svelte';
 
 	const close = () => (ui.theaterOpen = false);
+
+	// === Entering ===
+	// A circle grows from the button that was pressed (Recap's wipe, shorter), the picture flies
+	// in from where the player had it, and the rest rises in a few steps (`data-in`, tokens in the
+	// the style block). All of it runs once and stops: `data-stage` is only there while it plays.
+	// Leaving is a plain opacity fade.
+	const press = performance.now() - lastPress.at < 600 ? lastPress : null;
+	const from = press ? `${press.x}px ${press.y}px` : '50% 100%';
+	function wipe(_: Element, __: unknown, { direction }: { direction: 'in' | 'out' | 'both' }) {
+		if (direction === 'out')
+			return { duration: motionMs(120), easing: (t: number) => t, css: (t: number) => `opacity:${t}` };
+		return {
+			duration: motionMs(420),
+			easing: quintOut, // = --ease-out
+			css: (t: number) => `clip-path:circle(${t * 150}% at ${from})`
+		};
+	}
+	let entering = true;
+	let stage = $state<'in' | undefined>(motionMs(1) ? 'in' : undefined);
+	onMount(() => {
+		const timer = setTimeout(() => {
+			entering = false;
+			stage = undefined;
+		}, 600);
+		const ms = motionMs(360);
+		if (picBox && ms) {
+			const to = picBox.getBoundingClientRect();
+			const src = document.querySelector('[data-flip-cover]')?.getBoundingClientRect();
+			// The player's cover if it is on screen; otherwise the picture just fades in.
+			const seen = src && src.width > 0 && src.bottom > 0 && src.top < innerHeight;
+			picBox.animate(
+				seen
+					? [
+							{
+								translate: `${src.left - to.left}px ${src.top - to.top}px`,
+								scale: src.width / to.width,
+								opacity: 0
+							},
+							{ opacity: 1, offset: 0.25 },
+							{ translate: '0 0', scale: 1, opacity: 1 }
+						]
+					: [{ opacity: 0 }, { opacity: 1 }],
+				{ duration: ms, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' }
+			);
+		}
+		return () => clearTimeout(timer);
+	});
 
 	// Clicking an artist goes to their page, and a fullscreen view over it would just hide it. Same
 	// rule the now-playing view and the expanded lyrics panel use: navigating anywhere closes this.
@@ -138,16 +198,59 @@
 	// but does not time out and does not wake on the pointer. F1 or Esc brings it back.
 	let bare = $state(false);
 	let beforeBare: Element | null = null;
-	function toggleBare() {
+	// `fx` is on while the chrome moves out or back (the choreography is CSS, see the style block); the
+	// picture and the lyrics change room instead, and FLIP covers that: measure, flip the state,
+	// measure again, then animate the difference as translate/scale (never the layout).
+	let fx = $state(false);
+	let fxTimer: ReturnType<typeof setTimeout>;
+	let picInner: HTMLElement | undefined = $state();
+	let line: HTMLElement | undefined = $state();
+	let hint = $state(false);
+	let hintTimer: ReturnType<typeof setTimeout>;
+	onMount(() => () => clearTimeout(hintTimer));
+	function flip(el: HTMLElement | undefined, first: DOMRect | undefined, scaled: boolean) {
+		const ms = motionMs(360);
+		if (!el || !first || !ms) return;
+		const last = el.getBoundingClientRect();
+		const dx = first.left - last.left;
+		const dy = first.top - last.top;
+		const s = scaled && last.width ? first.width / last.width : 1;
+		if (!dx && !dy && s === 1) return;
+		el.animate(
+			[{ translate: `${dx}px ${dy}px`, scale: s }, { translate: '0 0', scale: 1 }],
+			{ duration: ms, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+		);
+	}
+	async function toggleBare() {
+		const pic = picInner?.getBoundingClientRect();
+		const col = lyricsCol?.getBoundingClientRect();
 		if (!bare) beforeBare = document.activeElement;
 		bare = !bare;
+		fx = true;
+		clearTimeout(fxTimer);
+		fxTimer = setTimeout(() => (fx = false), motionMs(700));
+		await tick();
+		if (bare) {
+			// The implicit end keyframe is the live value, so a tick during the draw is not a jump.
+			line?.animate([{ transform: 'scaleX(0)' }, {}], {
+				duration: motionMs(700),
+				delay: motionMs(180),
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+				fill: 'backwards'
+			});
+			// A pointer to the way home, once: gone inside 1.8 s.
+			clearTimeout(hintTimer);
+			hint = true;
+			hintTimer = setTimeout(() => (hint = false), 1800);
+		} else hint = false;
+		flip(picInner, pic, true);
+		flip(lyricsCol, col, false);
 		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
 		if (!bare && beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
 	}
 	const calm = $derived(bare || (idle && !playback.paused && !overDock));
-	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
 	// Out faster than in. Opacity only.
-	const dur = $derived(reduced.current ? 'duration-0' : bare ? 'duration-150' : 'duration-500');
+	const dur = $derived(bare ? 'duration-(--dur-base)' : 'duration-(--dur-enter)');
 	// Cinema: the picture fills the screen, the title, lyrics and queue step aside and the header
 	// and dock float over it.
 	const cinema = $derived(cinemaOn());
@@ -291,7 +394,9 @@
 	$effect(() => {
 		if (lyricsColumn && lyricsCol)
 			lyricsCol.animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], {
-				duration: 400,
+				duration: motionMs(320),
+				delay: entering ? motionMs(120) : 0,
+				fill: 'backwards',
 				easing: 'cubic-bezier(0.33, 1, 0.68, 1)' // cubicOut
 			});
 	});
@@ -466,7 +571,10 @@
      line, the cover, cinema's play/pause) overrides an inherited `cursor-none` (#573). -->
 <section
 	bind:this={view}
-	transition:fade={{ duration: 220 }}
+	transition:wipe
+	data-stage={stage}
+	data-bare={bare || undefined}
+	data-fx={fx || undefined}
 	onintroend={() => (settled = pageCover.theater = true)}
 	onoutrostart={leave}
 	class="fixed inset-0 z-40 flex flex-col overflow-hidden text-foreground inert:bg-background {video.hole
@@ -490,7 +598,7 @@
 		{#if appearance.artworkBackground && room.wash}
 			{#key room.wash}
 				<div
-					transition:fade={{ duration: 700 }}
+					transition:fade={{ duration: motionMs(700) }}
 					style="background-image:url({room.wash});background-size:100% 100%;{room.washVars}"
 					class="pointer-events-none absolute inset-0 opacity-[min(0.5,var(--wash-light))] dark:opacity-[min(0.6,var(--wash-dark))]"
 				></div>
@@ -517,10 +625,11 @@
 	<header
 		class="{cinema
 			? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
+			: 'relative z-10'} chrome flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
 			? 'opacity-0'
 			: ''}"
-		style="height:{headerH}"
+		style="height:{headerH};--i:2;--cy:-16px;--k:0"
+		data-in
 		inert={bare}
 	>
 		<div
@@ -549,7 +658,7 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<div class="transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+		<div data-in style="--i:2;--cx:16px;--k:1" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
 			<TheaterClock
 				height={headerH}
 				{calm}
@@ -577,9 +686,9 @@
 				style="padding-bottom:{lyricsFull ? headerH : `${dockH}px`}"
 				data-theater-pic
 			>
-				<div style="--side:{side};width:var(--side)">
+				<div bind:this={picInner} class="origin-top-left" style="--side:{side};width:var(--side)">
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-					<div bind:this={picBox} class="relative" onwheel={onArtWheel}>
+					<div bind:this={picBox} class="relative origin-top-left" onwheel={onArtWheel}>
 						{#if !showVideo()}
 							<!-- The light the cover sits in: bigger than it and behind it, so it reads as a
 							     spill, where a shadow this size would be re-blurred on every repaint. -->
@@ -597,8 +706,8 @@
 							{#if flash}
 								<!-- Transform and opacity only: no backdrop-blur on the plate. -->
 								<div
-									in:scale={{ start: 0.7, duration: 150, easing: cubicOut }}
-									out:scale={{ start: 1.3, duration: 320, easing: cubicOut }}
+									in:scale={{ start: 0.7, duration: motionMs(150), easing: cubicOut }}
+									out:scale={{ start: 1.3, duration: motionMs(320), easing: cubicOut }}
 									class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
 								>
 									<div class="rounded-full bg-black/55 p-4 text-white">
@@ -635,7 +744,7 @@
 								<!-- A new track's cover settles in from a little smaller: the one motion on
 								     the stage, and it says the song changed. -->
 								{#key playback.now?.videoId}
-									<div in:scale={{ start: 0.94, duration: 420, easing: cubicOut }} class="relative">
+									<div in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }} class="relative">
 										{#if src && attempt < srcs.length}
 											<!-- The 120 underneath is the one the player bar already has, so it
 											     paints on the frame the track changes (#77). -->
@@ -669,7 +778,9 @@
 					     big enough to read from across the room. Rises in with each new track. -->
 					{#key playback.now?.videoId}
 						<div
-							in:fly={{ y: 10, duration: 420, easing: cubicOut }}
+							in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
+							data-in
+							style="--i:3;--y:16px"
 							class={columns ? 'mt-6' : 'mt-8 text-center'}
 						>
 							<h1
@@ -751,11 +862,12 @@
 			     flash) blanks the thumb on WebKitGTK for as long as it runs (#343, docs/UI-PERFORMANCE.md). -->
 			{#if queueShown}
 				<div
-					in:fly={{ y: 24, duration: 400, easing: cubicOut }}
+					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
+					data-in
+					style="--i:3;--y:16px;padding-bottom:{roomFree ? headerH : `${dockH}px`}"
 					class="relative z-0 flex min-h-0 shrink-0 flex-col overflow-hidden {both
 						? 'w-[22rem]'
 						: 'w-[28rem] xl:w-[34rem]'}"
-					style="padding-bottom:{roomFree ? headerH : `${dockH}px`}"
 				>
 					<QueueList />
 				</div>
@@ -766,7 +878,7 @@
 			{#if upNext && !bare}
 				<button
 					type="button"
-					transition:fly={{ x: 24, duration: 350, easing: cubicOut }}
+					transition:fly={{ x: 24, duration: motionMs(350), easing: cubicOut }}
 					onclick={() => api.nextTrack()}
 					style="bottom:{dockH + 16}px"
 					class="absolute right-8 z-20 flex w-80 cursor-pointer items-center gap-3 rounded-2xl border border-foreground/10 bg-background/80 p-2.5 pr-4 text-left transition-colors hover:bg-background xl:right-14"
@@ -832,11 +944,13 @@
 	{/if}
 	<div
 		role="group"
+		data-in
+		style="--i:2;--cy:16px;--k:2"
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
 		inert={bare}
-		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
+		class="chrome absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
 			? 'pt-2 pb-4'
 			: 'pt-3 pb-7'} {calm ? 'opacity-0' : ''}"
 	>
@@ -1110,12 +1224,23 @@
 	<!-- In calm, the dock's scrubber comes down to a hairline along the bottom edge: how far into the
 	     song, with nothing to click. A transform, so a tick moves a layer instead of repainting. -->
 	<div
-		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
+		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm
 			? ''
 			: 'opacity-0'}"
 	>
-		<div class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
+		<div bind:this={line} class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
 	</div>
+	<!-- The one thing F1 leaves: with the chrome gone the hairline draws itself in (scaleX from 0 to
+	     where the song is) and is a plain progress line after that. -->
+	{#if hint}
+		<p
+			role="status"
+			transition:fade={{ duration: motionMs(160) }}
+			class="pointer-events-none absolute inset-x-0 bottom-8 z-10 text-center text-xs font-medium tracking-wide text-muted-foreground"
+		>
+			{t('player.bare_hint')}
+		</p>
+	{/if}
 </section>
 
 {#snippet mode(on: boolean, label: string)}
@@ -1155,3 +1280,42 @@
 		{/if}
 	</button>
 {/snippet}
+
+<style>
+	/* The rise of the entrance, once: `data-in` elements only animate while the section carries
+	   `data-stage="in"` (a few hundred ms after it opens); `backwards` holds them hidden until
+	   their turn so nothing flashes. Order is `--i` x `--step`; the tokens make "calm" shorter and
+	   "off" instant. Opacity and translate only. */
+	[data-stage='in'] [data-in] {
+		animation: rise var(--dur-slow) var(--ease-out) backwards;
+		animation-delay: calc(var(--i, 0) * var(--step));
+	}
+	/* F1: header, clock and dock slide a little and fade (out 180 ms ease-in, back 260 ms ease-out,
+	   30 ms apart), then `visibility` flips so they leave the tab order and the hit test. */
+	[data-bare] .chrome {
+		opacity: 0;
+		visibility: hidden;
+		translate: var(--cx, 0) var(--cy, 0);
+	}
+	[data-fx] .chrome {
+		--d: calc(var(--k, 0) * var(--step) * 0.75);
+		--t: calc(var(--dur-slow) * 0.8);
+		transition:
+			opacity var(--t) var(--ease-out) var(--d),
+			translate var(--t) var(--ease-out) var(--d),
+			visibility 0s linear var(--d);
+	}
+	[data-fx][data-bare] .chrome {
+		--t: calc(var(--dur-base) * 0.9);
+		transition:
+			opacity var(--t) var(--ease-in) var(--d),
+			translate var(--t) var(--ease-in) var(--d),
+			visibility 0s linear calc(var(--t) + var(--d));
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 var(--y, 0);
+		}
+	}
+</style>
