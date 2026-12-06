@@ -130,6 +130,7 @@
 		"minimize_player": "Minimalkan pemutar",
 		"spectrum_show": "Tampilkan spektrum",
 		"spectrum_hide": "Sembunyikan spektrum",
+		"visualizer_show": "Tampilkan visualizer",
 		"spectrum_unavailable": "Penganalisis spektrum tidak tersedia pada pustaka audio ini",
 		"remove_from_liked": "Hapus dari lagu yang disukai",
 		"save_to_liked": "Simpan ke lagu yang disukai",

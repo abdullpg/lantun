@@ -56,7 +56,10 @@
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
 	import Spectrum from './Spectrum.svelte';
-	import { showSpectrum, spectrum } from '$lib/spectrum.svelte';
+	// What the one button does next: bars, then the visualizer, then off.
+	const spectrumLabel = () =>
+		t(spectrum.mode === 'off' ? 'player.spectrum_show' : spectrum.mode === 'bars' ? 'player.visualizer_show' : 'player.spectrum_hide');
+	import { cycleSpectrum, spectrum } from '$lib/spectrum.svelte';
 
 	// Off in settings, this view drops its tabs and the queue/lyrics panels stay in charge of both
 	// (see +layout): they paint above this (z-30 over z-20), so all this needs is to hand back the
@@ -571,13 +574,12 @@
 					<!-- The spectrum analyzer's switch (off by default; spectrum.svelte.ts). -->
 					<button
 						type="button"
-						onclick={() => showSpectrum(!spectrum.shown)}
-						class="col-start-3 flex size-9 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors hover:bg-foreground/10 hover:text-foreground {spectrum.shown
+						onclick={cycleSpectrum}
+						class="col-start-3 flex size-9 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors hover:bg-foreground/10 hover:text-foreground {spectrum.mode !== 'off'
 							? 'text-primary'
 							: 'text-muted-foreground'}"
-						aria-label={spectrum.shown ? t('player.spectrum_hide') : t('player.spectrum_show')}
-						aria-pressed={spectrum.shown}
-						title={spectrum.shown ? t('player.spectrum_hide') : t('player.spectrum_show')}
+						aria-label={spectrumLabel()}
+						title={spectrumLabel()}
 					>
 						<HugeiconsIcon icon={AudioWave01Icon} class="h-5 w-5" />
 					</button>
@@ -606,7 +608,8 @@
 							{@render picture()}
 						</div>
 
-						{#if spectrum.shown}<Spectrum class="mt-3 h-10 w-full" />{/if}
+						{#if spectrum.mode === 'bars'}<Spectrum class="mt-3 h-10 w-full" />{/if}
+						{#if spectrum.mode === 'viz'}<Spectrum radial class="mt-3 h-28 w-full" />{/if}
 
 						{#if appearance.coverLyric}<CoverLyric onopen={openLyrics} />{/if}
 

@@ -341,6 +341,7 @@
 		"minimize_player": "Minimise player",
 		"spectrum_show": "Show spectrum",
 		"spectrum_hide": "Hide spectrum",
+		"visualizer_show": "Show visualizer",
 		"spectrum_unavailable": "The spectrum analyzer is not available with this audio library",
 		"remove_from_liked": "Remove from liked songs",
 		"save_to_liked": "Save to liked songs",

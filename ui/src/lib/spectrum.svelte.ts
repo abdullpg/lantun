@@ -9,18 +9,27 @@ import { t } from './i18n.svelte';
 import { toast } from './player.svelte';
 
 // localStorage, like `sidebar_collapsed`: only the webview reads it. Off unless switched on.
+// '1' is the bars (the value before the visualizer existed), 'viz' the radial pulse.
 const KEY = 'limusic:spectrum';
+export type SpectrumMode = 'off' | 'bars' | 'viz';
 
-export const spectrum = $state({ shown: browser && localStorage.getItem(KEY) === '1' });
+const saved = browser ? localStorage.getItem(KEY) : null;
+export const spectrum = $state<{ mode: SpectrumMode }>({
+	mode: saved === 'viz' ? 'viz' : saved === '1' ? 'bars' : 'off'
+});
 
-export function showSpectrum(on: boolean) {
-	spectrum.shown = on;
+export function setSpectrumMode(mode: SpectrumMode) {
+	spectrum.mode = mode;
 	try {
-		localStorage.setItem(KEY, on ? '1' : '0');
+		localStorage.setItem(KEY, mode === 'bars' ? '1' : mode === 'viz' ? 'viz' : '0');
 	} catch {
 		// A locked store only loses the choice for the next launch.
 	}
 }
+
+/** off -> bars -> visualizer -> off: the one button's order. */
+export const cycleSpectrum = () =>
+	setSpectrumMode(spectrum.mode === 'off' ? 'bars' : spectrum.mode === 'bars' ? 'viz' : 'off');
 
 const listeners = new Set<(bands: number[]) => void>();
 let unlisten: Promise<UnlistenFn> | null = null;
@@ -40,8 +49,8 @@ const hold = holdCounter((on) => {
 			// so only the user switching it on again retries (Rust remembers the refusal and
 			// fails that at once).
 			console.warn('spectrum:', e);
-			if (on && spectrum.shown) {
-				showSpectrum(false);
+			if (on && spectrum.mode !== 'off') {
+				setSpectrumMode('off');
 				toast.error(t('player.spectrum_unavailable'));
 			}
 		})
