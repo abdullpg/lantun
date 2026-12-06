@@ -145,7 +145,7 @@
 
 	/** The handoff between two lines (Better Lyrics' one-line stage): the old line rises away and
 	 *  fades over 480 ms while the new one rises in from a third of the slot below,
-	 *  a beat later, and sharpens out of a slight blur as it settles. The two share the cell, so the
+	 *  a beat later. The two share the cell, so the
 	 *  quick fade out is what keeps them from reading as one smear. */
 	function handoff(_: Element, { out }: { out: boolean }) {
 		return {
@@ -159,7 +159,7 @@
 					: cubicOut(Math.min(1, Math.max(0, (gone - 180) / 450)));
 				const shown = out ? 1 - fade : fade;
 				const y = out ? -35 * move : 35 * (1 - move);
-				return `translate:0 ${y}%;opacity:${shown};filter:blur(${(3 * (1 - shown)).toFixed(2)}px)`;
+				return `translate:0 ${y}%;opacity:${shown}`;
 			}
 		};
 	}
