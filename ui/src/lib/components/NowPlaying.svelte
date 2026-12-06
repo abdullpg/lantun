@@ -374,6 +374,7 @@
 		     picture for as long as this one's fetch takes (#77): 720 is a size nothing else in the
 		     app asks for, so it is always a cold request. -->
 		<img
+			data-flip-cover
 			{src}
 			alt=""
 			onerror={imgFailed}
