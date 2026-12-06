@@ -16,6 +16,19 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261206204930',
+		date: '2026-12-06',
+		body: `- **Motion**: a new Motion setting (Full, Calm, Off) in Settings > Appearance drives every animation; the system's reduced-motion setting always wins
+- Active tabs, sidebar links, filter chips and the Song/Video switch now slide to the new item instead of switching in place
+- Theater mode opens with a circular wipe from the button, and **F1** hides the controls in sequence while a thin progress line draws itself
+- The mini player is bigger and quieter: **600x200** (360x104 compact), only previous, play and next on the card, everything else in a ... menu
+- Playlist, album and artist covers are saved on this machine and show offline; a picture that fails to load no longer shows a broken-image mark
+- Scrolling lyrics or the queue while a song plays is smoother: the spectrum, the seek wave and the cover lyric sweep pause while you scroll
+- Lyrics open on the line being sung, not at the top
+- Clicking empty space around the player no longer closes it; the arrow, **E** and **Esc** still do
+- The song title is no longer pushed off the bottom when the visualizer is on`
+	},
+	{
 		version: '1.2.0-rc.20261206195343',
 		date: '2026-12-06',
 		body: `**Offline**
