@@ -147,7 +147,7 @@
 								src={thumb(cover, 400)}
 								alt=""
 								style="z-index:{5 - i}"
-								class="relative -ml-5 h-20 w-20 rounded-xl object-cover shadow-lg ring-2 ring-background first:ml-0"
+								class="relative -ml-5 h-20 w-20 rounded-xl object-cover shadow-sm ring-2 ring-background first:ml-0"
 							/>
 						{/each}
 					</div>

@@ -1144,7 +1144,7 @@
 				<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
 			</Button>
 			{#if cover}
-				<img src={thumb(cover, 120)} alt="" style="width:3.5rem;height:3.5rem" class="shrink-0 rounded-lg object-cover shadow-lg" draggable="false" />
+				<img src={thumb(cover, 120)} alt="" style="width:3.5rem;height:3.5rem" class="shrink-0 rounded-lg object-cover shadow-sm" draggable="false" />
 			{/if}
 			<div class="min-w-0 flex-1">
 				<h1 class="truncate font-heading text-[1.375rem] leading-tight font-bold tracking-tight">

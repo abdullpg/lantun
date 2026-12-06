@@ -685,7 +685,7 @@
 							<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
 						</Button>
 					{/if}
-					<span class="relative shadow-lg">{@render cover(open, wide ? '5.25rem' : '3.5rem', 'rounded-[10px]')}</span>
+					<span class="relative shadow-sm">{@render cover(open, wide ? '5.25rem' : '3.5rem', 'rounded-[10px]')}</span>
 					<div class="relative min-w-60 flex-1">
 						<h2 class="truncate font-heading text-2xl leading-tight font-bold tracking-tight">{open.title}</h2>
 						<p class="truncate text-sm text-muted-foreground">

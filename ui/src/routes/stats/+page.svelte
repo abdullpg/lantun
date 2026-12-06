@@ -427,7 +427,7 @@
 								disabled={!top.id}
 								onclick={() => openArtist(top)}
 							>
-								<div class="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-muted shadow-lg">
+								<div class="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-muted shadow-sm">
 									{@render avatar(top)}
 								</div>
 								<div class="min-w-0">
