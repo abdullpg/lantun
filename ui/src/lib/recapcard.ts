@@ -6,6 +6,7 @@
 // Limusic's own look, the same for everyone whatever their theme: lime field, ink and red. The
 // image leaves the app, and a card people recognise in a feed is the point of it.
 import { NOTE, RIND } from './components/LogoMark.svelte';
+import { flowChips } from './recap.ts';
 
 export interface Card {
 	/** "Recap 2026" */
@@ -21,6 +22,13 @@ export interface Card {
 	songs: string[];
 	/** Bottom right, the listener type. */
 	badge?: string;
+	/** Chips in a row above the footer, each only when set and when it fits; their presence trims
+	 *  the lists to four rows. Already formatted: "Busiest month: July". */
+	busiestMonth?: string;
+	bestStreak?: string;
+	discovery?: string;
+	/** The one filled chip: "+24% vs last year". */
+	change?: string;
 }
 
 const W = 1080;
@@ -227,6 +235,8 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.font = font(700, 36);
 	ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 80), W / 2, 1364);
 
+	const chips = [d.change, d.busiestMonth, d.bestStreak, d.discovery].filter((c): c is string => !!c);
+
 	// Top artists and top songs, side by side.
 	const colW = W / 2 - PAD - 30;
 	const columns: [string, string[], number][] = [
@@ -238,7 +248,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 		ctx.fillStyle = INK;
 		ctx.font = font(900, 30);
 		ctx.fillText(fit(ctx, label.toLocaleUpperCase(), colW), x, 1468);
-		rows.slice(0, 5).forEach((row, i) => {
+		rows.slice(0, chips.length ? 4 : 5).forEach((row, i) => {
 			const y = 1530 + i * 60;
 			ctx.fillStyle = RED;
 			ctx.font = font(900, 36);
@@ -246,6 +256,18 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 			ctx.fillStyle = INK;
 			ctx.font = font(700, 36);
 			ctx.fillText(fit(ctx, row, colW - 50), x + 50, y);
+		});
+	}
+
+	// Facts, left to right: the change in red, the rest outlined; what doesn't fit is left out.
+	if (chips.length) {
+		const f = font(800, 28);
+		ctx.font = f;
+		const widths = chips.map((c) => ctx.measureText(c).width + 56);
+		const xs = flowChips(widths, W - 2 * PAD, 16);
+		xs.forEach((x, i) => {
+			const red = chips[i] === d.change;
+			pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, 1776, f, red ? RED : null, red ? CREAM : INK);
 		});
 	}
 
