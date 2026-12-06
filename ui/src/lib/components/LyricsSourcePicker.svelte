@@ -503,7 +503,7 @@
 								</span>
 							{/if}
 							<span
-								class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide {KIND_CLASS[
+								class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold {KIND_CLASS[
 									kind
 								]}"
 							>

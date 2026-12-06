@@ -15,7 +15,7 @@
 
 	let { open = $bindable(false) }: { open: boolean } = $props();
 
-	const LABEL = 'mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+	const LABEL = 'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const FREQ_LABEL = ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'];
 
 	let bands = $state<number[]>(Array(10).fill(0));
@@ -101,7 +101,7 @@
 			</div>
 
 			<div class="mb-2 flex items-center justify-between px-1">
-				<h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+				<h3 class="text-[11px] font-semibold text-muted-foreground">
 					{t('dialogs.equalizer.bands')}
 				</h3>
 				<Button

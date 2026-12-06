@@ -104,7 +104,7 @@
 	const others = $derived(q.trim() ? members : members.filter((m) => m.role === 'user'));
 	const joined = (secs: number) =>
 		new Intl.DateTimeFormat(currentLocale.id, { month: 'short', year: 'numeric' }).format(new Date(secs * 1000));
-	const LABEL = 'mb-2 ml-1 text-[11.5px] font-bold tracking-[0.07em] text-muted-foreground uppercase';
+	const LABEL = 'mb-2 ml-1 text-[11.5px] font-bold text-muted-foreground';
 </script>
 
 {#snippet avatar(m: Member, size: string)}
@@ -193,7 +193,7 @@
 
 {#snippet stat(label: string, value: string | number, cls = '', title?: string)}
 	<div class="min-w-0" {title}>
-		<div class="truncate text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</div>
+		<div class="truncate text-[10px] font-semibold text-muted-foreground">{label}</div>
 		<div class="truncate text-[14px] font-semibold tabular-nums {cls}">{value}</div>
 	</div>
 {/snippet}

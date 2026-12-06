@@ -1272,11 +1272,11 @@
 					<div class="relative h-40 w-40 rounded-xl bg-muted"></div>
 				{/if}
 				<div class="relative min-w-0 flex-1">
-					<div class="flex items-center gap-2 text-xs font-medium uppercase text-muted-foreground">
+					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
 						{t('common.playlist_singular')}
 						{#if isLocalList}
 							<span
-								class="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary"
+								class="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
 								title={t('library.on_this_device_tooltip')}
 							>
 								<HugeiconsIcon icon={ComputerIcon} class="h-3 w-3" />
@@ -1285,13 +1285,13 @@
 						{/if}
 						{#if pl.collaborative}
 							<span
-								class="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary"
+								class="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
 								title={t('library.collab_tooltip')}>{t('library.collab')}</span
 							>
 						{/if}
 						{#if spotify && (pl.owned || isLocalList)}
 							<button
-								class="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary transition-colors hover:bg-primary/25 disabled:cursor-default disabled:opacity-60"
+								class="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary transition-colors hover:bg-primary/25 disabled:cursor-default disabled:opacity-60"
 								title={t('import.update_tooltip')}
 								disabled={updatingFromSpotify}
 								onclick={() => updateFromSpotify(id)}
@@ -1314,7 +1314,7 @@
 							</p>
 							{#if longDescription}
 								<button
-									class="mt-1 cursor-pointer text-xs font-semibold uppercase text-muted-foreground hover:text-foreground"
+									class="mt-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground"
 									onclick={() => (expanded = !expanded)}
 								>
 									{expanded ? t('common.less') : t('common.more')}

@@ -53,7 +53,7 @@
 	const linked = $derived(limusic.signedIn && !limusic.anonymous);
 	const points = $derived(a ? new Intl.NumberFormat(currentLocale.id).format(a.score) : '');
 	const SEC = 'border-t border-border/60 px-4 py-3.5';
-	const STAT = 'truncate text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase';
+	const STAT = 'truncate text-[10px] font-semibold text-muted-foreground';
 </script>
 
 {#snippet brand(p: string, cls: string)}

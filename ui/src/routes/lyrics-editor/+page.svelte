@@ -1387,7 +1387,7 @@
 													<span class="shrink-0 text-[11px] font-normal text-muted-foreground tabular-nums">
 														{t('lyrics_editor.start_lines', { count: ls.length })}
 													</span>
-													<span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase {KIND_CLASS[kind]}">
+													<span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {KIND_CLASS[kind]}">
 														{t(KIND_LABEL[kind])}
 													</span>
 												{:else}

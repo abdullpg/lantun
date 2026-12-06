@@ -199,7 +199,7 @@
 				class="min-h-0 flex-1 overflow-y-auto px-5 py-5"
 				{@attach (node) => dragScroll(node, SECTION_ROW_MIME)}
 			>
-				<h3 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+				<h3 class="mb-2 px-1 text-[11px] font-semibold text-muted-foreground">
 					{t('home.look')}
 				</h3>
 				<div class="mb-7 divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
@@ -243,7 +243,7 @@
 				</div>
 
 				<div class="mb-2 flex items-baseline justify-between gap-3 px-1">
-					<h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+					<h3 class="text-[11px] font-semibold text-muted-foreground">
 						{t('home.sections')}
 					</h3>
 					<div class="flex items-baseline gap-3">

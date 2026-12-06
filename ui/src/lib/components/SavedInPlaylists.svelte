@@ -103,7 +103,7 @@
 		{/each}
 	</div>
 	<div class="relative min-w-0 flex-1">
-		<p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+		<p class="text-[10px] font-semibold text-primary">
 			{t('library.saved_in')}
 		</p>
 		<p class="truncate text-sm font-semibold">

@@ -281,7 +281,7 @@
                 {/if}
                 <div class="min-w-0">
                     <div
-                        class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                        class="text-xs font-semibold text-muted-foreground"
                     >
                         {album.subtitle ?? "Album"}
                     </div>
@@ -331,7 +331,7 @@
                         {album.description}
                     </p>
                     <button
-                        class="mt-1 cursor-pointer text-xs font-semibold uppercase text-muted-foreground hover:text-foreground"
+                        class="mt-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground"
                         onclick={() => (expanded = !expanded)}
                     >
                         {expanded ? t("common.less") : t("common.more")}
