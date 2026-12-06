@@ -14,6 +14,16 @@ const CLEAR_LYRICS: &str =
 
 pub struct Db(Mutex<Connection>);
 
+/// One cached lyric line that matched [`Db::search_lyrics`].
+#[derive(Debug)]
+pub struct LyricMatch {
+    pub video_id: String,
+    pub line: String,
+    pub translation: Option<String>,
+    /// Where the line is sung, in seconds, the song's timing nudge included. `None` when unsynced.
+    pub start: Option<f64>,
+}
+
 /// The stored-account key (multi-account support): a stable per-Google-account identifier derived
 /// from the long-lived `SAPISID` cookie value, the one piece of the jar Google does not rotate.
 /// Versioned MD5 (the `md-5` crate is already here for the Last.fm signature), hex-encoded,
@@ -483,6 +493,9 @@ impl Db {
                 }
                 Err(e) => tracing::warn!(error = %e, "capping listen times failed, will retry"),
             }
+        }
+        if let Err(e) = create_lyrics_index(&mut conn) {
+            tracing::warn!(error = %e, "indexing lyrics failed, will retry");
         }
         // One-time migration of the pre-multi-account single session into `accounts`. The legacy
         // settings rows stay in place as projections of the active account (see `StoredAccount`).
@@ -1482,6 +1495,38 @@ impl Db {
         );
     }
 
+    /// Cached lyric lines holding every word of `query` (words under 3 characters are ignored, the
+    /// trigram index cannot match them). Best first; one song can appear more than once.
+    pub fn search_lyrics(&self, query: &str) -> Vec<LyricMatch> {
+        // Each word quoted, so what was typed is never read as FTS5 query syntax.
+        let words: Vec<String> = query
+            .split_whitespace()
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+            .filter(|w| w.chars().count() >= 3)
+            .map(|w| format!("\"{}\"", w.replace('"', "\"\"")))
+            .collect();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let conn = self.0.lock().unwrap();
+        all(
+            &conn,
+            "SELECT f.video_id, ifnull(f.text, ''), f.translation,
+                    max(0.0, (f.time_ms + ifnull(json_extract(c.lyrics, '$.offset_ms'), 0)) / 1000.0)
+             FROM lyrics_fts f JOIN lyrics_cache c ON c.video_id = f.video_id
+             WHERE lyrics_fts MATCH ?1 ORDER BY f.rank LIMIT 500",
+            [words.join(" AND ")],
+            |r| {
+                Ok(LyricMatch {
+                    video_id: r.get(0)?,
+                    line: r.get(1)?,
+                    translation: r.get(2)?,
+                    start: r.get(3)?,
+                })
+            },
+        )
+    }
+
     // --- listening history (the stats page, #396, and the On Repeat playlist) -----------------
 
     /// Count a play: the song's latest metadata into `listen_songs` and a `listens` row holding the
@@ -2262,6 +2307,45 @@ fn migrate_plays(conn: &mut Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// The lyric search index: one FTS5 row per cached lyric line, kept in step by triggers so every
+/// write to `lyrics_cache` is covered. Created and filled once, in one transaction.
+fn create_lyrics_index(conn: &mut Connection) -> rusqlite::Result<()> {
+    let had: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'lyrics_fts')",
+        [],
+        |r| r.get(0),
+    )?;
+    if had {
+        return Ok(());
+    }
+    // Anything that is not a lyric document yields no rows instead of an error: a trigger that
+    // fails takes the save down with it.
+    let lines = |row: &str, from: &str| {
+        format!(
+            "INSERT INTO lyrics_fts
+             SELECT {row}.video_id, json_extract(value, '$.time_ms'), json_extract(value, '$.text'),
+                    json_extract(value, '$.translation'), json_extract(value, '$.romanized')
+             FROM {from}json_each(
+                 CASE WHEN json_valid({row}.lyrics) THEN {row}.lyrics ELSE '{{}}' END, '$.lines')
+             WHERE type = 'object';"
+        )
+    };
+    let added = lines("new", "");
+    let backfill = lines("lyrics_cache", "lyrics_cache, ");
+    let forget = "DELETE FROM lyrics_fts WHERE video_id = old.video_id;";
+    let tx = conn.transaction()?;
+    tx.execute_batch(&format!(
+        "CREATE VIRTUAL TABLE lyrics_fts USING fts5(
+             video_id UNINDEXED, time_ms UNINDEXED, text, translation, romanized,
+             tokenize = 'trigram remove_diacritics 1');
+         CREATE TRIGGER lyrics_fts_ai AFTER INSERT ON lyrics_cache BEGIN {added} END;
+         CREATE TRIGGER lyrics_fts_au AFTER UPDATE OF lyrics ON lyrics_cache BEGIN {forget} {added} END;
+         CREATE TRIGGER lyrics_fts_ad AFTER DELETE ON lyrics_cache BEGIN {forget} END;
+         {backfill}"
+    ))?;
+    tx.commit()
+}
+
 /// The raw material of the stats page, as [`Db::listening`] reads it. `stats.rs` shapes it.
 #[derive(Debug, Default)]
 pub struct Listening {
@@ -2343,6 +2427,69 @@ mod tests {
 
     fn db() -> Db {
         Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    fn lyr(text: &str, offset: i64) -> String {
+        format!(
+            r#"{{"offset_ms":{offset},"lines":[{{"time_ms":5000,"text":"{text}","translation":"selamat tinggal"}}]}}"#
+        )
+    }
+
+    #[test]
+    fn lyric_search_follows_the_cache() {
+        let d = db();
+        d.put_lyrics("a", Some(&lyr("Hold on, don't let go", 500)), 1);
+        let hit = &d.search_lyrics("hold on")[0];
+        assert_eq!((hit.video_id.as_str(), hit.start), ("a", Some(5.5)));
+        assert_eq!(d.search_lyrics("tinggal").len(), 1);
+        d.put_lyrics("a", Some(&lyr("Dernière danse", -9000)), 2);
+        assert!(d.search_lyrics("hold").is_empty());
+        assert_eq!(d.search_lyrics("derniere")[0].start, Some(0.0));
+        d.put_lyrics("j", Some(&lyr("夜に駆ける君と", 0)), 3);
+        assert_eq!(d.search_lyrics("駆ける")[0].video_id, "j");
+        d.delete_lyrics("a");
+        assert!(d.search_lyrics("derniere").is_empty());
+        d.clear_lyrics_cache();
+        assert!(d.search_lyrics("駆ける").is_empty());
+    }
+
+    #[test]
+    fn lyric_search_takes_input_as_text() {
+        let d = db();
+        d.put_lyrics("a", Some(&lyr("Hold on, don't let go", 0)), 1);
+        assert_eq!(d.search_lyrics("hold, on? don't!").len(), 1);
+        for q in ["", "  ", "on go", "\"", "***", "NEAR(", "hold OR zzz"] {
+            assert!(d.search_lyrics(q).is_empty(), "{q}");
+        }
+    }
+
+    #[test]
+    fn lyrics_that_cannot_be_indexed_are_still_saved() {
+        let d = db();
+        d.put_lyrics("bad", Some("not json"), 1);
+        d.put_lyrics("none", None, 1);
+        assert_eq!(d.get_lyrics("bad", 1, 60), Some(Some("not json".into())));
+        // Valid JSON of the wrong shape, on both the insert and the update path.
+        let odd = r#"{"lines":["abc"]}"#;
+        for id in ["odd", "bad"] {
+            d.put_lyrics(id, Some(odd), 2);
+            assert_eq!(d.get_lyrics(id, 2, 60), Some(Some(odd.into())));
+        }
+    }
+
+    #[test]
+    fn lyrics_saved_before_the_index_are_backfilled_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        {
+            let d = Db::open(&path).unwrap();
+            d.0.lock().unwrap().execute_batch(
+                "DROP TRIGGER lyrics_fts_ai; DROP TRIGGER lyrics_fts_au; DROP TRIGGER lyrics_fts_ad; DROP TABLE lyrics_fts;",
+            ).unwrap();
+            d.put_lyrics("a", Some(&lyr("Hold on", 0)), 1);
+        }
+        drop(Db::open(&path).unwrap());
+        assert_eq!(Db::open(&path).unwrap().search_lyrics("hold").len(), 1);
     }
 
     #[test]
