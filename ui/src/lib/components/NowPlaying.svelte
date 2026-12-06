@@ -157,12 +157,19 @@
 	// and its gaps, two lines of title, the artist line) added up, not measured. Raise it if that
 	// grows. `wantedVideoHeight` in player.svelte.ts mirrors the video budget.
 	// A translated cover lyric is a line taller.
+	// The spectrum under the picture (mt-3 + its height: h-10 bars, h-24 visualizer) takes its room
+	// out of the picture, or the title is pushed off the bottom.
+	const SPECTRUM_ROOM = $derived(
+		spectrum.mode === 'bars' ? '3.25rem' : spectrum.mode === 'viz' ? '6.75rem' : '0rem'
+	);
 	const ART_SIDE = $derived(
 		appearance.coverLyric && playerPrefs.lyricsTranslate
-			? 'min(100cqw, 100cqh - 12.5rem, 44rem)'
-			: 'min(100cqw, 100cqh - 11rem, 44rem)'
+			? `min(100cqw, 100cqh - 12.5rem - ${SPECTRUM_ROOM}, 44rem)`
+			: `min(100cqw, 100cqh - 11rem - ${SPECTRUM_ROOM}, 44rem)`
 	);
-	const VIDEO_SIDE = 'min(100cqw, (100cqh - 11rem) * 16 / 9, 80rem)';
+	const VIDEO_SIDE = $derived(
+		`min(100cqw, (100cqh - 11rem - ${SPECTRUM_ROOM}) * 16 / 9, 80rem)`
+	);
 
 	// Clicking the artwork toggles playback, and flashes the action just taken over it so the click
 	// visibly did something. Read `paused` before the toggle: the backend event that flips it is a
@@ -609,7 +616,7 @@
 						</div>
 
 						{#if spectrum.mode === 'bars'}<Spectrum class="mt-3 h-10 w-full" />{/if}
-						{#if spectrum.mode === 'viz'}<Spectrum radial class="mt-3 h-28 w-full" />{/if}
+						{#if spectrum.mode === 'viz'}<Spectrum radial class="mt-3 h-24 w-full" />{/if}
 
 						{#if appearance.coverLyric}<CoverLyric onopen={openLyrics} />{/if}
 
