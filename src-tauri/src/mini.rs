@@ -25,8 +25,8 @@ pub const LABEL: &str = "mini";
 
 /// Logical sizes of the widget, full and compact (#301). Not user-resizable: it's a pill, not a
 /// window you arrange, and its own shrink/expand button is the only way between the two.
-const FULL: (f64, f64) = (560.0, 180.0);
-const COMPACT: (f64, f64) = (320.0, 88.0);
+const FULL: (f64, f64) = (600.0, 200.0);
+const COMPACT: (f64, f64) = (360.0, 104.0);
 /// `"true"` while the user wants it compact. Sticky: the widget reopens at the size it was left.
 const COMPACT_KEY: &str = "mini_compact";
 /// Inset from the screen edge the first time it opens.
