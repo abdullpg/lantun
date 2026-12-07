@@ -49,6 +49,7 @@
 	import KaraokeSetupDialog from '$lib/components/KaraokeSetupDialog.svelte';
 	import { handleImportDrop, initImport } from '$lib/import.svelte';
 	import MiniPlayer from '$lib/components/MiniPlayer.svelte';
+	import { miniReady } from '$lib/api';
 	import FloatingLyrics from '$lib/components/FloatingLyrics.svelte';
 	import NowPlaying from '$lib/components/NowPlaying.svelte';
 	import TheaterMode from '$lib/components/TheaterMode.svelte';
@@ -226,6 +227,7 @@
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);
 			const teardownMiniKeys = initShortcuts(true);
+			miniReady().catch(console.warn);
 			return () => {
 				teardownMiniApp();
 				teardownMiniKeys();

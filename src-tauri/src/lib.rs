@@ -1647,6 +1647,7 @@ pub fn run() {
             commands::remove_google_account,
             commands::open_mini,
             commands::close_mini,
+            commands::mini_ready,
             commands::set_mini_compact,
             commands::toggle_lyrics_window,
             commands::show_main,

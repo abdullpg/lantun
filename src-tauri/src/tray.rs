@@ -47,13 +47,16 @@ pub fn set_available(val: bool) {
 /// path — tray menu, tray click, second launch, the widget's restore button — goes through here so
 /// they can't drift apart.
 pub fn show_main(app: &AppHandle) {
-    crate::mini::close(app);
+    let started = std::time::Instant::now();
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
         set_main_visible(app, true);
     }
+    // After the app is back up, so there is no moment with neither window on screen.
+    crate::mini::close(app);
+    tracing::debug!(ms = started.elapsed().as_millis() as u64, "show_main queued");
 }
 
 /// Tell the main window's SPA whether anyone can see it.

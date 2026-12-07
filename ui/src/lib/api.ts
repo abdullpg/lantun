@@ -756,6 +756,8 @@ export const removeGoogleAccount = (id: string) => invoke<void>('remove_google_a
 // --- mini player (Rust mini.rs) ---------------------------------------------------------------
 /** Hide the app to the tray and open the floating widget (a second window running this same SPA). */
 export const openMini = () => invoke<void>('open_mini');
+/** The widget's page has drawn: Rust shows it and hides the app (mini.rs `reveal`). */
+export const miniReady = () => invoke<void>('mini_ready');
 /** Close the widget and bring the app back. */
 export const closeMini = () => invoke<void>('close_mini');
 /** Shrink the widget to its compact size, or back (#301). Remembered for the next open. */

@@ -1319,6 +1319,13 @@ pub async fn open_mini(app: tauri::AppHandle) -> Result<(), String> {
     rx.await.map_err(|_| "the mini player never answered".to_string())?
 }
 
+/// The widget's page has drawn itself: put it on screen in place of the app.
+#[tauri::command]
+pub async fn mini_ready(app: tauri::AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || crate::mini::reveal(&handle)).map_err(|e| e.to_string())
+}
+
 /// Swap back. Same path as the tray, so the widget and the tray can't disagree about what
 /// "show Limusic" means.
 #[tauri::command]

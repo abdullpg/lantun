@@ -12,7 +12,8 @@
 //! would be cheaper, but it throws away everything the app has rendered on every toggle. Revisit
 //! only if idle memory in mini mode ever matters more than an instant restore.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
@@ -34,16 +35,22 @@ const MARGIN: f64 = 24.0;
 /// Where the user last dragged it, as physical `"x,y"`. Physical because monitor geometry is, and
 /// two displays can disagree on scale factor.
 const POS_KEY: &str = "mini_position";
+/// Show the widget anyway if its page never says it is ready.
+const REVEAL_TIMEOUT: Duration = Duration::from_secs(3);
+/// When the widget being built was asked for, for the log line in [`reveal`].
+static ASKED: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// Build (or re-show) the widget, and hide the main window behind it.
+/// Build (or re-show) the widget. A fresh one stays hidden until its page calls [`reveal`]: a new
+/// web process takes a few hundred ms to draw, and swapping before that left a blank screen.
 ///
 /// **Main thread only** — GTK wants window creation there, same rule as the login and cipher
 /// webviews. `commands::open_mini` does the hop.
 pub fn open(app: &AppHandle) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = w.show();
-        let _ = w.set_focus();
+    if app.get_webview_window(LABEL).is_some() {
+        reveal(app);
     } else {
+        let asked = Instant::now();
+        *ASKED.lock().unwrap() = Some(asked);
         let (w, h) = size(app);
         let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
             // Distinct from the main window's "Limusic" so compositor window rules (niri, KDE) can
@@ -81,16 +88,37 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
         // and 3D stacks even less than the app does.
         #[cfg(target_os = "linux")]
         crate::tune_webview_labelled(app, LABEL, false);
-        let _ = win.show();
-        let _ = win.set_focus();
+        tracing::debug!(ms = asked.elapsed().as_millis() as u64, "mini: webview built");
+        let handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(REVEAL_TIMEOUT).await;
+            let app = handle.clone();
+            let _ = handle.run_on_main_thread(move || reveal(&app));
+        });
     }
+    Ok(())
+}
+
+/// Swap the app for the built widget. **Main thread only.** No-op without one.
+pub fn reveal(app: &AppHandle) {
+    let Some(w) = app.get_webview_window(LABEL) else { return };
+    let asked = ASKED.lock().unwrap().take();
+    // Already up and the app already out of the way: the late timeout, nothing to do.
+    let main = app.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false));
+    if main.is_none() && w.is_visible().unwrap_or(false) {
+        return;
+    }
+    let _ = w.show();
+    let _ = w.set_focus();
     // Last, and only once the widget is actually up: a failed build must not leave the app with
     // no window at all, reachable only from the tray.
-    if let Some(main) = app.get_webview_window("main") {
+    if let Some(main) = main {
         let _ = main.hide();
         crate::tray::set_main_visible(app, false);
     }
-    Ok(())
+    if let Some(asked) = asked {
+        tracing::debug!(ms = asked.elapsed().as_millis() as u64, "mini: shown");
+    }
 }
 
 /// Switch the widget between its full and compact size, and remember the choice. The widget's
