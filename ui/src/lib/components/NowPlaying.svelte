@@ -6,6 +6,8 @@
 	import {
 		ArrowDown01Icon,
 		AudioWave01Icon,
+		ChartColumnIcon,
+		Radar01Icon,
 		FavouriteIcon,
 		Comment01Icon,
 		Maximize01Icon,
@@ -57,9 +59,10 @@
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
 	import Spectrum from './Spectrum.svelte';
-	// What the one button does next: bars, then the visualizer, then off.
+	// The mode now, then what the one button does next: bars, then the visualizer, then off.
 	const spectrumLabel = () =>
-		t(spectrum.mode === 'off' ? 'player.spectrum_show' : spectrum.mode === 'bars' ? 'player.visualizer_show' : 'player.spectrum_hide');
+		`${t(`player.spectrum_now_${spectrum.mode}`)} · ${t(spectrum.mode === 'off' ? 'player.spectrum_show' : spectrum.mode === 'bars' ? 'player.visualizer_show' : 'player.spectrum_hide')}`;
+	const SPECTRUM_ICON = { off: AudioWave01Icon, bars: ChartColumnIcon, viz: Radar01Icon };
 	import { cycleSpectrum, spectrum } from '$lib/spectrum.svelte';
 
 	// Off in settings, this view drops its tabs and the queue/lyrics panels stay in charge of both
@@ -568,12 +571,12 @@
 						type="button"
 						onclick={cycleSpectrum}
 						class="col-start-3 flex size-9 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors hover:bg-foreground/10 hover:text-foreground {spectrum.mode !== 'off'
-							? 'text-primary'
+							? 'bg-primary/15 text-primary'
 							: 'text-muted-foreground'}"
 						aria-label={spectrumLabel()}
 						title={spectrumLabel()}
 					>
-						<HugeiconsIcon icon={AudioWave01Icon} class="h-5 w-5" />
+						<HugeiconsIcon icon={SPECTRUM_ICON[spectrum.mode]} class="h-5 w-5" />
 					</button>
 				</div>
 
