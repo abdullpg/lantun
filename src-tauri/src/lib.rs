@@ -3,6 +3,7 @@
 mod account_crypto;
 mod appicon;
 mod audioproxy;
+mod autoeq;
 mod autopause;
 mod backup;
 mod blocked;
@@ -1607,6 +1608,10 @@ pub fn run() {
             commands::list_eq_presets,
             commands::save_eq_preset,
             commands::delete_eq_preset,
+            commands::autoeq_index,
+            commands::autoeq_apply,
+            commands::export_eq_presets,
+            commands::import_eq_presets,
             commands::set_spectrum,
             commands::set_crossfade_hold,
             commands::set_karaoke,

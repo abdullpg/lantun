@@ -1,6 +1,7 @@
 // Self-check for `rack.ts`: `node --experimental-strip-types ui/src/lib/rack.check.ts`
 import type { EqPreset, Rack } from './api';
-import { PARAMS, applyPreset, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos } from './rack.ts';
+import { PARAMS, applyPreset, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
+import { curve as response, legacyToState } from './eq-curve.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -37,3 +38,22 @@ ok(applyPreset({ v: 2, modules: [bass] }, preset).modules[0].kind === 'equalizer
 const mine = { name: 'y', builtin: false, modules: [bass] } as unknown as EqPreset;
 ok(applyPreset(rack, mine).modules.length === 1 && matchesPreset(applyPreset(rack, mine), mine), 'user preset is the whole rack');
 console.log('ok');
+
+// The 31-band built-ins sound like the 10-band curve they come from.
+for (const gains of [
+	[0, 0, 0, 0, 0, 0, 2, 4, 5, 6],
+	[6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+	[4, 4, 1, 0, -2, 1, 0, 1, 3, 4],
+	[-4, -3, -1, 0, 1, 2, 2, 1, -1, -3]
+]) {
+	const source = { ...legacyToState(gains), on: true, balance: 0 };
+	const builtin = { ...source, name: 'x', builtin: true, modules: [{ id: 'equalizer', on: true, kind: 'equalizer', params: source }] } as unknown as EqPreset;
+	const [ten, wide] = with31([builtin]);
+	ok(wide.name === 'x_31' && wide.mode === 'graphic31' && wide.bands.length === 31, '31-band version');
+	ok(presetId(wide) !== presetId({ ...wide, builtin: false }), 'ids differ');
+	const a = response(ten).db;
+	const b = response({ ...wide, on: true }).db;
+	const worst = Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+	console.log(`31-band max drift ${worst.toFixed(2)} dB`);
+	ok(worst < 1, '31-band version drifts');
+}

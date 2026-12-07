@@ -16,6 +16,9 @@ const STATE: &str = "eq_state";
 const PRESETS: &str = "eq_user_presets";
 const SAVE_AFTER: Duration = Duration::from_millis(500);
 const MAX_PRESETS: usize = 100;
+const FILE_TAG: u8 = 1;
+/// A larger file is not a preset collection.
+pub const FILE_MAX_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EqPreset {
@@ -115,22 +118,71 @@ fn edit_presets(
 
 /// Add a preset, or replace the user's one of the same name.
 pub fn save_preset(db: &Db, name: &str, rack: Rack) -> Result<(), String> {
+    let preset = EqPreset::new(valid_name(name)?, false, rack.sanitized());
+    edit_presets(db, |list| put(list, preset))
+}
+
+fn valid_name(name: &str) -> Result<&str, String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 64 {
         return Err("A preset name has 1 to 64 characters".into());
     }
-    if player::EQ_PRESETS.iter().any(|(b, _)| b.eq_ignore_ascii_case(name)) {
+    // `_31` is the UI's 31-band version of a built-in (`rack.ts`).
+    let lower = name.to_ascii_lowercase();
+    let base = lower.strip_suffix("_31").unwrap_or(&lower);
+    if player::EQ_PRESETS.iter().any(|(b, _)| *b == base) {
         return Err("That name belongs to a built-in preset".into());
     }
-    let preset = EqPreset::new(name, false, rack.sanitized());
-    edit_presets(db, |list| {
-        match list.iter().position(|p| p.name == preset.name) {
-            Some(i) => list[i] = preset,
-            None if list.len() >= MAX_PRESETS => return Err("Too many presets".into()),
-            None => list.push(preset),
+    Ok(name)
+}
+
+fn put(list: &mut Vec<EqPreset>, preset: EqPreset) -> Result<(), String> {
+    match list.iter().position(|p| p.name == preset.name) {
+        Some(i) => list[i] = preset,
+        None if list.len() >= MAX_PRESETS => return Err("Too many presets".into()),
+        None => list.push(preset),
+    }
+    Ok(())
+}
+
+#[derive(Serialize, Deserialize)]
+struct PresetFile {
+    limusic_presets: u8,
+    presets: Vec<EqPreset>,
+}
+
+/// The user's presets, each a whole rack, as one JSON file.
+pub fn export_presets(db: &Db) -> Result<String, String> {
+    let presets: Vec<_> = user_presets(db)?.into_iter().map(EqPreset::filled).collect();
+    if presets.is_empty() {
+        return Err("There are no presets of your own to export".into());
+    }
+    serde_json::to_string_pretty(&PresetFile { limusic_presets: FILE_TAG, presets })
+        .map_err(|e| e.to_string())
+}
+
+/// Merge a file from [`export_presets`] into the user's presets; a same name is replaced. All or
+/// nothing. Returns how many it held.
+pub fn import_presets(db: &Db, json: &[u8]) -> Result<usize, String> {
+    if json.len() > FILE_MAX_BYTES {
+        return Err("The file is larger than 1 MB".into());
+    }
+    let file: PresetFile =
+        serde_json::from_slice(json).map_err(|e| format!("Not a preset file: {e}"))?;
+    if file.limusic_presets != FILE_TAG || file.presets.is_empty() {
+        return Err("Not a preset file".into());
+    }
+    let mut incoming = Vec::new();
+    for p in file.presets {
+        if p.modules.is_empty() {
+            return Err(format!("Preset \"{}\" has no modules", p.name));
         }
-        Ok(())
-    })
+        let rack = Rack { v: 2, modules: p.modules }.sanitized();
+        incoming.push(EqPreset::new(valid_name(&p.name)?, false, rack));
+    }
+    let count = incoming.len();
+    edit_presets(db, |list| incoming.into_iter().try_for_each(|p| put(list, p)))?;
+    Ok(count)
 }
 
 pub fn delete_preset(db: &Db, name: &str) -> Result<(), String> {
@@ -233,6 +285,36 @@ mod tests {
         db.set_setting(PRESETS, "not json");
         assert!(save_preset(&db, "mine", rack(&eq)).is_err());
         assert_eq!(db.get_setting(PRESETS).unwrap(), "not json");
+    }
+
+    #[test]
+    fn preset_files_round_trip_and_are_validated() {
+        let from = db();
+        assert!(export_presets(&from).is_err());
+        save_preset(&from, "mine", serde_json::from_str(RACK).unwrap()).unwrap();
+        let file = export_presets(&from).unwrap();
+
+        let to = db();
+        assert_eq!(import_presets(&to, file.as_bytes()).unwrap(), 1);
+        assert_eq!(presets(&to), presets(&from));
+
+        let one = |p: &str| format!(r#"{{"limusic_presets":1,"presets":[{p}]}}"#);
+        let module = r#"{"on":true,"kind":"limiter","params":{"ceiling":-999,"release":50}}"#;
+        let good = format!(r#"{{"name":"ok","modules":[{module}]}}"#);
+        for bad in [
+            "[]".into(),
+            r#"{"limusic_presets":2,"presets":[]}"#.into(),
+            one(r#"{"name":"empty"}"#),
+            one(r#"{"name":"x","modules":[{"on":true,"kind":"nope","params":{}}]}"#),
+            one(&format!(r#"{good},{{"name":"Rock_31","modules":[{module}]}}"#)),
+        ] {
+            assert!(import_presets(&to, bad.as_bytes()).is_err(), "{bad}");
+        }
+        assert_eq!(presets(&to), presets(&from), "a refused file changed something");
+        assert!(import_presets(&to, &vec![b' '; FILE_MAX_BYTES + 1]).is_err());
+        import_presets(&to, one(&good).as_bytes()).unwrap();
+        let clamped = serde_json::to_string(&presets(&to).pop().unwrap()).unwrap();
+        assert!(clamped.contains(r#""ceiling":-24.0"#), "{clamped}");
     }
 
     #[tokio::test]
