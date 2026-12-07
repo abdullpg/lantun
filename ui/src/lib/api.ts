@@ -1007,6 +1007,9 @@ export interface ListeningStats {
 	topSongs: TopSong[];
 	topArtists: TopArtist[];
 	topAlbums: TopAlbum[];
+	/** Artists first ever heard inside the window, most heard first, at most 5. Empty when the
+	 *  window takes in the start of the history. `firstAt` is unix secs. */
+	newArtists: { name: string; id: string | null; firstAt: number; plays: number; secs: number }[];
 	/** The first song heard in the window and when (unix secs). The Recap opens on it. */
 	firstSong: { song: SongItem; at: number } | null;
 	/** Unix secs of the oldest play on record; null when nothing has been counted yet. */

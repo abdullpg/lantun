@@ -1926,6 +1926,9 @@ pub fn listening_stats(
     let mut stats = crate::stats::shape(raw, all_time, top);
     for t in &mut stats.top_songs {
         t.song = shed_queue_context(std::mem::take(&mut t.song));
+        if t.song.year.is_none() {
+            t.song.year = state.db.release_year(&t.song.video_id, t.song.album_id.as_deref());
+        }
     }
     if let Some(f) = &mut stats.first_song {
         f.song = shed_queue_context(std::mem::take(&mut f.song));

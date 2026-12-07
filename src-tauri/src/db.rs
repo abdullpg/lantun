@@ -1213,6 +1213,29 @@ impl Db {
         stmt.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
     }
 
+    /// A song's release year from what this machine already holds: the metadata kept for the song,
+    /// else a saved copy of its album's page. `None` when neither says.
+    pub fn release_year(&self, video_id: &str, album_id: Option<&str>) -> Option<String> {
+        let conn = self.0.lock().unwrap();
+        let year = |sql: &str, id: &str| -> Option<String> {
+            conn.query_row(sql, [id], |r| r.get(0)).ok().flatten()
+        };
+        year(
+            "SELECT json_extract(song_json, '$.year') FROM song_meta WHERE video_id = ?1",
+            video_id,
+        )
+        .or_else(|| {
+            // Snapshot keys are `account|name` (snapshot.rs).
+            year(
+                "SELECT json_extract(item.value, '$.year')
+                     FROM api_snapshot AS page, json_each(page.json, '$.items') AS item
+                     WHERE substr(page.key, instr(page.key, '|') + 1) = 'album:' || ?1
+                       AND json_extract(item.value, '$.year') IS NOT NULL LIMIT 1",
+                album_id?,
+            )
+        })
+    }
+
     pub fn put_song_meta(&self, video_id: &str, song_json: &str) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute(
@@ -1758,6 +1781,13 @@ impl Db {
         Listening {
             since,
             songs: songs(&conn, since, now),
+            earlier: all(
+                &conn,
+                "SELECT song_json FROM listen_songs WHERE video_id IN
+                     (SELECT video_id FROM listens WHERE played_at < ?1)",
+                [since],
+                |r| r.get(0),
+            ),
             // The window's earliest plays, for the Recap's first song. A few, not one: the first may
             // be a stream or a podcast, which `stats.rs` passes over.
             // shortcut: 200 non-songs in a row leave no first song; filter in SQL if that happens.
@@ -2478,6 +2508,8 @@ pub struct Listening {
     pub since: i64,
     /// Per song played in the window: `(song_json, plays, secs, first play ever)`.
     pub songs: Vec<(String, i64, i64, i64)>,
+    /// `song_json` of every song played before the window: whose artists are not new in it.
+    pub earlier: Vec<String>,
     /// The window's earliest plays, oldest first: `(song_json, played_at)`.
     pub first: Vec<(String, i64)>,
     /// Seconds per local day (`2026-10-17`), oldest first, days with nothing left out.
@@ -2753,6 +2785,22 @@ mod tests {
     }
 
     /// #797: a re-released album's plays move to the new ids, whole, and nothing else moves.
+    #[test]
+    fn recap_reads_earlier_songs_and_release_years() {
+        let d = db();
+        d.record_listen("a", r#"{"video_id":"a"}"#, 100, 30);
+        d.record_listen("b", r#"{"video_id":"b"}"#, 300, 30);
+        assert_eq!(d.listening(200, 400).earlier, [r#"{"video_id":"a"}"#]);
+
+        d.put_song_meta("a", r#"{"video_id":"a","year":"1999"}"#);
+        d.put_snapshot("acct|album:MPREx", r#"{"items":[{},{"year":"2004"}]}"#, 1);
+        d.put_snapshot("acct|artist:MPREy", r#"{"items":[{"year":"1"}]}"#, 1);
+        assert_eq!(d.release_year("a", Some("MPREx")).as_deref(), Some("1999"));
+        assert_eq!(d.release_year("b", Some("MPREx")).as_deref(), Some("2004"));
+        assert_eq!(d.release_year("b", Some("MPREy")), None);
+        assert_eq!(d.release_year("b", None), None);
+    }
+
     #[test]
     fn listens_move_to_a_re_released_album() {
         let d = db();

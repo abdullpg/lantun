@@ -4,7 +4,7 @@
 //!
 //! [`Db::listening`]: crate::db::Db::listening
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use innertube::SongItem;
 use serde::Serialize;
@@ -22,6 +22,7 @@ const LONGEST_VIDEO_SONG_SECS: i64 = 15 * 60;
 pub const TOP_SONGS: usize = 10;
 const TOP_ARTISTS: usize = 8;
 const TOP_ALBUMS: usize = 6;
+const NEW_ARTISTS: usize = 5;
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +44,9 @@ pub struct Stats {
     pub top_songs: Vec<TopSong>,
     pub top_artists: Vec<TopArtist>,
     pub top_albums: Vec<TopAlbum>,
+    /// Artists first ever heard inside the window, most heard first. Empty when the window takes
+    /// in the start of the history, where everyone would look new.
+    pub new_artists: Vec<NewArtist>,
     /// The first song heard in the window, and when. The Recap opens on it.
     pub first_song: Option<FirstSong>,
     /// The oldest play on record. `None` means nothing has been recorded at all.
@@ -83,6 +87,17 @@ pub struct TopArtist {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct NewArtist {
+    pub name: String,
+    pub id: Option<String>,
+    /// Their first play, unix secs.
+    pub first_at: i64,
+    pub plays: i64,
+    pub secs: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TopAlbum {
     pub id: String,
     pub title: String,
@@ -105,11 +120,16 @@ pub fn shape(raw: Listening, all_time: bool, top_songs: usize) -> Stats {
     let plays = parsed.iter().map(|(s, _)| s.plays).sum();
     parsed.retain(|(s, _)| is_song(&s.song));
     let new_songs = parsed.iter().filter(|(_, first)| *first >= since).count() as i64;
+    // Each song's first play ever, for the artists new in the window.
+    let firsts: HashMap<String, i64> =
+        parsed.iter().map(|(s, first)| (s.song.video_id.clone(), *first)).collect();
     let mut songs: Vec<TopSong> = parsed.into_iter().map(|(s, _)| s).collect();
     // Most heard first, so each artist and album takes its picture from the song heard most.
     songs.sort_by(|a, b| b.secs.cmp(&a.secs).then(b.plays.cmp(&a.plays)));
 
     let mut artists = tally_artists(&songs);
+    let new_artists =
+        if all_time { Vec::new() } else { new_artists(&artists, &songs, &firsts, &raw.earlier) };
     let mut albums: HashMap<&str, TopAlbum> = HashMap::new();
     for s in &songs {
         // ponytail: only albums YouTube links. A local file has no album id on its row (see
@@ -155,6 +175,7 @@ pub fn shape(raw: Listening, all_time: bool, top_songs: usize) -> Stats {
         top_songs: Vec::new(),
         top_artists: artists,
         top_albums: albums,
+        new_artists,
         first_song,
         first_at: raw.first_at,
         streak,
@@ -241,6 +262,52 @@ fn tally_artists(songs: &[TopSong]) -> Vec<TopArtist> {
         }
     }
     out
+}
+
+/// The `artists` of the window that no song in `earlier` credits, by name or by id.
+fn new_artists(
+    artists: &[TopArtist],
+    songs: &[TopSong],
+    firsts: &HashMap<String, i64>,
+    earlier: &[String],
+) -> Vec<NewArtist> {
+    let known: HashSet<String> = earlier
+        .iter()
+        .filter_map(|json| serde_json::from_str::<SongItem>(json).ok())
+        .filter(is_song)
+        .flat_map(|s| credits(&s))
+        // Names lowercased, ids as they are, as in `tally_artists`.
+        .flat_map(|(id, name)| [Some(name.to_lowercase()), id])
+        .flatten()
+        .collect();
+    let mut new: Vec<&TopArtist> = artists
+        .iter()
+        .filter(|a| !known.contains(&a.name.to_lowercase()))
+        .filter(|a| !a.id.as_ref().is_some_and(|id| known.contains(id)))
+        .collect();
+    new.sort_by(|a, b| b.secs.cmp(&a.secs).then(b.plays.cmp(&a.plays)));
+    new.into_iter()
+        .take(NEW_ARTISTS)
+        .map(|a| {
+            let theirs = |s: &&TopSong| {
+                credits(&s.song).iter().any(|(id, name)| {
+                    (id.is_some() && *id == a.id) || name.to_lowercase() == a.name.to_lowercase()
+                })
+            };
+            NewArtist {
+                name: a.name.clone(),
+                id: a.id.clone(),
+                first_at: songs
+                    .iter()
+                    .filter(theirs)
+                    .filter_map(|s| firsts.get(&s.song.video_id).copied())
+                    .min()
+                    .unwrap_or_default(),
+                plays: a.plays,
+                secs: a.secs,
+            }
+        })
+        .collect()
 }
 
 /// Whether a play counts as a song. See [`LONGEST_VIDEO_SONG_SECS`]. A video of unknown length is
@@ -344,6 +411,40 @@ mod tests {
         assert_eq!(s.top_albums[0].secs, 500, "only the two linked songs: files have no album id");
         assert_eq!(s.prev_secs, Some(0));
         assert_eq!(shape(Listening::default(), true, TOP_SONGS).prev_secs, None);
+    }
+
+    #[test]
+    fn new_artists_were_never_heard_before_the_window() {
+        let x = || song("a", "X", &[("X", Some("UCx"))]);
+        let raw = || Listening {
+            since: 100,
+            songs: vec![
+                (x(), 1, 900, 120),
+                (song("b", "Renamed", &[("Renamed", Some("UCold"))]), 1, 800, 110),
+                (song("c", "Y", &[("Y", Some("UCy"))]), 1, 50, 150),
+                (song("d", "Y", &[("Y", Some("UCy"))]), 2, 100, 130),
+                (song("LOCAL:/m/e.mp3", "heard", &[]), 1, 700, 140),
+            ],
+            // Not in the window: one by id under another name, one by name in another case.
+            earlier: vec![
+                song("f", "Old name", &[("Old name", Some("UCold"))]),
+                song("g", "Heard", &[("Heard", Some("UCh"))]),
+            ],
+            ..Default::default()
+        };
+        let got: Vec<_> = shape(raw(), false, TOP_SONGS)
+            .new_artists
+            .into_iter()
+            .map(|a| (a.name, a.id, a.first_at, a.plays, a.secs))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("X".to_string(), Some("UCx".to_string()), 120, 1, 900),
+                ("Y".to_string(), Some("UCy".to_string()), 130, 3, 150),
+            ]
+        );
+        assert!(shape(raw(), true, TOP_SONGS).new_artists.is_empty(), "the window has the start");
     }
 
     /// Home's posters (#497) rank by plays and carry the stats page's counts, collabs included.
