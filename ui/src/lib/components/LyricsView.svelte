@@ -86,6 +86,7 @@
 	import KaraokeButton from './KaraokeButton.svelte';
 	import LyricsFileButton from './LyricsFileButton.svelte';
 	import { link } from '$lib/link.svelte';
+	import { selfScroll } from '$lib/scrolling';
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { groups, turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
@@ -276,12 +277,12 @@
 	const scrollIndex = $derived.by(() => lineAt(posMs + 500));
 
 	let hasScrolled = false;
-	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 3s after the
-	 *  last of it, and everything that competes with the scroll for the frame stops: the line blur
-	 *  (WebKitGTK redraws a filtered line as it moves), the line transitions, and the per-frame sweep
-	 *  clock, so the highlight steps with the position ticks. Clearing it is the way back: the
-	 *  placement effect below glides to the sung line, the same motion as auto-scroll. WebKitGTK's
-	 *  own smooth `scrollTo` crossed a long way back in a few 100-600px steps, a jump. */
+	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 5s after the
+	 *  last of it; the word sweep keeps running. Only the line
+	 *  transitions stop: lines passing under the pointer would each start a hover fade (measured:
+	 *  2 to 4 times the style work while scrolling). Clearing it is the way back: the placement effect below glides to the sung
+	 *  line, the same motion as auto-scroll. WebKitGTK's own smooth `scrollTo` crossed a long way back
+	 *  in a few 100-600px steps, a jump. */
 	let browsing = $state(false);
 	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
 	function stopBrowsing() {
@@ -290,7 +291,7 @@
 	function onUserScroll() {
 		browsing = true;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 3000);
+		browsingTimer = setTimeout(stopBrowsing, 5000);
 		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
@@ -300,7 +301,7 @@
 	function onScroll() {
 		if (!browsing) return;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 3000);
+		browsingTimer = setTimeout(stopBrowsing, 5000);
 	}
 	// Passive, which an `onwheel` attribute is not in Svelte: a wheel listener that may cancel the
 	// scroll makes the engine wait for the main thread before every wheel scroll over the lyrics,
@@ -397,6 +398,7 @@
 		const to = restingTop(line.offsetTop, line.offsetHeight, h, box.scrollHeight);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
+		selfScroll(box, to); // not the reader scrolling: the decorations keep drawing
 		box.scrollTo({ top: to, behavior: 'instant' });
 		gliding = gliding.filter((a) => a.playState === 'running');
 		if (!smooth || reducedMotion.current) {
@@ -471,7 +473,7 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
-		if (playback.paused || !needsFrameClock || browsing) {
+		if (playback.paused || !needsFrameClock) {
 			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
@@ -556,7 +558,7 @@
 					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] transition-[color,opacity,scale] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
-						{!browsing && !isActive && Math.abs(i - activeIndex) <= 5
+						{!isActive && Math.abs(i - activeIndex) <= 5
 							? 'blur-[0.03em] hover:blur-none'
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
@@ -826,7 +828,7 @@
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
 		class="inline-block max-w-full whitespace-normal {extra} {active
 			? `bg-clip-text text-transparent [-webkit-text-fill-color:transparent] ${extra === 'lyric-held' && posMs >= word.start_ms ? 'sung' : ''}`
-			: 'transition-[filter] duration-700 ease-out'}"
+			: ''}"
 		style={!active
 			? undefined
 			: enhanced
