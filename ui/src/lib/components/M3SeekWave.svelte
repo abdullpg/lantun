@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { theme } from '$lib/theme.svelte';
+	import { motionMs, theme } from '$lib/theme.svelte';
 	import { scrolling } from '$lib/scrolling';
+	import { FRAME } from '$lib/ballistics';
+	import { view } from '$lib/video.svelte';
 
 	let {
 		pct,
@@ -105,27 +107,34 @@
 		kickWave();
 	});
 
-	// Steady waving draws on a budget, not every display frame: each draw rebuilds the path and
+	// Steady waving draws at an even 30 fps, not every display frame: each draw rebuilds the path and
 	// repaints the bar, and at 60 Hz the wave travels 0.3 px a frame, so the extra draws bought
-	// nothing visible. Growing, flattening and dragging still draw every frame.
-	const GAP = 1000 / 24;
-
+	// nothing visible. Growing, flattening and dragging still draw every frame. (24 fps on a 60 Hz
+	// screen alternated 2 and 3 frames apart, which read as judder.)
 	$effect(() => {
-		if (theme.id !== 'material' || !svgEl || !pathEl) return;
+		// Read first so the effect depends on it: nothing runs for a window hidden to the tray.
+		if (!view.visible || theme.id !== 'material' || !svgEl || !pathEl) return;
 		const svg = svgEl;
 		let raf = 0;
-		let timer: ReturnType<typeof setTimeout> | undefined;
 		let lastT = 0;
 
 		const render = () => {
 			updateSvg(seekW, seekH, displayPct, wavePhase, waveAmp);
 		};
 
+		// Playing or still settling, and laid out somewhere to be seen.
+		const moving = () => (curPlaying || waveAmp > 0) && seekW > 0;
+
 		const tick = (now: number) => {
 			raf = 0;
-			const dt = lastT ? Math.min(64, now - lastT) : 16;
+			// Flat with Motion off (or the OS's reduced motion): only the progress moves.
+			const target = curPlaying && motionMs(1000) ? 1 : 0;
+			if (waveAmp === target && !curDragging && lastT && now - lastT < FRAME) {
+				raf = requestAnimationFrame(tick);
+				return;
+			}
+			const dt = lastT ? Math.min(64, Math.max(0, now - lastT)) : 16;
 			lastT = now;
-			const target = curPlaying ? 1 : 0;
 			if (waveAmp < target) {
 				waveAmp = Math.min(1, waveAmp + dt / 280);
 			} else if (waveAmp > target) {
@@ -143,27 +152,15 @@
 				wavePhase = (wavePhase + (dt / 1100) * Math.PI * 2) % (Math.PI * 2);
 			}
 			if (curDragging || !scrolling()) render(); // the wave stands still while something scrolls
-			if (curPlaying || waveAmp > 0) {
-				// Half a display frame early: the animation frame it waits for lands up to one later.
-				const wait = waveAmp === target && !curDragging ? now + GAP - 8 - performance.now() : 0;
-				if (wait > 0) {
-					timer = setTimeout(() => {
-						timer = undefined;
-						raf = requestAnimationFrame(tick);
-					}, wait);
-				} else {
-					raf = requestAnimationFrame(tick);
-				}
-			} else {
-				lastT = 0;
-			}
+			if (moving()) raf = requestAnimationFrame(tick);
+			else lastT = 0;
 		};
 
 		kickWave = () => {
 			// A running loop picks the change up on its next draw.
-			if (raf || timer) return;
+			if (raf) return;
 			render();
-			if (curPlaying || waveAmp > 0) {
+			if (moving()) {
 				lastT = performance.now();
 				raf = requestAnimationFrame(tick);
 			}
@@ -184,8 +181,7 @@
 
 		return () => {
 			ro.disconnect();
-			if (raf) cancelAnimationFrame(raf);
-			clearTimeout(timer);
+			cancelAnimationFrame(raf);
 			kickWave = () => {};
 		};
 	});
