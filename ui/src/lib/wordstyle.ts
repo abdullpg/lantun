@@ -2,6 +2,7 @@
 // lyrics views and the line under the now-playing cover so they never disagree.
 import type { LyricWord } from './api';
 import { sweep } from './lyricmotion';
+import { hop } from './ballistics';
 import { appearance } from './theme.svelte';
 
 function getWordProgress(word: LyricWord, currentMs: number): number {
@@ -30,19 +31,7 @@ function getWordTransform(word: LyricWord, currentMs: number, still: boolean): s
 	if (elapsed <= 0) return 'translate3d(0,0,0)';
 	let y = 0;
 	if (anim === 'bounce') {
-		if (elapsed < 140) {
-			const t = elapsed / 140;
-			y = -6 * Math.sin(t * (Math.PI / 2));
-		} else if (elapsed < 280) {
-			const t = (elapsed - 140) / 140;
-			y = -6 * (1 - t * t);
-		} else if (elapsed < 430) {
-			const t = (elapsed - 280) / 150;
-			y = -2.6 * Math.sin(t * Math.PI);
-		} else if (elapsed < 560) {
-			const t = (elapsed - 430) / 130;
-			y = -0.9 * Math.sin(t * Math.PI);
-		}
+		y = -5 * hop(elapsed);
 	} else if (anim === 'float') {
 		const dur = Math.max(220, word.end_ms - word.start_ms);
 		if (elapsed < dur) {
