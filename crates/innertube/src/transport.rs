@@ -1,6 +1,7 @@
 //! HTTP transport. context/01. Pure — no Tauri/webview/mpv.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -222,6 +223,11 @@ pub struct InnerTube {
     /// Pinged when a response's `Set-Cookie` actually changed the stored jar, so the app can
     /// write the rotated cookie back to disk. See [`InnerTube::absorb_cookies`].
     cookie_changed: Arc<Notify>,
+    /// Sessions the healer has re-minted, ever. See [`InnerTube::note_reminted`].
+    reminted: Arc<AtomicU64>,
+    /// Endpoints a freshly re-minted session was still refused on. Their 401/403 no longer wakes
+    /// the healer: it costs a hidden YouTube Music webview each time and has already not helped.
+    unhealable: Arc<RwLock<HashSet<String>>>,
     /// Where `post` sends to: [`BASE_URL`], except in tests, which point it at a local server.
     base_url: String,
 }
@@ -249,6 +255,8 @@ impl InnerTube {
             session_rejected: Arc::new(Notify::new()),
             heal: Arc::new(watch::Sender::new(HealState::default())),
             cookie_changed: Arc::new(Notify::new()),
+            reminted: Arc::default(),
+            unhealable: Arc::default(),
             base_url: BASE_URL.to_owned(),
         })
     }
@@ -262,6 +270,17 @@ impl InnerTube {
     /// Signal raised when YouTube rejects the signed-in session. See the field.
     pub fn session_rejected(&self) -> Arc<Notify> {
         self.session_rejected.clone()
+    }
+
+    /// The healer got a new session. Told apart from a heal that declined or found nothing: only
+    /// a refusal after a real one says healing is no use for that endpoint.
+    pub fn note_reminted(&self) {
+        self.reminted.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// A reason to try healing again: the user signed in or switched accounts.
+    pub fn forget_heal_failures(&self) {
+        self.unhealable.write().unwrap().clear();
     }
 
     /// Signal raised when the stored cookie jar was updated from a response. See the field.
@@ -502,6 +521,8 @@ impl InnerTube {
         let mut delay = Duration::from_millis(500);
         let mut attempt = 0;
         let mut healed = false;
+        let endpoint = path.split('?').next().unwrap_or(path);
+        let reminted = self.reminted.load(Ordering::SeqCst);
 
         loop {
             attempt += 1;
@@ -520,6 +541,10 @@ impl InnerTube {
             match res {
                 Ok(resp) => {
                     self.absorb_cookies(resp.headers());
+                    // It works again, so a later refusal is worth healing.
+                    if set_login && self.unhealable.read().unwrap().contains(endpoint) {
+                        self.unhealable.write().unwrap().remove(endpoint);
+                    }
                     return Ok(resp.json().await?);
                 }
                 // Retry only on connect/timeout (transient), matching Metrolist's IOException filter.
@@ -550,6 +575,7 @@ impl InnerTube {
                         && self.is_logged_in()
                         && !healed
                         && !self.healing_suspended()
+                        && !self.unhealable.read().unwrap().contains(endpoint)
                         && e.status().is_some_and(|s| s == 401 || s == 403) =>
                 {
                     healed = true;
@@ -570,6 +596,16 @@ impl InnerTube {
                         && e.status().is_some_and(|s| s == 401 || s == 403) =>
                 {
                     tracing::warn!(status = ?e.status(), "InnerTube {path} rejected the session");
+                    if self.unhealable.read().unwrap().contains(endpoint) {
+                        return Err(Error::SessionExpired);
+                    }
+                    if healed && self.reminted.load(Ordering::SeqCst) != reminted {
+                        tracing::warn!(
+                            "a new session did not help {endpoint}; not healing it again"
+                        );
+                        self.unhealable.write().unwrap().insert(endpoint.to_owned());
+                        return Err(Error::SessionExpired);
+                    }
                     return Err(self.reject_session());
                 }
                 Err(e) => return Err(e.into()),
@@ -1370,6 +1406,49 @@ mod tests {
             .await
             .expect("post() raises session_rejected on a 401");
         parked.abort();
+    }
+
+    /// A new session that is refused all the same must not send the healer round again, while
+    /// other endpoints still heal and signing in by hand tries afresh.
+    #[tokio::test]
+    async fn a_heal_that_did_not_help_is_not_repeated() {
+        let server = crate::test_server::MockServer::start(|_| (403, "{}".into()));
+        let it = signed_in_against(&server);
+        let clients = crate::clients::Clients::bundled();
+        let web = clients.get(crate::clients::METADATA_CLIENT).unwrap().clone();
+        let rejected = it.session_rejected();
+        let healer = it.clone();
+        let woken = Arc::new(AtomicU64::new(0));
+        let count = woken.clone();
+        tokio::spawn(async move {
+            loop {
+                rejected.notified().await;
+                count.fetch_add(1, Ordering::SeqCst);
+                let heal = healer.begin_heal();
+                healer.note_reminted();
+                drop(heal);
+            }
+        });
+        let ask = |path: &'static str| {
+            let (it, web) = (it.clone(), web.clone());
+            async move {
+                let got = it.post(path, &web, &serde_json::json!({}), true).await;
+                assert!(matches!(got, Err(Error::SessionExpired)), "{got:?}");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+
+        ask("next").await;
+        assert_eq!(woken.load(Ordering::SeqCst), 1);
+        let sent = server.requests().len();
+        ask("next?ctoken=x").await;
+        assert_eq!(woken.load(Ordering::SeqCst), 1, "same endpoint: left alone");
+        assert_eq!(server.requests().len(), sent + 1, "and not retried");
+        ask("browse").await;
+        assert_eq!(woken.load(Ordering::SeqCst), 2, "another endpoint still heals");
+        it.forget_heal_failures();
+        ask("next").await;
+        assert_eq!(woken.load(Ordering::SeqCst), 3, "a sign-in is a new reason");
     }
 
     #[test]

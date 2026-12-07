@@ -919,6 +919,9 @@ impl AppState {
         // a heal for. `refresh_session` also reaches `sign_in` while healing, and a wait there
         // would park the healing task on the heal it is performing, holding `auth` for the whole
         // timeout.
+        if expect_account.is_none() {
+            self.it.forget_heal_failures(); // signed in by hand, not by the healer
+        }
         innertube::without_healing(self.sign_in_inner(cookie, expect_account)).await
     }
 
@@ -1283,6 +1286,7 @@ impl AppState {
     pub async fn switch_google_account(&self, id: &str) -> Result<serde_json::Value, String> {
         // The stored cookie being stale is the expected failure here, and the caller rolls back
         // on it. Waiting on a heal would only delay that by up to `HEAL_TIMEOUT`.
+        self.it.forget_heal_failures();
         innertube::without_healing(self.switch_google_account_inner(id)).await
     }
 

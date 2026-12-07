@@ -251,7 +251,10 @@ pub async fn refresh_session(app: AppHandle, state: Arc<AppState>) {
             // The switch could still land during the export above, so the account is checked once
             // more under `AppState::auth`, where nothing can move underneath it.
             match state.sign_in(cookie, Some(account)).await {
-                Ok(_) => tracing::info!("re-minted the login session from the login webview"),
+                Ok(_) => {
+                    state.it.note_reminted();
+                    tracing::info!("re-minted the login session from the login webview");
+                }
                 Err(error) => tracing::warn!(%error, "could not re-mint the login session"),
             }
             close(&app, REFRESH_LABEL);
