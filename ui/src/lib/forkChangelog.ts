@@ -16,6 +16,13 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261208052452',
+		date: '2026-12-08',
+		body: `- Theater mode opens and closes with a growing disc, and the app behind it steps back
+- **F1** now turns the cover and lyrics into the stage, hiding the controls and queue in sequence
+- A slowly moving background made from the cover; it stops when the song is paused, the window is hidden, or Motion is Calm or Off`
+	},
+	{
 		version: '1.2.0-rc.20261207201350',
 		date: '2026-12-07',
 		body: `- **Headphone (AutoEQ)** on the Audio page: search about 8,850 headphone and earbud profiles and apply one. The list is downloaded from GitHub once; your search stays on this computer
