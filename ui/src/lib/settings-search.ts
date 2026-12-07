@@ -300,7 +300,9 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.data.web', 'settings.data.web_hint'],
 			['settings.data.other', 'settings.data.other_hint'],
 			['settings.data.long_cache_limit', 'settings.data.long_cache_limit_hint'],
-			['settings.data.offline_mode', 'settings.data.offline_mode_hint']
+			['settings.data.offline_mode', 'settings.data.offline_mode_hint'],
+			['settings.data.backup_export', 'settings.data.backup_export_hint'],
+			['settings.data.backup_restore', 'settings.data.backup_restore_hint']
 		]
 	],
 
