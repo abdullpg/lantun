@@ -34,6 +34,7 @@ mod lyrics;
 mod lyricswindow;
 mod matugen;
 mod media;
+mod meters;
 mod mini;
 #[cfg(target_os = "linux")]
 mod nativevideo;
@@ -1133,6 +1134,9 @@ pub fn run() {
                                     // that rewrites both decks' filter chains.
                                     let state = state.inner().clone();
                                     std::thread::spawn(move || {
+                                        if state.player.meter_levels().is_some() {
+                                            let _ = meters::set(state.clone(), false);
+                                        }
                                         if state.player.band_levels().is_some() {
                                             let _ = spectrum::set(state, false);
                                         }
@@ -1204,7 +1208,7 @@ pub fn run() {
                 hotkeys::LAST_NONZERO_VOLUME.store(volume, std::sync::atomic::Ordering::Relaxed);
             }
             player.set_crossfade(state::saved_crossfade(&db));
-            let _ = player.set_eq(eqstore::saved(&db));
+            let _ = player.set_rack(eqstore::saved(&db));
             let events = match player.take_events() {
                 Some(ev) => ev,
                 None => fatal(
@@ -1593,6 +1597,9 @@ pub fn run() {
             commands::playback_clock,
             commands::set_volume,
             commands::set_playback_params,
+            commands::get_rack,
+            commands::set_rack,
+            commands::set_meters,
             commands::get_eq_state,
             commands::set_eq_state,
             commands::list_eq_presets,

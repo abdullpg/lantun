@@ -38,7 +38,7 @@ pub fn set(state: Arc<AppState>, on: bool) -> Result<(), String> {
     std::thread::Builder::new()
         .name("spectrum".into())
         .spawn(move || {
-            let mut pacer = Pacer::default();
+            let mut pacer = Pacer::new(player::VIZ_BANDS.len());
             while GEN.load(Ordering::SeqCst) == gen {
                 let reading = state.player.band_levels();
                 if let Some(bands) = pacer.step(Instant::now(), reading, state.player.is_paused()) {
@@ -53,16 +53,25 @@ pub fn set(state: Arc<AppState>, on: bool) -> Result<(), String> {
 
 /// Turns raw readings into what to send: delayed by [`LEAD`], silent when stale or paused, and
 /// nothing at all when it would repeat the last thing sent.
-#[derive(Default)]
-struct Pacer {
+pub(crate) struct Pacer {
+    len: usize,
     queue: VecDeque<(Instant, Vec<f32>)>,
     last: Option<(Instant, Vec<f32>)>,
     sent: Option<Vec<f32>>,
 }
 
 impl Pacer {
-    fn step(&mut self, now: Instant, reading: Option<Vec<f32>>, paused: bool) -> Option<Vec<f32>> {
-        let silence = vec![player::VIZ_FLOOR_DB; player::VIZ_BANDS.len()];
+    pub(crate) fn new(len: usize) -> Self {
+        Self { len, queue: VecDeque::new(), last: None, sent: None }
+    }
+
+    pub(crate) fn step(
+        &mut self,
+        now: Instant,
+        reading: Option<Vec<f32>>,
+        paused: bool,
+    ) -> Option<Vec<f32>> {
+        let silence = vec![player::VIZ_FLOOR_DB; self.len];
         let out = if paused {
             self.queue.clear();
             self.last = None;
@@ -103,7 +112,7 @@ mod tests {
 
     #[test]
     fn readings_arrive_after_the_lead_and_only_when_they_change() {
-        let mut p = Pacer::default();
+        let mut p = Pacer::new(player::VIZ_BANDS.len());
         let t0 = Instant::now();
         assert_eq!(p.step(t0, Some(bands(-30.0)), false), None, "too early to be heard");
         let mut t = t0;
@@ -118,7 +127,7 @@ mod tests {
         assert!(first.0 >= LEAD, "sent after {:?}", first.0);
         assert_eq!(first.1, Some(bands(-30.0)), "the oldest due reading first");
         // The same frame read again sends nothing new.
-        let mut q = Pacer::default();
+        let mut q = Pacer::new(player::VIZ_BANDS.len());
         assert!(q.step(t, Some(bands(-42.0)), false).is_none());
         assert!(q.step(t + LEAD, Some(bands(-42.0)), false).is_some());
         assert!(q.step(t + LEAD + Duration::from_millis(1), Some(bands(-42.0)), false).is_none());
@@ -126,7 +135,7 @@ mod tests {
 
     #[test]
     fn a_stale_reading_and_a_pause_drop_to_silence() {
-        let mut p = Pacer::default();
+        let mut p = Pacer::new(player::VIZ_BANDS.len());
         let t0 = Instant::now();
         let mut last = None;
         // One frame, then the same values for a second: playback stopped producing frames.
@@ -137,7 +146,7 @@ mod tests {
         }
         assert_eq!(last, Some(bands(player::VIZ_FLOOR_DB)), "a frame read for a second is stale");
 
-        let mut p = Pacer::default();
+        let mut p = Pacer::new(player::VIZ_BANDS.len());
         p.step(t0, Some(bands(-18.0)), false);
         assert_eq!(p.step(t0 + LEAD, Some(bands(-12.0)), false), Some(bands(-18.0)));
         assert_eq!(
@@ -147,7 +156,7 @@ mod tests {
         );
         assert_eq!(p.step(t0 + LEAD + TICK * 2, Some(bands(-6.0)), true), None, "once");
         // Off or refused: no readings at all reads as silence.
-        let mut p = Pacer::default();
+        let mut p = Pacer::new(player::VIZ_BANDS.len());
         p.step(t0, Some(bands(-18.0)), false);
         p.step(t0 + LEAD, None, false);
         assert_eq!(p.step(t0 + LEAD * 2, None, false), Some(bands(player::VIZ_FLOOR_DB)));

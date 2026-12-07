@@ -23,7 +23,9 @@ mod decode;
 pub use decode::decode_to_wav;
 
 mod eq;
+mod rack;
 pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
+pub use rack::{Compressor, Effect, Limiter, Module, Rack, Shelf, Stereo};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -133,8 +135,13 @@ struct AudioFilters {
     speed: f64,
     semitones: i32,
     reverb: Reverb,
-    /// Shared, not copied: see [`EqConfig::chain`]. Flat adds no filter at all.
-    eq: Arc<EqConfig>,
+    /// Shared, not copied: see [`Rack::chain`]. A rack that does nothing adds no filter at all.
+    rack: Arc<Rack>,
+    /// This deck's running graph was retuned by `af-command`, so mpv's stored `af` is behind it
+    /// (see [`settle_rack`]).
+    retuned: [bool; 2],
+    /// The `@min` and `@mout` level meters around the rack (see [`meter_filter`]).
+    meters: bool,
     /// The spectrum analyzer's `@viz` filter sits last in the chain (see [`viz_filter`]).
     viz: bool,
 }
@@ -493,7 +500,9 @@ impl Player {
                 speed: 1.0,
                 semitones: 0,
                 reverb: Reverb::default(),
-                eq: Arc::default(),
+                rack: Arc::default(),
+                retuned: [false; 2],
+                meters: false,
                 viz: false,
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
@@ -1010,6 +1019,7 @@ impl Player {
         let cached_to = self.mpv().get_property::<f64>("demuxer-cache-time").ok();
         let past_cache_end = cached_to.map_or(true, |c| position_secs > c);
         tracing::info!(to = position_secs, cached_to, past_cache_end, "seek");
+        settle_rack(&self.decks, self.decks.active.load(Ordering::SeqCst));
         self.mpv().command("seek", &[&position_secs.to_string(), "absolute"])?;
         Ok(())
     }
@@ -1090,22 +1100,32 @@ impl Player {
         self.set_playback_params(af.speed, semitones, af.reverb)
     }
 
-    /// The equalizer on both decks, independent of tempo, pitch and reverb.
+    /// The effects rack on both decks, independent of tempo, pitch and reverb.
     ///
     /// A change of parameters only goes to the running graphs by `af-command`, with no rebuild
-    /// and so no gap. mpv does not write those back into the `af` property (the graph itself
-    /// keeps them across seeks and new files), so [`preload`] must not trust a copy of it.
-    /// Anything else is `af set`, rollback-safe like [`Self::set_playback_params`].
+    /// and so no gap. mpv does not write those back into the `af` property, so [`preload`] must
+    /// not trust a copy of it. Anything else is `af set`, rollback-safe like
+    /// [`Self::set_playback_params`].
+    pub fn set_rack(&self, rack: Rack) -> Result<(), Error> {
+        self.update_rack(|_| rack)
+    }
+
+    /// Just the equalizer's module of the rack.
     pub fn set_eq(&self, eq: EqConfig) -> Result<(), Error> {
-        let eq = Arc::new(eq.sanitized());
+        self.update_rack(|rack| rack.with_eq(eq))
+    }
+
+    fn update_rack(&self, change: impl FnOnce(Rack) -> Rack) -> Result<(), Error> {
         let mut af = self.decks.af.lock().unwrap();
         let previous = af.clone();
-        let live = previous.eq.live_diff(&eq);
-        let wanted = AudioFilters { eq, ..previous.clone() };
+        let rack = Arc::new(change((*previous.rack).clone()).sanitized());
+        let live = previous.rack.live_diff(&rack);
+        let mut wanted = AudioFilters { rack, ..previous.clone() };
         for deck in 0..2 {
             if let (Some(commands), Some(mpv)) = (&live, self.decks.mpv(deck)) {
                 // A deck with nothing loaded has no running graph and refuses: store its chain.
-                if send_eq_commands(mpv, commands).is_ok() {
+                if send_rack_commands(mpv, commands).is_ok() {
+                    wanted.retuned[deck] |= !commands.is_empty();
                     continue;
                 }
             }
@@ -1115,13 +1135,18 @@ impl Player {
                 }
                 return Err(e);
             }
+            wanted.retuned[deck] = false;
         }
         *af = wanted;
         Ok(())
     }
 
-    pub fn eq(&self) -> Arc<EqConfig> {
-        self.decks.af.lock().unwrap().eq.clone()
+    pub fn rack(&self) -> Arc<Rack> {
+        self.decks.af.lock().unwrap().rack.clone()
+    }
+
+    pub fn eq(&self) -> EqConfig {
+        self.rack().equalizer()
     }
 
     /// The 10-slider equalizer of the old UI, dB per [`EQ_BANDS`] (−12..=12 each).
@@ -1140,9 +1165,50 @@ impl Player {
     /// [`Self::set_equalizer`]: an mpv that refuses the graph keeps the chain it had, so the
     /// music plays on and the analyzer stays off.
     pub fn set_spectrum(&self, on: bool) -> Result<(), Error> {
+        self.update_taps(|af| af.viz = on)
+    }
+
+    /// The level meters before and after the rack, on both decks (see [`Self::meter_levels`]).
+    pub fn set_meters(&self, on: bool) -> Result<(), Error> {
+        self.update_taps(|af| af.meters = on)
+    }
+
+    /// Peak and RMS dBFS of the last frame going into the rack and coming out of it, as
+    /// `[peak L, peak R, rms L, rms R]` twice (input first), [`VIZ_FLOOR_DB`]..=0. `None` while
+    /// the meters are off. Like [`Self::band_levels`], the values stay put while nothing plays.
+    // ponytail: one frame (~20 ms) per read, so a peak between two reads is missed; raise astats'
+    // `reset` if the meters need to be true-peak catching.
+    pub fn meter_levels(&self) -> Option<[f32; 8]> {
+        if !self.decks.af.lock().unwrap().meters {
+            return None;
+        }
+        let mpv = self.mpv();
+        let mut out = [VIZ_FLOOR_DB; 8];
+        for (side, label) in ["af-metadata/min", "af-metadata/mout"].iter().enumerate() {
+            let Some(map) = mpv.get_property::<MpvNode>(label).ok().and_then(MpvNode::map) else {
+                continue;
+            };
+            for (k, v) in map {
+                let slot = match k.as_ref() {
+                    "lavfi.astats.1.Peak_level" => 0,
+                    "lavfi.astats.2.Peak_level" => 1,
+                    "lavfi.astats.1.RMS_level" => 2,
+                    "lavfi.astats.2.RMS_level" => 3,
+                    _ => continue,
+                };
+                let db = v.str().and_then(|s| s.parse::<f64>().ok());
+                out[side * 4 + slot] = levels_from_db(&[db])[0];
+            }
+        }
+        Some(out)
+    }
+
+    /// Switch a measuring filter, rollback-safe like [`Self::set_rack`].
+    fn update_taps(&self, change: impl FnOnce(&mut AudioFilters)) -> Result<(), Error> {
         let mut af = self.decks.af.lock().unwrap();
         let previous = af.clone();
-        let wanted = AudioFilters { viz: on, ..previous.clone() };
+        let mut wanted = previous.clone();
+        change(&mut wanted);
         for deck in 0..2 {
             if let Err(e) = apply_filters(&self.decks, deck, &wanted) {
                 for rollback in 0..2 {
@@ -1289,7 +1355,19 @@ fn ensure_reverb_asset(decks: &Decks, preset: u8) -> Result<std::path::PathBuf, 
 
 fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Error> {
     let Some(mpv) = decks.mpv(deck) else { return Ok(()) };
-    let mut chain = af_chain(af.gain[deck], 0, 1.0, Some(&af.eq));
+    // Meters sit right around the rack; the track's gain and everything else follow.
+    let mut chain = af_chain(None, 0, 1.0, Some(&af.rack));
+    if af.meters {
+        let rack = if chain.is_empty() { String::new() } else { format!("{chain},") };
+        chain = format!("{},{rack}{}", meter_filter("min"), meter_filter("mout"));
+    }
+    let gain = af_chain(af.gain[deck], 0, 1.0, None);
+    if !gain.is_empty() {
+        if !chain.is_empty() {
+            chain.push(',');
+        }
+        chain.push_str(&gain);
+    }
     if af.reverb.enabled {
         if !chain.is_empty() {
             chain.push(',');
@@ -1357,6 +1435,14 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     })?;
     mpv.set_property("speed", af.speed)?;
     Ok(())
+}
+
+/// A pass-through that writes each channel's peak and RMS into the frame's metadata, read back
+/// as `af-metadata/<label>`. Forces stereo while on, like the analyzer.
+fn meter_filter(label: &str) -> String {
+    let graph = "aformat=sample_fmts=dblp:channel_layouts=stereo,astats=metadata=1:reset=1:\
+                 measure_perchannel=Peak_level+RMS_level:measure_overall=none";
+    format!("@{label}:lavfi=graph=%{}%{graph}", graph.len())
 }
 
 /// Centre frequencies of the spectrum analyzer's bands: ISO 1/3 octave, 20 Hz to 20 kHz (the same
@@ -1546,9 +1632,9 @@ fn lavfi_stretch(speed: f64, semitones: i32) -> String {
 /// `latency=1` is essential for gapless playback: alimiter looks 5 ms ahead, and latency
 /// compensation trims that initial delay and drains the same number of buffered samples at EOF
 /// instead of dropping the outgoing tail when mpv rebuilds the graph for the next playlist entry.
-fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, eq: Option<&EqConfig>) -> String {
+fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, rack: Option<&Rack>) -> String {
     let mut chain = Vec::new();
-    if let Some(filter) = eq.and_then(EqConfig::chain) {
+    if let Some(filter) = rack.and_then(Rack::chain) {
         chain.push(filter);
     }
     match gain_db {
@@ -1720,6 +1806,11 @@ fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                         }
                         None
                     }
+                    // A seek mpv did on its own (repeat-one) or the next file of the playlist.
+                    Event::PlaybackRestart => {
+                        settle_rack(&decks, deck);
+                        None
+                    }
                     // The idle deck has its file open, so the fade has something to bring up.
                     // A cancelled preload gets here too (mpv delivers the event before the
                     // `stop`), which is what the generation check is for.
@@ -1857,11 +1948,23 @@ fn set_headers(mpv: &Mpv, headers: &HashMap<String, String>) -> Result<(), Error
     Ok(())
 }
 
-fn send_eq_commands(mpv: &Mpv, commands: &[LiveCommand]) -> Result<(), libmpv2::Error> {
+fn send_rack_commands(mpv: &Mpv, commands: &[LiveCommand]) -> Result<(), libmpv2::Error> {
     for c in commands {
-        mpv.command("af-command", &["eq", c.command, &c.value, &c.target])?;
+        mpv.command("af-command", &["rack", c.command, &c.value, &c.target])?;
     }
     Ok(())
+}
+
+/// mpv rebuilds a lavfi graph from its stored `af` string on a seek (and may on a new file),
+/// which would undo what `af-command` retuned. Writing the current chain there first costs one
+/// rebuild, where a rebuild happens anyway.
+fn settle_rack(decks: &Decks, deck: usize) {
+    let mut af = decks.af.lock().unwrap();
+    if std::mem::take(&mut af.retuned[deck]) {
+        if let Err(e) = apply_filters(decks, deck, &af) {
+            tracing::warn!("could not store the retuned effects: {e}");
+        }
+    }
 }
 
 /// [`Player::set_gain`] for a named deck, so a fade can set the incoming track's gain while the
@@ -1894,8 +1997,8 @@ fn preload(decks: &Decks, mpv: &Arc<Mpv>, url: &str) -> Result<(), Error> {
             let _ = mpv.set_property(key, v.as_str());
         }
     }
-    // The copied `af` is behind the playing graph if the EQ was retuned by `af-command`.
-    if af.eq.chain().is_some() {
+    // The copied `af` is behind the playing graph if the rack was retuned by `af-command`.
+    if af.rack.chain().is_some() {
         let _ = apply_filters(decks, decks.idle_deck(), &af);
     }
     mpv.set_property("pause", true)?;
@@ -2353,10 +2456,10 @@ mod tests {
     #[test]
     fn equalizer_bypasses_at_flat_and_leads_the_gain() {
         use super::EqConfig;
-        assert_eq!(af_chain(None, 0, 1.0, Some(&EqConfig::default())), "");
+        assert_eq!(af_chain(None, 0, 1.0, Some(&super::Rack::from_eq(EqConfig::default()))), "");
         let eq = EqConfig::graphic10(&[6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.0]);
-        let chain = af_chain(Some(-2.0), 0, 1.0, Some(&eq));
-        assert!(chain.starts_with("@eq:lavfi=[aformat=sample_fmts=dblp,"), "{chain}");
+        let chain = af_chain(Some(-2.0), 0, 1.0, Some(&super::Rack::from_eq(eq.clone())));
+        assert!(chain.starts_with("@rack:lavfi=[aformat=sample_fmts=dblp,"), "{chain}");
         assert!(chain.ends_with("latency=1],lavfi=[volume=-2dB]"), "{chain}");
         assert_eq!(chain.matches("equalizer@b").count(), 10);
         assert_eq!(eq.gains10()[0], 6.0);
@@ -2429,7 +2532,100 @@ mod tests {
         assert!(b_af.contains(":g=12") && b_af.contains("volume=2dB"), "{b_af}");
 
         p.set_eq(super::EqConfig::default()).unwrap();
-        assert!(!af().contains("@eq") && !b.get_property::<String>("af").unwrap().contains("@eq"));
+        assert!(
+            !af().contains("@rack") && !b.get_property::<String>("af").unwrap().contains("@rack")
+        );
+    }
+
+    /// Every single-filter module takes `af-command`: the level moves as predicted while `af`
+    /// stays as it was, and a seek and a new file keep the retuned value.
+    #[test]
+    fn rack_modules_retune_live() {
+        use super::{Compressor, Effect, Limiter, Module, Rack, Shelf, Stereo};
+        let (_dir, p) = tone();
+        let load = |url: &str| {
+            p.set_rack(Rack::default()).unwrap();
+            p.load(url, &Default::default(), None, None, false).unwrap();
+            let _ = p.play();
+        };
+        let set = |effect: Effect| {
+            p.set_rack(Rack { v: 2, modules: vec![Module { id: String::new(), on: true, effect }] })
+                .unwrap()
+        };
+        let af = || p.mpv().get_property::<String>("af").unwrap();
+        // `steps` are (parameters, expected dB against the dry source); the first one is built
+        // with `af set`, the rest must arrive by command.
+        let run = |url: &str, steps: &[(Effect, f64)]| {
+            load(url);
+            let base = rms(&p);
+            let mut stored = String::new();
+            for (i, (effect, want)) in steps.iter().enumerate() {
+                set(effect.clone());
+                let got = rms(&p) - base;
+                eprintln!("{} step {i}: {got:+.2} dB (want {want:+.2})", effect.id());
+                // The compressor's envelope sits above the RMS (fast attack, slow release), and a
+                // 40 Hz tone's per-frame RMS wobbles.
+                let slack = if effect.id() == "compressor" { 2.5 } else { 0.9 };
+                assert!((got - want).abs() < slack, "{} step {i}: {got}, want {want}", effect.id());
+                if i == 0 {
+                    stored = af();
+                } else {
+                    assert_eq!(af(), stored, "{} rebuilt the graph", effect.id());
+                }
+            }
+        };
+        // 1 kHz, -18 dBFS peak.
+        let mid = "av://lavfi:sine=frequency=1000";
+        let low = "av://lavfi:sine=frequency=40";
+        let high = "av://lavfi:sine=frequency=15000:sample_rate=48000";
+        let side = "av://lavfi:aevalsrc=0.1*sin(2*PI*1000*t)|-0.1*sin(2*PI*1000*t)";
+        let shelf = |gain, freq| Shelf { gain, freq, ..Default::default() };
+        let bass = |g, f| Effect::Bass(shelf(g, f));
+        run(low, &[(bass(0.0, 200.0), 0.0), (bass(12.0, 200.0), 12.0), (bass(-6.0, 200.0), -6.0)]);
+        let treble = |g| Effect::Treble(shelf(g, 5000.0));
+        run(high, &[(treble(0.0), 0.0), (treble(12.0), 12.0), (treble(-6.0), -6.0)]);
+        let comp = |threshold, ratio, makeup| {
+            Effect::Compressor(Compressor { threshold, ratio, makeup, ..Default::default() })
+        };
+        // The level over the threshold is divided by the ratio. lavfi's sine is 1/8 of full
+        // scale: -21.07 dBFS RMS, which is what the default RMS detector sees.
+        let over = |t: f64| -21.07 - t;
+        run(
+            mid,
+            &[
+                (comp(0.0, 2.0, 0.0), 0.0),
+                (comp(-41.07, 2.0, 0.0), -over(-41.07) / 2.0),
+                (comp(-41.07, 10.0, 0.0), -over(-41.07) * 0.9),
+                (comp(-41.07, 10.0, 6.0), -over(-41.07) * 0.9 + 6.0),
+            ],
+        );
+        let lim = |ceiling| Effect::Limiter(Limiter { ceiling, release: 50.0 });
+        run(mid, &[(lim(0.0), 0.0), (lim(-24.0), -24.0 + 18.06), (lim(0.0), 0.0)]);
+        let st = |width, balance| Effect::Stereo(Stereo { width, balance });
+        run(side, &[(st(1.0, 0.0), 0.0), (st(0.5, 0.0), -6.02), (st(1.0, 0.5), -6.02)]);
+        let bal = |balance| {
+            Effect::Equalizer(super::EqConfig { on: true, balance, ..Default::default() })
+        };
+        run(mid, &[(bal(0.1), -0.92), (bal(0.5), -6.02)]);
+
+        // Retuned by command, then a seek and a new file: still the retuned value.
+        load(mid);
+        let base = rms(&p);
+        set(lim(0.0));
+        let _ = rms(&p);
+        set(lim(-24.0));
+        p.seek(0.0).unwrap();
+        let seeked = rms(&p) - base;
+        p.load(mid, &Default::default(), None, None, false).unwrap();
+        let _ = p.play();
+        let reloaded = rms(&p) - base;
+        eprintln!("after seek {seeked:+.2} dB, after load {reloaded:+.2} dB (want -5.94)");
+        assert!((seeked + 5.94).abs() < 0.8 && (reloaded + 5.94).abs() < 0.8);
+        // A seek that does not go through `Player::seek`, like repeat-one's.
+        set(lim(0.0));
+        p.mpv().command("seek", &["0", "absolute"]).unwrap();
+        let own = rms(&p) - base;
+        assert!(own.abs() < 0.8, "after mpv's own seek: {own}");
     }
 
     /// The magnitude `eq-curve.ts` draws (RBJ cookbook, alpha = sin w0 / 2Q for every type)
@@ -3478,6 +3674,78 @@ mod tests {
         assert!(pos().unwrap() > before + 0.1, "playback stalled");
         // Other effects still work with the analyzer refused.
         p.set_equalizer([3.0; 10]).unwrap();
+    }
+
+    /// Input reads the source, output reads what the rack made of it, on `ao=null`.
+    #[test]
+    fn meters_read_both_sides_of_the_rack() {
+        let (_dir, p) = tone();
+        p.set_spectrum(false).unwrap();
+        assert!(p.meter_levels().is_none());
+        p.set_meters(true).unwrap();
+        let mut eq = super::EqConfig { on: true, preamp: -6.0, ..Default::default() };
+        eq.balance = 0.5;
+        p.set_eq(eq).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        let m = p.meter_levels().unwrap();
+        eprintln!("meters {m:?}");
+        // lavfi's sine is mono at -18.06 dBFS peak; forcing stereo puts it 3 dB down on each side.
+        let want = [-21.07, -21.07, -24.11, -24.11, -33.09, -27.07, -36.13, -30.11];
+        for (got, want) in m.iter().zip(want) {
+            assert!((got - want).abs() < 0.5, "{m:?}");
+        }
+        let af = p.mpv().get_property::<String>("af").unwrap();
+        assert!(af.find("@min") < af.find("@rack") && af.find("@rack") < af.find("@mout"), "{af}");
+        p.set_meters(false).unwrap();
+        assert!(p.meter_levels().is_none());
+        assert!(!p.mpv().get_property::<String>("af").unwrap().contains("@m"));
+    }
+
+    /// `cargo test -p player filter_cpu -- --ignored --nocapture`: CPU seconds of this process per
+    /// second of playback, with each tap. Run alone.
+    #[test]
+    #[ignore]
+    fn filter_cpu() {
+        fn cpu() -> f64 {
+            // SAFETY: getrusage fills the struct it is given.
+            let u = unsafe {
+                let mut u: libc::rusage = std::mem::zeroed();
+                libc::getrusage(libc::RUSAGE_SELF, &mut u);
+                u
+            };
+            let t = |v: libc::timeval| v.tv_sec as f64 + v.tv_usec as f64 / 1e6;
+            t(u.ru_utime) + t(u.ru_stime)
+        }
+        use super::{Compressor, Effect, Limiter, Module, Rack, Shelf, Stereo};
+        let (_dir, p) = tone();
+        p.set_spectrum(false).unwrap();
+        p.mpv().set_property("ao-null-untimed", false).unwrap();
+        let measure = |what: &str| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let from = cpu();
+            for _ in 0..180 {
+                std::thread::sleep(std::time::Duration::from_millis(55));
+                let _ = p.meter_levels();
+            }
+            eprintln!("{what}: {:.2}% of one core", (cpu() - from) / 9.9 * 100.0);
+        };
+        measure("dry");
+        p.set_meters(true).unwrap();
+        measure("meters");
+        p.set_meters(false).unwrap();
+        let modules = [
+            Effect::Equalizer(super::EqConfig::graphic10(&[3.0; 10])),
+            Effect::Bass(Shelf::default()),
+            Effect::Treble(Shelf::default()),
+            Effect::Compressor(Compressor::default()),
+            Effect::Limiter(Limiter::default()),
+            Effect::Stereo(Stereo::default()),
+        ]
+        .map(|effect| Module { id: String::new(), on: true, effect });
+        p.set_rack(Rack { v: 2, modules: modules.into() }).unwrap();
+        measure("full rack");
+        p.set_meters(true).unwrap();
+        measure("full rack + meters");
     }
 
     #[test]

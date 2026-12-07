@@ -1,4 +1,4 @@
-//! Equalizer model and its lavfi graph. JSON-compatible with `EqState` in `ui/src/lib/eq-curve.ts`.
+//! Equalizer model and its lavfi stages (`rack.rs` assembles the graph). JSON-compatible with `EqState` in `ui/src/lib/eq-curve.ts`.
 //! Every band is an RBJ biquad with width given as Q (`t=q`).
 
 use serde::{Deserialize, Serialize};
@@ -76,6 +76,8 @@ pub struct EqConfig {
     pub preamp: f64,
     /// dB after the bands, ahead of the limiter.
     pub out: f64,
+    /// -1 (left only) to 1 (right only).
+    pub balance: f64,
     pub mode: EqMode,
     pub bands: Vec<EqBand>,
 }
@@ -95,7 +97,7 @@ pub struct LiveCommand {
     pub value: String,
 }
 
-fn clamp(v: f64, lo: f64, hi: f64, or: f64) -> f64 {
+pub(crate) fn clamp(v: f64, lo: f64, hi: f64, or: f64) -> f64 {
     if v.is_finite() {
         // `+ 0.0` turns -0.0 into 0.0.
         v.clamp(lo, hi) + 0.0
@@ -122,6 +124,7 @@ impl EqConfig {
             on: gains.iter().any(|g| *g != 0.0),
             preamp: 0.0,
             out: 0.0,
+            balance: 0.0,
             mode: EqMode::Graphic10,
             bands,
         }
@@ -139,6 +142,7 @@ impl EqConfig {
         self.v = 1;
         self.preamp = clamp(self.preamp, -48.0, 48.0, 0.0);
         self.out = clamp(self.out, -48.0, 48.0, 0.0);
+        self.balance = clamp(self.balance, -1.0, 1.0, 0.0);
         self.bands.truncate(MAX_BANDS);
         for b in &mut self.bands {
             b.f = clamp(b.f, 20.0, 20000.0, 1000.0);
@@ -152,19 +156,18 @@ impl EqConfig {
         !self.on
             || (self.preamp == 0.0
                 && self.out == 0.0
+                && self.balance == 0.0
                 && self.bands.iter().all(|b| !b.on || (b.kind.has_gain() && b.g == 0.0)))
     }
 
-    /// The `@eq` filter, or `None` when switched off or flat. Once there is a graph, every band
-    /// is in it (a bypassed one at `mix=0`), so that moving a control never changes its shape.
-    pub fn chain(&self) -> Option<String> {
+    /// The equalizer's part of the rack's graph, empty when switched off or flat. Once there,
+    /// every band is in it (a bypassed one at `mix=0`), so that moving a control never changes
+    /// its shape.
+    pub(crate) fn stages(&self) -> Vec<String> {
         if self.is_flat() {
-            return None;
+            return Vec::new();
         }
-        let mut stages = vec![
-            "aformat=sample_fmts=dblp".to_string(),
-            format!("volume@pre=volume={}dB:precision=double", self.preamp),
-        ];
+        let mut stages = vec![format!("volume@pre=volume={}dB:precision=double", self.preamp)];
         for (i, b) in self.bands.iter().enumerate() {
             let mut stage = format!("{}@b{i}=f={}:t=q:w={}", b.kind.filter(), b.f, b.q);
             if b.kind.has_gain() {
@@ -176,9 +179,8 @@ impl EqConfig {
             stages.push(stage);
         }
         stages.push(format!("volume@out=volume={}dB:precision=double", self.out));
-        // `latency=1` keeps gapless playback whole; see `af_chain`.
-        stages.push("alimiter=limit=1:level=disabled:latency=1".to_string());
-        Some(format!("@eq:lavfi=[{}]", stages.join(",")))
+        stages.push(format!("stereotools@bal=balance_out={}", self.balance));
+        stages
     }
 
     /// The commands that turn the running graph of `self` into that of `next`, or `None` when the
@@ -216,6 +218,9 @@ impl EqConfig {
         if self.out != next.out {
             push("volume@out".into(), "volume", format!("{}dB", next.out));
         }
+        if self.balance != next.balance {
+            push("stereotools@bal".into(), "balance_out", next.balance.to_string());
+        }
         Some(out)
     }
 }
@@ -234,20 +239,21 @@ mod tests {
 
     #[test]
     fn flat_off_and_empty_add_no_filter() {
-        assert_eq!(EqConfig::default().chain(), None);
-        assert_eq!(parametric(vec![]).chain(), None);
+        assert!(EqConfig::default().stages().is_empty());
+        assert!(parametric(vec![]).stages().is_empty());
         let mut boosted = EqConfig::graphic10(&[6.0; 10]);
         boosted.on = false;
-        assert_eq!(boosted.chain(), None);
+        assert!(boosted.stages().is_empty());
         let off = EqBand { on: false, ..band(EqType::Notch, 50.0, 0.0, 8.0) };
-        assert_eq!(parametric(vec![off, band(EqType::Peak, 100.0, 0.0, 1.0)]).chain(), None);
-        // A pass filter has no gain to be zero, and a preamp alone is not flat.
-        assert!(parametric(vec![band(EqType::HighPass, 30.0, 0.0, 0.707)]).chain().is_some());
-        assert!(EqConfig { preamp: -3.0, ..parametric(vec![]) }.chain().is_some());
+        assert!(parametric(vec![off, band(EqType::Peak, 100.0, 0.0, 1.0)]).stages().is_empty());
+        // A pass filter has no gain to be zero, and a preamp or balance alone is not flat.
+        assert!(!parametric(vec![band(EqType::HighPass, 30.0, 0.0, 0.707)]).stages().is_empty());
+        assert!(!EqConfig { preamp: -3.0, ..parametric(vec![]) }.stages().is_empty());
+        assert!(!EqConfig { balance: 0.5, ..parametric(vec![]) }.stages().is_empty());
     }
 
     #[test]
-    fn chain_names_every_band_and_ends_in_the_limiter() {
+    fn stages_name_every_band() {
         let mut cfg = parametric(vec![
             band(EqType::Peak, 1000.0, 6.0, 1.5),
             band(EqType::LowShelf, 100.0, -3.0, 0.707),
@@ -260,13 +266,13 @@ mod tests {
         cfg.preamp = -6.0;
         cfg.out = 1.5;
         assert_eq!(
-            cfg.chain().unwrap(),
-            "@eq:lavfi=[aformat=sample_fmts=dblp,volume@pre=volume=-6dB:precision=double,\
+            cfg.stages().join(","),
+            "volume@pre=volume=-6dB:precision=double,\
              equalizer@b0=f=1000:t=q:w=1.5:g=6,lowshelf@b1=f=100:t=q:w=0.707:g=-3,\
              highshelf@b2=f=8000:t=q:w=0.707:g=2,lowpass@b3=f=18000:t=q:w=0.707,\
              highpass@b4=f=30:t=q:w=0.707,bandpass@b5=f=500:t=q:w=2,\
              bandreject@b6=f=50:t=q:w=8:m=0,volume@out=volume=1.5dB:precision=double,\
-             alimiter=limit=1:level=disabled:latency=1]"
+             stereotools@bal=balance_out=0"
         );
     }
 

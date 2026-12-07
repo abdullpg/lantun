@@ -548,7 +548,21 @@ export const setPlaybackParams = (speed: number, semitones: number, reverb: Reve
 export const setCrossfadeHold = (on: boolean) => invoke<void>('set_crossfade_hold', { on });
 export const onPlaybackParams = (cb: (p: { speed: number; semitones: number; reverb: Reverb }) => void) =>
 	listen<{ speed: number; semitones: number; reverb: Reverb }>('playback-params', (e) => cb(e.payload));
-export type EqPreset = EqState & { name: string; builtin: boolean };
+/** One module of the effects rack; at most one per kind, `id` equals `kind`. `balance` is -1..1. */
+export type RackModule = { id: string; on: boolean } & (
+	| { kind: 'equalizer'; params: EqState & { balance?: number } }
+	| { kind: 'bass' | 'treble'; params: { gain: number; freq: number; q: number } }
+	| { kind: 'compressor'; params: { threshold: number; ratio: number; attack: number; release: number; makeup: number } }
+	| { kind: 'limiter'; params: { ceiling: number; release: number } }
+	| { kind: 'stereo'; params: { width: number; balance: number } }
+);
+/** `modules` in the order the audio goes through them. */
+export type Rack = { v: number; modules: RackModule[] };
+export const getRack = () => invoke<Rack>('get_rack');
+/** Add, remove, switch, reorder or retune. Fine on every step of a drag; resolves to the rack as applied. */
+export const setRack = (rack: Rack) => invoke<Rack>('set_rack', { rack });
+/** Loading a preset is `setRack({ v: 2, modules: preset.modules })`. */
+export type EqPreset = EqState & { name: string; builtin: boolean; modules: RackModule[] };
 export const getEqState = () => invoke<EqState>('get_eq_state');
 /** Fine to call on every step of a drag; Rust saves once the calls stop. Resolves to the state as applied. */
 export const setEqState = (eq: EqState) => invoke<EqState>('set_eq_state', { eq });
@@ -561,6 +575,13 @@ export const setSpectrum = (on: boolean) => invoke<void>('set_spectrum', { on })
 /** 31 ISO 1/3-octave RMS levels in dBFS (-90..0, low to high), about 30 times a second while on. */
 export const onSpectrum = (cb: (bands: number[]) => void): Promise<UnlistenFn> =>
 	listen<number[]>('spectrum', (e) => cb(e.payload));
+/** The level meters before and after the rack. Turn on while shown, off after. */
+export const setMeters = (on: boolean) => invoke<void>('set_meters', { on });
+/** Left and right, dBFS -90..0. */
+export type MeterLevels = { peak: [number, number]; rms: [number, number] };
+/** About 18 times a second while on. */
+export const onMeters = (cb: (m: { input: MeterLevels; output: MeterLevels }) => void): Promise<UnlistenFn> =>
+	listen<{ input: MeterLevels; output: MeterLevels }>('meters', (e) => cb(e.payload));
 export const getQueue = () => invoke<QueueState>('get_queue');
 /** A `limusicvideo://` URL for the track's music video, or null when there isn't one. `maxHeight`
  *  caps the picture at what the box on screen can actually show. The bytes are proxied through

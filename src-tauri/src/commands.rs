@@ -277,7 +277,7 @@ pub async fn set_playback_params(
 /// The equalizer as it stands now.
 #[tauri::command]
 pub async fn get_eq_state(state: St<'_>) -> Result<player::EqConfig, String> {
-    Ok((*state.player.eq()).clone())
+    Ok(state.player.eq())
 }
 
 /// Apply an equalizer state (safe to call on every step of a drag) and save it once the calls
@@ -287,12 +287,33 @@ pub async fn get_eq_state(state: St<'_>) -> Result<player::EqConfig, String> {
 pub async fn set_eq_state(state: St<'_>, eq: player::EqConfig) -> Result<player::EqConfig, String> {
     state.player.set_eq(eq).map_err(|e| e.to_string())?;
     save_eq_later(state.inner());
-    Ok((*state.player.eq()).clone())
+    Ok(state.player.eq())
 }
 
 fn save_eq_later(state: &std::sync::Arc<AppState>) {
     let app = state.clone();
-    crate::eqstore::save_later(state.db.clone(), move || app.player.eq());
+    crate::eqstore::save_later(state.db.clone(), move || app.player.rack());
+}
+
+/// The whole effects rack, in the order the audio goes through it.
+#[tauri::command]
+pub async fn get_rack(state: St<'_>) -> Result<player::Rack, String> {
+    Ok((*state.player.rack()).clone())
+}
+
+/// Replace the rack (add, remove, switch, reorder, retune). Fine to call on every step of a drag.
+/// Returns it as applied.
+#[tauri::command]
+pub async fn set_rack(state: St<'_>, rack: player::Rack) -> Result<player::Rack, String> {
+    state.player.set_rack(rack).map_err(|e| e.to_string())?;
+    save_eq_later(state.inner());
+    Ok((*state.player.rack()).clone())
+}
+
+/// The input and output level meters on or off (`meters.rs`).
+#[tauri::command]
+pub async fn set_meters(state: St<'_>, on: bool) -> Result<(), String> {
+    crate::meters::set(state.inner().clone(), on)
 }
 
 #[tauri::command]
@@ -306,7 +327,9 @@ pub async fn save_eq_preset(
     name: String,
     eq: player::EqConfig,
 ) -> Result<(), String> {
-    crate::eqstore::save_preset(&state.db, &name, eq)
+    // The preset holds the whole rack, with this equalizer in it.
+    let rack = (*state.player.rack()).clone().with_eq(eq);
+    crate::eqstore::save_preset(&state.db, &name, rack)
 }
 
 #[tauri::command]
