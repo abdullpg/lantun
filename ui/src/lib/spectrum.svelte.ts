@@ -57,7 +57,8 @@ const hold = holdCounter((on) => {
 	);
 });
 
-/** Band levels (14, 0..1, low to high) while subscribed. Returns the unsubscribe. */
+/** Band levels while subscribed: 31 ISO 1/3-octave bands (`ISO_31` in eq-curve.ts), low to high,
+ * RMS dBFS from -90 (silence, pause) to 0, no tilt. Returns the unsubscribe. */
 export function subscribeSpectrum(listener: (bands: number[]) => void): () => void {
 	listeners.add(listener);
 	const release = hold();

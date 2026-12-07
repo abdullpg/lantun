@@ -565,7 +565,7 @@ export const deleteEqPreset = (name: string) => invoke<void>('delete_eq_preset',
 /** The spectrum analyzer's filter and feed. Use `subscribeSpectrum` (spectrum.svelte.ts), which
  *  turns it on for the first viewer and off after the last. */
 export const setSpectrum = (on: boolean) => invoke<void>('set_spectrum', { on });
-/** 14 band levels, 0..1, low to high, about 30 times a second while the analyzer is on. */
+/** 31 ISO 1/3-octave RMS levels in dBFS (-90..0, low to high), about 30 times a second while on. */
 export const onSpectrum = (cb: (bands: number[]) => void): Promise<UnlistenFn> =>
 	listen<number[]>('spectrum', (e) => cb(e.payload));
 export const getQueue = () => invoke<QueueState>('get_queue');

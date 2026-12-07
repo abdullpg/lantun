@@ -1155,8 +1155,8 @@ impl Player {
         Ok(())
     }
 
-    /// The level of each [`VIZ_BANDS`] band, 0.0..=1.0, from the last audio frame the active
-    /// deck filtered. `None` while the analyzer is off. The values stay put while nothing plays
+    /// The RMS level of each [`VIZ_BANDS`] band in dBFS ([`VIZ_FLOOR_DB`]..=0), from the last
+    /// audio frame the active deck filtered. `None` while the analyzer is off. The values stay put while nothing plays
     /// (paused, between files): telling a fresh frame from an old one is the caller's job.
     pub fn band_levels(&self) -> Option<Vec<f32>> {
         if !self.decks.af.lock().unwrap().viz {
@@ -1177,6 +1177,15 @@ impl Player {
                     if let Some(slot) = db.get_mut(i) {
                         *slot = s.parse::<f64>().ok();
                     }
+                }
+            }
+        }
+        // FFmpeg passes a biquad past Nyquist straight through, so on a low-rate source those
+        // "bands" would read the whole signal.
+        if let Ok(rate) = self.mpv().get_property::<i64>("audio-params/samplerate") {
+            for (slot, f) in db.iter_mut().zip(VIZ_BANDS) {
+                if f >= rate as f64 / 2.0 {
+                    *slot = None;
                 }
             }
         }
@@ -1350,40 +1359,39 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     Ok(())
 }
 
-/// Centre frequencies of the spectrum analyzer's 14 bands: log-spaced, 60 Hz to 16 kHz.
-pub const VIZ_BANDS: [f64; 14] = [
-    60.0, 92.0, 142.0, 218.0, 335.0, 514.0, 790.0, 1215.0, 1867.0, 2869.0, 4408.0, 6775.0, 10411.0,
-    16000.0,
+/// Centre frequencies of the spectrum analyzer's bands: ISO 1/3 octave, 20 Hz to 20 kHz (the same
+/// list as `ISO_31` in ui/src/lib/eq-curve.ts).
+pub const VIZ_BANDS: [f64; 31] = [
+    20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0,
+    500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3150.0, 4000.0, 5000.0, 6300.0,
+    8000.0, 10000.0, 12500.0, 16000.0, 20000.0,
 ];
-/// Each band's width in octaves, the spacing between neighbours (log2(16000/60) / 13).
-pub const VIZ_WIDTH: f64 = 0.62;
+/// Each band's width in octaves.
+const VIZ_WIDTH: f64 = 1.0 / 3.0;
+/// What a silent band reads: the bottom of [`Player::band_levels`]' range, in dBFS.
+pub const VIZ_FLOOR_DB: f32 = -90.0;
 
 /// The `@viz` filter. The music passes through untouched while a mono copy is split into one
 /// band per [`VIZ_BANDS`] entry, two cascaded `bandpass` each (one 2-pole stage leaks so widely
-/// that neighbouring bars move together); each band becomes an extra channel next to the stereo pair, `astats`
-/// writes every channel's RMS into the frame's metadata (read back as `af-metadata/viz`), and
-/// `pan` drops the extra channels again. Forcing stereo first downmixes a mono or 5.1 source
-/// while the analyzer is on.
+/// that neighbouring bars move together); each band becomes an extra channel next to the stereo
+/// pair, `astats` writes every channel's RMS into the frame's metadata (read back as
+/// `af-metadata/viz`), and `pan` drops the extra channels again. Forcing stereo first downmixes a
+/// mono or 5.1 source while the analyzer is on; double precision keeps the lowest bands' biquads
+/// accurate.
+///
 ///
 /// Approach adapted from ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`),
-/// GPL-3.0-or-later like this project. Bands, widths and level scaling here are this app's own.
+/// GPL-3.0-or-later like this project. Bands and widths here are this app's own.
 fn viz_filter() -> String {
-    // Band channels in FFmpeg's native order after FL FR: amerge reorders disjoint layouts into
-    // that order, so astats channel 3 + i is band i only because these already are.
-    const CHANNELS: [&str; 14] =
-        ["FC", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC", "TFL", "TFC", "TFR", "TBL"];
     let n = VIZ_BANDS.len();
     let labels: String = (0..n).map(|i| format!("[b{i}]")).collect();
     let mut parts = vec![
-        "aformat=channel_layouts=stereo,asplit=2[m][x]".to_string(),
+        "aformat=sample_fmts=dblp:channel_layouts=stereo,asplit=2[m][x]".to_string(),
         format!("[x]pan=mono|c0=0.5*c0+0.5*c1,asplit={n}{labels}"),
     ];
     for (i, f) in VIZ_BANDS.iter().enumerate() {
-        parts.push(format!(
-            "[b{i}]{bp}=f={f}:t=o:w={VIZ_WIDTH},{bp}=f={f}:t=o:w={VIZ_WIDTH},pan={}|c0=c0[o{i}]",
-            CHANNELS[i],
-            bp = viz_bandpass(),
-        ));
+        let bp = format!("{}=f={f}:t=o:w={VIZ_WIDTH:.4}", viz_bandpass());
+        parts.push(format!("[b{i}]{bp},{bp}[o{i}]"));
     }
     let outs: String = (0..n).map(|i| format!("[o{i}]")).collect();
     parts.push(format!(
@@ -1404,19 +1412,10 @@ fn viz_bandpass() -> &'static str {
     "bandpass"
 }
 
-/// Band levels from astats' dBFS (`None` or `-inf` for silence), clamped onto 0..=1: a 32 dB
-/// window from -54 dBFS, tilted 1.5 dB per band around the middle one, since music carries less
-/// energy the higher the band (window and tilt measured on real music in review).
+/// astats' dBFS (`None` or `-inf` for silence) clamped onto [`VIZ_FLOOR_DB`]..=0. No tilt or
+/// scaling: that is the drawing's business.
 fn levels_from_db(db: &[Option<f64>]) -> Vec<f32> {
-    db.iter()
-        .enumerate()
-        .map(|(i, d)| match d {
-            Some(d) if d.is_finite() => {
-                ((d + 1.5 * (i as f64 - 7.0) + 54.0) / 32.0).clamp(0.0, 1.0) as f32
-            }
-            _ => 0.0,
-        })
-        .collect()
+    db.iter().map(|d| d.map_or(VIZ_FLOOR_DB, |d| (d as f32).max(VIZ_FLOOR_DB).min(0.0))).collect()
 }
 
 fn set_filter_chain(mpv: &Mpv, chain: &str) -> Result<(), libmpv2::Error> {
@@ -3380,39 +3379,54 @@ mod tests {
         assert!(p.set_crossfade(Some(0.5)), "3 s to 0.5 s turns it off");
     }
 
-    /// The analyzer measures the audio itself: a 1 kHz tone peaks in the band holding 1 kHz,
-    /// both decks carry the filter, and off means no levels and no `@viz` left in either chain.
+    /// The analyzer measures the audio itself: a tone peaks in its own band (which also proves
+    /// the 31 channels keep their order), both decks carry the filter, and off means no levels
+    /// and no `@viz` left in either chain.
     #[test]
     fn spectrum_peaks_at_the_tone_and_is_none_when_off() {
-        use super::{Player, VIZ_BANDS, VIZ_WIDTH};
+        use super::{Player, VIZ_BANDS};
         use std::time::{Duration, Instant};
 
         let dir = tempfile::tempdir().unwrap();
         let p = Player::new(dir.path().to_str().unwrap()).unwrap();
         p.mpv().set_property("ao", "null").unwrap();
-        p.load("av://lavfi:sine=frequency=1000", &Default::default(), None, None, false).unwrap();
-        let _ = p.play();
-        assert!(p.band_levels().is_none(), "off reports nothing");
+        for (hz, rate) in [(1000.0, 44100), (63.0, 48000), (8000.0, 48000)] {
+            let url = format!("av://lavfi:sine=frequency={hz}:sample_rate={rate}");
+            p.set_spectrum(false).unwrap();
+            p.load(&url, &Default::default(), None, None, false).unwrap();
+            let _ = p.play();
+            assert!(p.band_levels().is_none(), "off reports nothing");
+            p.set_spectrum(true).unwrap();
+            let want = VIZ_BANDS.iter().position(|f| *f == hz).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            // The previous tone can still be in flight for a moment after a load.
+            let levels = loop {
+                let l = p.band_levels().unwrap();
+                assert_eq!(l.len(), 31);
+                assert!(l.iter().all(|v| (-90.0..=0.0).contains(v)), "{l:?}");
+                let peak = (0..31).max_by(|a, b| l[*a].total_cmp(&l[*b])).unwrap();
+                if peak == want && l[peak] > -40.0 {
+                    break l;
+                }
+                assert!(Instant::now() < deadline, "{hz} Hz at {rate}: {l:?}");
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            eprintln!("{hz} Hz at {rate}: {levels:?}");
+        }
 
-        p.set_spectrum(true).unwrap();
+        // A low-rate source: the bands past its Nyquist read silent, not the whole signal.
+        let url = "av://lavfi:sine=frequency=1000:sample_rate=22050";
+        p.load(url, &Default::default(), None, None, false).unwrap();
+        let _ = p.play();
         let deadline = Instant::now() + Duration::from_secs(5);
-        let levels = loop {
-            if let Some(l) = p.band_levels().filter(|l| l.iter().any(|v| *v > 0.0)) {
-                break l;
-            }
-            assert!(Instant::now() < deadline, "no levels arrived");
+        while {
+            let rate = p.mpv().get_property::<i64>("audio-params/samplerate");
+            let l = p.band_levels().unwrap();
+            rate != Ok(22050) || l[17] < -40.0 || l[28..].iter().any(|v| *v != -90.0)
+        } {
+            assert!(Instant::now() < deadline, "22050 Hz: {:?}", p.band_levels());
             std::thread::sleep(Duration::from_millis(20));
-        };
-        assert_eq!(levels.len(), 14);
-        eprintln!("1 kHz tone levels: {levels:?}");
-        assert!(levels.iter().all(|v| (0.0..=1.0).contains(v)), "{levels:?}");
-        let peak = (0..14).max_by(|a, b| levels[*a].total_cmp(&levels[*b])).unwrap();
-        let half = 2f64.powf(VIZ_WIDTH / 2.0);
-        assert!(
-            VIZ_BANDS[peak] / half <= 1000.0 && 1000.0 < VIZ_BANDS[peak] * half,
-            "peak in band {peak} ({} Hz): {levels:?}",
-            VIZ_BANDS[peak]
-        );
+        }
 
         // The crossfade deck: built later, it takes the chain over at its preload.
         let b = p.idle_mpv().unwrap();
@@ -3463,17 +3477,7 @@ mod tests {
     #[test]
     fn band_levels_map_astats_decibels() {
         use super::levels_from_db;
-        let mut db = vec![None; 14];
-        db[0] = Some(-10.0); // (-10 - 10.5 + 54) / 32 > 1
-        db[1] = Some(-60.0); // below the floor
-        db[2] = Some(-35.0); // (-35 - 7.5 + 54) / 32
-        db[3] = Some(0.0);
-        db[4] = Some(f64::NEG_INFINITY);
-        db[7] = Some(-38.0); // the middle band has no tilt: (-38 + 54) / 32
-        db[13] = Some(-48.0); // the top band is lifted 9 dB: (-48 + 9 + 54) / 32
-        let l = levels_from_db(&db);
-        assert_eq!(&l[..5], &[1.0, 0.0, 0.359375, 1.0, 0.0]);
-        assert_eq!((l[7], l[13]), (0.5, 0.46875));
-        assert!([5, 6, 8, 9, 10, 11, 12].iter().all(|i| l[*i] == 0.0));
+        let db = [None, Some(f64::NEG_INFINITY), Some(-120.0), Some(-35.5), Some(3.0)];
+        assert_eq!(levels_from_db(&db), [-90.0, -90.0, -90.0, -35.5, 0.0]);
     }
 }

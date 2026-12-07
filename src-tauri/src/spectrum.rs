@@ -2,6 +2,9 @@
 //! `@viz` filter on the real audio) sent to the webview as the `spectrum` event, about 30 times a
 //! second, by one thread that exists only while something is showing it.
 //!
+//! The event's payload is one number per `player::VIZ_BANDS` entry (31, low to high): RMS dBFS,
+//! `VIZ_FLOOR_DB` (-90) to 0, no tilt. Silence and pause read -90 everywhere.
+//!
 //! The polling, the output-latency lead and the stale-frame drop follow the approach of
 //! ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`), GPL-3.0-or-later like
 //! this project.
@@ -18,7 +21,7 @@ use crate::state::AppState;
 /// A frame is filtered this long before it is heard (mpv's output buffer), so each reading waits
 /// this long before it is drawn.
 const LEAD: Duration = Duration::from_millis(200);
-/// No new frame for this long means nothing is playing: the bars drop to zero.
+/// No new frame for this long means nothing is playing: the bars drop to the floor.
 const STALE: Duration = Duration::from_millis(150);
 const TICK: Duration = Duration::from_millis(33);
 
@@ -48,7 +51,7 @@ pub fn set(state: Arc<AppState>, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Turns raw readings into what to send: delayed by [`LEAD`], zero when stale or paused, and
+/// Turns raw readings into what to send: delayed by [`LEAD`], silent when stale or paused, and
 /// nothing at all when it would repeat the last thing sent.
 #[derive(Default)]
 struct Pacer {
@@ -59,11 +62,11 @@ struct Pacer {
 
 impl Pacer {
     fn step(&mut self, now: Instant, reading: Option<Vec<f32>>, paused: bool) -> Option<Vec<f32>> {
-        let zeros = vec![0.0; player::VIZ_BANDS.len()];
+        let silence = vec![player::VIZ_FLOOR_DB; player::VIZ_BANDS.len()];
         let out = if paused {
             self.queue.clear();
             self.last = None;
-            zeros
+            silence
         } else {
             let fresh = reading.and_then(|r| {
                 // astats resets every frame, so even a steady tone changes in the last digits:
@@ -74,7 +77,7 @@ impl Pacer {
                 let (at, r) = self.last.as_ref()?;
                 (now.duration_since(*at) <= STALE).then(|| r.clone())
             });
-            self.queue.push_back((now, fresh.unwrap_or(zeros)));
+            self.queue.push_back((now, fresh.unwrap_or(silence)));
             let mut due = None;
             while self.queue.front().is_some_and(|(at, _)| now.duration_since(*at) >= LEAD) {
                 due = self.queue.pop_front().map(|(_, b)| b);
@@ -95,54 +98,58 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn bands(v: f32) -> Vec<f32> {
-        vec![v; 14]
+        vec![v; player::VIZ_BANDS.len()]
     }
 
     #[test]
     fn readings_arrive_after_the_lead_and_only_when_they_change() {
         let mut p = Pacer::default();
         let t0 = Instant::now();
-        assert_eq!(p.step(t0, Some(bands(0.5)), false), None, "too early to be heard");
+        assert_eq!(p.step(t0, Some(bands(-30.0)), false), None, "too early to be heard");
         let mut t = t0;
         let mut got = Vec::new();
         for i in 1..=8 {
             t = t0 + TICK * i;
             // A new frame every tick, alternating, so each one is fresh.
-            let v = if i % 2 == 0 { 0.5 } else { 0.6 };
+            let v = if i % 2 == 0 { -30.0 } else { -24.0 };
             got.push((t - t0, p.step(t, Some(bands(v)), false)));
         }
         let first = got.iter().find(|(_, b)| b.is_some()).unwrap();
         assert!(first.0 >= LEAD, "sent after {:?}", first.0);
-        assert_eq!(first.1, Some(bands(0.5)), "the oldest due reading first");
+        assert_eq!(first.1, Some(bands(-30.0)), "the oldest due reading first");
         // The same frame read again sends nothing new.
         let mut q = Pacer::default();
-        assert!(q.step(t, Some(bands(0.3)), false).is_none());
-        assert!(q.step(t + LEAD, Some(bands(0.3)), false).is_some());
-        assert!(q.step(t + LEAD + Duration::from_millis(1), Some(bands(0.3)), false).is_none());
+        assert!(q.step(t, Some(bands(-42.0)), false).is_none());
+        assert!(q.step(t + LEAD, Some(bands(-42.0)), false).is_some());
+        assert!(q.step(t + LEAD + Duration::from_millis(1), Some(bands(-42.0)), false).is_none());
     }
 
     #[test]
-    fn a_stale_reading_and_a_pause_drop_to_zero() {
+    fn a_stale_reading_and_a_pause_drop_to_silence() {
         let mut p = Pacer::default();
         let t0 = Instant::now();
         let mut last = None;
         // One frame, then the same values for a second: playback stopped producing frames.
         for i in 0..30 {
-            if let Some(b) = p.step(t0 + TICK * i, Some(bands(0.7)), false) {
+            if let Some(b) = p.step(t0 + TICK * i, Some(bands(-18.0)), false) {
                 last = Some(b);
             }
         }
-        assert_eq!(last, Some(bands(0.0)), "a frame read for a second is stale");
+        assert_eq!(last, Some(bands(player::VIZ_FLOOR_DB)), "a frame read for a second is stale");
 
         let mut p = Pacer::default();
-        p.step(t0, Some(bands(0.7)), false);
-        assert_eq!(p.step(t0 + LEAD, Some(bands(0.8)), false), Some(bands(0.7)));
-        assert_eq!(p.step(t0 + LEAD + TICK, Some(bands(0.9)), true), Some(bands(0.0)), "paused");
-        assert_eq!(p.step(t0 + LEAD + TICK * 2, Some(bands(0.9)), true), None, "once");
+        p.step(t0, Some(bands(-18.0)), false);
+        assert_eq!(p.step(t0 + LEAD, Some(bands(-12.0)), false), Some(bands(-18.0)));
+        assert_eq!(
+            p.step(t0 + LEAD + TICK, Some(bands(-6.0)), true),
+            Some(bands(player::VIZ_FLOOR_DB)),
+            "paused"
+        );
+        assert_eq!(p.step(t0 + LEAD + TICK * 2, Some(bands(-6.0)), true), None, "once");
         // Off or refused: no readings at all reads as silence.
         let mut p = Pacer::default();
-        p.step(t0, Some(bands(0.7)), false);
+        p.step(t0, Some(bands(-18.0)), false);
         p.step(t0 + LEAD, None, false);
-        assert_eq!(p.step(t0 + LEAD * 2, None, false), Some(bands(0.0)));
+        assert_eq!(p.step(t0 + LEAD * 2, None, false), Some(bands(player::VIZ_FLOOR_DB)));
     }
 }
