@@ -22,7 +22,10 @@ export const WEB_PREF_KEYS = [
 	'new_playlist_where', // components/NewPlaylistDialog.svelte
 	'playlist_suggestions_hidden', // components/PlaylistSuggestions.svelte
 	'limusic:effect-presets', // effect-presets.ts
-	'lt_name' // components/ListenTogether.svelte
+	'lt_name', // components/ListenTogether.svelte
+	'limusic:spectrum', // spectrum.svelte.ts
+	'lyrics_editor_speed', // routes/lyrics-editor/+page.svelte
+	'lyrics_editor_tap_offset' // routes/lyrics-editor/+page.svelte
 ] as const;
 
 /** The preferences this webview holds now, keyed the way localStorage keys them. */

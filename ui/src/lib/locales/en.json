@@ -2323,7 +2323,7 @@
 		"choose_file": "Choose a backup file",
 		"choose_file_hint": "A file made by Limusic, ending in .json.",
 		"kind_settings": "Settings",
-		"kind_settings_hint": "Preferences, the theme and appearance, your Shortcuts, pinned playlists and saved items.",
+		"kind_settings_hint": "Preferences, the equalizer, the theme and appearance, your Shortcuts, pinned playlists and saved items.",
 		"kind_playlists": "Playlists",
 		"kind_playlists_hint": "The playlists kept on this computer, with their songs, so they open without a connection.",
 		"kind_history": "Listening history",

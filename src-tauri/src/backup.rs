@@ -3,7 +3,12 @@
 //! One JSON file, split into the five sections the dialog offers (`KINDS`), so a copy can be made
 //! without the credentials in it, and restored a section at a time. Caches are never in it: stream
 //! URLs, lyrics, YouTube playlist contents, Spotify import matches and the index of the user's own
-//! files all rebuild themselves, and the karaoke models are gigabytes.
+//! files all rebuild themselves, and the karaoke models are gigabytes. Downloads, the audio and
+//! cover caches and the offline snapshots stay too: their rows point at files on this machine, so a
+//! restore neither writes nor clears them.
+//!
+//! Secrets are encrypted at rest with a key only this machine has (`account_crypto`), so the
+//! Credentials section carries them in the clear and a restore seals them again with the key here.
 //!
 //! `format` and `version` come first and are checked first: a file from a later release is refused
 //! rather than half understood. Every section is optional, and a section the file lacks is never
@@ -30,7 +35,10 @@ pub const KINDS: [&str; 5] = ["settings", "playlists", "history", "connections",
 /// Settings rows that are a preference but that only Rust writes, so `UI_SETTINGS` does not name
 /// them: the Shortcuts, the blocked artists, the local folders, where the mini player sits, the
 /// Listen Together options and the karaoke setup.
-const PREFERENCE_KEYS: [&str; 10] = [
+const PREFERENCE_KEYS: [&str; 13] = [
+    "eq_state",
+    "eq_user_presets",
+    "eq_bands",
     "global_hotkeys",
     "blocked_artists",
     "local_folders",
@@ -81,7 +89,9 @@ const CONNECTION_KEYS: [&str; 7] = [
 /// `account_selection_pending` goes with them because it belongs to the identity: the app clears
 /// it together with the others (`Db::clear_auth_identity`), and a stale one would hold back the
 /// restored account's channel.
-const CREDENTIAL_KEYS: [&str; 11] = [
+const CREDENTIAL_KEYS: [&str; 12] = [
+    // In `UI_SETTINGS`, but an API key all the same.
+    "groq_api_key",
     "session_cookie",
     "selected_identity_json",
     "data_sync_id",
@@ -99,7 +109,9 @@ const CREDENTIAL_KEYS: [&str; 11] = [
 /// through, free text that can hold `user:pass@` (see where `lib.rs` reads it), so the section the
 /// dialog presents as the safe one never has a password in it. `autostart` mirrors the OS login
 /// entry, which only `set_setting` writes: restoring the row alone would leave the two disagreeing.
-const LOCAL_ONLY_KEYS: [&str; 2] = ["proxy", "autostart"];
+/// The cache limits are about this disk: a smaller one from elsewhere would evict what is cached.
+const LOCAL_ONLY_KEYS: [&str; 4] =
+    ["proxy", "autostart", "audio_cache_limit_mb", "karaoke_cache_limit_mb"];
 
 /// Whether a settings row is a preference, and so belongs to the Settings section: an allow list,
 /// not a deny list, so a row a later release adds is neither carried by a copy nor deleted by a
@@ -372,10 +384,28 @@ pub fn restore(db: &Db, b: &Backup, kinds: &[String]) -> Result<Restored, String
             // Every preference this release knows, so a key the file doesn't have goes back to its
             // default rather than keeping whatever this install had. Only preferences are written
             // back: a hand-edited file cannot smuggle a credential or a cache in through this.
-            for key in preference_keys() {
+            let mut values = only(&s.values, is_preference);
+            // Folders that aren't on this machine are dropped. With none left, or a file that
+            // carries no equalizer presets, what is here stays.
+            let mut keep = Vec::new();
+            if !values.contains_key("eq_user_presets") {
+                keep.push("eq_user_presets");
+            }
+            if let Some(json) = values.get_mut("local_folders") {
+                let mut folders: Vec<String> = serde_json::from_str(json).unwrap_or_default();
+                let listed = folders.len();
+                folders.retain(|f| std::path::Path::new(f).is_dir());
+                if listed > 0 && folders.is_empty() {
+                    values.remove("local_folders");
+                    keep.push("local_folders");
+                } else {
+                    *json = serde_json::to_string(&folders).unwrap_or_else(|_| "[]".into());
+                }
+            }
+            for key in preference_keys().filter(|k| !keep.contains(k)) {
                 conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
             }
-            write_settings(conn, &only(&s.values, is_preference))?;
+            write_settings(conn, &values)?;
         }
         if let Some(c) = b.connections.as_ref().filter(|_| want("connections")) {
             for key in CONNECTION_KEYS {
@@ -395,11 +425,11 @@ pub fn restore(db: &Db, b: &Backup, kinds: &[String]) -> Result<Restored, String
                      account_json, visitor_data, added_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     params![
                         a.id,
-                        a.session_cookie,
-                        a.data_sync_id,
-                        a.selected_identity_json,
+                        crate::account_crypto::encrypt(&a.session_cookie),
+                        a.data_sync_id.as_deref().map(crate::account_crypto::encrypt),
+                        a.selected_identity_json.as_deref().map(crate::account_crypto::encrypt),
                         a.account_json,
-                        a.visitor_data,
+                        a.visitor_data.as_deref().map(crate::account_crypto::encrypt),
                         a.added_at
                     ],
                 )?;
@@ -449,7 +479,11 @@ pub fn restore(db: &Db, b: &Backup, kinds: &[String]) -> Result<Restored, String
 }
 
 fn settings_of(all: &[(String, String)], keep: impl Fn(&str) -> bool) -> BTreeMap<String, String> {
-    all.iter().filter(|(k, _)| keep(k)).cloned().collect()
+    // Decrypted: the ciphertext opens nowhere else. One this machine can't open is left out.
+    all.iter()
+        .filter(|(k, _)| keep(k))
+        .filter_map(|(k, v)| Some((k.clone(), Db::decode_setting(k, v.clone())?)))
+        .collect()
 }
 
 /// The rows of `values` that belong to the section being restored. A valid file can still carry a
@@ -467,7 +501,7 @@ fn write_settings(conn: &Connection, values: &BTreeMap<String, String>) -> rusql
         conn.execute(
             "INSERT INTO settings(key, value) VALUES(?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [key, value],
+            [key, &Db::encode_setting(key, value)],
         )?;
     }
     Ok(())
@@ -536,26 +570,36 @@ fn accounts(conn: &Connection) -> rusqlite::Result<Vec<AccountRow>> {
         "SELECT id, session_cookie, data_sync_id, selected_identity_json, account_json, \
          visitor_data, added_at FROM accounts ORDER BY added_at",
     )?;
+    use crate::account_crypto::decrypt;
+    let opened = |v: Option<String>| v.and_then(|v| decrypt(&v));
     let rows = stmt.query_map([], |r| {
-        Ok(AccountRow {
+        // An account whose cookie this machine can't open is no use in a file.
+        let Some(session_cookie) = decrypt(&r.get::<_, String>(1)?) else { return Ok(None) };
+        Ok(Some(AccountRow {
             id: r.get(0)?,
-            session_cookie: r.get(1)?,
-            data_sync_id: r.get(2)?,
-            selected_identity_json: r.get(3)?,
+            session_cookie,
+            data_sync_id: opened(r.get(2)?),
+            selected_identity_json: opened(r.get(3)?),
             account_json: r.get(4)?,
-            visitor_data: r.get(5)?,
+            visitor_data: opened(r.get(5)?),
             added_at: r.get(6)?,
-        })
+        }))
     })?;
-    Ok(rows.flatten().collect())
+    Ok(rows.flatten().flatten().collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// In a temp folder, not `:memory:`: `Db::open` keeps the test key file beside the database.
     fn db() -> Db {
-        Db::open(std::path::Path::new(":memory:")).unwrap()
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("limusic_backup_{}_{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Db::open(&dir.join("t.db")).unwrap()
     }
 
     fn kinds() -> Vec<String> {
@@ -627,6 +671,78 @@ mod tests {
         assert_eq!(a["history"], b["history"], "the same play comes back");
         assert_eq!(a["playlists"], b["playlists"], "the same playlist comes back");
         assert_eq!(a["settings"], b["settings"], "the same settings come back");
+    }
+
+    #[test]
+    fn the_forks_own_data_round_trips_and_local_files_are_left_alone() {
+        let eq = r#"{"on":true,"preamp":-2.0}"#;
+        let presets = r#"[{"name":"Mine","on":true}]"#;
+        let source = db();
+        source.set_setting("eq_state", eq);
+        source.set_setting("eq_user_presets", presets);
+        source.set_setting("offline_mode", "true");
+        source.set_setting("audio_cache_limit_mb", "1");
+        source.set_setting("groq_api_key", "groq-secret");
+        source.set_setting("local_folders", r#"["/nowhere/limusic-test"]"#);
+        source
+            .upsert_account(&crate::db::StoredAccount {
+                id: "a".into(),
+                session_cookie: "SAPISID=account-secret".into(),
+                data_sync_id: None,
+                selected_identity_json: None,
+                account_json: None,
+                visitor_data: Some("visitor".into()),
+                added_at: 1,
+            })
+            .unwrap();
+        let safe = ["settings".to_owned()];
+        let text =
+            serde_json::to_string(&export(&source, &safe, BTreeMap::new()).unwrap()).unwrap();
+        assert!(!text.contains("groq") && !text.contains("secret"), "{text}");
+
+        let text =
+            serde_json::to_string(&export(&source, &kinds(), BTreeMap::new()).unwrap()).unwrap();
+        assert!(text.contains("SAPISID=account-secret") && !text.contains("enc1:"), "portable");
+
+        let target = db();
+        target.set_setting("audio_cache_limit_mb", "4096");
+        target.set_setting("local_folders", r#"["/mine"]"#);
+        target
+            .with_conn(|c| {
+                c.execute("INSERT INTO downloads(video_id, title, artists, state, file_path, queued_at) VALUES('d', 't', 'a', 'done', '/f', 1)", [])?;
+                c.execute("INSERT INTO audio_cache(video_id, file_path, bytes, last_played_at) VALUES('c', '/g', 1, 1)", [])
+            })
+            .unwrap();
+        restore(&target, &parse(&text).unwrap(), &kinds()).unwrap();
+
+        assert_eq!(target.get_setting("eq_state").as_deref(), Some(eq));
+        assert_eq!(target.get_setting("eq_user_presets").as_deref(), Some(presets));
+        assert_eq!(target.get_setting("offline_mode").as_deref(), Some("true"));
+        assert_eq!(target.get_setting("audio_cache_limit_mb").as_deref(), Some("4096"));
+        assert_eq!(target.get_setting("local_folders").as_deref(), Some(r#"["/mine"]"#));
+        assert_eq!(target.get_setting("groq_api_key").as_deref(), Some("groq-secret"));
+        let account = target.get_account("a").unwrap();
+        assert_eq!(account.session_cookie, "SAPISID=account-secret");
+        let raw = target
+            .with_conn(|c| {
+                c.query_row(
+                    "SELECT session_cookie || (SELECT value FROM settings WHERE key = 'groq_api_key') FROM accounts",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+            })
+            .unwrap();
+        assert!(!raw.contains("secret"), "sealed again at rest");
+        let left: i64 = target
+            .with_conn(|c| {
+                c.query_row(
+                    "SELECT (SELECT COUNT(*) FROM downloads) + (SELECT COUNT(*) FROM audio_cache)",
+                    [],
+                    |r| r.get(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(left, 2);
     }
 
     #[test]

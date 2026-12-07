@@ -1082,7 +1082,13 @@
 			"web": "Gambar dan cache web",
 			"web_hint": "Artwork dan file lain yang dimuat jendela aplikasi, disimpan oleh mesin web sistem Anda.",
 			"other": "Lainnya",
-			"other_hint": "Log, artwork dari file-file lokal Anda, dan file-file kecil yang Limusic butuhkan untuk memainkan lagu."
+			"other_hint": "Log, artwork dari file-file lokal Anda, dan file-file kecil yang Limusic butuhkan untuk memainkan lagu.",
+			"backup_export": "Cadangkan datamu",
+			"backup_export_hint": "Tulis pengaturan, playlist, riwayat dengar, dan koneksimu ke satu berkas yang kamu simpan. Kamu yang memilih isinya.",
+			"backup_export_action": "Ekspor",
+			"backup_restore": "Pulihkan dari cadangan",
+			"backup_restore_hint": "Baca kembali berkas cadangan. Kamu memilih bagian yang dipulihkan, dan bagian itu menggantikan yang ada sekarang.",
+			"backup_restore_action": "Impor"
 		},
 		"about": {
 			"description": "Pemutar musik desktop yang indah, cepat, dan ringan yang ditenagai oleh Tauri dan Svelte.",
@@ -1830,7 +1836,8 @@
 		"rejected_title": "Peninjau menolak versi terakhirmu",
 		"rejected_reason": "Alasannya: \"{reason}\". Kamu bisa memperbaiki lalu mengirim ulang.",
 		"rejected_no_reason": "Tidak ada alasan yang diberikan. Kamu bisa memperbaiki lalu mengirim ulang.",
-		"rejected_open": "Buka versiku"
+		"rejected_open": "Buka versiku",
+		"scrub_hint": "Klik atau seret untuk melompat"
 	},
 	"limusic": {
 		"drafts": {
@@ -2364,5 +2371,50 @@
 			"acoustic": "Akustik",
 			"loudness": "Kenyaringan"
 		}
+	},
+	"backup": {
+		"export_title": "Ekspor cadangan",
+		"export_desc": "Pilih apa saja yang masuk ke berkas. Semuanya dibaca langsung dari komputer ini.",
+		"export_action": "Simpan cadangan",
+		"export_done": "Cadangan disimpan.",
+		"restore_title": "Pulihkan dari cadangan",
+		"restore_desc": "Pilih berkas cadangan, lalu bagian mana yang ingin dikembalikan.",
+		"restore_action": "Pulihkan dan mulai ulang",
+		"restore_done": "Cadangan dipulihkan.",
+		"choose_file": "Pilih berkas cadangan",
+		"choose_file_hint": "Berkas buatan Limusic, berakhiran .json.",
+		"kind_settings": "Pengaturan",
+		"kind_settings_hint": "Preferensi, equalizer, tema dan tampilan, Pintasan, playlist tersemat, dan item tersimpan.",
+		"kind_playlists": "Playlist",
+		"kind_playlists_hint": "Playlist yang disimpan di komputer ini beserta lagunya, sehingga bisa dibuka tanpa koneksi.",
+		"kind_history": "Riwayat dengar",
+		"kind_history_hint": "Setiap pemutaran, bahan untuk Statistik dan On Repeat.",
+		"kind_connections": "Koneksi",
+		"kind_connections_hint": "Layanan yang sudah diatur dan atas nama siapa: Last.fm, ListenBrainz, Limusic, Discord, dan Listen Together.",
+		"kind_credentials": "Kredensial",
+		"kind_credentials_hint": "Kunci dan cookie yang membuatmu tetap masuk ke YouTube Music dan tiap layanan di atas.",
+		"group_data": "Datamu",
+		"group_sign_in": "Info masuk",
+		"unit_settings": "preferensi",
+		"unit_settings_one": "preferensi",
+		"unit_playlists": "playlist",
+		"unit_playlists_one": "playlist",
+		"unit_history": "pemutaran",
+		"unit_history_one": "pemutaran",
+		"unit_connections": "entri",
+		"unit_connections_one": "entri",
+		"unit_credentials": "kunci",
+		"unit_credentials_one": "kunci",
+		"not_in_file": "Tidak ada di berkas",
+		"picked": "{n} dari {total} dipilih",
+		"file_made": "Dibuat dengan Limusic {version} pada {date}",
+		"change_file": "Ganti",
+		"warn_credentials": "Berkas akan berisi kunci akunmu. Siapa pun yang memegangnya bisa bertindak sebagai kamu, jadi simpan seperti menyimpan kata sandi.",
+		"warn_credentials_restore": "Berkas ini membawa kunci sebuah akun. Memulihkannya membuat komputer ini masuk sebagai pembuat cadangan.",
+		"warn_replace": "Yang kamu pilih akan menggantikan yang ada di komputer ini sekarang.",
+		"restart_note": "Limusic dimulai ulang untuk menerapkannya.",
+		"file_filter": "Cadangan Limusic",
+		"error_bad_file": "Berkas itu bukan cadangan Limusic, atau rusak.",
+		"error_too_new": "Cadangan itu dibuat oleh versi Limusic yang lebih baru."
 	}
 }

@@ -657,7 +657,7 @@ impl Db {
         }
     }
 
-    fn encode_setting(key: &str, value: &str) -> String {
+    pub(crate) fn encode_setting(key: &str, value: &str) -> String {
         if Self::protected_setting(key) {
             crate::account_crypto::encrypt(value)
         } else {
@@ -665,7 +665,7 @@ impl Db {
         }
     }
 
-    fn decode_setting(key: &str, value: String) -> Option<String> {
+    pub(crate) fn decode_setting(key: &str, value: String) -> Option<String> {
         if Self::protected_setting(key) {
             crate::account_crypto::decrypt(&value)
         } else {
