@@ -1,0 +1,77 @@
+// The story, in order. A new slide is one component and one entry here (the contract is at the head
+// of Recap.svelte).
+import { persona } from '$lib/recap';
+import { busiest } from '$lib/stats';
+import { byArtist } from './derive';
+import { PAL, SKY } from './palette';
+import SlideAlbum from './SlideAlbum.svelte';
+import SlideArtist from './SlideArtist.svelte';
+import SlideClock from './SlideClock.svelte';
+import SlideFirst from './SlideFirst.svelte';
+import SlideGuess from './SlideGuess.svelte';
+import SlideIntro from './SlideIntro.svelte';
+import SlideOutro from './SlideOutro.svelte';
+import SlideSong from './SlideSong.svelte';
+import SlideTime from './SlideTime.svelte';
+import SlideType from './SlideType.svelte';
+import type { SlideDef } from './types';
+
+// The guessing game, the minutes and the listener type have no `sound`: they keep the last song, so
+// the game never gives the answer away.
+export const SLIDES: SlideDef[] = [
+	{
+		id: 'intro',
+		component: SlideIntro,
+		show: () => true,
+		pal: PAL.intro,
+		sound: (s) => s.firstSong?.song ?? s.topSongs[1]?.song
+	},
+	{
+		id: 'first',
+		component: SlideFirst,
+		show: (s) => s.firstSong,
+		pal: PAL.first,
+		sound: (s) => s.firstSong?.song ?? s.topSongs[1]?.song
+	},
+	{ id: 'time', component: SlideTime, show: () => true, pal: PAL.time },
+	{ id: 'guess', component: SlideGuess, show: (s) => s.topSongs.length >= 3, pal: PAL.guess },
+	{
+		id: 'song',
+		component: SlideSong,
+		show: (s) => s.topSongs.length,
+		pal: PAL.song,
+		sound: (s) => s.topSongs[0]?.song
+	},
+	{
+		id: 'artist',
+		component: SlideArtist,
+		show: (s) => s.topArtists.length,
+		pal: PAL.artist,
+		sound: (s) => {
+			const a = s.topArtists[0];
+			return a && s.topSongs.find((x) => byArtist(x.song, a))?.song;
+		}
+	},
+	{
+		id: 'album',
+		component: SlideAlbum,
+		show: (s) => s.topAlbums.length,
+		pal: PAL.album,
+		sound: (s) => s.topSongs.find((x) => x.song.album_id === s.topAlbums[0]?.id)?.song
+	},
+	{
+		id: 'clock',
+		component: SlideClock,
+		show: (s) => busiest(s.hours),
+		pal: (s) => SKY[persona(s.hours)?.part ?? 'night'],
+		sound: (_, r) => r.data.partSongs[0]?.song
+	},
+	{ id: 'type', component: SlideType, show: (s) => s.songs, pal: PAL.type },
+	{
+		id: 'outro',
+		component: SlideOutro,
+		show: () => true,
+		pal: PAL.outro,
+		sound: (s) => s.topSongs[0]?.song
+	}
+];
