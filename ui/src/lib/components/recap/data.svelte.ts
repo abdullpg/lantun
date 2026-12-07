@@ -55,11 +55,12 @@ export function createData(stats: () => ListeningStats | null, since: number, un
 		});
 	});
 
-	// Artist photos only live on their pages: five at most, through the stats page's cache.
+	// Artist photos only live on their pages: six at most, through the stats page's cache.
 	let photos = $state<Record<string, string>>({});
 	let failed = $state<Record<string, boolean>>({});
 	$effect(() => {
-		for (const { id } of stats()?.topArtists.slice(0, 5) ?? []) {
+		const s = stats();
+		for (const { id } of [...(s?.topArtists.slice(0, 5) ?? []), ...(s?.newArtists.slice(0, 1) ?? [])]) {
 			if (!id?.startsWith('UC')) continue;
 			artistPage(id).then((p) => {
 				const src = p?.avatar ?? p?.thumbnail;

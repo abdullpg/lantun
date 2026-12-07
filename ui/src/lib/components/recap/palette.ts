@@ -28,6 +28,8 @@ export const PAL = {
 	song: { bg: RED, ink: CREAM, pop: LIME, popInk: INK },
 	artist: { bg: '#1F6BFF', ink: CREAM, pop: LEMON, popInk: INK },
 	album: { bg: LEMON, ink: INK, pop: RED, popInk: CREAM },
+	discovery: { bg: '#FF7AB8', ink: INK, pop: LIME, popInk: INK },
+	decade: { bg: '#3B1252', ink: CREAM, pop: LEMON, popInk: INK },
 	type: { bg: PINK, ink: INK, pop: VIOLET, popInk: CREAM },
 	outro: { bg: INK, ink: CREAM, pop: LIME, popInk: INK }
 } satisfies Record<string, Pal>;

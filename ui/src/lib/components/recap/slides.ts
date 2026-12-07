@@ -1,12 +1,14 @@
 // The story, in order. A new slide is one component and one entry here (the contract is at the head
 // of Recap.svelte).
-import { byMonth, longestRun, persona } from '$lib/recap';
+import { byMonth, decadeOf, longestRun, persona } from '$lib/recap';
 import { busiest } from '$lib/stats';
 import { byArtist } from './derive';
 import { PAL, SKY } from './palette';
 import SlideAlbum from './SlideAlbum.svelte';
 import SlideArtist from './SlideArtist.svelte';
 import SlideClock from './SlideClock.svelte';
+import SlideDecade from './SlideDecade.svelte';
+import SlideDiscovery from './SlideDiscovery.svelte';
 import SlideFirst from './SlideFirst.svelte';
 import SlideGuess from './SlideGuess.svelte';
 import SlideIntro from './SlideIntro.svelte';
@@ -77,6 +79,26 @@ export const SLIDES: SlideDef[] = [
 		show: (s) => s.topAlbums.length,
 		pal: PAL.album,
 		sound: (s) => s.topSongs.find((x) => x.song.album_id === s.topAlbums[0]?.id)?.song
+	},
+	{
+		id: 'discovery',
+		component: SlideDiscovery,
+		show: (s) => s.newArtists.length,
+		pal: PAL.discovery,
+		sound: (s) => {
+			const a = s.newArtists[0];
+			return a && s.topSongs.find((x) => byArtist(x.song, { ...a, thumbnail: null }))?.song;
+		}
+	},
+	{
+		id: 'decade',
+		component: SlideDecade,
+		show: (s) => (decadeOf(s.topSongs)?.share ?? 0) >= 0.3,
+		pal: PAL.decade,
+		sound: (s) => {
+			const d = decadeOf(s.topSongs)?.decade;
+			return s.topSongs.find((x) => Math.floor(Number(x.song.year) / 10) * 10 === d)?.song;
+		}
 	},
 	{ id: 'weekdays', component: SlideWeekdays, show: (s) => s.days.length >= 14, pal: PAL.weekdays },
 	{

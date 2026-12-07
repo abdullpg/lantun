@@ -57,7 +57,8 @@ export function createCard(year: number) {
 						? undefined
 						: t('recap.card_month', { month: fmt({ month: 'long' }).format(new Date(year, busiest, 1)) }),
 				bestStreak: streak >= 3 ? t('recap.card_streak', { days: num(streak) }) : undefined,
-				change: compare ? yoyLine(compare) : undefined
+				change: compare ? yoyLine(compare) : undefined,
+				discovery: s.newArtists[0] ? t('recap.card_discovery', { artist: s.newArtists[0].name }) : undefined
 			})
 				.then((png) => {
 					if (!alive) return;
