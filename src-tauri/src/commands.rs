@@ -3802,6 +3802,20 @@ pub async fn save_synced_lyrics(
 
 /// Write the sections the person ticked to the file they pick. `web` is the webview's own
 /// preferences, which only the SPA can read, and `filter` its name for the dialog, which is the
+/// A backup can carry sign-in cookies in the clear, so only its owner may read it. The mode is set
+/// on the open file, before anything is written: `mode` alone does nothing to a file already there.
+fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    #[cfg(unix)]
+    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    file.write_all(bytes)
+}
+
 /// SPA's to translate.
 #[tauri::command]
 pub async fn backup_export(
@@ -3826,7 +3840,7 @@ pub async fn backup_export(
         return Ok(false);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    write_private(&path, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(true)
 }
 
@@ -4691,5 +4705,21 @@ mod tests {
         assert_eq!(ids, [("o1", "n1"), ("o2", "n2")]);
         let json: SongItem = serde_json::from_str(&moves[0].2).unwrap();
         assert_eq!(json, tracks[0], "the new track is what the history shows from now on");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod write_private_tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_backup_is_readable_by_its_owner_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("backup.json");
+        std::fs::write(&path, "older and longer").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        super::write_private(&path, b"new").unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
     }
 }
