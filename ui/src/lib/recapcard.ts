@@ -22,8 +22,8 @@ export interface Card {
 	songs: string[];
 	/** Bottom right, the listener type. */
 	badge?: string;
-	/** Chips in a row above the footer, each only when set and when it fits; their presence trims
-	 *  the lists to four rows. Already formatted: "Busiest month: July". */
+	/** Chips above the footer, each only when set and when it fits in two rows; they trim the lists
+	 *  to four rows, or three when they need the second row. Already formatted: "Busiest month: July". */
 	busiestMonth?: string;
 	bestStreak?: string;
 	discovery?: string;
@@ -235,7 +235,14 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.font = font(700, 36);
 	ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 80), W / 2, 1364);
 
+	// The facts' places, left to right and then on a second row; what fits in neither is left out.
 	const chips = [d.change, d.busiestMonth, d.bestStreak, d.discovery].filter((c): c is string => !!c);
+	const chipFont = font(800, 28);
+	ctx.font = chipFont;
+	const widths = chips.map((c) => ctx.measureText(c).width + 56);
+	const first = flowChips(widths, W - 2 * PAD, 16);
+	const second = flowChips(widths.slice(first.length), W - 2 * PAD, 16);
+	const listRows = !chips.length ? 5 : second.length ? 3 : 4;
 
 	// Top artists and top songs, side by side.
 	const colW = W / 2 - PAD - 30;
@@ -248,7 +255,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 		ctx.fillStyle = INK;
 		ctx.font = font(900, 30);
 		ctx.fillText(fit(ctx, label.toLocaleUpperCase(), colW), x, 1468);
-		rows.slice(0, chips.length ? 4 : 5).forEach((row, i) => {
+		rows.slice(0, listRows).forEach((row, i) => {
 			const y = 1530 + i * 60;
 			ctx.fillStyle = RED;
 			ctx.font = font(900, 36);
@@ -259,17 +266,12 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 		});
 	}
 
-	// Facts, left to right: the change in red, the rest outlined; what doesn't fit is left out.
-	if (chips.length) {
-		const f = font(800, 28);
-		ctx.font = f;
-		const widths = chips.map((c) => ctx.measureText(c).width + 56);
-		const xs = flowChips(widths, W - 2 * PAD, 16);
-		xs.forEach((x, i) => {
-			const red = chips[i] === d.change;
-			pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, 1776, f, red ? RED : null, red ? CREAM : INK);
-		});
-	}
+	// Facts: the change in red, the rest outlined.
+	[...first, ...second].forEach((x, i) => {
+		const red = chips[i] === d.change;
+		const y = !second.length ? 1776 : i < first.length ? 1704 : 1778;
+		pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, y, chipFont, red ? RED : null, red ? CREAM : INK);
+	});
 
 	// Footer.
 	ctx.fillStyle = INK;

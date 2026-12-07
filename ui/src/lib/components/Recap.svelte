@@ -13,14 +13,14 @@
 	// SLIDES: this file is the stage (the list in order, moving between slides, colour, soundtrack,
 	// chrome); each slide is a component in `recap/`. The contract (types in recap/types.ts):
 	//  - `SlideDef` (an entry of `SLIDES` in recap/slides.ts, in story order): `id` (unique),
-	//    `component`, `show(stats)` (falsy skips it), `pal` (a `Pal`, or one made from the stats),
+	//    `component`, `show(stats, data)` (falsy skips it), `pal` (a `Pal`, or one made from the stats),
 	//    and optionally `sound(stats, r)`, the song its soundtrack plays (none keeps the last one).
 	//  - The component gets one prop, `stats: ListeningStats` (`SlideProps`). The rest is
 	//    `getRecap()` (recap/context.ts, a `RecapCtx`): year and window, `go`/`next`/`restart`,
 	//    `data` (prefetched extras and cover fallbacks), `card`, `guess`.
 	//  - Shared pieces: recap/parts.svelte (kicker, sticker, halftone), Cover.svelte, ui.ts,
 	//    format.ts, palette.ts. The entrance classes (rise, pop, slap, drop, slide-in, spin-in,
-	//    shake; `--d` is the order) and `.odometer` are styled here.
+	//    shake, grow-x, grow-y; `--d` is the order) and `.odometer` are styled here.
 	// TO ADD A SLIDE: write recap/SlideName.svelte and add one entry to `SLIDES`. A palette goes in
 	// the entry; data only that slide needs, in the slide (data.svelte.ts when it must be there
 	// before the slide comes up).
@@ -102,7 +102,7 @@
 
 	const slides = $derived.by(() => {
 		const s = stats;
-		return s?.plays ? SLIDES.filter((d) => d.show(s)) : [];
+		return s?.plays && recap.data.ready ? SLIDES.filter((d) => d.show(s, recap.data)) : [];
 	});
 	let index = $state(0);
 	const slide = $derived(slides[index]);
@@ -179,7 +179,7 @@
 	setRecap(recap);
 	// Drawn when the last slide first comes up.
 	$effect(() => {
-		if (slide?.id === 'outro' && stats) recap.card.ensure(stats);
+		if (slide?.id === 'outro' && stats) recap.card.ensure(stats, recap.data.yoy);
 	});
 
 	// --- Soundtrack ---------------------------------------------------------------------------
@@ -298,7 +298,7 @@
 		<div class="flex h-full bg-background text-foreground">
 			<div class="m-auto"><ErrorState message={error} onRetry={load} /></div>
 		</div>
-	{:else if !stats}
+	{:else if !stats || (stats.plays && !recap.data.ready)}
 		<div class="flex h-full"><LimusicLoader class="m-auto size-12" /></div>
 	{:else if !slides.length}
 		<div class="rise flex h-full flex-col items-center justify-center gap-4 px-10 text-center">
@@ -404,7 +404,7 @@
 	   resting tilt keeps it. `--d` is the order the pieces arrive in. Durations are the motion
 	   tokens' (layout.css) times a factor, so Calm shortens them and Off ends them at once; the
 	   factors give today's values at Full (--dur-enter 480 ms, --step 40 ms). --- */
-	.recap :global(:is(.rise, .pop, .slap, .drop, .slide-in, .spin-in)) {
+	.recap :global(:is(.rise, .pop, .slap, .drop, .slide-in, .spin-in, .grow-x, .grow-y)) {
 		animation-duration: calc(var(--dur-enter) * 1.354); /* 650 ms */
 		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 		animation-fill-mode: both;
@@ -434,6 +434,14 @@
 		animation-name: recap-spin-in;
 		animation-timing-function: cubic-bezier(0.25, 1.3, 0.5, 1);
 		animation-duration: calc(var(--dur-enter) * 1.875); /* 900 ms */
+	}
+	.recap :global(.grow-x) {
+		animation-name: recap-grow-x;
+		transform-origin: left;
+	}
+	.recap :global(.grow-y) {
+		animation-name: recap-grow-y;
+		transform-origin: bottom;
 	}
 	.recap :global(.shake) {
 		animation: recap-shake calc(var(--dur-enter) * 0.875) ease-in-out; /* 420 ms */
@@ -473,6 +481,16 @@
 			opacity: 0;
 			scale: 0.3;
 			rotate: -200deg;
+		}
+	}
+	@keyframes -global-recap-grow-x {
+		from {
+			scale: 0 1;
+		}
+	}
+	@keyframes -global-recap-grow-y {
+		from {
+			scale: 1 0;
 		}
 	}
 	@keyframes -global-recap-shake {

@@ -6,8 +6,9 @@ import type { ListeningStats } from '$lib/api';
 import { t } from '$lib/i18n.svelte';
 import { toast } from '$lib/player.svelte';
 import { drawCard } from '$lib/recapcard';
+import { byMonth, longestRun, type Yoy } from '$lib/recap';
 import { thumb } from '$lib/thumb';
-import { num } from './format';
+import { fmt, num, yoyLine } from './format';
 import { kindOf } from './derive';
 
 export function createCard(year: number) {
@@ -32,10 +33,14 @@ export function createCard(year: number) {
 			return busy;
 		},
 		/** Draws the card unless it is drawn, being drawn or has failed. For use in an effect. */
-		ensure(s: ListeningStats) {
+		ensure(s: ListeningStats, compare: Yoy | null) {
 			if (card || failed || drawing) return;
 			drawing = true;
 			const top = s.topSongs[0]?.song;
+			// The facts keep the slides' own thresholds.
+			const months = byMonth(s.days);
+			const busiest = months.minutes.filter(Boolean).length >= 2 ? months.busiest : null;
+			const streak = longestRun(s.days);
 			drawCard({
 				heading: t('recap.title', { year }),
 				minutes: num(Math.round(s.secs / 60)),
@@ -46,7 +51,13 @@ export function createCard(year: number) {
 				artists: s.topArtists.slice(0, 5).map((a) => a.name),
 				songsLabel: t('stats.top_songs'),
 				songs: s.topSongs.slice(0, 5).map((x) => x.song.title),
-				badge: t(`recap.types.${kindOf(s)}.name`)
+				badge: t(`recap.types.${kindOf(s)}.name`),
+				busiestMonth:
+					busiest === null
+						? undefined
+						: t('recap.card_month', { month: fmt({ month: 'long' }).format(new Date(year, busiest, 1)) }),
+				bestStreak: streak >= 3 ? t('recap.card_streak', { days: num(streak) }) : undefined,
+				change: compare ? yoyLine(compare) : undefined
 			})
 				.then((png) => {
 					if (!alive) return;

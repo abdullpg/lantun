@@ -1,12 +1,12 @@
 <script lang="ts">
-	// When in the day the listening happens, and what played then.
+	// When in the day the listening happens (a ring of its 24 hours), and what played then.
 	import { t } from '$lib/i18n.svelte';
 	import { thumb } from '$lib/thumb';
 	import { byHour, persona } from '$lib/recap';
-	import { busiest } from '$lib/stats';
+	import { busiest, listened } from '$lib/stats';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
-	import { fmt, hourName, percent, plays } from './format';
+	import { fmt, hourName, percent, plays, tag } from './format';
 	import { COL, H2 } from './ui';
 	import type { SlideProps } from './types';
 
@@ -17,6 +17,12 @@
 	const weekday = $derived(busiest(stats.hours));
 	const clock = $derived(byHour(stats.hours));
 	const peak = $derived(clock.indexOf(Math.max(...clock)));
+	// One arc per hour, midnight at the top, a small gap between them.
+	const at = (deg: number) => {
+		const a = ((deg - 90) * Math.PI) / 180;
+		return `${(50 + 42 * Math.cos(a)).toFixed(2)} ${(50 + 42 * Math.sin(a)).toFixed(2)}`;
+	};
+	const ARCS = Array.from({ length: 24 }, (_, h) => `M${at(h * 15 + 1.5)}A42 42 0 0 1 ${at(h * 15 + 13.5)}`);
 </script>
 
 <div
@@ -30,25 +36,42 @@
 		<p class="rise mt-3 text-[clamp(1.25rem,4.5cqi,2rem)] font-extrabold leading-snug" style="--d:2">
 			{t(`recap.persona_line.${who.part}`)}
 		</p>
-		<!-- The hour itself, set like a clock radio. -->
-		<div class="rise mt-10 flex flex-wrap items-end gap-x-5 gap-y-1" style="--d:4">
-			<span
-				class="odometer text-[clamp(3.5rem,14cqi,7rem)] font-bold leading-none tracking-tight"
-				style="color:var(--pop)">{hourName(peak)}</span
-			>
-			<span class="mb-2 text-xs font-extrabold uppercase tracking-[0.18em] opacity-70">
-				{t('recap.peak_hour')}
-			</span>
-		</div>
-		<div class="rise mt-6 flex flex-col gap-1 text-lg font-semibold opacity-85" style="--d:5">
-			<p>{t(`recap.share_line.${who.part}`, { percent: percent(who.share) })}</p>
-			{#if weekday}
-				<p>
-					{t('recap.weekday_line', {
-						day: fmt({ weekday: 'long' }).format(new Date(2026, 0, 4 + weekday.day))
-					})}
+		<!-- The day as a ring, midnight at the top: the peak hour thick, and named in the middle. -->
+		<div class="mt-8 flex items-center gap-6">
+			<div class="pop relative size-[min(28vh,15rem,46cqi)] shrink-0" style="--d:4">
+				<svg viewBox="0 0 100 100" class="size-full" fill="none" aria-hidden="true">
+					{#each ARCS as d, h (h)}
+						<path
+							{d}
+							stroke={h === peak ? 'var(--pop)' : 'currentColor'}
+							stroke-width={h === peak ? 15 : 8}
+							opacity={h === peak ? 1 : 0.18 + 0.62 * (clock[h] / clock[peak])}
+						/>
+					{/each}
+				</svg>
+				<div class="absolute inset-0 grid place-items-center">
+					<span class="odometer text-[clamp(1.25rem,5cqi,2.25rem)] font-bold tracking-tight">{hourName(peak)}</span>
+				</div>
+			</div>
+			<ul class="sr-only" aria-label={t('recap.hours_title')}>
+				{#each clock as secs, h (h)}
+					{#if secs}<li>{hourName(h)}: {listened(secs, tag())}</li>{/if}
+				{/each}
+			</ul>
+			<div class="rise flex min-w-0 flex-col gap-2" style="--d:5">
+				<p class="text-xs font-extrabold uppercase tracking-[0.18em] opacity-70">{t('recap.peak_hour')}</p>
+				<p class="text-lg font-semibold leading-snug opacity-85">
+					{t(`recap.share_line.${who.part}`, { percent: percent(who.share) })}
 				</p>
-			{/if}
+				<!-- With two weeks of days the week has a slide of its own. -->
+				{#if weekday && stats.days.length < 14}
+					<p class="text-lg font-semibold leading-snug opacity-85">
+						{t('recap.weekday_line', {
+							day: fmt({ weekday: 'long' }).format(new Date(2026, 0, 4 + weekday.day))
+						})}
+					</p>
+				{/if}
+			</div>
 		</div>
 	</div>
 	{#if r.data.partSongs.length}

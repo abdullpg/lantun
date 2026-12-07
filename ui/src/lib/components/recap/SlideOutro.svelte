@@ -21,6 +21,20 @@
 
 <RecapConfetti colors={CONFETTI} />
 <div class="relative m-auto grid w-full max-w-7xl items-center gap-14 px-24 py-20 md:grid-cols-[auto_minmax(0,1fr)]">
+	<!-- The year stamped on: it lands (slap), and the shake plays once as it does. Out of the flow,
+     so the actions still fit a short window. -->
+	<div
+		class="shake pointer-events-none absolute right-6 top-12 w-fit"
+		style="--d:3;animation-delay:calc(var(--d) * var(--step) * 2 + var(--dur-enter) * 0.9375)"
+		aria-hidden="true"
+	>
+		<div
+			class="slap odometer rotate-[-7deg] rounded-xl border-4 border-current px-4 text-[min(9vh,4.5rem)] font-bold leading-tight tracking-tight"
+			style="--d:3;color:var(--pop)"
+		>
+			{r.year}
+		</div>
+	</div>
 	<!-- A width of its own: sized from a height, it took the card image's 1080 px as
 	     its column's width and crushed the text beside it. -->
 	<div class="pop mx-auto aspect-[9/16] w-[min(37vh,22.5rem)] rotate-[-2deg] overflow-hidden rounded-2xl shadow-[0_30px_70px_-15px_rgb(0_0_0/0.7)]" style="--d:1">
