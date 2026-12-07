@@ -9,7 +9,12 @@
 	import { whenBackOnline } from '$lib/reconnect';
 	import { t } from '$lib/i18n.svelte';
 
-	let { message, onRetry }: { message: string; onRetry: () => void } = $props();
+	// `detail`: what the page itself found without a network, in place of the generic sentence.
+	let {
+		message,
+		onRetry,
+		detail
+	}: { message: string; onRetry: () => void; detail?: string } = $props();
 
 	const offline = $derived(isUnreachable(message));
 
@@ -26,7 +31,7 @@
 	});
 	// Anything we can't name keeps its raw text, one size down and muted: it is the only thing a
 	// bug report can carry, and it reads as detail rather than as an alarm.
-	const body = $derived(offline ? t('errors.offline_body') : message);
+	const body = $derived(offline ? (detail ?? t('errors.offline_body')) : message);
 </script>
 
 <div class="flex items-start gap-3 py-6">
@@ -49,9 +54,15 @@
 		     directly would hand the callback a MouseEvent, and any retry handler with an optional
 		     parameter (like home's `load`) would silently receive it as an argument instead of its
 		     default. -->
-		<Button variant="outline" size="sm" class="mt-3 gap-2" onclick={() => onRetry()}>
+		<div class="mt-3 flex flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="gap-2" onclick={() => onRetry()}>
 			<HugeiconsIcon icon={RefreshIcon} class="h-4 w-4" />
 			{t('common.try_again')}
 		</Button>
+			{#if offline}
+				<!-- What does work without a network is one click away. -->
+				<Button variant="ghost" size="sm" href="/library">{t('errors.open_library')}</Button>
+			{/if}
+		</div>
 	</div>
 </div>

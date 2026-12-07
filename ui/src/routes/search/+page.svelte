@@ -551,7 +551,7 @@ import { slideMark } from '$lib/slidemark';
 				<div class={offline.length ? 'mt-10' : ''}>{@render inLyrics()}</div>
 			{/if}
 		{:else if error}
-			<ErrorState message={error} onRetry={runSearch} />
+			<ErrorState message={error} detail={t('search.offline_none')} onRetry={runSearch} />
 		{:else if searching}
 			<!-- Local and usually first: not held back while YouTube is still answering. -->
 			{#if showLyrics}

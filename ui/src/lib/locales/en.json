@@ -221,6 +221,7 @@
 	},
 	"search": {
 		"offline_results": "Offline: showing songs saved on this device",
+		"offline_none": "No saved song matches this search. Without a connection, only songs on this device can be found.",
 		"recent": "Recent searches",
 		"clear_recent": "Clear",
 		"forget": "Remove “{query}” from recent searches",
@@ -230,7 +231,8 @@
 	"errors": {
 		"unreachable": "Can't reach YouTube Music. Check your connection.",
 		"offline_title": "No connection",
-		"offline_body": "Limusic can't reach YouTube Music. Check your internet connection, then try again.",
+		"offline_body": "Limusic can't reach YouTube Music, and this page has no saved copy on this device.",
+		"open_library": "Open Library",
 		"offline_copy": "Offline",
 		"offline_copy_hint": "No connection: pages show the copy saved on this device, with only the songs that play offline. They refresh when the connection is back.",
 		"generic_title": "Something went wrong"
