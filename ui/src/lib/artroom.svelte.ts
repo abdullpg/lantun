@@ -158,6 +158,10 @@ export function artRoom(on: () => boolean = () => true) {
 		},
 		get glow() {
 			return glow;
+		},
+		/** The cover's hue as a CSS colour, the theme's accent without one. */
+		get tint() {
+			return hue === null ? 'var(--primary)' : `hsl(${hue} 70% 48%)`;
 		}
 	};
 }

@@ -67,3 +67,9 @@ export function subscribeSpectrum(listener: (bands: number[]) => void): () => vo
 		release();
 	};
 }
+
+/** Listens without asking for the feed: levels arrive only while some view has subscribed. */
+export function tapSpectrum(listener: (bands: number[]) => void): () => void {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
+}
