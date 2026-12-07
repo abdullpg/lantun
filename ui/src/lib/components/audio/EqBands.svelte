@@ -37,7 +37,7 @@
 	const top = (g: number) => (1 - (g - L.gMin) / (L.gMax - L.gMin)) * 100;
 </script>
 
-<div class="flex h-full min-h-72 overflow-x-auto rounded-xl border bg-card" data-keeps-focus>
+<div class="flex min-h-0 flex-1 overflow-x-auto rounded-xl border bg-card" data-keeps-focus>
 	<!-- The dB scale, built like a column so its marks line up with the sliders. -->
 	<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
 		<div class="h-[5.25rem]"></div>
@@ -51,7 +51,7 @@
 
 	{#each eq.bands as band, i (i)}
 		<div
-			class="flex min-w-11 max-w-20 flex-1 flex-col items-center py-2 {selected === i ? 'bg-primary/10' : ''} {band.on ? '' : 'opacity-45'}"
+			class="flex min-w-[2.625rem] max-w-20 flex-1 flex-col items-center py-2 {selected === i ? 'bg-primary/10' : ''} {band.on ? '' : 'opacity-45'}"
 			role="group"
 			aria-label={t('audio.band_n', { n: i + 1 })}
 			data-band={i}

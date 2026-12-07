@@ -9,7 +9,7 @@
 		Delete02Icon,
 		FileExportIcon,
 		FileImportIcon,
-		MinusSignIcon,
+		SolidLine01Icon,
 		SortByUp01Icon
 	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
@@ -169,9 +169,15 @@
 	}
 
 	// ---- presets ----
-	// The preset showing is the one that matches; anything edited is "Custom".
-	const current = $derived(rack ? presets.find((p) => matchesPreset(rack!, p)) : undefined);
-	let lastPicked = '';
+	// The preset showing is the one that matches (the one last picked or saved, if several do);
+	// anything edited is "Custom".
+	let lastPicked = $state('');
+	const current = $derived.by(() => {
+		const r = rack;
+		if (!r) return undefined;
+		const all = presets.filter((p) => matchesPreset(r, p));
+		return all.find((p) => p.name === lastPicked) ?? all[0];
+	});
 	const presetLabel = (p: EqPreset) => (p.builtin ? t(`audio.preset.${p.name}` as TranslationKey) : p.name);
 
 	function pick(name: string) {
@@ -242,6 +248,8 @@
 		}
 	}
 
+	// The row of actions stays one line in a narrow window.
+	const SMALL = 'gap-1 px-1 text-xs @3xl:gap-1.5 @3xl:px-3 @3xl:text-sm';
 	const GAIN: Param = { key: 'gain', label: 'gain', unit: 'dB', min: -48, max: 48, step: 0.1, def: 0 };
 	const COUNT: Param = { key: 'bands', label: 'bands', unit: '', min: MIN_BANDS, max: EQ_LIMITS.maxBands, step: 1, def: 10 };
 	const seg = (on: boolean) =>
@@ -261,7 +269,7 @@
 {/snippet}
 
 {#snippet action(label: TranslationKey, icon: typeof Delete02Icon, run: () => void)}
-	<Button variant="ghost" size="sm" onclick={run}>
+	<Button variant="ghost" size="sm" class={SMALL} onclick={run}>
 		<HugeiconsIcon {icon} class="h-4 w-4" />
 		{t(label)}
 	</Button>
@@ -272,7 +280,7 @@
 {:else if !rack}
 	<div class="p-4"><Skeleton class="h-96 w-full rounded-2xl" /></div>
 {:else}
-	<div class="flex h-full min-h-[38rem] flex-col">
+	<div class="flex min-h-full flex-col">
 		<Visualizer {active} />
 
 		<div class="flex min-h-0 flex-1">
@@ -328,7 +336,7 @@
 				{#if !module}
 					<p class="m-auto p-6 text-sm text-muted-foreground">{t('audio.no_modules')}</p>
 				{:else}
-					<div class="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-3" data-keeps-focus>
+					<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
 						<h2 class="mr-auto flex h-8 items-center gap-2 font-heading text-base font-semibold">
 							{t(`audio.modules.${module.kind}`)}
 							{#if !module.on}
@@ -348,14 +356,14 @@
 								</div>
 							</div>
 							<ParamField
-								class="w-20"
+								class="w-16"
 								p={COUNT}
 								label={t('audio.bands')}
 								value={module.params.bands.length}
 								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
 							/>
 							<ParamField
-								class="w-24"
+								class="w-20"
 								p={BALANCE}
 								label={t('audio.params.balance')}
 								value={module.params.balance ?? 0}
@@ -374,7 +382,7 @@
 						{/if}
 					</div>
 
-					<div class="min-h-0 flex-1 px-4 py-3">
+					<div class="flex min-h-60 flex-1 flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
 							{@const eq = { ...module.params, on: module.on }}
 							{#if eqView === 'sliders'}
@@ -384,7 +392,7 @@
 							{/if}
 						{:else}
 							{@const params = module.params as unknown as Record<string, number>}
-							<div class="h-full overflow-y-auto rounded-xl border bg-card" data-keeps-focus>
+							<div class="flex-1 rounded-xl border bg-card" data-keeps-focus>
 								<div class="mx-auto flex max-w-3xl flex-col gap-5 p-6">
 									{#each PARAMS[module.kind] as p (`${module.kind}.${p.key}`)}
 										<ParamField slider {p} label={t(`audio.params.${p.label}` as TranslationKey)} value={params[p.key]} onChange={(v) => editParam(p.key, v)} />
@@ -394,16 +402,16 @@
 						{/if}
 					</div>
 
-					<div class="flex shrink-0 flex-wrap items-center justify-end gap-1 border-t px-3 py-2" data-keeps-focus>
+					<div class="flex shrink-0 flex-wrap items-center justify-end border-t px-2 py-2 @3xl:gap-1 @3xl:px-3" data-keeps-focus>
 						{#if module.kind === 'equalizer'}
-							{@render action('audio.flatten', MinusSignIcon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}
+							{@render action('audio.flatten', SolidLine01Icon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}
 							{@render action('audio.calc_freqs', CalculateIcon, () => rebuild((eq) => ({ bands: calcFreqs(eq.bands) })))}
 							{@render action('audio.sort_bands', SortByUp01Icon, () => rebuild((eq) => ({ bands: sortBands(eq.bands) })))}
 							{@render action('audio.import_apo', FileImportIcon, importApo)}
 							<Popover.Root bind:open={exportOpen}>
 								<Popover.Trigger>
 									{#snippet child({ props })}
-										<Button {...props} variant="ghost" size="sm">
+										<Button {...props} variant="ghost" size="sm" class={SMALL}>
 											<HugeiconsIcon icon={FileExportIcon} class="h-4 w-4" />
 											{t('audio.export_apo')}
 										</Button>

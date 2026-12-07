@@ -223,7 +223,7 @@
 	const shown = $derived(eq.bands[selected]);
 </script>
 
-<div class="flex h-full min-h-72 flex-col rounded-xl border bg-card p-3">
+<div class="flex min-h-0 flex-1 flex-col rounded-xl border bg-card p-3">
 	<div class="mb-2 flex min-h-4 flex-wrap justify-between gap-x-4 pl-9 pr-3 text-xs text-muted-foreground">
 		<span>{parametric ? t('audio.hint_parametric') : t('audio.hint_graphic')}</span>
 		{#if shown}

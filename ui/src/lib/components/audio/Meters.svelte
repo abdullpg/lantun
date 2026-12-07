@@ -9,7 +9,7 @@
 	let { active, gain }: { active: boolean; gain: Snippet<['preamp' | 'out']> } = $props();
 
 	const FLOOR = -60;
-	const TICKS = [-48, -36, -24, -12, -6, 0];
+	const TICKS = [-48, -36, -24, -12, 0];
 	const SIDES = [
 		{ key: 'input', gain: 'preamp' },
 		{ key: 'output', gain: 'out' }
@@ -43,11 +43,11 @@
 	});
 </script>
 
-<div class="grid gap-x-8 gap-y-3 @3xl:grid-cols-2">
+<div class="grid gap-x-6 gap-y-3 @xl:grid-cols-2">
 	{#each SIDES as side (side.key)}
 		{@const name = t(`audio.meters.${side.key}`)}
-		<div class="flex items-end gap-3">
-			<div class="w-28 shrink-0">{@render gain(side.gain)}</div>
+		<div class="flex items-end gap-2">
+			<div class="w-24 shrink-0">{@render gain(side.gain)}</div>
 			<div class="min-w-0 flex-1" role="group" aria-label={name}>
 				{#each ['L', 'R'] as letter, ch (letter)}
 					{@const peak = levels[side.key].peak[ch]}
