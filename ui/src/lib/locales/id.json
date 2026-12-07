@@ -1954,5 +1954,48 @@
 		"start_sources": "Sumber lainnya",
 		"start_sources_hint": "Lirik yang tersedia di setiap sumber untuk lagu ini. Mulai dari yang paling cocok dengan yang dinyanyikan.",
 		"start_lines": "{count} baris"
+	},
+	"audio": {
+		"nav": "Audio",
+		"on": "Aktif",
+		"bypassed": "Dilewati",
+		"enable": "Equalizer aktif",
+		"preset_label": "Preset",
+		"custom": "Kustom",
+		"save_as": "Simpan sebagai…",
+		"preset_name": "Nama preset",
+		"delete_preset": "Hapus preset",
+		"delete_title": "Hapus “{name}”?",
+		"delete_desc": "Preset dihapus. Suara yang sedang diputar tidak berubah.",
+		"mode_label": "Mode equalizer",
+		"mode": {
+			"graphic10": "10 band",
+			"graphic15": "15 band",
+			"graphic31": "31 band",
+			"parametric": "Parametrik"
+		},
+		"graph": "Respons frekuensi",
+		"hint_graphic": "Geser titik untuk mengatur gain",
+		"hint_parametric": "Klik untuk menambah band · geser untuk memindah · gulir untuk Q · Delete menghapus",
+		"preamp": "Preamp",
+		"output": "Output",
+		"active": "Aktif",
+		"type": "Tipe",
+		"frequency": "Frekuensi (Hz)",
+		"gain": "Gain (dB)",
+		"q": "Q",
+		"band_n": "Band {n}",
+		"add_band": "Tambah band",
+		"remove_band": "Hapus band {n}",
+		"no_bands": "Belum ada band. Tambahkan, atau klik grafik.",
+		"types": {
+			"peak": "Puncak",
+			"lowshelf": "Low shelf",
+			"highshelf": "High shelf",
+			"lowpass": "Low pass",
+			"highpass": "High pass",
+			"bandpass": "Band pass",
+			"notch": "Notch"
+		}
 	}
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Secondary player-bar controls folded into one "…" menu on narrow windows (< 1100px); the bar
 	// shows them inline above that. Same handlers as the inline buttons.
+	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		MoreHorizontalIcon,
@@ -46,9 +47,9 @@
 				<HugeiconsIcon icon={PreferenceVerticalIcon} class="h-4 w-4" />
 				{t('dialogs.tempo_pitch.title')}
 			</button>
-			<button type="button" class={row} onclick={run(() => (ui.equalizerOpen = !ui.equalizerOpen))}>
+			<button type="button" class={row} onclick={run(() => goto('/audio'))}>
 				<HugeiconsIcon icon={SlidersVerticalIcon} class="h-4 w-4" />
-				{t('dialogs.equalizer.title')}
+				{t('audio.title')}
 			</button>
 		{/if}
 		<button

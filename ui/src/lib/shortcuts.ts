@@ -79,7 +79,7 @@ export const typing = (t: EventTarget | null) =>
 
 /** Where focus a click left behind stays put: see `onFocus` below. */
 const KEEPS_FOCUS =
-	'[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[data-selected],[data-track-selection]';
+	'[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[data-selected],[data-track-selection],[data-keeps-focus]';
 
 /** `mini` = the mini-player window: same transport keys, minus the ones that toggle a piece of
  *  chrome that window doesn't render (palette, shortcut list, now-playing view). */

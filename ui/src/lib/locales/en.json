@@ -1320,25 +1320,6 @@
 			"quit_app": "Quit Limusic",
 			"show_this_list": "Show this list"
 		},
-		"equalizer": {
-			"title": "Equalizer",
-			"desc": "A 10-band graphic equalizer. Saved, and applied to everything you play until you change it.",
-			"presets": "Presets",
-			"bands": "Bands",
-			"preset": {
-				"flat": "Flat",
-				"bass_boost": "Bass Boost",
-				"treble_boost": "Treble Boost",
-				"vocal": "Vocal",
-				"rock": "Rock",
-				"pop": "Pop",
-				"jazz": "Jazz",
-				"classical": "Classical",
-				"dance": "Dance",
-				"acoustic": "Acoustic",
-				"loudness": "Loudness"
-			}
-		},
 		"tempo_pitch": {
 			"title": "Tempo, Pitch & Reverb",
 			"desc": "Applies to everything you play, until you change it back or restart the app.",
@@ -2322,5 +2303,62 @@
 	"recovery": {
 		"crashed": "Limusic's window stopped responding and was reloaded. Your music kept playing.",
 		"unresponsive": "Limusic's window stopped responding and was reloaded. Your music kept playing."
+	},
+	"audio": {
+		"nav": "Audio",
+		"on": "On",
+		"bypassed": "Bypassed",
+		"enable": "Equalizer on",
+		"preset_label": "Preset",
+		"custom": "Custom",
+		"save_as": "Save as…",
+		"preset_name": "Preset name",
+		"delete_preset": "Delete preset",
+		"delete_title": "Delete “{name}”?",
+		"delete_desc": "The preset is removed. What is playing does not change.",
+		"mode_label": "Equalizer mode",
+		"mode": {
+			"graphic10": "10 bands",
+			"graphic15": "15 bands",
+			"graphic31": "31 bands",
+			"parametric": "Parametric"
+		},
+		"graph": "Frequency response",
+		"hint_graphic": "Drag a point to set its gain",
+		"hint_parametric": "Click to add a band · drag to move · scroll for Q · Delete removes",
+		"preamp": "Preamp",
+		"output": "Output",
+		"active": "On",
+		"type": "Type",
+		"frequency": "Frequency (Hz)",
+		"gain": "Gain (dB)",
+		"q": "Q",
+		"band_n": "Band {n}",
+		"add_band": "Add band",
+		"remove_band": "Remove band {n}",
+		"no_bands": "No bands yet. Add one, or click the graph.",
+		"types": {
+			"peak": "Peak",
+			"lowshelf": "Low shelf",
+			"highshelf": "High shelf",
+			"lowpass": "Low pass",
+			"highpass": "High pass",
+			"bandpass": "Band pass",
+			"notch": "Notch"
+		},
+		"title": "Equalizer",
+		"preset": {
+			"flat": "Flat",
+			"bass_boost": "Bass Boost",
+			"treble_boost": "Treble Boost",
+			"vocal": "Vocal",
+			"rock": "Rock",
+			"pop": "Pop",
+			"jazz": "Jazz",
+			"classical": "Classical",
+			"dance": "Dance",
+			"acoustic": "Acoustic",
+			"loudness": "Loudness"
+		}
 	}
 }

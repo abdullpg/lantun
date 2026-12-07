@@ -24,7 +24,8 @@
 		VolumeHighIcon,
 		PlayIcon,
 		PauseIcon,
-		DiscordIcon
+		DiscordIcon,
+		SlidersVerticalIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
@@ -51,7 +52,8 @@
 		{ href: '/', label: t('nav.home'), icon: Home01Icon },
 		{ href: '/search', label: t('nav.search'), icon: Search01Icon },
 		{ href: '/library', label: t('nav.library'), icon: LibraryIcon },
-		{ href: '/stats', label: t('nav.stats'), icon: Chart02Icon }
+		{ href: '/stats', label: t('nav.stats'), icon: Chart02Icon },
+		{ href: '/audio', label: t('audio.nav'), icon: SlidersVerticalIcon }
 	]);
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
