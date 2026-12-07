@@ -59,6 +59,9 @@ export const SEEK_SECS = 10;
 const ARROW_OWNERS =
 	'input,textarea,select,[contenteditable],[role=slider],[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=tablist],[role=radiogroup]';
 
+/** Focused things where a bare letter is type-ahead or belongs to a layer on top. */
+const LETTER_OWNERS = '[role=dialog],[role=alertdialog],[role=menu],[role=listbox]';
+
 /** Percent per press, matching a step of the volume slider's arrow keys. */
 const VOLUME_STEP = 5;
 
@@ -104,6 +107,15 @@ export function initShortcuts(mini = false) {
 				if (!playback.now || typing(e.target) || e.altKey || e.shiftKey) return;
 				if (e.target instanceof HTMLElement && e.target.closest(ARROW_OWNERS)) return;
 				arrow();
+				e.preventDefault();
+				return;
+			}
+			// F or T: into theater mode and out again. Bare letters, so never while typing, never over
+			// a menu or dialog (type-ahead is theirs), and not without a song to show.
+			if (!mini && ['f', 't'].includes(e.key.toLowerCase())) {
+				if (!playback.now || ui.recapOpen || typing(e.target) || e.altKey || e.shiftKey || e.repeat) return;
+				if (e.target instanceof HTMLElement && e.target.closest(LETTER_OWNERS)) return;
+				ui.theaterOpen = !ui.theaterOpen;
 				e.preventDefault();
 				return;
 			}
