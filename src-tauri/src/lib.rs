@@ -1600,6 +1600,8 @@ pub fn run() {
             commands::get_rack,
             commands::set_rack,
             commands::set_meters,
+            commands::import_eq_apo,
+            commands::export_eq_apo,
             commands::get_eq_state,
             commands::set_eq_state,
             commands::list_eq_presets,

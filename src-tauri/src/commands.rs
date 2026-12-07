@@ -310,6 +310,59 @@ pub async fn set_rack(state: St<'_>, rack: player::Rack) -> Result<player::Rack,
     Ok((*state.player.rack()).clone())
 }
 
+/// Pick an Equalizer APO / AutoEq text file and make it the rack's equalizer; the other modules
+/// stay. `None` if the dialog was cancelled.
+#[tauri::command]
+pub async fn import_eq_apo(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: St<'_>,
+    filter: String,
+) -> Result<Option<player::Rack>, String> {
+    use std::io::Read;
+    use tauri_plugin_dialog::DialogExt;
+
+    let dialog = app.dialog().file().set_parent(&window).add_filter(&filter, &["txt"]);
+    let Some(file) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    // One byte past the limit is enough to refuse it, whatever the file claims to be.
+    let mut text = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(player::APO_MAX_BYTES as u64 + 1).read_to_end(&mut text))
+        .map_err(|e| e.to_string())?;
+    let eq = player::parse_apo(&String::from_utf8_lossy(&text))?;
+    state.player.set_eq(eq).map_err(|e| e.to_string())?;
+    save_eq_later(state.inner());
+    Ok(Some((*state.player.rack()).clone()))
+}
+
+/// Save the equalizer as `GraphicEQ.txt` (`graphic`) or `ParametricEQ.txt`. `false` if the dialog
+/// was cancelled.
+#[tauri::command]
+pub async fn export_eq_apo(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: St<'_>,
+    graphic: bool,
+    name: String,
+    filter: String,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let eq = state.player.eq();
+    let text = if graphic { player::to_apo_graphic(&eq) } else { player::to_apo_parametric(&eq) };
+    let dialog =
+        app.dialog().file().set_parent(&window).add_filter(&filter, &["txt"]).set_file_name(&name);
+    let Some(file) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 /// The input and output level meters on or off (`meters.rs`).
 #[tauri::command]
 pub async fn set_meters(state: St<'_>, on: bool) -> Result<(), String> {

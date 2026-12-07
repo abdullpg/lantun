@@ -22,6 +22,8 @@ pub use video::{GlDisplay, Thumbnail, VideoRenderer};
 mod decode;
 pub use decode::decode_to_wav;
 
+mod apo;
+pub use apo::{parse_apo, to_apo_graphic, to_apo_parametric, APO_MAX_BYTES};
 mod eq;
 mod rack;
 pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
@@ -3729,6 +3731,7 @@ mod tests {
             }
             eprintln!("{what}: {:.2}% of one core", (cpu() - from) / 9.9 * 100.0);
         };
+        measure("warm-up");
         measure("dry");
         p.set_meters(true).unwrap();
         measure("meters");

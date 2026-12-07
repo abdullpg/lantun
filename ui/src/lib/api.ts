@@ -561,6 +561,11 @@ export type Rack = { v: number; modules: RackModule[] };
 export const getRack = () => invoke<Rack>('get_rack');
 /** Add, remove, switch, reorder or retune. Fine on every step of a drag; resolves to the rack as applied. */
 export const setRack = (rack: Rack) => invoke<Rack>('set_rack', { rack });
+/** Equalizer APO / AutoEq text file as the rack's equalizer; null if cancelled. `filter` names the dialog's file type. */
+export const importEqApo = (filter: string) => invoke<Rack | null>('import_eq_apo', { filter });
+/** Save the equalizer as GraphicEQ.txt (`graphic`) or ParametricEQ.txt; false if cancelled. */
+export const exportEqApo = (graphic: boolean, name: string, filter: string) =>
+	invoke<boolean>('export_eq_apo', { graphic, name, filter });
 /** Loading a preset is `setRack({ v: 2, modules: preset.modules })`. */
 export type EqPreset = EqState & { name: string; builtin: boolean; modules: RackModule[] };
 export const getEqState = () => invoke<EqState>('get_eq_state');
