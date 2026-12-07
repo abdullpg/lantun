@@ -1415,7 +1415,13 @@ fn viz_bandpass() -> &'static str {
 /// astats' dBFS (`None` or `-inf` for silence) clamped onto [`VIZ_FLOOR_DB`]..=0. No tilt or
 /// scaling: that is the drawing's business.
 fn levels_from_db(db: &[Option<f64>]) -> Vec<f32> {
-    db.iter().map(|d| d.map_or(VIZ_FLOOR_DB, |d| (d as f32).max(VIZ_FLOOR_DB).min(0.0))).collect()
+    db.iter()
+        .map(|d| match d {
+            // A `nan` from astats would reach the webview as `null`.
+            Some(d) if !d.is_nan() => (*d as f32).clamp(VIZ_FLOOR_DB, 0.0),
+            _ => VIZ_FLOOR_DB,
+        })
+        .collect()
 }
 
 fn set_filter_chain(mpv: &Mpv, chain: &str) -> Result<(), libmpv2::Error> {
