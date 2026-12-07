@@ -22,6 +22,9 @@ pub use video::{GlDisplay, Thumbnail, VideoRenderer};
 mod decode;
 pub use decode::decode_to_wav;
 
+mod eq;
+pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("mpv: {0}")]

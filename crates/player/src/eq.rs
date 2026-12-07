@@ -1,0 +1,308 @@
+//! Equalizer model and its lavfi graph. JSON-compatible with `EqState` in `ui/src/lib/eq-curve.ts`.
+//! Every band is an RBJ biquad with width given as Q (`t=q`).
+
+use serde::{Deserialize, Serialize};
+
+use crate::EQ_BANDS;
+
+pub const MAX_BANDS: usize = 32;
+/// Q of a peak filter one octave wide: the old graphic-10 `t=o:w=1`.
+pub const OCTAVE_Q: f64 = std::f64::consts::SQRT_2;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EqType {
+    #[default]
+    Peak,
+    LowShelf,
+    HighShelf,
+    LowPass,
+    HighPass,
+    BandPass,
+    Notch,
+}
+
+impl EqType {
+    fn filter(self) -> &'static str {
+        match self {
+            Self::Peak => "equalizer",
+            Self::LowShelf => "lowshelf",
+            Self::HighShelf => "highshelf",
+            Self::LowPass => "lowpass",
+            Self::HighPass => "highpass",
+            Self::BandPass => "bandpass",
+            Self::Notch => "bandreject",
+        }
+    }
+
+    fn has_gain(self) -> bool {
+        matches!(self, Self::Peak | Self::LowShelf | Self::HighShelf)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EqMode {
+    #[default]
+    Graphic10,
+    Graphic15,
+    Graphic31,
+    Parametric,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EqBand {
+    pub on: bool,
+    #[serde(rename = "type")]
+    pub kind: EqType,
+    pub f: f64,
+    pub g: f64,
+    pub q: f64,
+}
+
+impl Default for EqBand {
+    fn default() -> Self {
+        Self { on: true, kind: EqType::Peak, f: 1000.0, g: 0.0, q: 1.0 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EqConfig {
+    pub v: u8,
+    pub on: bool,
+    /// dB ahead of the bands.
+    pub preamp: f64,
+    /// dB after the bands, ahead of the limiter.
+    pub out: f64,
+    pub mode: EqMode,
+    pub bands: Vec<EqBand>,
+}
+
+impl Default for EqConfig {
+    /// Flat: adds no filter.
+    fn default() -> Self {
+        Self::graphic10(&[0.0; 10])
+    }
+}
+
+/// One `af-command` for the running `@eq` graph.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveCommand {
+    pub target: String,
+    pub command: &'static str,
+    pub value: String,
+}
+
+fn clamp(v: f64, lo: f64, hi: f64, or: f64) -> f64 {
+    if v.is_finite() {
+        // `+ 0.0` turns -0.0 into 0.0.
+        v.clamp(lo, hi) + 0.0
+    } else {
+        or
+    }
+}
+
+impl EqConfig {
+    /// The old 10-number equalizer (dB per [`EQ_BANDS`]) in this model.
+    pub fn graphic10(gains: &[f64; 10]) -> Self {
+        let bands = EQ_BANDS
+            .iter()
+            .zip(gains)
+            .map(|(&f, &g)| EqBand {
+                f,
+                g: clamp(g, -24.0, 24.0, 0.0),
+                q: OCTAVE_Q,
+                ..Default::default()
+            })
+            .collect();
+        Self {
+            v: 1,
+            on: gains.iter().any(|g| *g != 0.0),
+            preamp: 0.0,
+            out: 0.0,
+            mode: EqMode::Graphic10,
+            bands,
+        }
+    }
+
+    /// Every number inside its range, at most [`MAX_BANDS`] bands.
+    pub fn sanitized(mut self) -> Self {
+        self.v = 1;
+        self.preamp = clamp(self.preamp, -48.0, 48.0, 0.0);
+        self.out = clamp(self.out, -48.0, 48.0, 0.0);
+        self.bands.truncate(MAX_BANDS);
+        for b in &mut self.bands {
+            b.f = clamp(b.f, 20.0, 20000.0, 1000.0);
+            b.g = clamp(b.g, -24.0, 24.0, 0.0);
+            b.q = clamp(b.q, 0.1, 18.0, 1.0);
+        }
+        self
+    }
+
+    fn is_flat(&self) -> bool {
+        !self.on
+            || (self.preamp == 0.0
+                && self.out == 0.0
+                && self.bands.iter().all(|b| !b.on || (b.kind.has_gain() && b.g == 0.0)))
+    }
+
+    /// The `@eq` filter, or `None` when switched off or flat. Once there is a graph, every band
+    /// is in it (a bypassed one at `mix=0`), so that moving a control never changes its shape.
+    pub fn chain(&self) -> Option<String> {
+        if self.is_flat() {
+            return None;
+        }
+        let mut stages = vec![
+            "aformat=sample_fmts=dblp".to_string(),
+            format!("volume@pre=volume={}dB:precision=double", self.preamp),
+        ];
+        for (i, b) in self.bands.iter().enumerate() {
+            let mut stage = format!("{}@b{i}=f={}:t=q:w={}", b.kind.filter(), b.f, b.q);
+            if b.kind.has_gain() {
+                stage.push_str(&format!(":g={}", b.g));
+            }
+            if !b.on {
+                stage.push_str(":m=0");
+            }
+            stages.push(stage);
+        }
+        stages.push(format!("volume@out=volume={}dB:precision=double", self.out));
+        // `latency=1` keeps gapless playback whole; see `af_chain`.
+        stages.push("alimiter=limit=1:level=disabled:latency=1".to_string());
+        Some(format!("@eq:lavfi=[{}]", stages.join(",")))
+    }
+
+    /// The commands that turn the running graph of `self` into that of `next`, or `None` when the
+    /// graph itself has to be rebuilt (switched on or off, bands added, removed or retyped).
+    pub fn live_diff(&self, next: &Self) -> Option<Vec<LiveCommand>> {
+        let same_shape = !self.is_flat()
+            && !next.is_flat()
+            && self.bands.len() == next.bands.len()
+            && self.bands.iter().zip(&next.bands).all(|(a, b)| a.kind == b.kind);
+        if !same_shape {
+            return None;
+        }
+        let mut out = Vec::new();
+        let mut push = |target: String, command, value: String| {
+            out.push(LiveCommand { target, command, value })
+        };
+        if self.preamp != next.preamp {
+            push("volume@pre".into(), "volume", format!("{}dB", next.preamp));
+        }
+        for (i, (a, b)) in self.bands.iter().zip(&next.bands).enumerate() {
+            let target = format!("{}@b{i}", b.kind.filter());
+            if a.f != b.f {
+                push(target.clone(), "frequency", b.f.to_string());
+            }
+            if a.q != b.q {
+                push(target.clone(), "width", b.q.to_string());
+            }
+            if b.kind.has_gain() && a.g != b.g {
+                push(target.clone(), "gain", b.g.to_string());
+            }
+            if a.on != b.on {
+                push(target, "mix", if b.on { "1" } else { "0" }.into());
+            }
+        }
+        if self.out != next.out {
+            push("volume@out".into(), "volume", format!("{}dB", next.out));
+        }
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn band(kind: EqType, f: f64, g: f64, q: f64) -> EqBand {
+        EqBand { on: true, kind, f, g, q }
+    }
+
+    fn parametric(bands: Vec<EqBand>) -> EqConfig {
+        EqConfig { on: true, mode: EqMode::Parametric, bands, ..Default::default() }
+    }
+
+    #[test]
+    fn flat_off_and_empty_add_no_filter() {
+        assert_eq!(EqConfig::default().chain(), None);
+        assert_eq!(parametric(vec![]).chain(), None);
+        let mut boosted = EqConfig::graphic10(&[6.0; 10]);
+        boosted.on = false;
+        assert_eq!(boosted.chain(), None);
+        let off = EqBand { on: false, ..band(EqType::Notch, 50.0, 0.0, 8.0) };
+        assert_eq!(parametric(vec![off, band(EqType::Peak, 100.0, 0.0, 1.0)]).chain(), None);
+        // A pass filter has no gain to be zero, and a preamp alone is not flat.
+        assert!(parametric(vec![band(EqType::HighPass, 30.0, 0.0, 0.707)]).chain().is_some());
+        assert!(EqConfig { preamp: -3.0, ..parametric(vec![]) }.chain().is_some());
+    }
+
+    #[test]
+    fn chain_names_every_band_and_ends_in_the_limiter() {
+        let mut cfg = parametric(vec![
+            band(EqType::Peak, 1000.0, 6.0, 1.5),
+            band(EqType::LowShelf, 100.0, -3.0, 0.707),
+            band(EqType::HighShelf, 8000.0, 2.0, 0.707),
+            band(EqType::LowPass, 18000.0, 9.0, 0.707),
+            band(EqType::HighPass, 30.0, 0.0, 0.707),
+            band(EqType::BandPass, 500.0, 0.0, 2.0),
+            EqBand { on: false, ..band(EqType::Notch, 50.0, 0.0, 8.0) },
+        ]);
+        cfg.preamp = -6.0;
+        cfg.out = 1.5;
+        assert_eq!(
+            cfg.chain().unwrap(),
+            "@eq:lavfi=[aformat=sample_fmts=dblp,volume@pre=volume=-6dB:precision=double,\
+             equalizer@b0=f=1000:t=q:w=1.5:g=6,lowshelf@b1=f=100:t=q:w=0.707:g=-3,\
+             highshelf@b2=f=8000:t=q:w=0.707:g=2,lowpass@b3=f=18000:t=q:w=0.707,\
+             highpass@b4=f=30:t=q:w=0.707,bandpass@b5=f=500:t=q:w=2,\
+             bandreject@b6=f=50:t=q:w=8:m=0,volume@out=volume=1.5dB:precision=double,\
+             alimiter=limit=1:level=disabled:latency=1]"
+        );
+    }
+
+    #[test]
+    fn sanitizing_clamps_and_caps() {
+        let mut bands = vec![band(EqType::Peak, 5.0, 99.0, 0.0); 40];
+        bands[0] = band(EqType::Peak, f64::NAN, f64::INFINITY, 99.0);
+        let cfg = EqConfig { v: 9, preamp: -99.0, out: f64::NAN, ..parametric(bands) }.sanitized();
+        assert_eq!((cfg.v, cfg.preamp, cfg.out, cfg.bands.len()), (1, -48.0, 0.0, MAX_BANDS));
+        assert_eq!(cfg.bands[0], band(EqType::Peak, 1000.0, 0.0, 18.0));
+        assert_eq!(cfg.bands[1], band(EqType::Peak, 20.0, 24.0, 0.1));
+    }
+
+    #[test]
+    fn only_parameter_changes_are_live() {
+        let a = EqConfig::graphic10(&[1.0; 10]);
+        let mut b = a.clone();
+        b.preamp = -3.0;
+        b.bands[5].g = 0.0;
+        b.bands[5].f = 900.0;
+        b.bands[2].on = false;
+        let got: Vec<_> = a
+            .live_diff(&b)
+            .unwrap()
+            .into_iter()
+            .map(|c| format!("{} {} {}", c.target, c.command, c.value))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "volume@pre volume -3dB",
+                "equalizer@b2 mix 0",
+                "equalizer@b5 frequency 900",
+                "equalizer@b5 gain 0"
+            ]
+        );
+        let mut retyped = a.clone();
+        retyped.bands[0].kind = EqType::LowShelf;
+        assert_eq!(a.live_diff(&retyped), None);
+        let mut shorter = a.clone();
+        shorter.bands.pop();
+        assert_eq!(a.live_diff(&shorter), None);
+        assert_eq!(a.live_diff(&EqConfig::default()), None);
+        assert_eq!(a.live_diff(&EqConfig { on: false, ..a.clone() }), None);
+    }
+}
