@@ -363,6 +363,54 @@ pub async fn export_eq_apo(
     Ok(true)
 }
 
+/// Save the user's presets as one JSON file. `false` if the dialog was cancelled.
+#[tauri::command]
+pub async fn export_eq_presets(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: St<'_>,
+    filter: String,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let text = crate::eqstore::export_presets(&state.db)?;
+    let dialog = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(&filter, &["json"])
+        .set_file_name("limusic-presets.json");
+    let Some(file) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Merge a preset file. The number of presets read, `None` if the dialog was cancelled.
+#[tauri::command]
+pub async fn import_eq_presets(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: St<'_>,
+    filter: String,
+) -> Result<Option<usize>, String> {
+    use std::io::Read;
+    use tauri_plugin_dialog::DialogExt;
+
+    let dialog = app.dialog().file().set_parent(&window).add_filter(&filter, &["json"]);
+    let Some(file) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    let mut json = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(crate::eqstore::FILE_MAX_BYTES as u64 + 1).read_to_end(&mut json))
+        .map_err(|e| e.to_string())?;
+    crate::eqstore::import_presets(&state.db, &json).map(Some)
+}
+
 /// The input and output level meters on or off (`meters.rs`).
 #[tauri::command]
 pub async fn set_meters(state: St<'_>, on: bool) -> Result<(), String> {

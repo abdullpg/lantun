@@ -157,7 +157,7 @@ pub const EQ_BANDS: [f64; 10] =
 /// Named gain curves over [`EQ_BANDS`], one app's own: shaped by hand to be musically sensible
 /// for what each name suggests, not lifted from any other app's (unpublished) preset table. A
 /// user's own custom curve is just 10 numbers kept in settings, never one of these.
-pub const EQ_PRESETS: [(&str, [f64; 10]); 11] = [
+pub const EQ_PRESETS: [(&str, [f64; 10]); 13] = [
     ("flat", [0.0; 10]),
     ("bass_boost", [6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
     ("treble_boost", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 4.0, 5.0, 6.0]),
@@ -169,6 +169,8 @@ pub const EQ_PRESETS: [(&str, [f64; 10]); 11] = [
     ("dance", [5.0, 4.0, 1.0, 0.0, -2.0, -3.0, -2.0, 0.0, 1.0, 1.0]),
     ("acoustic", [3.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0, 2.0, 1.0, 1.0]),
     ("loudness", [5.0, 3.0, 0.0, -1.0, -1.0, 0.0, 0.0, 1.0, 3.0, 5.0]),
+    ("electronic", [4.0, 4.0, 1.0, 0.0, -2.0, 1.0, 0.0, 1.0, 3.0, 4.0]),
+    ("night", [-4.0, -3.0, -1.0, 0.0, 1.0, 2.0, 2.0, 1.0, -1.0, -3.0]),
 ];
 
 /// Session reverb controls. Dry and wet are independent signal levels, not a crossfade.

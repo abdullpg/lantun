@@ -2400,7 +2400,9 @@
 			"classical": "Classical",
 			"dance": "Dance",
 			"acoustic": "Acoustic",
-			"loudness": "Loudness"
+			"loudness": "Loudness",
+			"electronic": "Electronic",
+			"night": "Night"
 		},
 		"title": "Equalizer",
 		"chain": "Effects, in audio order",
@@ -2480,6 +2482,13 @@
 			"clipped": "{name}: clipped. Press to clear",
 			"no_clip": "{name}: no clipping",
 			"reset_clip": "Clear clip indicator"
-		}
+		},
+		"group_bands": "{n} bands",
+		"group_user": "Your presets",
+		"import_presets": "Import",
+		"export_presets": "Export",
+		"presets_filter": "Limusic presets",
+		"presets_imported": "Presets imported: {n}",
+		"presets_exported": "Presets exported"
 	}
 }

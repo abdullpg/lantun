@@ -2355,7 +2355,9 @@
 			"classical": "Klasik",
 			"dance": "Dance",
 			"acoustic": "Akustik",
-			"loudness": "Kenyaringan"
+			"loudness": "Kenyaringan",
+			"electronic": "Elektronik",
+			"night": "Malam"
 		},
 		"title": "Ekualiser",
 		"chain": "Efek, urut sesuai alur audio",
@@ -2435,7 +2437,14 @@
 			"clipped": "{name}: clip. Tekan untuk menghapus",
 			"no_clip": "{name}: tidak clip",
 			"reset_clip": "Hapus indikator clip"
-		}
+		},
+		"group_bands": "{n} band",
+		"group_user": "Preset Anda",
+		"import_presets": "Impor",
+		"export_presets": "Ekspor",
+		"presets_filter": "Preset Limusic",
+		"presets_imported": "Preset diimpor: {n}",
+		"presets_exported": "Preset diekspor"
 	},
 	"backup": {
 		"export_title": "Ekspor cadangan",

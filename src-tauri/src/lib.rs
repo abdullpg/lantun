@@ -1607,6 +1607,8 @@ pub fn run() {
             commands::list_eq_presets,
             commands::save_eq_preset,
             commands::delete_eq_preset,
+            commands::export_eq_presets,
+            commands::import_eq_presets,
             commands::set_spectrum,
             commands::set_crossfade_hold,
             commands::set_karaoke,

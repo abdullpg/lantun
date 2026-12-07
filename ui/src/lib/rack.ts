@@ -121,6 +121,28 @@ export function calcFreqs(bands: EqBand[]): EqBand[] {
 }
 
 // ---- presets ----
+/** Select value and identity: a user's preset may carry the name of a built-in added later. */
+export const presetId = (p: EqPreset) => `${p.builtin ? 'b' : 'u'}:${p.name}`;
+
+/** Each built-in again over 31 bands, fitted to its own 10-band curve so both sound alike. */
+export function with31(presets: EqPreset[]): EqPreset[] {
+	// Wider than a third-octave graphic's Q 4.3: with that, the curve ripples and strays by up to
+	// 3 dB between the centres; with 2, by under 1 dB.
+	const centres = graphicBands('graphic31').map((b) => ({ ...b, q: 2 }));
+	const wide = presets
+		.filter((p) => p.builtin)
+		.map((p): EqPreset => {
+			const eq = { mode: 'graphic31' as const, bands: fitBands(p.bands, centres) };
+			return {
+				...p,
+				...eq,
+				name: `${p.name}_31`,
+				modules: p.modules.map((m) => (m.kind === 'equalizer' ? { ...m, params: { ...m.params, ...eq } } : m))
+			};
+		});
+	return [...presets, ...wide];
+}
+
 /** A built-in preset is an equalizer curve: the user's other modules stay where they are. */
 export function applyPreset(rack: Rack, p: EqPreset): Rack {
 	if (!p.builtin) return normalize({ v: 2, modules: structuredClone(p.modules) });

@@ -43,6 +43,8 @@
 		move,
 		newModule,
 		normalize,
+		presetId,
+		with31,
 		setBandCount,
 		setEqMode,
 		sortBands,
@@ -71,7 +73,7 @@
 		error = null;
 		try {
 			const [state, list] = await Promise.all([api.getRack(), api.listEqPresets()]);
-			presets = list;
+			presets = with31(list);
 			rack = normalize(state);
 		} catch (e) {
 			error = String(e);
@@ -176,14 +178,25 @@
 		const r = rack;
 		if (!r) return undefined;
 		const all = presets.filter((p) => matchesPreset(r, p));
-		return all.find((p) => p.name === lastPicked) ?? all[0];
+		return all.find((p) => presetId(p) === lastPicked) ?? all[0];
 	});
-	const presetLabel = (p: EqPreset) => (p.builtin ? t(`audio.preset.${p.name}` as TranslationKey) : p.name);
+	const presetLabel = (p: EqPreset) => (p.builtin ? t(`audio.preset.${p.name.replace(/_31$/, '')}` as TranslationKey) : p.name);
+	const groups = $derived(
+		[
+			{ label: t('audio.group_bands', { n: 10 }), items: presets.filter((p) => p.builtin && p.mode !== 'graphic31') },
+			{ label: t('audio.group_bands', { n: 31 }), items: presets.filter((p) => p.builtin && p.mode === 'graphic31') },
+			{ label: t('audio.group_user'), items: presets.filter((p) => !p.builtin) }
+		].filter((g) => g.items.length)
+	);
 
-	function pick(name: string) {
-		const p = presets.find((x) => x.name === name);
+	async function reloadPresets() {
+		presets = with31(await api.listEqPresets());
+	}
+
+	function pick(id: string) {
+		const p = presets.find((x) => presetId(x) === id);
 		if (!p || !rack) return;
-		lastPicked = name;
+		lastPicked = id;
 		band = -1;
 		rack = applyPreset(rack, p);
 		send();
@@ -196,7 +209,7 @@
 	let name = $state('');
 	function openSave() {
 		// Offer the user's own preset being worked on, so saving over it is one Enter.
-		name = presets.find((p) => !p.builtin && p.name === lastPicked)?.name ?? '';
+		name = presets.find((p) => !p.builtin && presetId(p) === lastPicked)?.name ?? '';
 		saveOpen = true;
 	}
 	async function save(e: SubmitEvent) {
@@ -207,8 +220,8 @@
 			await apply();
 			const eq = eqModule ? ($state.snapshot(eqModule.params) as EqParams) : { ...flatEq(), on: false };
 			await api.saveEqPreset(name.trim(), eq);
-			lastPicked = name.trim();
-			presets = await api.listEqPresets();
+			lastPicked = `u:${name.trim()}`;
+			await reloadPresets();
 			saveOpen = false;
 		} catch (err) {
 			failed(err);
@@ -218,7 +231,25 @@
 		deleteOpen = false;
 		try {
 			await api.deleteEqPreset(deleteName);
-			presets = await api.listEqPresets();
+			await reloadPresets();
+		} catch (e) {
+			failed(e);
+		}
+	}
+
+	async function importPresets() {
+		try {
+			const n = await api.importEqPresets(t('audio.presets_filter'));
+			if (n === null) return;
+			await reloadPresets();
+			toast.success(t('audio.presets_imported', { n }));
+		} catch (e) {
+			failed(e);
+		}
+	}
+	async function exportPresets() {
+		try {
+			if (await api.exportEqPresets(t('audio.presets_filter'))) toast.success(t('audio.presets_exported'));
 		} catch (e) {
 			failed(e);
 		}
@@ -287,13 +318,18 @@
 			<aside class="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
 				<h1 class="px-1 font-heading text-lg font-bold tracking-tight">{t('audio.title')}</h1>
 				<div class="flex flex-col gap-2" data-keeps-focus>
-					<Select.Root type="single" value={current?.name ?? ''} onValueChange={pick}>
+					<Select.Root type="single" value={current ? presetId(current) : ''} onValueChange={pick}>
 						<Select.Trigger class="w-full" aria-label={t('audio.preset_label')}>
 							<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
 						</Select.Trigger>
 						<Select.Content>
-							{#each presets as p (p.name)}
-								<Select.Item value={p.name} label={presetLabel(p)} />
+							{#each groups as g (g.label)}
+								<Select.Group>
+									<Select.GroupHeading>{g.label}</Select.GroupHeading>
+									{#each g.items as p (p.name)}
+										<Select.Item value={presetId(p)} label={presetLabel(p)} />
+									{/each}
+								</Select.Group>
 							{/each}
 						</Select.Content>
 					</Select.Root>
@@ -313,6 +349,10 @@
 						>
 							<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
 						</Button>
+					</div>
+					<div class="flex justify-between">
+						{@render action('audio.import_presets', FileImportIcon, importPresets)}
+						{@render action('audio.export_presets', FileExportIcon, exportPresets)}
 					</div>
 				</div>
 				<div class="border-t pt-3">
