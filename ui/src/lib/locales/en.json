@@ -2489,6 +2489,19 @@
 		"export_presets": "Export",
 		"presets_filter": "Limusic presets",
 		"presets_imported": "Presets imported: {n}",
-		"presets_exported": "Presets exported"
+		"presets_exported": "Presets exported",
+		"autoeq": {
+			"button": "Headphone (AutoEQ)",
+			"search": "Search headphones or earbuds",
+			"apply": "Apply",
+			"applied": "Applied: {name}",
+			"save": "Save as preset",
+			"note": "Data from AutoEq by Jaakko Pasanen (MIT), downloaded from GitHub. Your search stays on this computer.",
+			"refresh": "Refresh list",
+			"updated": "{n} profiles, saved {date}",
+			"empty": "No match",
+			"more": "{n} matches. Type more to narrow them",
+			"failed": "Could not download from GitHub. Check your connection."
+		}
 	}
 }

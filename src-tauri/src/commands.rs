@@ -363,6 +363,27 @@ pub async fn export_eq_apo(
     Ok(true)
 }
 
+/// The AutoEq headphone list (`autoeq.rs`): the saved copy, or a download with `refresh` or when
+/// there is none.
+#[tauri::command]
+pub async fn autoeq_index(
+    app: tauri::AppHandle,
+    refresh: bool,
+) -> Result<crate::autoeq::Index, String> {
+    use tauri::Manager;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    crate::autoeq::index(&dir, refresh).await
+}
+
+/// Download one headphone's ParametricEQ and make it the rack's equalizer.
+#[tauri::command]
+pub async fn autoeq_apply(state: St<'_>, path: String) -> Result<player::Rack, String> {
+    let eq = crate::autoeq::fetch_eq(&path).await?;
+    state.player.set_eq(eq).map_err(|e| e.to_string())?;
+    save_eq_later(state.inner());
+    Ok((*state.player.rack()).clone())
+}
+
 /// Save the user's presets as one JSON file. `false` if the dialog was cancelled.
 #[tauri::command]
 pub async fn export_eq_presets(

@@ -13,6 +13,7 @@
 		SortByUp01Icon
 	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
+	import HeadphoneDialog from '$lib/components/audio/HeadphoneDialog.svelte';
 	import EqBands from '$lib/components/audio/EqBands.svelte';
 	import Meters from '$lib/components/audio/Meters.svelte';
 	import ModuleList from '$lib/components/audio/ModuleList.svelte';
@@ -255,6 +256,21 @@
 		}
 	}
 
+	// ---- headphone profiles ----
+	let headphoneOpen = $state(false);
+	async function applyHeadphone(path: string) {
+		// A drag still in the throttle goes first, so it cannot land on top of the profile.
+		await apply();
+		rack = normalize(await api.autoeqApply(path));
+		band = -1;
+		picked = 'equalizer';
+	}
+	function saveHeadphone(profile: string) {
+		headphoneOpen = false;
+		name = profile.slice(0, 64);
+		saveOpen = true;
+	}
+
 	// ---- Equalizer APO files ----
 	async function importApo() {
 		try {
@@ -354,6 +370,7 @@
 						{@render action('audio.import_presets', FileImportIcon, importPresets)}
 						{@render action('audio.export_presets', FileExportIcon, exportPresets)}
 					</div>
+					<Button variant="outline" size="sm" onclick={() => (headphoneOpen = true)}>{t('audio.autoeq.button')}</Button>
 				</div>
 				<div class="border-t pt-3">
 					<ModuleList
@@ -477,6 +494,8 @@
 		</div>
 	</div>
 {/if}
+
+<HeadphoneDialog bind:open={headphoneOpen} onApply={applyHeadphone} onSave={saveHeadphone} />
 
 <Dialog.Root bind:open={saveOpen}>
 	<Dialog.Content class="sm:max-w-sm">

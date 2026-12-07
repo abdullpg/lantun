@@ -2444,7 +2444,20 @@
 		"export_presets": "Ekspor",
 		"presets_filter": "Preset Limusic",
 		"presets_imported": "Preset diimpor: {n}",
-		"presets_exported": "Preset diekspor"
+		"presets_exported": "Preset diekspor",
+		"autoeq": {
+			"button": "Headphone (AutoEQ)",
+			"search": "Cari headphone atau TWS",
+			"apply": "Terapkan",
+			"applied": "Diterapkan: {name}",
+			"save": "Simpan sebagai preset",
+			"note": "Data AutoEq oleh Jaakko Pasanen (MIT), diunduh dari GitHub. Pencarian Anda tidak keluar dari komputer ini.",
+			"refresh": "Segarkan daftar",
+			"updated": "{n} profil, disimpan {date}",
+			"empty": "Tidak ada yang cocok",
+			"more": "{n} hasil. Ketik lebih banyak untuk menyaring",
+			"failed": "Gagal mengunduh dari GitHub. Periksa koneksi Anda."
+		}
 	},
 	"backup": {
 		"export_title": "Ekspor cadangan",

@@ -577,6 +577,12 @@ export const deleteEqPreset = (name: string) => invoke<void>('delete_eq_preset',
 /** The user's presets as one JSON file; false / null if the dialog was cancelled. */
 export const exportEqPresets = (filter: string) => invoke<boolean>('export_eq_presets', { filter });
 export const importEqPresets = (filter: string) => invoke<number | null>('import_eq_presets', { filter });
+/** One AutoEq headphone profile. `path` goes back to `autoeqApply` as it came. */
+export type AutoEqEntry = { name: string; source: string; path: string };
+/** The saved list, downloaded from GitHub with `refresh` or when none is saved. `fetchedAt` is Unix seconds. */
+export const autoeqIndex = (refresh: boolean) =>
+	invoke<{ entries: AutoEqEntry[]; fetchedAt: number }>('autoeq_index', { refresh });
+export const autoeqApply = (path: string) => invoke<Rack>('autoeq_apply', { path });
 /** The spectrum analyzer's filter and feed. Use `subscribeSpectrum` (spectrum.svelte.ts), which
  *  turns it on for the first viewer and off after the last. */
 export const setSpectrum = (on: boolean) => invoke<void>('set_spectrum', { on });
