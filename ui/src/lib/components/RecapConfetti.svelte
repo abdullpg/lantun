@@ -1,11 +1,12 @@
 <script lang="ts">
-	// One burst of confetti over a Recap slide: small pieces falling once and gone, no loop. Not
-	// drawn at all under reduced motion.
+	// One burst of confetti over a Recap slide: small pieces falling once and gone, no loop. Only
+	// with Motion Full (Settings > Appearance): not drawn at all on Calm, Off or reduced motion.
 	import { MediaQuery } from 'svelte/reactivity';
+	import { appearance } from '$lib/theme.svelte';
 
 	let { colors }: { colors: string[] } = $props();
 	const reduced = new MediaQuery('prefers-reduced-motion: reduce');
-	const pieces = Array.from({ length: 48 }, (_, i) => {
+	const pieces = Array.from({ length: 24 }, (_, i) => {
 		const w = 6 + Math.random() * 8;
 		const round = Math.random() < 0.3;
 		return {
@@ -22,7 +23,7 @@
 	});
 </script>
 
-{#if !reduced.current}
+{#if appearance.motion === 'full' && !reduced.current}
 	<div class="pointer-events-none absolute inset-0 z-30 overflow-hidden" aria-hidden="true">
 		{#each pieces as p, i (i)}
 			<i

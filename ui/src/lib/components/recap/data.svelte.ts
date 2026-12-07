@@ -3,7 +3,7 @@
 import * as api from '$lib/api';
 import type { ListeningStats, TopArtist, TopSong } from '$lib/api';
 import { artistPage } from '$lib/browse';
-import { persona } from '$lib/recap';
+import { persona, repeatsInDay, yearWindow, yoy } from '$lib/recap';
 
 export function createData(stats: () => ListeningStats | null, since: number, until: number) {
 	// The songs of that part of the day, for the listening clock.
@@ -27,6 +27,32 @@ export function createData(stats: () => ListeningStats | null, since: number, un
 	$effect(() => {
 		const id = topId;
 		if (id) api.recapSongDays(id, since, until).then((d) => (songDays = d), () => {});
+	});
+
+	// The top ten's days (the song on repeat) and the year before (the comparison). Both decide
+	// whether a slide exists, so the story waits for them (`ready`): local queries, and a slide never
+	// slips in behind the viewer. One that fails just leaves its slide out.
+	let extra = $state.raw<{
+		repeat: ReturnType<typeof repeatsInDay>;
+		yoy: ReturnType<typeof yoy>;
+	} | null>(null);
+	$effect(() => {
+		const s = stats();
+		if (!s) return;
+		const [from, to] = yearWindow(new Date(since * 1000).getFullYear() - 1);
+		Promise.all([
+			Promise.all(
+				s.topSongs.slice(0, 10).map(({ song: { video_id: id } }) =>
+					api.recapSongDays(id, since, until).then(
+						(days) => ({ id, days }),
+						() => ({ id, days: [] })
+					)
+				)
+			),
+			api.listeningStats(from, to, 50).catch(() => null)
+		]).then(([songs, prev]) => {
+			extra = { repeat: repeatsInDay(songs), yoy: prev ? yoy(s, prev) : null };
+		});
 	});
 
 	// Artist photos only live on their pages: five at most, through the stats page's cache.
@@ -54,6 +80,15 @@ export function createData(stats: () => ListeningStats | null, since: number, un
 		},
 		get songDays() {
 			return songDays;
+		},
+		get ready() {
+			return !!extra;
+		},
+		get repeat() {
+			return extra?.repeat ?? null;
+		},
+		get yoy() {
+			return extra?.yoy ?? null;
 		},
 		isFailed: (src: string) => !!failed[src],
 		isSmall: (src: string) => !!small[src],

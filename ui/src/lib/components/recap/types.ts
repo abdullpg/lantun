@@ -35,7 +35,7 @@ export interface SlideDef {
 	id: string;
 	component: Component<SlideProps>;
 	/** Truthy when the slide has something to tell for these stats; otherwise it is skipped. */
-	show: (s: ListeningStats) => unknown;
+	show: (s: ListeningStats, data: RecapData) => unknown;
 	pal: Pal | ((s: ListeningStats) => Pal);
 	/** The song its soundtrack plays; omitted or `undefined` keeps the one already playing. */
 	sound?: (s: ListeningStats, r: RecapCtx) => SongItem | undefined;
