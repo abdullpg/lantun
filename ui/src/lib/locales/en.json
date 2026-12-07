@@ -229,6 +229,7 @@
 		"in_lyrics": "In lyrics"
 	},
 	"errors": {
+		"offline_write": "You're offline. Connect to the internet to do this.",
 		"unreachable": "Can't reach YouTube Music. Check your connection.",
 		"offline_title": "No connection",
 		"offline_body": "Limusic can't reach YouTube Music, and this page has no saved copy on this device.",

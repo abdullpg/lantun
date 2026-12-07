@@ -86,6 +86,7 @@ export const pageCover = $state({ player: false, theater: false, recap: false })
  *  out "Download": starting a fetch with no adapter up fails straight away anyway, and the probe's
  *  three-trigger ladder is overkill for a button's disabled state. */
 export const net = $state({ online: typeof navigator === 'undefined' || navigator.onLine });
+api.setOfflineReason(() => (net.online ? null : t('errors.offline_write')));
 
 /** Every videoId with a finished download, kept in sync with the `downloads` table instead of
  *  asking `api.isDownloaded` per row — a list of hundreds of tracks would otherwise fire hundreds
