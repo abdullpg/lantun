@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261207193645',
+		date: '2026-12-07',
+		body: `- **Audio page** rebuilt as an effects rack: equalizer, bass, treble, compressor, limiter and stereo, each switchable, removable and reorderable
+- 5 to 32 equalizer bands with vertical sliders, balance, input and output meters, and **APO / AutoEq** preset import and export
+- A full-width filled visualizer with its own style, height, smoothing, peak hold, colour and range settings
+- Fixed: seeking no longer puts back the equalizer values from before your last change
+- Lyrics keep their word sweep while you scroll; line motion is softer; the player spectrum is a smooth filled shape
+- **F** or **T** opens and closes theater mode
+- From upstream 1.6.0: back up and restore your data (Settings > Data & storage), seek from the lyrics editor timeline, and six fixes`
+	},
+	{
 		version: '1.2.0-rc.20261207153705',
 		date: '2026-12-07',
 		body: `- **Audio page**: the equalizer popup is now a full page with 10, 15 or 31 bands or parametric filters, a draggable response curve, preamp and output gain, bypass and your own presets. Your old 10-band settings carry over
