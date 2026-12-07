@@ -27,6 +27,7 @@
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import * as api from '$lib/api';
 	import {
@@ -552,11 +553,11 @@
 				/>
 			</Button>
 			<Button
-				variant={ui.equalizerOpen ? 'secondary' : 'ghost'}
+				variant={page.url.pathname === '/audio' ? 'secondary' : 'ghost'}
 				size="icon-sm"
-				onclick={() => (ui.equalizerOpen = !ui.equalizerOpen)}
-				aria-label={t('dialogs.equalizer.title')}
-				aria-expanded={ui.equalizerOpen}
+				onclick={() => goto('/audio')}
+				aria-label={t('audio.title')}
+				aria-current={page.url.pathname === '/audio' ? 'page' : undefined}
 			>
 				<HugeiconsIcon icon={SlidersVerticalIcon} class="h-5 w-5" />
 			</Button>
