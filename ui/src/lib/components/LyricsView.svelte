@@ -71,7 +71,6 @@
 	import {
 		CharacterPhoneticIcon,
 		MinusSignIcon,
-		MusicNote01Icon,
 		PlusSignIcon,
 		Search01Icon,
 		TextFontIcon,
@@ -80,12 +79,13 @@
 	import * as api from '$lib/api';
 	import { playback, prefs as playerPrefs } from '$lib/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-	import { appearance } from '$lib/theme.svelte';
+	import { appearance, motionMs } from '$lib/theme.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import LyricsSourcePicker from './LyricsSourcePicker.svelte';
 	import KaraokeButton from './KaraokeButton.svelte';
 	import LyricsFileButton from './LyricsFileButton.svelte';
 	import { link } from '$lib/link.svelte';
+	import { selfScroll } from '$lib/scrolling';
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { groups, turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
@@ -132,6 +132,8 @@
 	const enhanced = $derived(appearance.enhancedLyrics);
 	const animateSynced = $derived(appearance.lyricsWordByWord);
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
+	/** No word motion: the OS asks for it, or Motion is off. */
+	const still = $derived(reducedMotion.current || appearance.motion === 'off');
 	// Nothing to resize on an instrumental or a song with no lyrics at all.
 	const canResize = $derived(!!lyrics && !lyrics.instrumental);
 	/** "115%". Locale formatting, so no i18n key and no `%` to place. */
@@ -276,12 +278,12 @@
 	const scrollIndex = $derived.by(() => lineAt(posMs + 500));
 
 	let hasScrolled = false;
-	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 3s after the
-	 *  last of it, and everything that competes with the scroll for the frame stops: the line blur
-	 *  (WebKitGTK redraws a filtered line as it moves), the line transitions, and the per-frame sweep
-	 *  clock, so the highlight steps with the position ticks. Clearing it is the way back: the
-	 *  placement effect below glides to the sung line, the same motion as auto-scroll. WebKitGTK's
-	 *  own smooth `scrollTo` crossed a long way back in a few 100-600px steps, a jump. */
+	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 5s after the
+	 *  last of it; the word sweep keeps running. Only the line
+	 *  transitions stop: lines passing under the pointer would each start a hover fade (measured:
+	 *  2 to 4 times the style work while scrolling). Clearing it is the way back: the placement effect below glides to the sung
+	 *  line, the same motion as auto-scroll. WebKitGTK's own smooth `scrollTo` crossed a long way back
+	 *  in a few 100-600px steps, a jump. */
 	let browsing = $state(false);
 	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
 	function stopBrowsing() {
@@ -290,7 +292,7 @@
 	function onUserScroll() {
 		browsing = true;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 3000);
+		browsingTimer = setTimeout(stopBrowsing, 5000);
 		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
@@ -300,7 +302,7 @@
 	function onScroll() {
 		if (!browsing) return;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 3000);
+		browsingTimer = setTimeout(stopBrowsing, 5000);
 	}
 	// Passive, which an `onwheel` attribute is not in Svelte: a wheel listener that may cancel the
 	// scroll makes the engine wait for the main thread before every wheel scroll over the lyrics,
@@ -397,9 +399,11 @@
 		const to = restingTop(line.offsetTop, line.offsetHeight, h, box.scrollHeight);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
+		selfScroll(box, to); // not the reader scrolling: the decorations keep drawing
 		box.scrollTo({ top: to, behavior: 'instant' });
 		gliding = gliding.filter((a) => a.playState === 'running');
-		if (!smooth || reducedMotion.current) {
+		// Calm shortens the glide, off (and the OS's reduced motion) jumps.
+		if (!smooth || !motionMs(1000)) {
 			for (const a of gliding) a.cancel();
 			gliding = [];
 			return;
@@ -426,7 +430,7 @@
 			const ahead = delta > 0 ? rel < 0 : rel > 0;
 			gliding.push(
 				row.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], {
-					duration: base + (scrollMs(rel, ahead) - base) * stagger,
+					duration: motionMs(base + (scrollMs(rel, ahead) - base) * stagger),
 					easing: SCROLL_EASE,
 					composite: 'add'
 				})
@@ -471,7 +475,7 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
-		if (playback.paused || !needsFrameClock || browsing) {
+		if (playback.paused || !needsFrameClock) {
 			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
@@ -553,20 +557,20 @@
 				<button
 					data-line={i}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] transition-[color,opacity,scale] hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] lyric-line hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
-						{!browsing && !isActive && Math.abs(i - activeIndex) <= 5
+						{!isActive && Math.abs(i - activeIndex) <= 5
 							? 'blur-[0.03em] hover:blur-none'
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
-						? 'text-foreground duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:scale-[1.03]'
+						? 'on text-foreground motion-safe:scale-[1.03]'
 						: isPast
-							? 'text-muted-foreground opacity-45 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-35'
+							? 'text-muted-foreground opacity-45 motion-safe:scale-[0.96] dark:opacity-35'
 							: i === activeIndex + 1
-								? 'text-muted-foreground opacity-85 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-50'
-								: 'text-muted-foreground opacity-70 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:scale-[0.96] dark:opacity-45'}"
+								? 'text-muted-foreground opacity-85 motion-safe:scale-[0.96] dark:opacity-60'
+								: 'text-muted-foreground opacity-70 motion-safe:scale-[0.96] dark:opacity-45'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
@@ -593,15 +597,19 @@
 					{:else if line.text}
 						<span>{line.text}</span>
 					{:else}
-						<!-- An instrumental break: a timed line with no text. An icon, not the font's
-						     ♪, which the heading face lacks and a fallback draws thin and small. It
-						     pulses while the break plays, like the line under the cover. -->
-						<HugeiconsIcon
-							icon={MusicNote01Icon}
-							class="inline-block size-[1.1em] {isActive
-								? `motion-safe:animate-note-pulse ${playback.paused ? '[animation-play-state:paused]' : ''}`
-								: ''}"
-						/>
+						<!-- An instrumental break: a timed line with no text. Three dots that bob while
+						     it plays and light one by one over its length. Drawn, not the font's ♪,
+						     which the heading face lacks. -->
+						{@const from = line.time_ms ?? 0}
+						{@const thirds = isActive ? (3 * (posMs - from)) / (releases[i] - from) : 0}
+						<span
+							class="lyric-dots {isActive ? 'on' : ''} {playback.paused ? 'paused' : ''}"
+							aria-hidden="true"
+						>
+							{#each { length: 3 } as _, k (k)}
+								<span class={!isActive || thirds > k ? 'lit' : ''} style="--k:{k}"></span>
+							{/each}
+						</span>
 						<span class="sr-only">{t('lyrics.instrumental')}</span>
 					{/if}
 
@@ -826,10 +834,10 @@
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
 		class="inline-block max-w-full whitespace-normal {extra} {active
 			? `bg-clip-text text-transparent [-webkit-text-fill-color:transparent] ${extra === 'lyric-held' && posMs >= word.start_ms ? 'sung' : ''}`
-			: 'transition-[filter] duration-700 ease-out'}"
+			: ''}"
 		style={!active
 			? undefined
 			: enhanced
-				? enhancedWordStyle(word, posMs, reducedMotion.current)
+				? enhancedWordStyle(word, posMs, still)
 				: sweepStyle(word, posMs)}>{word.text.trimEnd()}</span
 	>{/snippet}
