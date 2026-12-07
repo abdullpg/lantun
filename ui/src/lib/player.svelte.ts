@@ -2,6 +2,7 @@
 // `playback`/`auth` and read them reactively; the Rust side drives them via Tauri events.
 // context/11 UI contract — this module only calls commands / subscribes to events.
 import { browser } from '$app/environment';
+import { sameAccount } from './account';
 import * as api from './api';
 import type {
 	Account,
@@ -2294,7 +2295,17 @@ export function initApp(mini = false): () => void {
 		}),
 		api.onLocalChanged(forgetLocal), // a local file turned out to be gone — drop it everywhere
 		api.onAuthChanged((a) => {
+			// A session re-minted behind the user's back (session.rs `refresh_session`, as often as
+			// every few minutes) reports the same account. Wiping the library and remounting the page
+			// for that blinks the whole window.
+			// ponytail: an open comment panel keeps tokens Rust dropped until reopened.
+			const same = sameAccount(auth.account, a);
 			auth.account = a;
+			if (same) {
+				console.debug('auth-changed: same account, view kept');
+				if (!mini) loadSavedIndex(); // Rust forgot its playlist index
+				return;
+			}
 			resetLibraryForAccount();
 			// Signing out doesn't empty the library: On Repeat and anything saved on this machine
 			// are still there, and the backend answers both without touching YouTube.
@@ -2313,7 +2324,11 @@ export function initApp(mini = false): () => void {
 		}),
 		api.onAccountSelectionRequired(() => openChannelPicker(true)),
 		api.onLoginError((msg) => toast.error(msg)),
-		api.onLoginDone(() => toast.success(t('toasts.signed_in'))),
+		api.onLoginDone(() => {
+			toast.success(t('toasts.signed_in'));
+			// Signing in again by hand to the same account still reloads what is on screen.
+			if (!mini) refreshLanguage();
+		}),
 		// Listen Together (context/19): mirror the Rust session state; surface notices as toasts.
 		// Rust restores the shared clock before applying room playback, even with no UI open.
 		api.onLtState(applyLtState),
