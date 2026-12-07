@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261207153705',
+		date: '2026-12-07',
+		body: `- **Audio page**: the equalizer popup is now a full page with 10, 15 or 31 bands or parametric filters, a draggable response curve, preamp and output gain, bypass and your own presets. Your old 10-band settings carry over
+- The spectrum analyzer reads **31 bands** from the sound you hear
+- **Recap** has new pages: months, best streak, most repeated song, days of the week, new artists, favourite decade and a comparison with last year, all from this machine's history
+- Recap follows the Motion setting
+- The visualizer button shows which mode is on
+- Offline, pages and searches that have nothing saved now say so and link to your Library; likes and playlist changes say they need a connection
+- Indonesian translation completed`
+	},
+	{
 		version: '1.2.0-rc.20261206204930',
 		date: '2026-12-06',
 		body: `- **Motion**: a new Motion setting (Full, Calm, Off) in Settings > Appearance drives every animation; the system's reduced-motion setting always wins
