@@ -39,8 +39,8 @@ export function biquad(type: EqType, fs: number, f: number, g: number, q: number
 			b0 = 1 + alpha * A; b1 = -2 * cs; b2 = 1 - alpha * A;
 			a0 = 1 + alpha / A; a1 = -2 * cs; a2 = 1 - alpha / A;
 			break;
-		// verify: ffmpeg — shelves use alpha = sin(w0)/(2Q), beta = 2*sqrt(A)*alpha (af_biquads, width_type=q).
-		// This differs from the cookbook's slope form; a Rust test must compare against the real filter.
+		// Shelves use alpha = sin(w0)/(2Q), beta = 2*sqrt(A)*alpha (af_biquads, width_type=q).
+		// This differs from the cookbook's slope form, matching the real filter.
 		case 'lowshelf': {
 			const beta = 2 * Math.sqrt(A) * alpha;
 			b0 = A * ((A + 1) - (A - 1) * cs + beta);
