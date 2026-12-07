@@ -1,6 +1,6 @@
-// Pure logic of the Audio page (no DOM, no Svelte): changing mode without the sound jumping, the
+// Pure logic of the Audio page (no DOM, no Svelte): changing bands without the sound jumping, the
 // analyzer's scale and peak ballistics, and the throttle on the way to the player.
-import { ISO_31, biquad, clampBand, graphicBands, responseDb, type EqBand, type EqMode, type EqState } from './eq-curve.ts';
+import { ISO_31, biquad, clampBand, responseDb, type EqBand, type EqState } from './eq-curve.ts';
 
 const FS = 48000;
 
@@ -15,23 +15,20 @@ function bandsDb(bands: EqBand[], freqs: number[]): number[] {
 }
 
 /**
- * The same sound in another mode. Parametric can hold any bands, so they are kept as they are. A
- * graphic mode gets its own centres, with gains fitted so the response there matches the old curve:
+ * `targets`' centres with gains fitted so the response there matches the curve of `source`:
  * neighbouring peaks add up, so copying the curve's value into each gain would make it louder.
  */
-export function remapMode(state: EqState, mode: EqMode): EqState {
-	if (mode === 'parametric') return { ...state, mode, bands: state.bands.map((b) => ({ ...b })) };
-	const bands = graphicBands(mode);
-	const freqs = bands.map((b) => b.f);
-	const target = bandsDb(state.bands, freqs);
-	for (const [i, b] of bands.entries()) bands[i] = clampBand({ ...b, g: target[i] });
-	// ponytail: damped fixed-point iteration, not a least-squares solve; 40 rounds of 31 bands is
+export function fitBands(source: EqBand[], targets: EqBand[]): EqBand[] {
+	const freqs = targets.map((b) => b.f);
+	const target = bandsDb(source, freqs);
+	const bands = targets.map((b, i) => clampBand({ ...b, g: target[i] }));
+	// ponytail: damped fixed-point iteration, not a least-squares solve; 40 rounds of 32 bands is
 	// ~40k points, once per click.
 	for (let round = 0; round < 40; round++) {
 		const now = bandsDb(bands, freqs);
 		for (const [i, b] of bands.entries()) bands[i] = clampBand({ ...b, g: b.g + (target[i] - now[i]) * 0.6 });
 	}
-	return { ...state, mode, bands: bands.map((b) => ({ ...b, g: Math.round(b.g * 10) / 10 + 0 })) };
+	return bands.map((b) => ({ ...b, g: Math.round(b.g * 10) / 10 + 0 }));
 }
 
 export const FLOOR_DBFS = -90;

@@ -1,45 +1,78 @@
 <script lang="ts">
-	// The equalizer (eq-curve.ts, player/src/eq.rs). This page owns the state; every change goes to the
-	// player at once (throttled), and Rust saves it when the changes stop.
+	// The effects rack (rack.ts, player/src/rack.rs). This page owns the state; every change goes to
+	// the player at once (throttled), and Rust saves it when the changes stop.
 	import { onMount, tick } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Delete02Icon } from '@hugeicons/core-free-icons';
+	import {
+		ArrowReloadHorizontalIcon,
+		CalculateIcon,
+		Delete02Icon,
+		FileExportIcon,
+		FileImportIcon,
+		MinusSignIcon,
+		SortByUp01Icon
+	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
 	import EqBands from '$lib/components/audio/EqBands.svelte';
+	import Meters from '$lib/components/audio/Meters.svelte';
+	import ModuleList from '$lib/components/audio/ModuleList.svelte';
+	import ParamField from '$lib/components/audio/ParamField.svelte';
+	import Visualizer from '$lib/components/audio/Visualizer.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { Slider } from '$lib/components/ui/slider';
-	import { Switch } from '$lib/components/ui/switch';
 	import * as api from '$lib/api';
-	import type { EqPreset } from '$lib/api';
-	import { EQ_LIMITS, clampBand, fmtDb, type EqBand, type EqMode, type EqState } from '$lib/eq-curve';
-	import { remapMode, sameEq, throttleLatest } from '$lib/audio-eq';
+	import type { EqPreset, Rack, RackModule } from '$lib/api';
+	import { EQ_LIMITS, clampBand, type EqBand } from '$lib/eq-curve';
+	import { throttleLatest } from '$lib/audio-eq';
+	import {
+		BALANCE,
+		MIN_BANDS,
+		PARAMS,
+		applyPreset,
+		calcFreqs,
+		flatEq,
+		flatten,
+		isGraphic,
+		matchesPreset,
+		move,
+		newModule,
+		normalize,
+		setBandCount,
+		setEqMode,
+		sortBands,
+		type EqModule,
+		type EqParams,
+		type Kind,
+		type Param
+	} from '$lib/rack';
 	import { slideMark } from '$lib/slidemark';
-	import { toast } from '$lib/player.svelte';
+	import { np, toast } from '$lib/player.svelte';
+	import { view } from '$lib/video.svelte';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
-	const MODES: EqMode[] = ['graphic10', 'graphic15', 'graphic31', 'parametric'];
-	const GAINS = [
-		{ key: 'preamp', label: 'audio.preamp' },
-		{ key: 'out', label: 'audio.output' }
-	] as const;
-
-	let eq = $state<EqState | null>(null);
+	let rack = $state<Rack | null>(null);
 	let presets = $state.raw<EqPreset[]>([]);
-	let selected = $state(-1);
+	let picked = $state<Kind>('equalizer');
+	let band = $state(-1);
+	let eqView = $state<'sliders' | 'curve'>('sliders');
 	let error = $state<string | null>(null);
+
+	// The analyzer and the meters run only while the page can be seen.
+	let documentVisible = $state(document.visibilityState === 'visible');
+	const active = $derived(documentVisible && view.visible && !np.open);
 
 	async function load() {
 		error = null;
 		try {
-			const [state, list] = await Promise.all([api.getEqState(), api.listEqPresets()]);
+			const [state, list] = await Promise.all([api.getRack(), api.listEqPresets()]);
 			presets = list;
-			eq = state;
+			rack = normalize(state);
 		} catch (e) {
 			error = String(e);
 		}
@@ -47,64 +80,106 @@
 	onMount(() => void load());
 
 	const failed = (e: unknown) => toast.error(String(e));
+	const apply = () => api.setRack($state.snapshot(rack) as Rack);
 	const send = throttleLatest(() => {
-		if (eq) api.setEqState($state.snapshot(eq)).catch(failed);
+		if (rack) apply().catch(failed);
 	}, 30);
 
-	// Changing the sound switches a bypassed equalizer on: otherwise a fresh (flat, off) one would
-	// seem dead under the first drag.
-	function editState(patch: Partial<EqState>) {
-		if (!eq) return;
-		Object.assign(eq, { on: true }, patch);
+	const module = $derived<RackModule | undefined>(rack?.modules.find((m) => m.kind === picked) ?? rack?.modules[0]);
+	const eqModule = $derived(rack?.modules.find((m): m is EqModule => m.kind === 'equalizer'));
+
+	// Changing the sound switches a bypassed module on: otherwise it would seem dead under the first
+	// drag.
+	function power(m: RackModule, on: boolean) {
+		m.on = on;
+		if (m.kind === 'equalizer') m.params.on = on;
+	}
+	function editEq(next: (eq: EqParams) => Partial<EqParams>) {
+		const m = eqModule;
+		if (!m) return;
+		Object.assign(m.params, next($state.snapshot(m.params) as EqParams));
+		power(m, true);
 		send();
 	}
+	function editParam(key: string, v: number) {
+		const m = module;
+		if (!m) return;
+		const params = m.params as unknown as Record<string, number>;
+		if (params[key] === v) return;
+		params[key] = v;
+		power(m, true);
+		send();
+	}
+
 	function editBand(i: number, patch: Partial<EqBand>) {
-		const old = eq?.bands[i];
-		if (!eq || !old) return;
+		const old = eqModule?.params.bands[i];
+		if (!old) return;
 		const next = clampBand({ ...old, ...patch });
 		if ((Object.keys(next) as (keyof EqBand)[]).every((k) => next[k] === old[k])) return;
-		eq.bands[i] = next;
-		editState({});
+		editEq((eq) => ({ bands: eq.bands.with(i, next) }));
 	}
 	async function addBand(f = 1000, g = 0) {
-		if (!eq || eq.bands.length >= EQ_LIMITS.maxBands) return;
-		eq.bands.push(clampBand({ f, g }));
-		editState({});
-		selected = eq.bands.length - 1;
+		const bands = eqModule?.params.bands;
+		if (!bands || bands.length >= EQ_LIMITS.maxBands) return;
+		editEq((eq) => ({ bands: [...eq.bands, clampBand({ f, g })] }));
+		band = bands.length;
 		await tick();
-		document.querySelector<HTMLElement>(`[data-node="${selected}"]`)?.focus({ preventScroll: true });
+		document.querySelector<HTMLElement>(`[data-node="${band}"]`)?.focus({ preventScroll: true });
 	}
 	function removeBand(i: number) {
-		if (!eq) return;
-		eq.bands.splice(i, 1);
-		selected = Math.min(i, eq.bands.length - 1);
-		editState({});
+		editEq((eq) => ({ bands: eq.bands.toSpliced(i, 1) }));
+		band = Math.min(i, (eqModule?.params.bands.length ?? 0) - 1);
+	}
+	// A whole new set of bands: no band stays picked.
+	function rebuild(next: (eq: EqParams) => Partial<EqParams>) {
+		band = -1;
+		editEq(next);
 	}
 
-	function setMode(mode: EqMode) {
-		if (!eq || eq.mode === mode) return;
-		eq = remapMode($state.snapshot(eq), mode);
-		selected = -1;
+	// ---- modules ----
+	function toggle(kind: Kind) {
+		const m = rack?.modules.find((x) => x.kind === kind);
+		if (!m) return;
+		power(m, !m.on);
 		send();
 	}
-	function setOn(on: boolean) {
-		if (!eq) return;
-		eq.on = on;
+	function reorder(from: number, to: number) {
+		if (!rack) return;
+		rack.modules = move(rack.modules, from, to);
+		send();
+	}
+	function removeModule(kind: Kind) {
+		if (!rack) return;
+		rack.modules = rack.modules.filter((m) => m.kind !== kind);
+		send();
+	}
+	function addModule(kind: Kind) {
+		if (!rack || rack.modules.some((m) => m.kind === kind)) return;
+		rack.modules.push(newModule(kind));
+		picked = kind;
+		send();
+	}
+	function reset() {
+		const m = module;
+		if (!m) return;
+		band = -1;
+		m.params = newModule(m.kind).params;
+		if (m.kind === 'equalizer') m.params.on = m.on;
 		send();
 	}
 
+	// ---- presets ----
 	// The preset showing is the one that matches; anything edited is "Custom".
-	const current = $derived(eq ? presets.find((p) => sameEq(p, eq!)) : undefined);
+	const current = $derived(rack ? presets.find((p) => matchesPreset(rack!, p)) : undefined);
 	let lastPicked = '';
 	const presetLabel = (p: EqPreset) => (p.builtin ? t(`audio.preset.${p.name}` as TranslationKey) : p.name);
 
 	function pick(name: string) {
 		const p = presets.find((x) => x.name === name);
-		if (!p) return;
-		const { preamp, out, mode, bands } = p;
+		if (!p || !rack) return;
 		lastPicked = name;
-		selected = -1;
-		eq = { on: true, preamp, out, mode, bands: bands.map((b) => ({ ...b })) };
+		band = -1;
+		rack = applyPreset(rack, p);
 		send();
 	}
 
@@ -120,9 +195,12 @@
 	}
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (!eq || !name.trim()) return;
+		if (!rack || !name.trim()) return;
 		try {
-			await api.saveEqPreset(name.trim(), $state.snapshot(eq));
+			// The player's rack is what gets saved: make sure it has the last change.
+			await apply();
+			const eq = eqModule ? ($state.snapshot(eqModule.params) as EqParams) : { ...flatEq(), on: false };
+			await api.saveEqPreset(name.trim(), eq);
 			lastPicked = name.trim();
 			presets = await api.listEqPresets();
 			saveOpen = false;
@@ -139,105 +217,218 @@
 			failed(e);
 		}
 	}
+
+	// ---- Equalizer APO files ----
+	async function importApo() {
+		try {
+			await apply();
+			const next = await api.importEqApo(t('audio.apo_filter'));
+			if (!next) return;
+			band = -1;
+			rack = normalize(next);
+			picked = 'equalizer';
+		} catch (e) {
+			failed(e);
+		}
+	}
+	let exportOpen = $state(false);
+	async function exportApo(graphic: boolean) {
+		exportOpen = false;
+		try {
+			await apply();
+			if (await api.exportEqApo(graphic, graphic ? 'GraphicEQ.txt' : 'ParametricEQ.txt', t('audio.apo_filter'))) toast.success(t('audio.exported'));
+		} catch (e) {
+			failed(e);
+		}
+	}
+
+	const GAIN: Param = { key: 'gain', label: 'gain', unit: 'dB', min: -48, max: 48, step: 0.1, def: 0 };
+	const COUNT: Param = { key: 'bands', label: 'bands', unit: '', min: MIN_BANDS, max: EQ_LIMITS.maxBands, step: 1, def: 10 };
+	const seg = (on: boolean) =>
+		`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
 </script>
 
-<div class="px-6 pb-10 pt-10">
-	<div class="flex flex-wrap items-center justify-between gap-4">
-		<h1 class="font-heading text-2xl font-bold tracking-tight">{t('audio.title')}</h1>
-		{#if eq}
-			<label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
-				{eq.on ? t('audio.on') : t('audio.bypassed')}
-				<Switch checked={eq.on} onCheckedChange={setOn} aria-label={t('audio.enable')} />
-			</label>
-		{/if}
-	</div>
+<svelte:document onvisibilitychange={() => (documentVisible = document.visibilityState === 'visible')} />
 
-	{#if error}
-		<ErrorState message={error} onRetry={load} />
-	{:else if !eq}
-		<Skeleton class="mt-6 h-80 w-full rounded-2xl" />
-	{:else}
-		<div class="enter mt-5 flex flex-wrap items-center justify-between gap-3">
-			<div class="flex flex-wrap items-center gap-2">
-				<Select.Root type="single" value={current?.name ?? ''} onValueChange={pick}>
-					<Select.Trigger class="w-48" aria-label={t('audio.preset_label')}>
-						<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
-					</Select.Trigger>
-					<Select.Content>
-						{#each presets as p (p.name)}
-							<Select.Item value={p.name} label={presetLabel(p)} />
-						{/each}
-					</Select.Content>
-				</Select.Root>
-				<Button variant="outline" onclick={openSave}>{t('audio.save_as')}</Button>
-				<Button
-					variant="ghost"
-					size="icon"
-					class="text-muted-foreground"
-					disabled={!current || current.builtin}
-					onclick={() => {
-						deleteName = current!.name;
-						deleteOpen = true;
-					}}
-					aria-label={t('audio.delete_preset')}
-					title={t('audio.delete_preset')}
-				>
-					<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
-				</Button>
-			</div>
-			<div
-				use:slideMark
-				class="flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]"
-				role="group"
-				aria-label={t('audio.mode_label')}
-			>
-				{#each MODES as mode (mode)}
-					<button
-						type="button"
-						class="cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors {eq.mode === mode
-							? 'text-foreground'
-							: 'text-muted-foreground hover:text-foreground'}"
-						aria-pressed={eq.mode === mode}
-						onclick={() => setMode(mode)}
-					>
-						{t(`audio.mode.${mode}`)}
-					</button>
-				{/each}
-			</div>
-		</div>
+{#snippet gain(key: 'preamp' | 'out')}
+	<ParamField
+		p={GAIN}
+		label={t(key === 'preamp' ? 'audio.input_gain' : 'audio.output_gain')}
+		value={eqModule?.params[key] ?? 0}
+		disabled={!eqModule}
+		onChange={(v) => editEq(() => ({ [key]: v }))}
+	/>
+{/snippet}
 
-		<div class="enter mt-4" style="--i:1">
-			<EqGraph {eq} bind:selected onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
-		</div>
+{#snippet action(label: TranslationKey, icon: typeof Delete02Icon, run: () => void)}
+	<Button variant="ghost" size="sm" onclick={run}>
+		<HugeiconsIcon {icon} class="h-4 w-4" />
+		{t(label)}
+	</Button>
+{/snippet}
 
-		<div class="enter mt-4 grid gap-x-8 gap-y-3 rounded-2xl border bg-card p-4 md:grid-cols-2" style="--i:2">
-			{#each GAINS as gain (gain.key)}
-				<div class="flex items-center gap-3 text-sm">
-					<span class="w-20 shrink-0 font-medium">{t(gain.label)}</span>
-					<Slider
-						type="single"
-						value={eq[gain.key]}
-						min={EQ_LIMITS.gMin}
-						max={EQ_LIMITS.gMax}
-						step={0.1}
-						class="min-w-0 flex-1 [&_[data-slot=slider-range]]:hidden [&_[data-slot=slider-track]]:!h-1"
-						thumbLabel={t(gain.label)}
-						ondblclick={() => editState({ [gain.key]: 0 })}
-						onValueChange={(v: number) => {
-							const next = +v.toFixed(1);
-							if (next !== eq?.[gain.key]) editState({ [gain.key]: next });
-						}}
-					/>
-					<span class="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{fmtDb(eq[gain.key])}</span>
+{#if error}
+	<div class="px-6 pt-10"><ErrorState message={error} onRetry={load} /></div>
+{:else if !rack}
+	<div class="p-4"><Skeleton class="h-96 w-full rounded-2xl" /></div>
+{:else}
+	<div class="flex h-full min-h-[38rem] flex-col">
+		<Visualizer {active} />
+
+		<div class="flex min-h-0 flex-1">
+			<aside class="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
+				<h1 class="px-1 font-heading text-lg font-bold tracking-tight">{t('audio.title')}</h1>
+				<div class="flex flex-col gap-2" data-keeps-focus>
+					<Select.Root type="single" value={current?.name ?? ''} onValueChange={pick}>
+						<Select.Trigger class="w-full" aria-label={t('audio.preset_label')}>
+							<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each presets as p (p.name)}
+								<Select.Item value={p.name} label={presetLabel(p)} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+					<div class="flex gap-2">
+						<Button variant="outline" size="sm" class="flex-1" onclick={openSave}>{t('audio.save_as')}</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class="text-muted-foreground"
+							disabled={!current || current.builtin}
+							onclick={() => {
+								deleteName = current!.name;
+								deleteOpen = true;
+							}}
+							aria-label={t('audio.delete_preset')}
+							title={t('audio.delete_preset')}
+						>
+							<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
+						</Button>
+					</div>
 				</div>
-			{/each}
-		</div>
+				<div class="border-t pt-3">
+					<ModuleList
+						modules={rack.modules}
+						selected={module?.kind ?? null}
+						onSelect={(kind) => (picked = kind)}
+						onToggle={toggle}
+						onMove={reorder}
+						onRemove={removeModule}
+						onAdd={addModule}
+					/>
+				</div>
+			</aside>
 
-		<div class="enter mt-4" style="--i:3">
-			<EqBands {eq} bind:selected onEdit={editBand} onAdd={() => addBand()} onRemove={removeBand} />
+			<section class="@container flex min-w-0 flex-1 flex-col">
+				<div class="shrink-0 border-b px-4 py-3" data-keeps-focus>
+					<Meters {active} {gain} />
+				</div>
+
+				{#if !module}
+					<p class="m-auto p-6 text-sm text-muted-foreground">{t('audio.no_modules')}</p>
+				{:else}
+					<div class="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-3" data-keeps-focus>
+						<h2 class="mr-auto flex h-8 items-center gap-2 font-heading text-base font-semibold">
+							{t(`audio.modules.${module.kind}`)}
+							{#if !module.on}
+								<span class="rounded-full border px-2 text-[11px] font-medium text-muted-foreground">{t('audio.bypassed')}</span>
+							{/if}
+						</h2>
+						{#if module.kind === 'equalizer'}
+							{@const graphic = isGraphic(module.params.mode)}
+							<div class="flex flex-col gap-1">
+								<span class="text-xs font-medium text-muted-foreground">{t('audio.mode_label')}</span>
+								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
+									{#each [false, true] as g (g)}
+										<button type="button" class={seg(graphic === g)} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
+											{t(g ? 'audio.graphic' : 'audio.parametric')}
+										</button>
+									{/each}
+								</div>
+							</div>
+							<ParamField
+								class="w-20"
+								p={COUNT}
+								label={t('audio.bands')}
+								value={module.params.bands.length}
+								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
+							/>
+							<ParamField
+								class="w-24"
+								p={BALANCE}
+								label={t('audio.params.balance')}
+								value={module.params.balance ?? 0}
+								onChange={(balance) => editEq(() => ({ balance }))}
+							/>
+							<div class="flex flex-col gap-1">
+								<span class="text-xs font-medium text-muted-foreground">{t('audio.view')}</span>
+								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
+									{#each ['sliders', 'curve'] as const as v (v)}
+										<button type="button" class={seg(eqView === v)} aria-pressed={eqView === v} onclick={() => (eqView = v)}>
+											{t(`audio.views.${v}`)}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+					</div>
+
+					<div class="min-h-0 flex-1 px-4 py-3">
+						{#if module.kind === 'equalizer'}
+							{@const eq = { ...module.params, on: module.on }}
+							{#if eqView === 'sliders'}
+								<EqBands {eq} bind:selected={band} onEdit={editBand} onAdd={() => addBand()} onRemove={removeBand} />
+							{:else}
+								<EqGraph {eq} bind:selected={band} onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
+							{/if}
+						{:else}
+							{@const params = module.params as unknown as Record<string, number>}
+							<div class="h-full overflow-y-auto rounded-xl border bg-card" data-keeps-focus>
+								<div class="mx-auto flex max-w-3xl flex-col gap-5 p-6">
+									{#each PARAMS[module.kind] as p (`${module.kind}.${p.key}`)}
+										<ParamField slider {p} label={t(`audio.params.${p.label}` as TranslationKey)} value={params[p.key]} onChange={(v) => editParam(p.key, v)} />
+									{/each}
+								</div>
+							</div>
+						{/if}
+					</div>
+
+					<div class="flex shrink-0 flex-wrap items-center justify-end gap-1 border-t px-3 py-2" data-keeps-focus>
+						{#if module.kind === 'equalizer'}
+							{@render action('audio.flatten', MinusSignIcon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}
+							{@render action('audio.calc_freqs', CalculateIcon, () => rebuild((eq) => ({ bands: calcFreqs(eq.bands) })))}
+							{@render action('audio.sort_bands', SortByUp01Icon, () => rebuild((eq) => ({ bands: sortBands(eq.bands) })))}
+							{@render action('audio.import_apo', FileImportIcon, importApo)}
+							<Popover.Root bind:open={exportOpen}>
+								<Popover.Trigger>
+									{#snippet child({ props })}
+										<Button {...props} variant="ghost" size="sm">
+											<HugeiconsIcon icon={FileExportIcon} class="h-4 w-4" />
+											{t('audio.export_apo')}
+										</Button>
+									{/snippet}
+								</Popover.Trigger>
+								<Popover.Content class="w-52 gap-0.5 p-1.5" side="top" data-keeps-focus>
+									{#each [false, true] as graphic (graphic)}
+										<button
+											type="button"
+											class="cursor-pointer rounded-lg px-2 py-1.5 text-left text-sm hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+											onclick={() => exportApo(graphic)}
+										>
+											{t(graphic ? 'audio.export_graphic' : 'audio.export_parametric')}
+										</button>
+									{/each}
+								</Popover.Content>
+							</Popover.Root>
+						{/if}
+						{@render action('audio.reset', ArrowReloadHorizontalIcon, reset)}
+					</div>
+				{/if}
+			</section>
 		</div>
-	{/if}
-</div>
+	</div>
+{/if}
 
 <Dialog.Root bind:open={saveOpen}>
 	<Dialog.Content class="sm:max-w-sm">

@@ -2317,9 +2317,7 @@
 	},
 	"audio": {
 		"nav": "Audio",
-		"on": "Aktif",
 		"bypassed": "Dilewati",
-		"enable": "Equalizer aktif",
 		"preset_label": "Preset",
 		"custom": "Kustom",
 		"save_as": "Simpan sebagai…",
@@ -2327,23 +2325,12 @@
 		"delete_preset": "Hapus preset",
 		"delete_title": "Hapus “{name}”?",
 		"delete_desc": "Preset dihapus. Suara yang sedang diputar tidak berubah.",
-		"mode_label": "Mode equalizer",
-		"mode": {
-			"graphic10": "10 band",
-			"graphic15": "15 band",
-			"graphic31": "31 band",
-			"parametric": "Parametrik"
-		},
+		"mode_label": "Mode",
 		"graph": "Respons frekuensi",
 		"hint_graphic": "Geser titik untuk mengatur gain",
 		"hint_parametric": "Klik untuk menambah band · geser untuk memindah · gulir untuk Q · Delete menghapus",
-		"preamp": "Preamp",
-		"output": "Output",
 		"active": "Aktif",
 		"type": "Tipe",
-		"frequency": "Frekuensi (Hz)",
-		"gain": "Gain (dB)",
-		"q": "Q",
 		"band_n": "Band {n}",
 		"add_band": "Tambah band",
 		"remove_band": "Hapus band {n}",
@@ -2357,7 +2344,6 @@
 			"bandpass": "Band pass",
 			"notch": "Notch"
 		},
-		"title": "Ekualiser",
 		"preset": {
 			"flat": "Datar",
 			"bass_boost": "Penguat Bass",
@@ -2370,6 +2356,85 @@
 			"dance": "Dance",
 			"acoustic": "Akustik",
 			"loudness": "Kenyaringan"
+		},
+		"title": "Ekualiser",
+		"chain": "Efek, urut sesuai alur audio",
+		"no_modules": "Belum ada efek. Tambahkan di kiri.",
+		"add_effect": "Tambah efek",
+		"effect_on": "{name} aktif",
+		"move_up": "Naikkan {name}",
+		"move_down": "Turunkan {name}",
+		"remove_effect": "Hapus {name}",
+		"modules": {
+			"equalizer": "Equalizer",
+			"bass": "Bass",
+			"treble": "Treble",
+			"compressor": "Kompresor",
+			"limiter": "Limiter",
+			"stereo": "Stereo"
+		},
+		"params": {
+			"gain": "Gain",
+			"frequency": "Frekuensi",
+			"q": "Q",
+			"threshold": "Ambang",
+			"ratio": "Rasio",
+			"attack": "Attack",
+			"release": "Release",
+			"makeup": "Makeup",
+			"ceiling": "Batas puncak",
+			"width": "Lebar",
+			"balance": "Balans"
+		},
+		"input_gain": "Gain masukan",
+		"output_gain": "Gain keluaran",
+		"parametric": "Parametrik",
+		"graphic": "Grafis",
+		"bands": "Band",
+		"view": "Tampilan",
+		"views": {
+			"sliders": "Slider",
+			"curve": "Kurva"
+		},
+		"band_settings": "Pengaturan band {n}",
+		"flatten": "Ratakan",
+		"calc_freqs": "Hitung frekuensi",
+		"sort_bands": "Urutkan band",
+		"import_apo": "Impor APO",
+		"export_apo": "Ekspor APO",
+		"export_parametric": "Berkas EQ parametrik",
+		"export_graphic": "Berkas EQ grafis",
+		"reset": "Reset",
+		"apo_filter": "Teks Equalizer APO",
+		"exported": "Equalizer diekspor",
+		"viz": {
+			"settings": "Pengaturan spektrum",
+			"style": "Gaya",
+			"styles": {
+				"area": "Area",
+				"line": "Garis",
+				"mirror": "Cermin",
+				"bars": "Batang"
+			},
+			"height": "Tinggi",
+			"smooth": "Kehalusan dan jatuh",
+			"peaks": "Tahan puncak",
+			"color": "Warna",
+			"colors": {
+				"accent": "Aksen",
+				"text": "Teks",
+				"custom": "Pilihan"
+			},
+			"range": "Rentang frekuensi",
+			"low": "Frekuensi terendah",
+			"high": "Frekuensi tertinggi"
+		},
+		"meters": {
+			"input": "Masukan",
+			"output": "Keluaran",
+			"clipped": "{name}: clip. Tekan untuk menghapus",
+			"no_clip": "{name}: tidak clip",
+			"reset_clip": "Hapus indikator clip"
 		}
 	},
 	"backup": {

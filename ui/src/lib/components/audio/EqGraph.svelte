@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The analyzer, the response curve and one draggable <button> per band. The canvas is redrawn only
 	// when a parameter changes or levels arrive (one coalesced frame, no loop of its own), and not at
-	// all while nobody can see it (see Spectrum.svelte).
+	// all while nobody can see it (see Spectrum.svelte). Fills the height it is given.
 	import { onMount, tick } from 'svelte';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
 	import { view } from '$lib/video.svelte';
@@ -223,7 +223,7 @@
 	const shown = $derived(eq.bands[selected]);
 </script>
 
-<div class="rounded-2xl border bg-card p-3">
+<div class="flex h-full min-h-72 flex-col rounded-xl border bg-card p-3">
 	<div class="mb-2 flex min-h-4 flex-wrap justify-between gap-x-4 pl-9 pr-3 text-xs text-muted-foreground">
 		<span>{parametric ? t('audio.hint_parametric') : t('audio.hint_graphic')}</span>
 		{#if shown}
@@ -233,17 +233,17 @@
 		{/if}
 	</div>
 
-	<div class="flex">
+	<div class="flex min-h-0 flex-1">
 		<div class="relative w-9 shrink-0 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
 			{#each DB_LABELS as db (db)}
 				<span class="absolute right-2.5 -translate-y-1/2" style="top:{dbToY(db, 100, RANGE)}%">{db > 0 ? `+${db}` : db}</span>
 			{/each}
 		</div>
-		<!-- Clicking the empty plot adds a band; the keyboard has the button in the band list. -->
+		<!-- Clicking the empty plot adds a band; the keyboard has the buttons of the slider view. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 		<div
 			bind:this={plot}
-			class="relative mr-3 h-[clamp(220px,40vh,420px)] min-w-0 flex-1 {parametric ? 'cursor-crosshair' : ''}"
+			class="relative mr-3 min-w-0 flex-1 {parametric ? 'cursor-crosshair' : ''}"
 			role="group"
 			aria-label={t('audio.graph')}
 			data-keeps-focus
