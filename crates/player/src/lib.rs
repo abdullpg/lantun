@@ -126,16 +126,15 @@ pub struct Player {
     events: Option<UnboundedReceiver<PlayerEvent>>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct AudioFilters {
     // Gain belongs to each track; effects belong to the listening session.
     gain: [Option<f64>; 2],
     speed: f64,
     semitones: i32,
     reverb: Reverb,
-    /// 10-band graphic equalizer, dB per [`EQ_BANDS`] (−12..=12). All zero is flat and adds no
-    /// filter at all — see [`equalizer_filter`].
-    eq: [f64; 10],
+    /// Shared, not copied: see [`EqConfig::chain`]. Flat adds no filter at all.
+    eq: Arc<EqConfig>,
     /// The spectrum analyzer's `@viz` filter sits last in the chain (see [`viz_filter`]).
     viz: bool,
 }
@@ -494,7 +493,7 @@ impl Player {
                 speed: 1.0,
                 semitones: 0,
                 reverb: Reverb::default(),
-                eq: [0.0; 10],
+                eq: Arc::default(),
                 viz: false,
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
@@ -1080,28 +1079,36 @@ impl Player {
 
     /// Tempo, 0.5–2.0. Rubber Band time-stretches without shifting pitch whenever speed != 1.
     pub fn set_speed(&self, speed: f64) -> Result<(), Error> {
-        let af = *self.decks.af.lock().unwrap();
+        let af = self.decks.af.lock().unwrap().clone();
         self.set_playback_params(speed, af.semitones, af.reverb)
     }
 
     /// Pitch shift in semitones, −12..=12 (one octave either way), via the rubberband filter.
     /// Independent of [`Self::set_speed`]: the same Rubber Band filter handles both controls.
     pub fn set_pitch(&self, semitones: i32) -> Result<(), Error> {
-        let af = *self.decks.af.lock().unwrap();
+        let af = self.decks.af.lock().unwrap().clone();
         self.set_playback_params(af.speed, semitones, af.reverb)
     }
 
-    /// 10-band graphic equalizer, dB per [`EQ_BANDS`] (−12..=12 each). Same rollback-safe shape as
-    /// [`Self::set_playback_params`], and independent of it: retuning the EQ mid-song never
-    /// touches tempo, pitch or reverb, or needs the filter graph probed again.
-    pub fn set_equalizer(&self, bands: [f64; 10]) -> Result<(), Error> {
-        if bands.iter().any(|g| !g.is_finite() || !(-12.0..=12.0).contains(g)) {
-            return Err(Error::InvalidParams);
-        }
+    /// The equalizer on both decks, independent of tempo, pitch and reverb.
+    ///
+    /// A change of parameters only goes to the running graphs by `af-command`, with no rebuild
+    /// and so no gap. mpv does not write those back into the `af` property (the graph itself
+    /// keeps them across seeks and new files), so [`preload`] must not trust a copy of it.
+    /// Anything else is `af set`, rollback-safe like [`Self::set_playback_params`].
+    pub fn set_eq(&self, eq: EqConfig) -> Result<(), Error> {
+        let eq = Arc::new(eq.sanitized());
         let mut af = self.decks.af.lock().unwrap();
-        let previous = *af;
-        let wanted = AudioFilters { eq: bands, ..previous };
+        let previous = af.clone();
+        let live = previous.eq.live_diff(&eq);
+        let wanted = AudioFilters { eq, ..previous.clone() };
         for deck in 0..2 {
+            if let (Some(commands), Some(mpv)) = (&live, self.decks.mpv(deck)) {
+                // A deck with nothing loaded has no running graph and refuses: store its chain.
+                if send_eq_commands(mpv, commands).is_ok() {
+                    continue;
+                }
+            }
             if let Err(e) = apply_filters(&self.decks, deck, &wanted) {
                 for rollback in 0..2 {
                     let _ = apply_filters(&self.decks, rollback, &previous);
@@ -1113,8 +1120,20 @@ impl Player {
         Ok(())
     }
 
+    pub fn eq(&self) -> Arc<EqConfig> {
+        self.decks.af.lock().unwrap().eq.clone()
+    }
+
+    /// The 10-slider equalizer of the old UI, dB per [`EQ_BANDS`] (−12..=12 each).
+    pub fn set_equalizer(&self, bands: [f64; 10]) -> Result<(), Error> {
+        if bands.iter().any(|g| !g.is_finite() || !(-12.0..=12.0).contains(g)) {
+            return Err(Error::InvalidParams);
+        }
+        self.set_eq(EqConfig::graphic10(&bands))
+    }
+
     pub fn equalizer(&self) -> [f64; 10] {
-        self.decks.af.lock().unwrap().eq
+        self.eq().gains10()
     }
 
     /// The spectrum analyzer's `@viz` filter on both decks, or off both. Rollback-safe like
@@ -1122,8 +1141,8 @@ impl Player {
     /// music plays on and the analyzer stays off.
     pub fn set_spectrum(&self, on: bool) -> Result<(), Error> {
         let mut af = self.decks.af.lock().unwrap();
-        let previous = *af;
-        let wanted = AudioFilters { viz: on, ..previous };
+        let previous = af.clone();
+        let wanted = AudioFilters { viz: on, ..previous.clone() };
         for deck in 0..2 {
             if let Err(e) = apply_filters(&self.decks, deck, &wanted) {
                 for rollback in 0..2 {
@@ -1189,8 +1208,8 @@ impl Player {
         if reverb.enabled && reverb.wet != 0 {
             ensure_reverb_asset(&self.decks, reverb.preset)?;
         }
-        let previous = *af;
-        let wanted = AudioFilters { speed, semitones, reverb, ..previous };
+        let previous = af.clone();
+        let wanted = AudioFilters { speed, semitones, reverb, ..previous.clone() };
         for deck in 0..2 {
             // Audible Reverb embeds a fixed tempo in lavfi; other speed updates retain stretch state.
             let result = if previous.semitones == semitones
@@ -1522,28 +1541,9 @@ fn lavfi_stretch(speed: f64, semitones: i32) -> String {
 /// `latency=1` is essential for gapless playback: alimiter looks 5 ms ahead, and latency
 /// compensation trims that initial delay and drains the same number of buffered samples at EOF
 /// instead of dropping the outgoing tail when mpv rebuilds the graph for the next playlist entry.
-/// A 10-band `equalizer` filter chain for `bands` (dB per [`EQ_BANDS`], one octave wide each,
-/// `t=o:w=1` — the usual width for a graphic EQ this size). `None` when every band is at 0: flat
-/// needs no filter, not one with no audible effect sitting in the chain regardless.
-fn equalizer_filter(bands: &[f64; 10]) -> Option<String> {
-    if bands.iter().all(|&g| g == 0.0) {
-        return None;
-    }
-    let stages: Vec<String> =
-        EQ_BANDS.iter().zip(bands).map(|(f, g)| format!("equalizer=f={f}:t=o:w=1:g={g}")).collect();
-    let stages = stages.join(",");
-    if bands.iter().all(|&g| g <= 0.0) {
-        return Some(format!("lavfi=[{stages}]"));
-    }
-    // A boost overshoots full scale: filter in float so the bands don't clip, then limit.
-    Some(format!(
-        "lavfi=[aformat=sample_fmts=dblp,{stages},alimiter=limit=1:level=disabled:latency=1]"
-    ))
-}
-
-fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, eq: Option<&[f64; 10]>) -> String {
+fn af_chain(gain_db: Option<f64>, semitones: i32, speed: f64, eq: Option<&EqConfig>) -> String {
     let mut chain = Vec::new();
-    if let Some(filter) = eq.and_then(equalizer_filter) {
+    if let Some(filter) = eq.and_then(EqConfig::chain) {
         chain.push(filter);
     }
     match gain_db {
@@ -1852,6 +1852,13 @@ fn set_headers(mpv: &Mpv, headers: &HashMap<String, String>) -> Result<(), Error
     Ok(())
 }
 
+fn send_eq_commands(mpv: &Mpv, commands: &[LiveCommand]) -> Result<(), libmpv2::Error> {
+    for c in commands {
+        mpv.command("af-command", &["eq", c.command, &c.value, &c.target])?;
+    }
+    Ok(())
+}
+
 /// [`Player::set_gain`] for a named deck, so a fade can set the incoming track's gain while the
 /// outgoing one keeps its own.
 fn set_deck_gain(decks: &Decks, deck: usize, gain_db: Option<f64>) -> Result<(), Error> {
@@ -1881,6 +1888,10 @@ fn preload(decks: &Decks, mpv: &Arc<Mpv>, url: &str) -> Result<(), Error> {
         if let Ok(v) = src.get_property::<String>(key) {
             let _ = mpv.set_property(key, v.as_str());
         }
+    }
+    // The copied `af` is behind the playing graph if the EQ was retuned by `af-command`.
+    if af.eq.chain().is_some() {
+        let _ = apply_filters(decks, decks.idle_deck(), &af);
     }
     mpv.set_property("pause", true)?;
     mpv.set_property("volume", 0.0)?;
@@ -2335,15 +2346,161 @@ mod tests {
     }
 
     #[test]
-    fn equalizer_bypasses_at_flat_and_chains_every_band_otherwise() {
-        assert_eq!(af_chain(None, 0, 1.0, Some(&[0.0; 10])), "");
-        let mut bands = [0.0; 10];
-        bands[0] = 6.0;
-        bands[9] = -3.0;
-        let chain = af_chain(None, 0, 1.0, Some(&bands));
-        assert!(chain.starts_with("lavfi=[aformat=sample_fmts=dblp,equalizer=f=31:t=o:w=1:g=6,"));
-        assert!(chain.contains("equalizer=f=16000:t=o:w=1:g=-3,alimiter="), "{chain}");
-        assert_eq!(chain.matches("equalizer=").count(), 10);
+    fn equalizer_bypasses_at_flat_and_leads_the_gain() {
+        use super::EqConfig;
+        assert_eq!(af_chain(None, 0, 1.0, Some(&EqConfig::default())), "");
+        let eq = EqConfig::graphic10(&[6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.0]);
+        let chain = af_chain(Some(-2.0), 0, 1.0, Some(&eq));
+        assert!(chain.starts_with("@eq:lavfi=[aformat=sample_fmts=dblp,"), "{chain}");
+        assert!(chain.ends_with("latency=1],lavfi=[volume=-2dB]"), "{chain}");
+        assert_eq!(chain.matches("equalizer@b").count(), 10);
+        assert_eq!(eq.gains10()[0], 6.0);
+    }
+
+    /// A 1 kHz tone on `ao=null`, its level read from the analyzer's `astats` behind the EQ.
+    fn tone() -> (tempfile::TempDir, super::Player) {
+        let dir = tempfile::tempdir().unwrap();
+        let p = super::Player::new(dir.path().to_str().unwrap()).unwrap();
+        p.mpv().set_property("ao", "null").unwrap();
+        p.load("av://lavfi:sine=frequency=1000", &Default::default(), None, None, false).unwrap();
+        let _ = p.play();
+        p.set_spectrum(true).unwrap();
+        (dir, p)
+    }
+
+    /// RMS dBFS of the left channel, once what was buffered before the last change has gone.
+    fn rms(p: &super::Player) -> f64 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let map = p.mpv().get_property::<super::MpvNode>("af-metadata/viz").unwrap().map().unwrap();
+        map.into_iter()
+            .find(|(k, _)| *k == "lavfi.astats.1.RMS_level")
+            .and_then(|(_, v)| v.str().and_then(|s| s.parse().ok()))
+            .expect("no RMS in af-metadata/viz")
+    }
+
+    fn one_band(kind: super::EqType, f: f64, g: f64, q: f64) -> super::EqConfig {
+        super::EqConfig {
+            on: true,
+            mode: super::EqMode::Parametric,
+            bands: vec![super::EqBand { on: true, kind, f, g, q }],
+            ..Default::default()
+        }
+    }
+
+    /// `af-command` reaches the running graph and moves the level, with `af` left as it was
+    /// and the deck built
+    /// later still gets the retuned graph.
+    #[test]
+    fn eq_parameters_retune_live() {
+        let (_dir, p) = tone();
+        let base = rms(&p);
+        let mut eq = one_band(super::EqType::Peak, 1000.0, 0.0, 1.0);
+        eq.preamp = -6.0;
+        p.set_eq(eq.clone()).unwrap();
+        let af = || p.mpv().get_property::<String>("af").unwrap();
+        let stored = af();
+        let mut step = |what: &str, change: &dyn Fn(&mut super::EqConfig), want: f64| {
+            change(&mut eq);
+            p.set_eq(eq.clone()).unwrap();
+            let got = rms(&p) - base;
+            eprintln!("live {what}: {got:+.2} dB (want {want:+})");
+            assert!((got - want).abs() < 0.3, "{what}: {got} dB, want {want}");
+        };
+        step("start", &|_| {}, -6.0);
+        step("gain", &|e| e.bands[0].g = 12.0, 6.0);
+        assert_eq!(af(), stored, "a parameter change rebuilt the graph");
+        step("frequency", &|e| e.bands[0].f = 20.0, -6.0);
+        step("frequency back", &|e| e.bands[0].f = 1000.0, 6.0);
+        step("bypass", &|e| e.bands[0].on = false, -6.0);
+        step("bypass off", &|e| e.bands[0].on = true, 6.0);
+        step("preamp", &|e| e.preamp = -9.0, 3.0);
+        step("out", &|e| e.out = 2.0, 5.0);
+        assert_eq!(af(), stored);
+
+        // The deck built later takes the same graph.
+        let b = p.idle_mpv().unwrap();
+        super::preload(&p.decks, &b, "av://lavfi:sine=frequency=440").unwrap();
+        let b_af = b.get_property::<String>("af").unwrap();
+        assert!(b_af.contains(":g=12") && b_af.contains("volume=2dB"), "{b_af}");
+
+        p.set_eq(super::EqConfig::default()).unwrap();
+        assert!(!af().contains("@eq") && !b.get_property::<String>("af").unwrap().contains("@eq"));
+    }
+
+    /// The magnitude `eq-curve.ts` draws (RBJ cookbook, alpha = sin w0 / 2Q for every type)
+    /// is what FFmpeg's filters do.
+    #[test]
+    fn filters_match_the_rbj_curve() {
+        use super::EqType::{self, *};
+
+        fn expected(kind: EqType, f0: f64, g: f64, q: f64) -> f64 {
+            let (fs, f) = (44100.0, 1000.0);
+            let w0 = std::f64::consts::TAU * f0 / fs;
+            let (c, alpha, a) = (w0.cos(), w0.sin() / (2.0 * q), 10f64.powf(g / 40.0));
+            let beta = 2.0 * a.sqrt() * alpha;
+            let poles = [1.0 + alpha, -2.0 * c, 1.0 - alpha];
+            let (b, d) = match kind {
+                Peak => (
+                    [1.0 + alpha * a, -2.0 * c, 1.0 - alpha * a],
+                    [1.0 + alpha / a, -2.0 * c, 1.0 - alpha / a],
+                ),
+                LowShelf => (
+                    [
+                        a * ((a + 1.0) - (a - 1.0) * c + beta),
+                        2.0 * a * ((a - 1.0) - (a + 1.0) * c),
+                        a * ((a + 1.0) - (a - 1.0) * c - beta),
+                    ],
+                    [
+                        (a + 1.0) + (a - 1.0) * c + beta,
+                        -2.0 * ((a - 1.0) + (a + 1.0) * c),
+                        (a + 1.0) + (a - 1.0) * c - beta,
+                    ],
+                ),
+                HighShelf => (
+                    [
+                        a * ((a + 1.0) + (a - 1.0) * c + beta),
+                        -2.0 * a * ((a - 1.0) + (a + 1.0) * c),
+                        a * ((a + 1.0) + (a - 1.0) * c - beta),
+                    ],
+                    [
+                        (a + 1.0) - (a - 1.0) * c + beta,
+                        2.0 * ((a - 1.0) - (a + 1.0) * c),
+                        (a + 1.0) - (a - 1.0) * c - beta,
+                    ],
+                ),
+                LowPass => ([(1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0], poles),
+                HighPass => ([(1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0], poles),
+                BandPass => ([alpha, 0.0, -alpha], poles),
+                Notch => ([1.0, -2.0 * c, 1.0], poles),
+            };
+            let w = std::f64::consts::TAU * f / fs;
+            let power = |k: [f64; 3]| {
+                let re = k[0] + k[1] * w.cos() + k[2] * (2.0 * w).cos();
+                let im = k[1] * w.sin() + k[2] * (2.0 * w).sin();
+                re * re + im * im
+            };
+            10.0 * (power(b) / power(d)).log10()
+        }
+
+        let (_dir, p) = tone();
+        let base = rms(&p);
+        for (kind, f0, q) in [
+            (LowShelf, 1000.0, 0.707),
+            (LowShelf, 600.0, 2.0),
+            (HighShelf, 1000.0, 0.707),
+            (HighShelf, 1600.0, 2.0),
+            (Peak, 1400.0, 1.41),
+            (LowPass, 700.0, 0.707),
+            (HighPass, 1400.0, 0.707),
+            (BandPass, 700.0, 2.0),
+            (Notch, 800.0, 1.0),
+        ] {
+            p.set_eq(one_band(kind, f0, 12.0, q)).unwrap();
+            let got = rms(&p) - base;
+            let want = expected(kind, f0, 12.0, q);
+            eprintln!("{kind:?} f0={f0} q={q}: measured {got:+.2} dB, RBJ {want:+.2} dB");
+            assert!((got - want).abs() < 0.3, "{kind:?} {f0} {q}: {got} vs {want}");
+        }
     }
 
     #[test]

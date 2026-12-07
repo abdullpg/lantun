@@ -127,6 +127,13 @@ impl EqConfig {
         }
     }
 
+    /// The gains of the first 10 bands, for the old 10-slider UI.
+    pub fn gains10(&self) -> [f64; 10] {
+        std::array::from_fn(|i| {
+            self.bands.get(i).filter(|b| self.on && b.on).map_or(0.0, |b| b.g.clamp(-12.0, 12.0))
+        })
+    }
+
     /// Every number inside its range, at most [`MAX_BANDS`] bands.
     pub fn sanitized(mut self) -> Self {
         self.v = 1;
