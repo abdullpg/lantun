@@ -274,16 +274,53 @@ pub async fn set_playback_params(
     state.set_playback_params(speed, semitones, reverb).await
 }
 
-/// The 10-band equalizer, dB per `player::EQ_BANDS` (−12..=12 each). Unlike tempo/pitch/reverb
-/// this one's saved (`eq_bands`) and reapplied on launch (`state::saved_equalizer`) — a listening
-/// EQ is something people set once and expect to stick, the way the volume slider does.
+/// The 10-slider equalizer of the current UI, dB per `player::EQ_BANDS` (−12..=12 each),
+/// mapped onto the model behind [`set_eq_state`].
 #[tauri::command]
 pub async fn set_equalizer(state: St<'_>, bands: [f64; 10]) -> Result<(), String> {
     state.player.set_equalizer(bands).map_err(|e| e.to_string())?;
-    if let Ok(json) = serde_json::to_string(&bands) {
-        state.db.set_setting("eq_bands", &json);
-    }
+    save_eq_later(state.inner());
     Ok(())
+}
+
+/// The equalizer as it stands now.
+#[tauri::command]
+pub async fn get_eq_state(state: St<'_>) -> Result<player::EqConfig, String> {
+    Ok((*state.player.eq()).clone())
+}
+
+/// Apply an equalizer state (safe to call on every step of a drag) and save it once the calls
+/// stop. Returns it as applied, numbers clamped to their ranges. Named `eq`, not `state`,
+/// which is the app state's argument.
+#[tauri::command]
+pub async fn set_eq_state(state: St<'_>, eq: player::EqConfig) -> Result<player::EqConfig, String> {
+    state.player.set_eq(eq).map_err(|e| e.to_string())?;
+    save_eq_later(state.inner());
+    Ok((*state.player.eq()).clone())
+}
+
+fn save_eq_later(state: &std::sync::Arc<AppState>) {
+    let app = state.clone();
+    crate::eqstore::save_later(state.db.clone(), move || app.player.eq());
+}
+
+#[tauri::command]
+pub async fn list_eq_presets(state: St<'_>) -> Result<Vec<crate::eqstore::EqPreset>, String> {
+    Ok(crate::eqstore::presets(&state.db))
+}
+
+#[tauri::command]
+pub async fn save_eq_preset(
+    state: St<'_>,
+    name: String,
+    eq: player::EqConfig,
+) -> Result<(), String> {
+    crate::eqstore::save_preset(&state.db, &name, eq)
+}
+
+#[tauri::command]
+pub async fn delete_eq_preset(state: St<'_>, name: String) -> Result<(), String> {
+    crate::eqstore::delete_preset(&state.db, &name)
 }
 
 /// The spectrum analyzer on or off (`spectrum.rs`). The UI turns it on while a view shows it and

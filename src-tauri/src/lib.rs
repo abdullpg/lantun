@@ -12,6 +12,7 @@ mod devicelink;
 mod diagnostics;
 mod discord;
 mod download;
+mod eqstore;
 mod hotkeys;
 mod http;
 mod import;
@@ -1202,7 +1203,7 @@ pub fn run() {
                 hotkeys::LAST_NONZERO_VOLUME.store(volume, std::sync::atomic::Ordering::Relaxed);
             }
             player.set_crossfade(state::saved_crossfade(&db));
-            let _ = player.set_equalizer(state::saved_equalizer(&db));
+            let _ = player.set_eq(eqstore::saved(&db));
             let events = match player.take_events() {
                 Some(ev) => ev,
                 None => fatal(
@@ -1594,6 +1595,11 @@ pub fn run() {
             commands::set_equalizer,
             commands::get_equalizer,
             commands::get_equalizer_presets,
+            commands::get_eq_state,
+            commands::set_eq_state,
+            commands::list_eq_presets,
+            commands::save_eq_preset,
+            commands::delete_eq_preset,
             commands::set_spectrum,
             commands::set_crossfade_hold,
             commands::set_karaoke,

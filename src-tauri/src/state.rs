@@ -7575,22 +7575,6 @@ pub fn saved_crossfade(db: &Db) -> Option<f64> {
     Some(secs.filter(|s| s.is_finite()).unwrap_or(5.0).clamp(1.0, 10.0))
 }
 
-/// The 10-band equalizer (`eq_bands`, a JSON array of 10 numbers), flat if unset, corrupt, the
-/// wrong length, or carrying a value `Player::set_equalizer` would refuse — a bad setting should
-/// never be why the app won't start the audio graph.
-pub fn saved_equalizer(db: &Db) -> [f64; 10] {
-    let parsed: Option<Vec<f64>> =
-        db.get_setting("eq_bands").and_then(|s| serde_json::from_str(&s).ok());
-    match parsed {
-        Some(v)
-            if v.len() == 10 && v.iter().all(|g| g.is_finite() && (-12.0..=12.0).contains(g)) =>
-        {
-            v.try_into().unwrap()
-        }
-        _ => [0.0; 10],
-    }
-}
-
 /// Karaoke cache size limit in megabytes (default 2048, valid range 512..=20480).
 pub fn saved_karaoke_cache_limit_mb(db: &Db) -> u64 {
     let mb = db

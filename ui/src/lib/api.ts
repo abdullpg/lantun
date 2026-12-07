@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { t } from './i18n.svelte';
+import type { EqState } from './eq-curve';
 
 /** How the signed-in user rated a track (innertube `Rating`). The three states are mutually
  *  exclusive: liking a disliked track clears the dislike, and vice versa. */
@@ -549,11 +550,18 @@ export const onPlaybackParams = (cb: (p: { speed: number; semitones: number; rev
 	listen<{ speed: number; semitones: number; reverb: Reverb }>('playback-params', (e) => cb(e.payload));
 /** The 10-band equalizer's centre frequencies (Hz), in the order every band array is in. */
 export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
-/** Saved (`eq_bands`) and reapplied on launch, unlike tempo/pitch/reverb. */
+/** Saved and reapplied on launch, unlike tempo/pitch/reverb. Maps onto `setEqState`'s model. */
 export const setEqualizer = (bands: number[]) => invoke<void>('set_equalizer', { bands });
 export const getEqualizer = () => invoke<number[]>('get_equalizer');
 /** `[name, bands]` pairs; `name` is a `lyrics.about`-style id, translated as `eq.preset.<name>`. */
 export const getEqualizerPresets = () => invoke<[string, number[]][]>('get_equalizer_presets');
+export type EqPreset = EqState & { name: string; builtin: boolean };
+export const getEqState = () => invoke<EqState>('get_eq_state');
+/** Fine to call on every step of a drag; Rust saves once the calls stop. Resolves to the state as applied. */
+export const setEqState = (eq: EqState) => invoke<EqState>('set_eq_state', { eq });
+export const listEqPresets = () => invoke<EqPreset[]>('list_eq_presets');
+export const saveEqPreset = (name: string, eq: EqState) => invoke<void>('save_eq_preset', { name, eq });
+export const deleteEqPreset = (name: string) => invoke<void>('delete_eq_preset', { name });
 /** The spectrum analyzer's filter and feed. Use `subscribeSpectrum` (spectrum.svelte.ts), which
  *  turns it on for the first viewer and off after the last. */
 export const setSpectrum = (on: boolean) => invoke<void>('set_spectrum', { on });
