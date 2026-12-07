@@ -274,15 +274,6 @@ pub async fn set_playback_params(
     state.set_playback_params(speed, semitones, reverb).await
 }
 
-/// The 10-slider equalizer of the current UI, dB per `player::EQ_BANDS` (−12..=12 each),
-/// mapped onto the model behind [`set_eq_state`].
-#[tauri::command]
-pub async fn set_equalizer(state: St<'_>, bands: [f64; 10]) -> Result<(), String> {
-    state.player.set_equalizer(bands).map_err(|e| e.to_string())?;
-    save_eq_later(state.inner());
-    Ok(())
-}
-
 /// The equalizer as it stands now.
 #[tauri::command]
 pub async fn get_eq_state(state: St<'_>) -> Result<player::EqConfig, String> {
@@ -328,19 +319,6 @@ pub async fn delete_eq_preset(state: St<'_>, name: String) -> Result<(), String>
 #[tauri::command]
 pub async fn set_spectrum(state: St<'_>, on: bool) -> Result<(), String> {
     crate::spectrum::set(state.inner().clone(), on)
-}
-
-/// The equalizer as it stands now (session state, not necessarily what's saved — matters only
-/// while a change is in flight, which the UI already reflects optimistically either way).
-#[tauri::command]
-pub async fn get_equalizer(state: St<'_>) -> Result<[f64; 10], String> {
-    Ok(state.player.equalizer())
-}
-
-/// Every named preset's gain curve, for the picker. `player::EQ_PRESETS` is the single source.
-#[tauri::command]
-pub async fn get_equalizer_presets() -> Result<Vec<(String, [f64; 10])>, String> {
-    Ok(player::EQ_PRESETS.iter().map(|(name, bands)| (name.to_string(), *bands)).collect())
 }
 
 /// Crossfade held off while the lyric editor is open or /review plays its song (#694). Session

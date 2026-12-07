@@ -548,13 +548,6 @@ export const setPlaybackParams = (speed: number, semitones: number, reverb: Reve
 export const setCrossfadeHold = (on: boolean) => invoke<void>('set_crossfade_hold', { on });
 export const onPlaybackParams = (cb: (p: { speed: number; semitones: number; reverb: Reverb }) => void) =>
 	listen<{ speed: number; semitones: number; reverb: Reverb }>('playback-params', (e) => cb(e.payload));
-/** The 10-band equalizer's centre frequencies (Hz), in the order every band array is in. */
-export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
-/** Saved and reapplied on launch, unlike tempo/pitch/reverb. Maps onto `setEqState`'s model. */
-export const setEqualizer = (bands: number[]) => invoke<void>('set_equalizer', { bands });
-export const getEqualizer = () => invoke<number[]>('get_equalizer');
-/** `[name, bands]` pairs; `name` is a `lyrics.about`-style id, translated as `eq.preset.<name>`. */
-export const getEqualizerPresets = () => invoke<[string, number[]][]>('get_equalizer_presets');
 export type EqPreset = EqState & { name: string; builtin: boolean };
 export const getEqState = () => invoke<EqState>('get_eq_state');
 /** Fine to call on every step of a drag; Rust saves once the calls stop. Resolves to the state as applied. */
