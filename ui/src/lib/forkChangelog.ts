@@ -16,6 +16,15 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.20261207201350',
+		date: '2026-12-07',
+		body: `- **Headphone (AutoEQ)** on the Audio page: search about 8,850 headphone and earbud profiles and apply one. The list is downloaded from GitHub once; your search stays on this computer
+- Every built-in preset now also comes in a 31-band version, with new Electronic and Night presets, and your presets can be exported and imported as a file
+- Switching between the player and the mini player no longer shows an empty window while the other one loads
+- A background sign-in refresh for the same account no longer redraws the whole app
+- The app stops retrying a session refresh that does not help`
+	},
+	{
 		version: '1.2.0-rc.20261207193645',
 		date: '2026-12-07',
 		body: `- **Audio page** rebuilt as an effects rack: equalizer, bass, treble, compressor, limiter and stereo, each switchable, removable and reorderable
