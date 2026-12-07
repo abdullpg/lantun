@@ -1453,10 +1453,6 @@
 		animation: rise var(--dur-enter) var(--ease-out) backwards;
 		animation-delay: calc(var(--dur-slow) * 0.7 + var(--i, 0) * var(--step) * 1.75);
 	}
-	[data-stage='in'] :global(.room) {
-		animation: settle calc(var(--dur-enter) * 2) var(--ease-out) backwards;
-		animation-delay: calc(var(--dur-slow) * 0.8);
-	}
 	/* F1: each piece of chrome leaves its own way (header up, clock and queue right, dock down), one
 	   after the other (`--k`), and comes back in the other order (`--kb`). `visibility` flips at the
 	   end so they leave the tab order and the hit test. Transitions, so a second F1 turns them round
@@ -1486,11 +1482,6 @@
 		from {
 			opacity: 0;
 			translate: 0 var(--y, 0);
-		}
-	}
-	@keyframes settle {
-		from {
-			scale: 1.14;
 		}
 	}
 </style>

@@ -47,7 +47,7 @@
 </script>
 
 <div
-	class="room pointer-events-none absolute inset-0"
+	class="pointer-events-none absolute inset-0"
 	data-live={live || undefined}
 	data-boost={boost || undefined}
 >
@@ -62,24 +62,20 @@
 	{/if}
 	<!-- The room light: soft blobs off the cover's own colour. Painted fills, and still. -->
 	<div class="absolute -inset-[15%]" style="background-image:{mesh}"></div>
-	<div class="lift absolute -inset-[15%]" style="background-image:{mesh}"></div>
+	<div class="lift absolute inset-0" style="background-image:{mesh}"></div>
 	<div bind:this={bass} class="absolute inset-0 opacity-0" style="background-image:{glow}"></div>
 </div>
 
 <style>
-	.room {
-		transition: scale calc(var(--dur-enter) * 1.05) var(--ease-out);
-	}
-	.room[data-boost] {
-		scale: 1.12;
-		transition-duration: calc(var(--dur-enter) * 1.45);
-	}
+	/* F1's lift is a second coat of the room light fading in. Don't scale this room instead: scaling
+	   the box that holds the moving layers cost two frames in three on F1 (measured). */
 	.lift {
 		opacity: 0;
+		will-change: opacity;
 		transition: opacity calc(var(--dur-enter) * 1.45) var(--ease-out);
 	}
 	[data-boost] > .lift {
-		opacity: 0.9;
+		opacity: 1;
 	}
 	/* 25% of the window at 5x covers it with 12.5% to spare on each side; a translate in % is of the
 	   small box, so 24% here is 6% of the window. */
