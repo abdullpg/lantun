@@ -651,11 +651,12 @@ fn read_zip(bytes: &[u8], lib: &mut Library) -> Result<(), String> {
     // up first whatever order the zip lists things in.
     let mut names: Vec<String> = zip
         .file_names()
+        .filter_map(Result::ok) // a name that will not decode cannot be one of ours
         .filter(|n| {
             let base = n.rsplit('/').next().unwrap_or(n);
             (base.starts_with("Playlist") && base.ends_with(".json")) || base == "YourLibrary.json"
         })
-        .map(str::to_owned)
+        .map(|n| n.into_owned())
         .collect();
     let number = |n: &str| -> u32 {
         let base = n.rsplit('/').next().unwrap_or(n);

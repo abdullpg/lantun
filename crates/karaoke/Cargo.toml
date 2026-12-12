@@ -19,7 +19,7 @@ futures-util = { workspace = true }
 sha2 = "0.10"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 tar = { version = "0.4", default-features = false }
-zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # ONNX Runtime is never linked on any platform; it is loaded by full path through `karaoke::runtime`.
 # api-24 = ONNX Runtime 1.24.x (NuGet Microsoft.ML.OnnxRuntime.DirectML 1.24.4).
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "tracing", "load-dynamic", "api-24"] }

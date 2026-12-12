@@ -78,7 +78,7 @@ any_ascii = "0.3"
 notify-rust = "4"
 # Spotify import (#375, spotify.rs + import.rs). All four were in the lockfile already: zip under
 # the Windows updater, csv and unicode-normalization under lindera, strsim under clap.
-zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 csv = "1"
 strsim = "0.11"
 # Kugou's word-timed KRC files are zlib streams. Already in the lockfile under zip.
