@@ -69,7 +69,37 @@ let pending: { id: string; p: Promise<api.Lyrics | null> } | undefined;
  *  in flight, so the line and the lyrics tab opening on a new song walked the provider list twice. */
 export function lyricsFor(now: api.NowPlaying): Promise<api.Lyrics | null> {
 	if (pending?.id === now.videoId) return pending.p;
-	const p = api.getLyrics({
+	const p = ask(now);
+	const done = () => {
+		if (pending?.p === p) pending = undefined;
+	};
+	p.then(done, done);
+	pending = { id: now.videoId, p };
+	return p;
+}
+
+/** The player announces a song before its stream is resolved (`loading`). A row with no length of
+ *  its own gets one from the resolve, so wait for it: matching without it picks the wrong cut. */
+function resolved(id: string): Promise<api.NowPlaying | null> {
+	return new Promise((done) => {
+		const stop = $effect.root(() => {
+			$effect(() => {
+				const now = playback.now;
+				if (now?.videoId === id && now.streamClient === 'loading') return;
+				queueMicrotask(() => {
+					stop();
+					done(now?.videoId === id ? now : null);
+				});
+			});
+		});
+	});
+}
+
+async function ask(first: api.NowPlaying): Promise<api.Lyrics | null> {
+	const now =
+		first.duration || first.streamClient !== 'loading' ? first : await resolved(first.videoId);
+	if (!now) return null;
+	return api.getLyrics({
 		videoId: now.videoId,
 		title: now.title,
 		artists: now.artists,
@@ -80,12 +110,6 @@ export function lyricsFor(now: api.NowPlaying): Promise<api.Lyrics | null> {
 		// value for a moment after a track change.
 		duration: durationSecs(now.duration)
 	});
-	const done = () => {
-		if (pending?.p === p) pending = undefined;
-	};
-	p.then(done, done);
-	pending = { id: now.videoId, p };
-	return p;
 }
 
 // Translation switched on (also by the settings arriving at startup) or the app's language changed:

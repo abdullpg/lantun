@@ -3,8 +3,8 @@
 mod account_crypto;
 mod appicon;
 mod audioproxy;
-mod autoeq;
 mod auto_backup;
+mod autoeq;
 mod autopause;
 mod backup;
 mod blocked;
@@ -2025,6 +2025,12 @@ fn spawn_event_pump(
         let mut throttle = PositionThrottle::new();
         while let Some(ev) = events.recv().await {
             match ev {
+                // The windows are already on the track being loaded (`announce_loading`): whatever
+                // mpv still says is about the one before it.
+                PlayerEvent::Position(_)
+                | PlayerEvent::Duration(_)
+                | PlayerEvent::Playing(false)
+                    if state.current_loading() => {}
                 PlayerEvent::Position(p) => {
                     // Quiet while the windows show another linked device's playback.
                     if throttle.should_emit(p, std::time::Instant::now()) && !state.showing_remote()

@@ -695,7 +695,7 @@ impl Player {
 
     /// Whether this change should overlap at all: crossfade is on, and there is a track playing
     /// to fade out of.
-    fn wants_manual_fade(&self) -> bool {
+    pub fn wants_manual_fade(&self) -> bool {
         self.decks.crossfade_ms.load(Ordering::Relaxed) > 0
             && !self.is_idle()
             && !self.mpv().get_property::<bool>("pause").unwrap_or(true)

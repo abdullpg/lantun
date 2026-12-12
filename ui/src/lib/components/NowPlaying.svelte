@@ -5,9 +5,6 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ArrowDown01Icon,
-		AudioWave01Icon,
-		ChartColumnIcon,
-		Radar01Icon,
 		FavouriteIcon,
 		Comment01Icon,
 		Maximize01Icon,
@@ -58,12 +55,6 @@
 	import CommentsView from './CommentsView.svelte';
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
-	import Spectrum from './Spectrum.svelte';
-	// The mode now, then what the one button does next: bars, then the visualizer, then off.
-	const spectrumLabel = () =>
-		`${t(`player.spectrum_now_${spectrum.mode}`)} · ${t(spectrum.mode === 'off' ? 'player.spectrum_show' : spectrum.mode === 'bars' ? 'player.visualizer_show' : 'player.spectrum_hide')}`;
-	const SPECTRUM_ICON = { off: AudioWave01Icon, bars: ChartColumnIcon, viz: Radar01Icon };
-	import { cycleSpectrum, spectrum } from '$lib/spectrum.svelte';
 
 	// Off in settings, this view drops its tabs and the queue/lyrics panels stay in charge of both
 	// (see +layout): they paint above this (z-30 over z-20), so all this needs is to hand back the
@@ -149,18 +140,13 @@
 	// and its gaps, two lines of title, the artist line) added up, not measured. Raise it if that
 	// grows. `wantedVideoHeight` in player.svelte.ts mirrors the video budget.
 	// A translated cover lyric is a line taller.
-	// The spectrum under the picture (mt-3 + its height: h-10 bars, h-24 visualizer) takes its room
-	// out of the picture, or the title is pushed off the bottom.
-	const SPECTRUM_ROOM = $derived(
-		spectrum.mode === 'bars' ? '3.25rem' : spectrum.mode === 'viz' ? '6.75rem' : '0rem'
-	);
 	const ART_SIDE = $derived(
 		appearance.coverLyric && playerPrefs.lyricsTranslate
-			? `min(100cqw, 100cqh - 12.5rem - ${SPECTRUM_ROOM}, 44rem)`
-			: `min(100cqw, 100cqh - 11rem - ${SPECTRUM_ROOM}, 44rem)`
+			? `min(100cqw, 100cqh - 12.5rem, 44rem)`
+			: `min(100cqw, 100cqh - 11rem, 44rem)`
 	);
 	const VIDEO_SIDE = $derived(
-		`min(100cqw, (100cqh - 11rem - ${SPECTRUM_ROOM}) * 16 / 9, 80rem)`
+		`min(100cqw, (100cqh - 11rem) * 16 / 9, 80rem)`
 	);
 
 	// Clicking the artwork toggles playback, and flashes the action just taken over it so the click
@@ -566,18 +552,6 @@
 							{@render mode(true, t('player.video'))}
 						</div>
 					{/if}
-					<!-- The spectrum analyzer's switch (off by default; spectrum.svelte.ts). -->
-					<button
-						type="button"
-						onclick={cycleSpectrum}
-						class="col-start-3 flex size-9 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors hover:bg-foreground/10 hover:text-foreground {spectrum.mode !== 'off'
-							? 'bg-primary/15 text-primary'
-							: 'text-muted-foreground'}"
-						aria-label={spectrumLabel()}
-						title={spectrumLabel()}
-					>
-						<HugeiconsIcon icon={SPECTRUM_ICON[spectrum.mode]} class="h-5 w-5" />
-					</button>
 				</div>
 
 				<!-- A size container, so the picture can be sized against the space actually left
@@ -602,9 +576,6 @@
 							{#if volFlash}{@render volPlate()}{/if}
 							{@render picture()}
 						</div>
-
-						{#if spectrum.mode === 'bars'}<Spectrum class="mt-3 h-10 w-full" />{/if}
-						{#if spectrum.mode === 'viz'}<Spectrum radial class="mt-3 h-24 w-full" />{/if}
 
 						{#if appearance.coverLyric}<CoverLyric onopen={openLyrics} />{/if}
 

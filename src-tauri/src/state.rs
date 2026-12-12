@@ -2678,8 +2678,32 @@ impl AppState {
 
     /// Whether a `start_current` for the current generation is still resolving or loading
     /// ([`Self::loading`]).
-    fn current_loading(&self) -> bool {
+    pub(crate) fn current_loading(&self) -> bool {
         loading_current(self.loading.load(Ordering::SeqCst), self.generation.load(Ordering::SeqCst))
+    }
+
+    /// Put the track about to be resolved on the windows now: the resolve takes seconds, and until
+    /// then the bar and the lyrics would stay on the previous song. With crossfade off the old audio
+    /// stops with it; with it on, the old track plays into the fade and the event pump holds its
+    /// ticks back ([`Self::current_loading`]). A pending seek is a resume or a retry of the same
+    /// song, which starts where it was, so nothing is stopped for it.
+    async fn announce_loading(&self, item: &SongItem) {
+        let seek = self
+            .pending_seek
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|(id, _)| *id == item.video_id)
+            .map(|(_, pos)| *pos);
+        let position = seek.unwrap_or(0.0);
+        self.latest_position.store(position.to_bits(), Ordering::SeqCst);
+        if seek.is_none() && !self.player.wants_manual_fade() {
+            let _ = self.player.stop();
+        }
+        self.emit_queue().await;
+        self.emit_own("now-playing", Self::now_playing_json(item, "loading", false));
+        self.emit_own("position", serde_json::json!({ "position": position }));
+        self.emit_own("duration", serde_json::json!({ "duration": row_secs(item) }));
     }
 
     /// Resolve + load the current track into mpv (replace). Returns false if resolve failed or the
@@ -2703,6 +2727,7 @@ impl AppState {
                 return false; // user moved on
             }
             let Some(item) = self.current_item().await else { return false };
+            self.announce_loading(&item).await;
             let resolved = self
                 .resolve(
                     &item.video_id,

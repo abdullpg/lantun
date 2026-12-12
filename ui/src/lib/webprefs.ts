@@ -23,7 +23,6 @@ export const WEB_PREF_KEYS = [
 	'playlist_suggestions_hidden', // components/PlaylistSuggestions.svelte
 	'limusic:effect-presets', // effect-presets.ts
 	'lt_name', // components/ListenTogether.svelte
-	'limusic:spectrum', // spectrum.svelte.ts
 	'lyrics_editor_speed', // routes/lyrics-editor/+page.svelte
 	'lyrics_editor_tap_offset' // routes/lyrics-editor/+page.svelte
 ] as const;

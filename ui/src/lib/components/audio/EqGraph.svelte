@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The analyzer, the response curve and one draggable <button> per band. The canvas is redrawn only
 	// when a parameter changes or levels arrive (one coalesced frame, no loop of its own), and not at
-	// all while nobody can see it (see Spectrum.svelte). Fills the height it is given.
+	// all while nobody can see it (see Visualizer.svelte). Fills the height it is given.
 	import { onMount, tick } from 'svelte';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
 	import { view } from '$lib/video.svelte';
