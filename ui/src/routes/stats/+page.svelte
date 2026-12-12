@@ -398,7 +398,7 @@
 	{:else if stats}
 		<div use:scrollReveal class="content-in flex flex-col gap-12 px-6 pb-10 pt-12">
 			<section>
-				<SectionHeading strokeWidth={STROKE} title={t('stats.activity')} icon={Chart02Icon} />
+				<SectionHeading title={t('stats.activity')} />
 				<div class="mb-4 flex flex-wrap gap-x-10 gap-y-3">
 					{@render fact(
 						t(monthly ? 'stats.monthly_average' : 'stats.daily_average'),
@@ -427,7 +427,7 @@
 					{#if stats.topArtists.length}
 						{@const top = stats.topArtists[0]}
 						<section class="min-w-0">
-							<SectionHeading strokeWidth={STROKE} title={t('stats.top_artists')} icon={UserStar01Icon} />
+							<SectionHeading title={t('stats.top_artists')} />
 							<button
 								class="flex w-full items-center gap-5 rounded-2xl bg-foreground/[0.04] p-4 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-foreground/[0.07]"
 								disabled={!top.id}
@@ -489,7 +489,7 @@
 						</section>
 					{/if}
 					<section class="min-w-0">
-						<SectionHeading strokeWidth={STROKE} title={t('stats.top_songs')} icon={MusicNote01Icon} />
+						<SectionHeading title={t('stats.top_songs')} />
 						{#each songs as song, i (song.video_id)}
 							<TrackRow
 								{song}
@@ -505,7 +505,7 @@
 
 				{#if stats.topAlbums.length}
 					<section>
-						<SectionHeading strokeWidth={STROKE} title={t('stats.top_albums')} icon={Vynil03Icon} />
+						<SectionHeading title={t('stats.top_albums')} />
 						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
 							{#each stats.topAlbums as al (al.id)}
 								<MediaCard
@@ -523,7 +523,7 @@
 				{/if}
 
 				<section>
-					<SectionHeading strokeWidth={STROKE} title={t('stats.when')} icon={Clock01Icon} />
+					<SectionHeading title={t('stats.when')} />
 					<div class="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
 						<ListeningDayparts hours={stats.hours} />
 						<div class="min-w-0">

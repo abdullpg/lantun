@@ -226,7 +226,9 @@
 		"clear_recent": "Clear",
 		"forget": "Remove “{query}” from recent searches",
 		"filters": "Result types",
-		"in_lyrics": "In lyrics"
+		"in_lyrics": "In lyrics",
+		"headline": "Find something to play",
+		"browse": "Browse moods and genres"
 	},
 	"errors": {
 		"offline_write": "You're offline. Connect to the internet to do this.",

@@ -29,7 +29,6 @@
 	import LimusicLoader from './LimusicLoader.svelte';
 	import LastFmIcon from './LastFmIcon.svelte';
 	import DiscordIcon from './DiscordIcon.svelte';
-	import AccountMenu from './AccountMenu.svelte';
 	import { appIcon } from '$lib/appicon.svelte';
 	import * as api from '$lib/api';
 	import { net, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
@@ -204,11 +203,8 @@
 	</div>
 
 	<div class="flex h-full items-center">
-		<!-- Account first, then the integrations, then the window controls. The drag region lives on
+		<!-- The integrations, then the window controls. The drag region lives on
 		     <header> only, so these children are ordinary buttons — don't add the attribute here. -->
-		<AccountMenu />
-		<div class="mx-1.5 h-4 w-px bg-border"></div>
-
 		<!-- Paste a YouTube Music link and go to it: the only way into a playlist that is shared by
 		     link and never appears in search or the library (#63). -->
 		<button

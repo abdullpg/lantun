@@ -55,6 +55,7 @@
 	import { appIcon } from '$lib/appicon.svelte';
 	import { thumb } from '$lib/thumb';
 import { slideMark } from '$lib/slidemark';
+	import { twoTone } from '$lib/twotone';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };
@@ -417,7 +418,7 @@ import { slideMark } from '$lib/slidemark';
 
 {#snippet inLyrics()}
 	<section>
-		<SectionHeading title={t('search.in_lyrics')} icon={MusicNote01Icon} />
+		<SectionHeading title={t('search.in_lyrics')} />
 		{#each lyricHits as hit (hit.song.video_id)}
 			<TrackRow
 				song={hit.song}
@@ -457,7 +458,14 @@ import { slideMark } from '$lib/slidemark';
 <!-- Scrolls <main> like every other page, so the layout's scroll snapshot brings you back to where
      you were when you return from a result. isolate: the wash below sits at -z-10 inside it. -->
 <div class="relative isolate" bind:this={root}>
-	<h1 class="sr-only">{t('common.search')}</h1>
+	{#if !res && !searching && !error && !offline}
+		{@const tone = twoTone(t('search.headline'))}
+		<h1 class="enter px-6 pt-12 pb-2 text-center font-heading text-[clamp(2rem,4.5vw,3.5rem)] leading-tight font-bold tracking-tight">
+			{tone[0]} <span class="text-primary">{tone[1]}</span>
+		</h1>
+	{:else}
+		<h1 class="sr-only">{t('common.search')}</h1>
+	{/if}
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div
@@ -467,7 +475,7 @@ import { slideMark } from '$lib/slidemark';
 	>
 		<form
 			id="search-form"
-			class="relative max-w-2xl"
+			class="relative mx-auto max-w-2xl"
 			onsubmit={(e) => {
 				e.preventDefault();
 				submitSearch();
@@ -502,8 +510,8 @@ import { slideMark } from '$lib/slidemark';
 			{/if}
 		</form>
 		{#if res || searching}
-			<div class="mt-2 flex items-center gap-2">
-				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 flex-1 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
+			<div class="mt-2 flex items-center justify-center gap-2">
+				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
 						{#if c !== 'videos' || videos.length}
@@ -531,7 +539,7 @@ import { slideMark } from '$lib/slidemark';
 		{/if}
 	</div>
 
-	<div class="w-full max-w-[1400px] px-6 pb-8 pt-3">
+	<div class="mx-auto w-full max-w-[1400px] px-6 pb-8 pt-3">
 		{#key cat}<Deferred>
 		{#if offline}
 			<p class="mb-3 text-sm text-muted-foreground">{t('search.offline_results')}</p>
@@ -577,14 +585,14 @@ import { slideMark } from '$lib/slidemark';
 					>
 						{#if top}
 							<section class="min-w-0">
-								<SectionHeading title={t('common.top_result')} icon={SparklesIcon} />
+								<SectionHeading title={t('common.top_result')} />
 								<TopResult item={top} related={res.top.slice(1)} />
 							</section>
 						{/if}
 						{#if songList.length}
 							<section class="min-w-0">
 								<!-- Selecting several is on the Songs tab, one "See all" away. -->
-								<SectionHeading title={t('common.songs')} icon={MusicNote01Icon} onMore={() => pickCat('songs')} />
+								<SectionHeading title={t('common.songs')} onMore={() => pickCat('songs')} />
 								{@render rows(songList, selection)}
 							</section>
 						{/if}
@@ -599,7 +607,7 @@ import { slideMark } from '$lib/slidemark';
 				{/if}
 				{#if videoList.length}
 					<section>
-						<SectionHeading title={t('common.videos')} icon={Video01Icon} onMore={() => pickCat('videos')} />
+						<SectionHeading title={t('common.videos')} onMore={() => pickCat('videos')} />
 						{@render rows(videoList, videoSelection)}
 					</section>
 				{/if}
@@ -638,10 +646,10 @@ import { slideMark } from '$lib/slidemark';
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div use:scrollReveal class="content-in flex flex-col gap-8">
+			<div use:scrollReveal class="content-in flex flex-col gap-8 pt-3">
 				{#if personal.searches.length}
 					<section>
-						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>
+						<SectionHeading title={t('search.recent')}>
 							<button
 								class="shrink-0 cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 								onclick={clearSearches}
@@ -687,7 +695,7 @@ import { slideMark } from '$lib/slidemark';
 					{#each moods as sec, i (sec.title)}
 						{@const kind = moodKind(i, moods.length)}
 						<section>
-							<SectionHeading title={sec.title} icon={MOOD_ICON[kind]} />
+							<SectionHeading title={sec.title} />
 							<div class="mood-grid {kind}">
 								{#each sec.items as m (m.params)}
 									<button class="mood" style="--mood: {m.color}" onclick={() => openMood(m)}>

@@ -163,7 +163,7 @@
 
 {#if loading ? ids.length >= MIN : artists.length >= MIN}
 	<section>
-		<SectionHeading title={t('home.familiar_artists')} icon={UserStar01Icon} />
+		<SectionHeading title={t('home.familiar_artists')} />
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
 			{#if loading}
 				{#each Array(Math.min(ids.length, COUNT)) as _, i (i)}

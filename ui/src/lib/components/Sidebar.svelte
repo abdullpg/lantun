@@ -16,7 +16,6 @@
 		ListRestartIcon,
 		ComputerIcon,
 		SquareArrowLeft01Icon,
-		SquareArrowRight01Icon,
 		SpotifyIcon,
 		Chart02Icon,
 		VolumeHighIcon,
@@ -40,6 +39,7 @@
 		toggleSidebar,
 		setSidebarWidth
 	} from '$lib/player.svelte';
+	import AccountMenu from './AccountMenu.svelte';
 	import { mergeSaved, orderLibrary } from '$lib/personal';
 	import { t } from '$lib/i18n.svelte';
 	import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_STEP } from '$lib/sidebar';
@@ -104,8 +104,6 @@
 				? `/artist/${encodeURIComponent(item.id)}`
 				: `/playlist/${encodeURIComponent(item.id)}`;
 
-	// Account lives in the titlebar now — see AccountMenu.svelte.
-
 	// Manual collapse is a large-screen preference: below lg the rail is already collapsed by the
 	// breakpoint, so the button is hidden there and `wide()` has nothing to drop. Every expanded
 	// style is an `lg:` class, so collapsing is just not emitting them. The flag lives in `ui`
@@ -142,6 +140,13 @@
 	}
 	const wide = (cls: string) => (collapsed ? '' : cls);
 
+	// Narrower than this mid-drag snaps back to the icon rail; wider than it opens the labels.
+	const SNAP = 150;
+	const dragTo = (w: number) => {
+		if (w < SNAP !== ui.sidebarCollapsed) toggleSidebar();
+		if (w >= SNAP) setSidebarWidth(w, false);
+	};
+
 	// Dragging the right edge; arrows, Home and End on the focused edge; double click resets.
 	let dragging = $state(false);
 	let aside: HTMLElement;
@@ -152,7 +157,7 @@
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	function onResizeMove(e: PointerEvent) {
-		if (dragging) setSidebarWidth(e.clientX - aside.getBoundingClientRect().left, false);
+		if (dragging) dragTo(e.clientX - aside.getBoundingClientRect().left);
 	}
 	function onResizeEnd() {
 		if (!dragging) return;
@@ -171,6 +176,11 @@
 		// The arrows seek and skip everywhere else.
 		e.preventDefault();
 		e.stopPropagation();
+		const narrower = e.key === 'ArrowLeft' || e.key === 'Home';
+		if (ui.sidebarCollapsed) {
+			if (narrower) return;
+			toggleSidebar();
+		} else if (e.key === 'ArrowLeft' && ui.sidebarWidth <= SIDEBAR_MIN) return toggleSidebar();
 		setSidebarWidth(to);
 	}
 </script>
@@ -188,21 +198,17 @@
 			{/key}
 			<span class="hidden font-heading text-lg font-bold tracking-tight {wide('lg:block')}">Lantun</span>
 		</a>
-		<Button
-			variant="ghost"
-			size="icon-sm"
-			class="hidden text-muted-foreground lg:inline-flex"
-			onclick={toggleSidebar}
-			aria-label={collapsed ? t('a11y.expand_sidebar') : t('a11y.collapse_sidebar')}
-		>
-			<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
-			<HugeiconsIcon
-				icon={SquareArrowLeft01Icon}
-				altIcon={SquareArrowRight01Icon}
-				showAlt={collapsed}
-				class="h-4 w-4"
-			/>
-		</Button>
+		{#if !collapsed}
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				class="hidden text-muted-foreground lg:inline-flex"
+				onclick={toggleSidebar}
+				aria-label={t('a11y.collapse_sidebar')}
+			>
+				<HugeiconsIcon icon={SquareArrowLeft01Icon} class="h-4 w-4" />
+			</Button>
+		{/if}
 	</div>
 
 	<nav class="mt-1 flex flex-col gap-0.5" use:slideMark>
@@ -210,8 +216,10 @@
 			<a
 				href={n.href}
 				onclick={n.href === '/search' ? async (e) => {
-					if (!isActive('/search') || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+					if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 					e.preventDefault();
+					// Elsewhere: the palette. Already on the search page: its own field.
+					if (!isActive('/search')) return void (ui.paletteOpen = true);
 					// Run navigation hooks to dismiss the player before focusing the search field.
 					await goto(page.url, { keepFocus: true, replaceState: true });
 					const input = document.querySelector<HTMLInputElement>('#search-form input');
@@ -221,8 +229,8 @@
 				title={n.label}
 				data-nav-item
 				data-nav-active={isActive(n.href) ? '' : undefined}
-				class="group relative flex h-8 items-center justify-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors {wide(
-					'lg:justify-start'
+				class="group relative flex h-10 items-center justify-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors {wide(
+					'lg:h-9 lg:justify-start'
 				)} {isActive(n.href)
 					? 'text-primary'
 					: 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'}"
@@ -260,8 +268,8 @@
 	<!-- Playlists. Hidden on the icon rail (needs labels; matches YTM's collapsed rail). flex-1 lets
 	     the list fill the space and scroll. Always there, signed out included: a playlist can be
 	     made on this machine without an account (#251). -->
-	<div data-nav-playlists class="mt-3 hidden min-h-0 flex-1 flex-col border-t pt-2 {wide('lg:flex')}">
-		<div class="mb-1 flex items-center justify-between pl-3">
+	<div data-nav-playlists class="mt-2 flex min-h-0 flex-1 flex-col border-t pt-2">
+		<div class="mb-1 hidden items-center justify-between pl-3 {wide('lg:flex')}">
 			<span class="text-xs font-medium text-muted-foreground">{t('common.playlists')}</span>
 			<Button
 				variant="ghost"
@@ -277,7 +285,7 @@
 		<!-- `relative z-0` gives the list its own stacking context, which keeps its scrollbar on
 		     screen. Without it, the ⋯ button fading in on a hovered row blanks the thumb on WebKitGTK
 		     for as long as the fade runs (#420, same bug as #343). -->
-		<div class="min-h-0 flex-1 overflow-y-auto relative z-0">
+		<div class="min-h-0 flex-1 overflow-y-auto relative z-0 {collapsed ? '[scrollbar-width:none]' : 'max-lg:[scrollbar-width:none]'}">
 			{#each playlists as pl, i (pl.id)}
 				{@const current = playingFrom === pl.id}
 				<!-- One element per row: `animate:flip` takes the only child of a keyed each. -->
@@ -291,12 +299,16 @@
 							href={playlistHref(pl)}
 							title={pl.title}
 							data-nav-item
-							class="flex items-center gap-2.5 rounded-lg py-1 pl-2 pr-9 transition-colors group-hover/row:bg-sidebar-accent/50"
+							class="flex items-center justify-center gap-2.5 rounded-lg py-1 transition-colors group-hover/row:bg-sidebar-accent/50 {wide(
+									'lg:justify-start lg:pl-2 lg:pr-9'
+								)}"
 						>
 							<div
-								class="relative h-9 w-9 shrink-0 overflow-hidden bg-muted {pl.kind === 'artist'
+								class="relative h-10 w-10 shrink-0 overflow-hidden bg-muted {pl.kind === 'artist'
 									? 'rounded-full'
-									: 'rounded-md'}"
+									: 'rounded-xl'} {wide('lg:h-9 lg:w-9')} {current && collapsed
+									? 'ring-2 ring-primary'
+									: ''}"
 							>
 								{#if pl.thumbnail && pl.id !== ON_REPEAT_ID}
 									<!-- The placeholder sits behind the picture: offline, a failed image is hidden
@@ -327,12 +339,14 @@
 							</div>
 							{#if personal.pins.includes(pl.id)}
 								<span
-									class="absolute left-8 top-0 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
+									class="absolute left-8 top-0 z-10 hidden h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow {wide(
+										'lg:flex'
+									)}"
 								>
 									<HugeiconsIcon icon={PinIcon} class="h-2.5 w-2.5" />
 								</span>
 							{/if}
-							<div class="min-w-0 flex-1">
+							<div class="hidden min-w-0 flex-1 {wide('lg:block')}">
 								<div class="truncate text-[13px] font-medium {current ? 'text-primary' : ''}">
 									{pl.title}
 								</div>
@@ -356,7 +370,9 @@
 							     over artwork, not a theme surface). Shown with visibility, no fade: rows in a
 							     scrolling list carry no transition (docs/UI-PERFORMANCE.md). -->
 							<button
-								class="absolute inset-y-0 left-2 my-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/60 {starting ===
+								class="absolute inset-y-0 left-2 my-auto hidden h-9 w-9 cursor-pointer items-center justify-center rounded-xl {wide(
+									'lg:flex'
+								)} bg-black/50 text-white hover:bg-black/60 {starting ===
 								pl.id
 									? 'visible'
 									: 'invisible group-hover/row:visible group-focus-within/row:visible'}"
@@ -383,12 +399,15 @@
 							<!-- Where the ⋯ appears on hover, and gives way to it. Still, like the playing
 							     row's mark in a track list: a looping animation keeps the compositor busy. -->
 							<span
-								class="pointer-events-none absolute inset-y-0 right-1 flex w-7 items-center justify-center text-primary group-hover/row:invisible"
+								class="pointer-events-none absolute inset-y-0 right-1 hidden w-7 items-center justify-center text-primary group-hover/row:invisible {wide(
+									'lg:flex'
+								)}"
 							>
 								<HugeiconsIcon icon={VolumeHighIcon} class="h-4 w-4" />
 							</span>
 						{/if}
-						<PlaylistMenu item={pl} />
+						<!-- No ⋯ on a tile: right-click opens the same menu (it is portalled out). -->
+						<div class="hidden {wide('lg:contents')}"><PlaylistMenu item={pl} /></div>
 					</div>
 					{#if pinnedCount && i === pinnedCount - 1}
 						<div class="mx-3 my-1.5 h-px bg-border"></div>
@@ -396,14 +415,24 @@
 				</div>
 			{:else}
 				{#if library.loading}
-					<p class="px-3 py-1.5 text-xs text-muted-foreground">{t('common.loading')}</p>
+					<p class="hidden px-3 py-1.5 text-xs text-muted-foreground {wide('lg:block')}">{t('common.loading')}</p>
 				{/if}
 			{/each}
+			<button
+				onclick={() => openNewPlaylist()}
+				aria-label={t('nav.new_playlist')}
+				title={t('nav.new_playlist')}
+				class="mx-auto mt-1 flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-dashed text-muted-foreground transition-colors hover:text-foreground {wide(
+					'lg:hidden'
+				)}"
+			>
+				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />
+			</button>
 		</div>
 	</div>
 
 	<!-- Apart from the list and pinned to the bottom: it opens a dialog, it is not a place. -->
-	<div class="mt-auto border-t pt-2">
+	<div class="mt-auto flex flex-col gap-1 border-t pt-2">
 		<button
 			data-nav-settings
 			onclick={() => (ui.settingsOpen = true)}
@@ -418,26 +447,25 @@
 			/>
 			<span class="hidden {wide('lg:inline')}">{t('nav.settings')}</span>
 		</button>
+		<AccountMenu {collapsed} />
 	</div>
 
-	{#if !collapsed}
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-		<div
-			role="separator"
-			tabindex="0"
-			aria-orientation="vertical"
-			aria-label={t('a11y.resize_sidebar')}
-			aria-valuenow={ui.sidebarWidth}
-			aria-valuemin={SIDEBAR_MIN}
-			aria-valuemax={SIDEBAR_MAX}
-			data-dragging={dragging ? '' : undefined}
-			class="sidebar-resize hidden lg:block"
-			onpointerdown={onResizeStart}
-			onpointermove={onResizeMove}
-			onpointerup={onResizeEnd}
-			onpointercancel={onResizeEnd}
-			ondblclick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
-			onkeydown={onResizeKey}
-		></div>
-	{/if}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div
+		role="separator"
+		tabindex="0"
+		aria-orientation="vertical"
+		aria-label={t('a11y.resize_sidebar')}
+		aria-valuenow={collapsed ? 64 : ui.sidebarWidth}
+		aria-valuemin={64}
+		aria-valuemax={SIDEBAR_MAX}
+		data-dragging={dragging ? '' : undefined}
+		class="sidebar-resize hidden lg:block"
+		onpointerdown={onResizeStart}
+		onpointermove={onResizeMove}
+		onpointerup={onResizeEnd}
+		onpointercancel={onResizeEnd}
+		ondblclick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
+		onkeydown={onResizeKey}
+	></div>
 </aside>

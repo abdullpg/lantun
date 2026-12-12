@@ -98,7 +98,7 @@
 <svelte:window ondragend={() => (before = undefined)} />
 
 <section>
-	<SectionHeading title={t('home.shortcuts')} icon={DashboardSquare02Icon}>
+	<SectionHeading title={t('home.shortcuts')}>
 		{#if picks.length && picks.length < MAX_PICKS}
 			<!-- Adding is an action, not a tile: as a trailing "+" square it left a dashed hole at the
 			     end of the grid forever, and a ragged one whenever the last row was short. -->

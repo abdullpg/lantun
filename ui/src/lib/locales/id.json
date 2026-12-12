@@ -226,7 +226,9 @@
 		"clear_recent": "Hapus",
 		"forget": "Hapus “{query}” dari pencarian terbaru",
 		"filters": "Jenis hasil",
-		"in_lyrics": "Di lirik"
+		"in_lyrics": "Di lirik",
+		"headline": "Cari yang mau diputar",
+		"browse": "Jelajahi suasana dan genre"
 	},
 	"errors": {
 		"offline_write": "Kamu sedang offline. Sambungkan ke internet untuk melakukan ini.",

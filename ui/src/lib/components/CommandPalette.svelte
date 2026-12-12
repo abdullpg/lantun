@@ -9,7 +9,12 @@
 	// vimBindings={false}: those bind ctrl+k to "move up", which is the key that opens this.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Search01Icon, HistoryIcon } from '@hugeicons/core-free-icons';
+	import {
+		Search01Icon,
+		HistoryIcon,
+		Delete02Icon,
+		DashboardSquare02Icon
+	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import * as Command from '$lib/components/ui/command/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -17,7 +22,7 @@
 	import ItemMenu from './ItemMenu.svelte';
 	import { searchSuggestions, type BrowseItem, type SearchSuggestions } from '$lib/api';
 	import { openItem, rowMeta } from '$lib/browse';
-	import { ui } from '$lib/player.svelte';
+	import { clearSearches, noteSearch, personal, ui } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 
@@ -91,6 +96,7 @@
 
 	function search(q: string) {
 		if (!q) return;
+		noteSearch(q);
 		ui.paletteOpen = false;
 		goto(`/search?q=${encodeURIComponent(q)}`);
 	}
@@ -103,7 +109,7 @@
 	loop
 	title={t('common.search')}
 	description={t('common.command_description')}
-	class="sm:max-w-xl"
+	class="mt-[12vh] rounded-3xl! sm:max-w-2xl"
 	contentProps={{
 		// data-ctx: right-clicking a row opens that item's menu at the pointer (see `ctxHost`). The
 		// input keeps WebKit's own menu (`wantsNative`).
@@ -121,8 +127,12 @@
 		}
 	}}
 >
-	<Command.Input bind:value={query} placeholder={t('common.search_placeholder')} />
-	<Command.List class="max-h-[22rem]">
+	<Command.Input
+		bind:value={query}
+		placeholder={t('common.search_placeholder')}
+		class="pr-8 text-center text-base"
+	/>
+	<Command.List class="max-h-[min(30rem,62vh)] p-1">
 		{#if loading}
 			{#each Array(4) as _, i (i)}
 				<div class="flex items-center gap-3 px-3 py-2">
@@ -133,10 +143,39 @@
 					</div>
 				</div>
 			{/each}
+		{:else if query.trim().length < 2}
+			{#if personal.searches.length}
+				<Command.Group heading={t('search.recent')}>
+					{#each personal.searches.slice(0, 6) as { q } (q)}
+						<Command.Item value={`r:${q}`} onSelect={() => search(q)} class="gap-3 px-3 py-2">
+							<HugeiconsIcon icon={HistoryIcon} class="h-4 w-4 shrink-0 text-muted-foreground" />
+							<span class="truncate text-sm">{q}</span>
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			{/if}
+			<Command.Group>
+				<Command.Item
+					value="__browse__"
+					onSelect={() => ((ui.paletteOpen = false), goto('/search'))}
+					class="gap-3 px-3 py-2 text-muted-foreground"
+				>
+					<HugeiconsIcon icon={DashboardSquare02Icon} class="h-4 w-4 shrink-0" />
+					<span class="truncate text-sm">{t('search.browse')}</span>
+				</Command.Item>
+				{#if personal.searches.length}
+					<Command.Item
+						value="__clear__"
+						onSelect={clearSearches}
+						class="gap-3 px-3 py-2 text-muted-foreground"
+					>
+						<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4 shrink-0" />
+						<span class="truncate text-sm">{t('search.clear_recent')}</span>
+					</Command.Item>
+				{/if}
+			</Command.Group>
 		{:else if !items.length && !queries.length}
-			<div class="px-4 py-6 text-center text-sm text-muted-foreground">
-				{query.trim().length < 2 ? t('common.type_to_search') : t('common.nothing_quick')}
-			</div>
+			<div class="px-4 py-6 text-center text-sm text-muted-foreground">{t('common.nothing_quick')}</div>
 		{:else}
 			{#if items.length}
 				<Command.Group heading={t('common.results')}>

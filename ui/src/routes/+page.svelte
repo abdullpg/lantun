@@ -7,7 +7,6 @@
 	import {
 		ArrowUpBigIcon,
 		DashboardSquareEditIcon,
-		IterationCcwIcon,
 		MusicNote01Icon,
 		ViewOffSlashIcon
 	} from '@hugeicons/core-free-icons';
@@ -465,14 +464,19 @@
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
 		<div use:scrollReveal class="content-in flex flex-col gap-12">
 			{#each visible as block (block.id)}
-				{#if block.shelf}
+				{#if block.shelf && block.shelf.kind === 'quick_picks' && block.shelf.items.every((i) => i.kind === 'song')}
+					<!-- Songs you might want right now read best as a list: three columns, one glance. -->
+					<ForgottenFavourites
+						section={{ ...block.shelf, title: block.title }}
+						onMore={block.shelf.moreBrowseId ? () => showMore(block.shelf!) : undefined}
+					/>
+				{:else if block.shelf}
 					<Shelf
 						title={block.title}
 						items={block.shelf.items}
 						queueAll={false}
 						size={personal.home.cards}
 						community={block.shelf.kind === 'community'}
-						icon={block.shelf.kind === 'listen_again' ? IterationCcwIcon : undefined}
 						onMore={block.shelf.moreBrowseId ? () => showMore(block.shelf!) : undefined}
 					/>
 				{:else if block.key === SHORTCUTS}

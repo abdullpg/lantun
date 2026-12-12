@@ -1,10 +1,16 @@
 <script lang="ts">
+	// The top of home: the greeting as a two-tone display heading, one Play button, and the wave.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { HistoryIcon, Search01Icon, UserCircleIcon } from '@hugeicons/core-free-icons';
-	import SearchSuggest from '$lib/components/SearchSuggest.svelte';
-	import { auth, personal, playback } from '$lib/player.svelte';
+	import { HistoryIcon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
+	import HeroWave from './HeroWave.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
+	import { auth, library, personal, playback } from '$lib/player.svelte';
+	import { recentItems, freshen } from '$lib/personal';
+	import { togglePause } from '$lib/api';
+	import { playItem } from '$lib/browse';
 	import { thumb } from '$lib/thumb';
+	import { twoTone } from '$lib/twotone';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
 	// Fixed at mount — a greeting that flips mid-session is uncanny.
@@ -17,13 +23,25 @@
 				: hour < 18
 					? 'home.good_afternoon'
 					: 'home.good_evening';
-	const daypart = $derived(t(daypartKey));
+	const name = $derived(auth.account?.name?.split(' ')[0]);
+	const lines = $derived(name ? [`${t(daypartKey)},`, name] : twoTone(t(daypartKey)));
 
-	let searchQuery = $state('');
-
-	function goSearch() {
-		if (!searchQuery.trim()) return;
-		goto(`/search?${new URLSearchParams({ q: searchQuery }).toString()}`);
+	// What Play starts with nothing loaded: a shortcut, else the last thing played, else the library.
+	const fallback = $derived.by(() => {
+		const item = personal.picks[0] ?? recentItems(personal, 1)[0] ?? library.items[0];
+		return item && freshen(item, library.items);
+	});
+	const playing = $derived(!!playback.now && !playback.paused);
+	let busy = $state(false);
+	async function play() {
+		if (playback.now) return togglePause();
+		if (busy || !fallback) return;
+		busy = true;
+		try {
+			await playItem(fallback);
+		} finally {
+			busy = false;
+		}
 	}
 
 	// Google's CDN doesn't serve every rewritten size, so a 404'd backdrop must degrade to nothing
@@ -33,56 +51,37 @@
 		playback.now?.thumbnail; // re-arm when the track changes
 		artFailed = false;
 	});
-
-	// Same story for the account avatar: a dead or expired Google photo URL must fall back to the
-	// plain person glyph (AccountMenu's own fallback), never the browser's broken-image icon.
-	let avatarFailed = $state(false);
-	$effect(() => {
-		auth.account?.thumbnail; // re-arm if the account (or its photo) changes
-		avatarFailed = false;
-	});
-
 </script>
 
 <header class="relative">
-	<!-- The canvas. It used to be clipped to the header with a rule under it, which boxed the greeting
-	     in a strip; now it runs on well past the header, under the mood chips and the first section,
-	     and fades into the page instead of ending at a line. -z-10 puts it under everything that
-	     follows, inside the stacking context home's wrapper opens (`isolate`), so it can never slip
-	     behind the window's own background.
+	<!-- The canvas runs on past the header, under the mood chips and the first section, and fades into
+	     the page instead of ending at a line. -z-10 puts it under everything that follows, inside the
+	     stacking context home's wrapper opens (`isolate`).
 	     `art-wash` is on the canvas, not the image, so the wash and the gradients that fade it out
-	     rasterize into one layer. With the image promoted alone, WebKitGTK's animated wheel scroll
-	     put the two layers a pixel apart at some offsets, and a row of the raw wash flickered under
-	     the fade's last line (perf/navprobe.py --hold --wheel: 8 of 20 captures). -->
+	     rasterize into one layer (WebKitGTK flickered a row otherwise, perf/navprobe.py). -->
 	<div
 		class="art-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] overflow-hidden"
 		aria-hidden="true"
 	>
-		<!-- Clipped 4rem short of the canvas, where the fade below is already opaque. Clipped at the
-		     canvas edge itself, a zoom like 90% put that edge on a fractional pixel, and the image and
-		     the fade each half-covered that last row, so a line of the artwork showed through it. -->
+		<!-- Clipped 4rem short of the canvas, where the fade below is already opaque. -->
 		<div class="absolute inset-x-0 top-0 bottom-16 overflow-hidden">
 			{#if personal.home.backdrop && playback.now?.thumbnail && !artFailed}
-				<!-- 96px, not display size: blur-2xl is a 40px blur, so every detail above a handful of
-				     pixels is thrown away anyway. The old 1200px source decoded to 5.7 MiB for this, and
-				     re-decoded on every track change. -->
+				<!-- 96px: blur-2xl throws away anything finer, and a big source re-decoded on every track
+				     change. The filter is static, never animated. -->
 				<img
 					src={thumb(playback.now.thumbnail, 96)}
 					alt=""
-					class="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl"
+					class="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
 					onerror={() => (artFailed = true)}
 				/>
 			{:else}
-				<!-- Nothing playing, or the artwork switched off in Edit home: an accent wash keeps it a
-				     header rather than a bare greeting. Inline style so it can't be lost to a stale dev
-				     stylesheet, and it rides --primary so every preset theme gets its own. -->
+				<!-- Inline style so it rides --primary in every preset theme. -->
 				<div
-					class="absolute inset-0 opacity-[0.2]"
+					class="absolute inset-0 opacity-[0.16]"
 					style="background:radial-gradient(90% 75% at 10% 0%, var(--primary) 0%, transparent 70%)"
 				></div>
 			{/if}
 		</div>
-		<!-- Opaque page background from 85% down, which covers the clipped image's edge above. -->
 		<div
 			class="absolute inset-0 bg-gradient-to-b from-background/25 via-background/70 to-background to-85%"
 		></div>
@@ -91,56 +90,49 @@
 		></div>
 	</div>
 
-	<div class="flex items-center justify-between gap-6 px-6 pb-4 pt-10">
-		<div class="flex min-w-0 items-center gap-4">
-			{#if auth.account?.signedIn && auth.account.thumbnail && !avatarFailed}
-				<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
-				     clamps width to the content-box while height stays fixed → a vertical oval. Inline so
-				     it's immune to Preflight and to stale dev CSS. -->
-				<img
-					src={thumb(auth.account.localThumbnail ?? auth.account.thumbnail, 128)}
-					alt=""
-					style="width:3rem;height:3rem;max-width:none"
-					class="shrink-0 rounded-full object-cover shadow-md"
-					onerror={() => (avatarFailed = true)}
-				/>
-			{:else if auth.account?.signedIn}
-				<div
-					class="flex shrink-0 items-center justify-center rounded-full bg-muted shadow-md"
-					style="width:3rem;height:3rem"
-				>
-					<HugeiconsIcon icon={UserCircleIcon} class="h-6 w-6 text-muted-foreground" />
-				</div>
-			{/if}
-			<h1 class="line-clamp-2 text-balance font-heading text-[clamp(1.75rem,3.2vw,2.25rem)] font-bold tracking-tight drop-shadow-sm">
-				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}
+	<div class="flex items-end justify-between gap-6 pt-12 pb-5 pl-6">
+		<div class="min-w-0 shrink pr-2">
+			<h1 class="font-heading font-bold tracking-tight">
+				<span class="enter block truncate text-[clamp(1.75rem,3.4vw,2.75rem)] leading-tight" style="--i:0">
+					{lines[0]}
+				</span>
+				{#if lines[1]}
+					<span
+						class="enter block truncate pb-1 text-[clamp(3rem,7vw,5.5rem)] leading-none text-primary"
+						style="--i:1"
+					>
+						{lines[1]}
+					</span>
+				{/if}
 			</h1>
+			<div class="enter mt-5 flex items-center gap-3" style="--i:2">
+				{#if playback.now || fallback}
+					<button
+						onclick={play}
+						disabled={busy}
+						class="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-[filter,scale] hover:brightness-110 active:scale-95"
+					>
+						{#if busy}
+							<LimusicLoader class="size-5 text-primary-foreground" />
+						{:else}
+							<HugeiconsIcon icon={PlayIcon} altIcon={PauseIcon} showAlt={playing} class="h-4 w-4" />
+						{/if}
+						{playing ? t('player.pause') : t('player.play')}
+					</button>
+				{/if}
+				<button
+					onclick={() => goto('/history')}
+					title={t('nav.history')}
+					aria-label={t('nav.history')}
+					class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground"
+				>
+					<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
+				</button>
+				<span class="ml-1 min-w-0 truncate text-sm text-muted-foreground">
+					{playback.now?.title ?? fallback?.title ?? ''}
+				</span>
+			</div>
 		</div>
-		<div class="flex shrink-0 items-center gap-2">
-			<!-- Listen Together moved out of here and lives on the titlebar alone: history is the thing
-			     you reach for from the home page. -->
-			<button
-				onclick={() => goto('/history')}
-				title={t('nav.history')}
-				aria-label={t('nav.history')}
-				class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-			>
-				<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
-			</button>
-			<form class="relative w-full max-w-xs" onsubmit={(e) => { e.preventDefault(); goSearch(); }}>
-				<HugeiconsIcon
-					icon={Search01Icon}
-					class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-				<!-- The panel is wider than this field and hangs off its right edge: the rows carry
-				     artwork and two lines of text, which 20rem can't hold. -->
-				<SearchSuggest
-					bind:value={searchQuery}
-					placeholder={t('common.search')}
-					inputClass="rounded-full pl-9"
-					panelClass="right-0 w-[26rem]"
-				/>
-			</form>
-		</div>
+		<div class="hidden w-[26rem] shrink-0 md:block"><HeroWave /></div>
 	</div>
 </header>
