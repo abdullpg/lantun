@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0-rc.1',
+		date: '2026-12-12',
+		body: `- The sidebar is a slim icon rail: playlists show as artwork, Settings and your account sit at the bottom; drag its edge to bring the labels back
+- A new home: a large two-tone heading, one Play button, a wave that flows while music plays, and Quick picks as a three-column list
+- Headings now use Bricolage Grotesque (bundled, SIL OFL)
+- Search opens as a centred popup (Ctrl+K or the Search button) with your recent searches; the Search page is centred too
+- Settings are split into more, smaller tabs in groups, with your account at the bottom left
+- Corrected the description of the long-term audio cache: every track is kept as soon as it starts`
+	},
+	{
 		version: '1.1.0-rc.3',
 		date: '2026-12-12',
 		body: `- A new Lantun logo: an L that runs on as a wave

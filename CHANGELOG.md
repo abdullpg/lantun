@@ -2,6 +2,15 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.2.0-rc.1 (2026-12-12, percobaan)
+
+- Sidebar jadi rel ikon ramping: playlist tampil sebagai sampul, Settings dan akun di bawah; geser tepinya untuk memunculkan label
+- Beranda baru: judul besar dua warna, tombol Play, motif gelombang yang mengalir selama musik diputar, dan Quick picks sebagai daftar tiga kolom
+- Huruf judul bawaan kini Bricolage Grotesque (SIL OFL, dibundel)
+- Pencarian: popup di tengah (Ctrl+K atau tombol Cari) dengan pencarian terakhir; halaman Cari ikut di tengah
+- Settings dikelompokkan jadi banyak tab kecil, dengan kartu akun di kiri bawah
+- Keterangan cache audio jangka panjang diperbaiki: semua lagu disimpan begitu mulai diputar
+
 ## 1.1.0-rc.3 (2026-12-12, percobaan)
 
 - Logo baru: huruf L yang mengalun jadi gelombang
