@@ -8,7 +8,7 @@ Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupu
 
 | Versi | Isi | Paket |
 | --- | --- | --- |
-| [1.0.0](https://github.com/abdullpg/limusic/releases/tag/lantun-v1.0.0) | Rilis pertama | Linux `.deb` |
+| [1.0.0](https://github.com/abdullpg/lantun/releases/tag/lantun-v1.0.0) | Rilis pertama | Linux `.deb` |
 | 1.1.0 (percobaan) | Tampilan dan animasi baru, ada di `main` | Belum dirilis |
 
 Installer Windows dan macOS belum pernah dibuat. Workflow-nya ada di `.github/workflows/lantun-release.yml`, tetapi belum pernah berjalan.
@@ -25,13 +25,13 @@ Paket ini menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena
 
 ## Tampilan
 
-Diambil dari aplikasi asli dengan profil kosong tanpa login.
+Antarmuka Lantun 1.1.0-rc.3 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
 
-![Beranda](assets/docs/lantun-home.png)
+![Player](assets/docs/lantun-player.png)
 
 ![Pencarian](assets/docs/lantun-search.png)
 
-![Settings](assets/docs/lantun-settings.png)
+![Data & storage](assets/docs/lantun-settings.png)
 
 ## Yang berbeda dari Limusic
 
