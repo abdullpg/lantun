@@ -538,6 +538,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           mapfile -t files < <(find dist -type f)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --title "Lantun ${GITHUB_REF_NAME#lantun-v}" \
             --notes "Rilis pertama Lantun, berbasis Limusic 1.6.0-rc.3. Linux (Ubuntu 24.04+/Debian 13+): sudo apt install ./Lantun_*.deb. Windows: *-setup.exe. macOS 15+ (Apple Silicon): .dmg. Installer belum ditandatangani, jadi Windows/macOS akan menampilkan peringatan."
