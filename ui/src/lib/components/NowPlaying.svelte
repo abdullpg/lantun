@@ -51,6 +51,7 @@
 	import CommentsView from './CommentsView.svelte';
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
+	import Deferred from './Deferred.svelte';
 
 	// Off in settings, this view drops its tabs and the queue/lyrics panels stay in charge of both
 	// (see +layout): they paint above this (z-30 over z-20), so all this needs is to hand back the
@@ -71,7 +72,7 @@
 	const stage = $derived(!appearance.classicPlayer);
 	// ponytail: mirrors QueuePanel / LyricsPanel's w-80, keep in sync if those change.
 	const panels = $derived(Number(queueOpen) + Number(lyricsOpen));
-	const inset = $derived(['', 'lg:right-80', 'lg:right-[40rem]'][panels]);
+	const inset = $derived(['', 'lg:right-[20.5rem]', 'lg:right-[40.5rem]'][panels]);
 
 	// Going somewhere means the user wants that page, not this one: minimise. The player bar brings
 	// it back. beforeNavigate (not a pathname effect) so clicking the tab you're already on counts.
@@ -439,15 +440,15 @@
 			     leave LyricsView fetching lyrics for every track you never asked to see. -->
 			{#if np.tab === 'queue'}
 				<Tabs.Content value="queue" class="flex min-h-0 flex-col">
-					<QueueList />
+					<Deferred class="flex min-h-0 flex-1 flex-col"><QueueList /></Deferred>
 				</Tabs.Content>
 			{:else if np.tab === 'comments'}
 				<Tabs.Content value="comments" class="flex min-h-0 flex-col">
-					<CommentsView />
+					<Deferred class="flex min-h-0 flex-1 flex-col"><CommentsView /></Deferred>
 				</Tabs.Content>
 			{:else}
 				<Tabs.Content value="lyrics" class="flex min-h-0 flex-col">
-					<LyricsView expanded={big} />
+					<Deferred class="flex min-h-0 flex-1 flex-col"><LyricsView expanded={big} /></Deferred>
 				</Tabs.Content>
 			{/if}
 		</Tabs.Root>
@@ -459,24 +460,18 @@
      here plays, pauses or seeks: the bar right underneath already does.
      z-20 matches the highest a page uses for its own chrome (home's sticky mood chips) and wins the
      tie on DOM order, since <main> is static and its z-indexes land in the same stacking context.
-     The player bar and the queue/lyrics panels come later/higher, so they still paint above.
-     ponytail: left offsets mirror Sidebar's w-16/lg:w-60 (and its manual collapse), keep in sync
-     if those change. -->
+     The player bar and the queue/lyrics panels come later/higher, so they still paint above. -->
 <!-- The player bar's chevron, E, Esc (and the new layout's collapse button) minimise the view;
      clicking the backdrop does not. -->
-<!-- -bottom-px: at a fractional zoom (110%) the view rounded a pixel short of the player bar and
-     the page behind showed through as a line (#661). The bar paints over the extra pixel. -->
 <div
 	transition:fly={{ y: '100%', duration: motionMs(320), easing: cubicOut }}
 	onoutrostart={() => ((settled = pageCover.player = false), setHole(null))}
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
 	data-np-view
-	class="absolute top-0 -bottom-px left-16 right-0 z-20 flex overflow-hidden inert:bg-background {video.hole
+	class="absolute top-0 bottom-0 left-(--np-left) right-2 z-20 flex overflow-hidden rounded-2xl inert:bg-background {video.hole
 		? ''
-		: 'bg-background'} {stage ? '' : 'justify-center px-4 py-4 sm:px-6 sm:py-6 lg:px-10'} {ui.sidebarCollapsed
-		? ''
-		: 'lg:left-60'} {inset}"
+		: 'bg-background'} {stage ? '' : 'justify-center px-4 py-4 sm:px-6 sm:py-6 lg:px-10'} {inset}"
 >
 	<!-- The ambient light (Settings > Video): the video's colours spilling into the view around it. Not
 	     under theater mode, which covers this view. -->
@@ -544,7 +539,12 @@
 						data-ctx
 					>
 						<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-						<div bind:this={picBox} class="relative" onwheel={onWheel}>
+						<div
+								bind:this={picBox}
+								class="relative {showVideo() ? '' : 'cover-rest'}"
+								data-paused={playback.paused ? '' : undefined}
+								onwheel={onWheel}
+							>
 							{#if !showVideo()}
 								<!-- The light the cover sits in: bigger than it and behind it, so it reads
 								     as a spill, where a shadow this size would be re-blurred on every

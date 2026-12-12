@@ -31,6 +31,7 @@
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
+	import Deferred from '$lib/components/Deferred.svelte';
 	import type { BrowseItem } from '$lib/api';
 	import {
 		auth,
@@ -124,13 +125,15 @@
 
 {#snippet grid(items: BrowseItem[], empty: string, rv: ReturnType<typeof reveal>, nudge = false)}
 	{#if items.length}
-		<div class="card-grid content-in">
-			{#each items.slice(0, rv.count(items.length)) as item (item.kind + item.id)}
-				<MediaCard {item} />
-			{/each}
-		</div>
-		<!-- Outside the grid, or it would be laid out as a cell. -->
-		{#if rv.more(items.length)}<div {@attach rv.sentinel}></div>{/if}
+		<Deferred>
+			<div class="card-grid content-in">
+				{#each items.slice(0, rv.count(items.length)) as item (item.kind + item.id)}
+					<MediaCard {item} />
+				{/each}
+			</div>
+			<!-- Outside the grid, or it would be laid out as a cell. -->
+			{#if rv.more(items.length)}<div {@attach rv.sentinel}></div>{/if}
+		</Deferred>
 	{:else}
 		<p class="text-sm text-muted-foreground">{empty}</p>
 		<!-- An empty library is most likely a new one, and a new one is often someone coming from

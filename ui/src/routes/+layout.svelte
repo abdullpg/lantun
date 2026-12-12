@@ -22,7 +22,8 @@
 		applyArtworkAccent,
 		prewarmArtworkAccent,
 		refreshArtworkAccent,
-		initTheme
+		initTheme,
+		motionMs
 	} from '$lib/theme.svelte';
 	import { loadAppIcon } from '$lib/appicon.svelte';
 	import { watchLimusic } from '$lib/limusic.svelte';
@@ -124,6 +125,12 @@
 		});
 	});
 	afterNavigate((nav) => {
+		// The new page eases in. WAAPI on the page's root: no key, so nothing remounts.
+		if (nav.type !== 'enter')
+			scroller?.firstElementChild?.animate([{ opacity: 0, translate: '0 10px' }, {}], {
+				duration: motionMs(260),
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+			});
 		if (!scroller || !nav.to) return;
 		// Kit invokes snapshot.restore after afterNavigate on its own, so back/forward needs
 		// nothing here. Direct navigation (a link, the sidebar, a fresh history entry) starts at
@@ -336,6 +343,8 @@
 	<div
 		data-app-shell
 		data-video-hole={video.hole ? '' : undefined}
+		data-sidebar-collapsed={ui.sidebarCollapsed ? '' : undefined}
+		style="--sidebar-w:{ui.sidebarWidth}px"
 		class="relative flex h-screen flex-col overflow-hidden text-foreground {video.hole
 			? ''
 			: 'bg-background'} {windowCorners()} {ui.theaterOpen && video.hole ? 'invisible' : ''}"
@@ -355,7 +364,7 @@
 		<ResizeBorders />
 		<Titlebar />
 		<!-- relative: the queue and lyrics panels are absolute overlays inside it (see QueuePanel). -->
-		<div class="relative flex min-h-0 flex-1">
+		<div data-shell-row class="relative flex min-h-0 flex-1 gap-2 overflow-hidden px-2">
 			<Sidebar />
 			<!-- dragScroll: dragging a card up to home's Shortcuts grid has to be possible from anywhere in
 			     the feed, so aiming at the top edge scrolls this container while the drag is in flight. -->
@@ -394,7 +403,7 @@
 			     z-20 on the wrapper, not the bar: the intro's transform makes this a stacking context,
 			     so a z on the footer inside would be trapped under it. The now-playing view is z-20 and
 			     earlier in the DOM, which is what puts it behind the bar as it slides in and out. -->
-			<div class="relative z-20" in:fly={{ y: 64, duration: 250, easing: cubicOut }}>
+			<div class="relative z-20 p-2" in:fly={{ y: 64, duration: motionMs(250), easing: cubicOut }}>
 				<PlayerBar
 					onToggleQueue={() => (tabbed ? (np.tab = 'queue') : (queueOpen = !queueOpen))}
 					queueOpen={tabbed ? np.tab === 'queue' : queueOpen}

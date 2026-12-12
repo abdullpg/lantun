@@ -14,6 +14,7 @@ export const WEB_PREF_KEYS = [
 	'limusic_locale', // i18n.svelte.ts
 	'limusic:personal', // player.svelte.ts: pinned playlists and saved items
 	'sidebar_collapsed', // player.svelte.ts
+	'sidebar_width', // player.svelte.ts
 	'track_columns', // components/TrackColumns.svelte
 	'lyrics_size', // components/LyricsView.svelte
 	'lyrics_romanized', // components/LyricsView.svelte

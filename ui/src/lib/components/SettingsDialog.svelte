@@ -41,6 +41,8 @@
 	import { copyText } from '$lib/clipboard';
 	import { appearance, setAppearance } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
+	import { slideMark } from '$lib/slidemark';
+	import Deferred from './Deferred.svelte';
 	import { blocked, karaokeAvailability, karaokeConsent, karaokeModels, karaokeSelection, cancelKaraokeModelDownload, deleteKaraokeModel, playback, prefs, refreshLanguage, setAutoplay, ui, toast, unblockArtist, setKaraokeDevice, applyKaraokeStatus, chooseKaraokeModel, refreshKaraokeModels } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { lt } from '$lib/lt.svelte';
@@ -101,6 +103,19 @@
 		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 
+	/** A tab's content mounts a moment after the click (`Deferred`), so wait for the element. */
+	async function scrollWhenMounted(find: () => Element | null, block: ScrollLogicalPosition = 'start') {
+		for (let i = 0; i < 60; i++) {
+			await new Promise((done) => requestAnimationFrame(done));
+			const el = find();
+			if (el) {
+				el.scrollIntoView({ block, behavior: 'smooth' });
+				return el as HTMLElement;
+			}
+		}
+		return null;
+	}
+
 	let tab = $state<TabId>('general');
 	const currentTab = $derived(TABS.find((tb) => tb.id === tab) ?? TABS[0]);
 	const shortcutsHint = $derived(t('settings.general.shortcuts_hint').split('{key}'));
@@ -159,9 +174,7 @@
 				tab = 'playback';
 				const id = `settings-${ui.settingsFocus}`;
 				ui.settingsFocus = null;
-				load().then(tick).then(() => {
-					document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-				});
+				load().then(() => scrollWhenMounted(() => document.getElementById(id)));
 				loadKaraoke();
 			} else {
 				load();
@@ -348,9 +361,7 @@
 	// Models are removed one by one in Playback > Karaoke, so the storage row links there.
 	function showKaraokeSettings() {
 		tab = 'playback';
-		tick().then(() => {
-			document.getElementById('settings-karaoke')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-		});
+		scrollWhenMounted(() => document.getElementById('settings-karaoke'));
 	}
 
 	async function clearKaraokeCache() {
@@ -611,9 +622,11 @@
 		query = '';
 		tab = e.tab;
 		await tick();
-		const row = findRow(e.title) ?? (e.under ? findRow(e.under) : null);
+		const row = await scrollWhenMounted(
+			() => findRow(e.title) ?? (e.under ? findRow(e.under) : null),
+			'center'
+		);
 		if (!row) return;
-		row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		const accent = getComputedStyle(row).getPropertyValue('--primary').trim();
 		const lit = {
 			backgroundColor: `color-mix(in oklab, ${accent} 16%, transparent)`,
@@ -888,10 +901,8 @@
 {/snippet}
 
 <Dialog.Root bind:open={ui.settingsOpen}>
-	<!-- The Discord, Scrobbling and Appearance tabs put their live preview *beside* the controls rather than
-	     under them, so they need the extra width; every other tab reads better narrow. Deliberately not animated:
-	     transitioning the width relayouts the whole modal every frame, and WebKitGTK is the webview
-	     that would pay for it. -->
+	<!-- One size for every tab: a dialog that changed width per tab jumped on each click. Tabs without a
+     side preview keep a readable column inside it. -->
 	<Dialog.Content
 		onkeydown={onDialogKey}
 		onEscapeKeydown={(e) => {
@@ -901,14 +912,14 @@
 				query = '';
 			}
 		}}
-		class="gap-0 overflow-hidden p-0 {tab === 'discord' || tab === 'scrobbling' || tab === 'themes' ? 'sm:max-w-5xl' : tab === 'hotkeys' ? 'sm:max-w-4xl' : 'sm:max-w-3xl'}"
+		class="settings-dialog gap-0 overflow-hidden p-0 sm:max-w-5xl"
 	>
 		<Dialog.Description class="sr-only">{t('settings.title')}</Dialog.Description>
 
-		<div class="flex min-w-0 h-[min(38rem,80vh)]">
+		<div class="flex min-w-0 h-[min(42rem,84vh)]">
 			<!-- Tab rail -->
-			<nav data-settings-nav class="flex w-52 shrink-0 flex-col border-r bg-muted/40 p-3">
-				<Dialog.Title class="px-3 pt-1 pb-4 font-heading text-base font-semibold">
+			<nav data-settings-nav class="flex w-56 shrink-0 flex-col overflow-y-auto border-r bg-muted/30 p-3">
+				<Dialog.Title class="px-2 pt-1 pb-3 font-heading text-lg font-bold tracking-tight">
 					{t('settings.title')}
 				</Dialog.Title>
 				<div class="relative mb-2.5">
@@ -931,7 +942,7 @@
 						</span>
 					{/if}
 				</div>
-				<div class="flex flex-col gap-0.5">
+				<div class="flex flex-col gap-0.5 [--mark-bg:var(--background)] [--mark-shadow:var(--shadow-sm)]" use:slideMark>
 					{#each TABS as tb (tb.id)}
 						{@const active = !searching && tab === tb.id}
 						<button
@@ -940,16 +951,14 @@
 								query = '';
 							}}
 							aria-current={active}
-							class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors {active
-								? 'bg-background text-foreground shadow-sm ring-1 ring-border/70'
+							data-active={active ? '' : undefined}
+							class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors {active
+								? 'text-foreground'
 								: 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'}"
 						>
-							<HugeiconsIcon
-								icon={tb.icon}
-								size={17}
-								strokeWidth={2}
-								class={active ? 'text-primary' : ''}
-							/>
+							<span class="settings-tile" data-on={active ? '' : undefined}>
+								<HugeiconsIcon icon={tb.icon} size={16} strokeWidth={2} />
+							</span>
 							<span class="truncate">{tb.label}</span>
 							{#if tb.id === 'contributing' && limusic.unreadNotes > 0}
 								<span class="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label={t('limusic.notes_unread')}></span>
@@ -968,9 +977,9 @@
 				<!-- h-14 also keeps the dialog's close button clear of the first row. -->
 				<header
 					data-settings-header
-					class="flex h-14 shrink-0 flex-col justify-center border-b px-6 pr-14"
+					class="flex h-20 shrink-0 flex-col justify-center border-b px-8 pr-14"
 				>
-					<h2 class="text-sm font-semibold">{searching ? t('common.search') : currentTab.label}</h2>
+					<h2 class="font-heading text-2xl font-bold tracking-tight">{searching ? t('common.search') : currentTab.label}</h2>
 					<p class="truncate text-xs text-muted-foreground">
 						{searching ? t('settings.search.hint') : currentTab.hint}
 					</p>
@@ -978,7 +987,7 @@
 
 				{#if searching}
 					<!-- No hover transition: these rows scroll (docs/UI-PERFORMANCE.md). -->
-					<div class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+					<div class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-5">
 						{#each results as g (g.tab.id)}
 							<section class={GROUP}>
 								<h3 class={LABEL}>{g.tab.label}</h3>
@@ -1024,6 +1033,8 @@
 				<!-- Hidden, not unmounted, while a search shows: Esc brings the tab back as it was, an
 				     unsaved edit in it included. -->
 				<div class={searching ? 'hidden' : 'contents'}>
+				{#key tab}
+				<Deferred class="flex min-h-0 min-w-0 flex-1 flex-col">
 				{#if loaded && tab === 'discord'}
 					<DiscordSettings {settings} />
 				{:else if loaded && tab === 'scrobbling'}
@@ -1036,7 +1047,8 @@
 				<!-- relative: an absolute child (the lyrics sources' sr-only live region) would otherwise
 				     be laid out against the dialog, outside this pane, and make the overflow-hidden dialog
 				     scrollable. scrollIntoView then scrolls the dialog too and clips its rail (#406). -->
-				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-6">
+					<div class={tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}>
 					{#if !loaded}
 						<p class="text-sm text-muted-foreground">{t('common.loading')}</p>
 					{:else if tab === 'general'}
@@ -1566,7 +1578,10 @@
 						</section>
 					{/if}
 				</div>
+				</div>
 				{/if}
+				</Deferred>
+				{/key}
 				</div>
 			</div>
 		</div>

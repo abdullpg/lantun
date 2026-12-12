@@ -37,10 +37,12 @@
 		playback,
 		ui,
 		openNewPlaylist,
-		toggleSidebar
+		toggleSidebar,
+		setSidebarWidth
 	} from '$lib/player.svelte';
 	import { mergeSaved, orderLibrary } from '$lib/personal';
 	import { t } from '$lib/i18n.svelte';
+	import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_STEP } from '$lib/sidebar';
 	import { imp } from '$lib/import.svelte';
 
 	const nav = $derived([
@@ -139,13 +141,44 @@
 		else imp.open = true;
 	}
 	const wide = (cls: string) => (collapsed ? '' : cls);
+
+	// Dragging the right edge; arrows, Home and End on the focused edge; double click resets.
+	let dragging = $state(false);
+	let aside: HTMLElement;
+	function onResizeStart(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		dragging = true;
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function onResizeMove(e: PointerEvent) {
+		if (dragging) setSidebarWidth(e.clientX - aside.getBoundingClientRect().left, false);
+	}
+	function onResizeEnd() {
+		if (!dragging) return;
+		dragging = false;
+		setSidebarWidth(ui.sidebarWidth);
+	}
+	function onResizeKey(e: KeyboardEvent) {
+		const to = {
+			ArrowLeft: ui.sidebarWidth - SIDEBAR_STEP,
+			ArrowRight: ui.sidebarWidth + SIDEBAR_STEP,
+			Home: SIDEBAR_MIN,
+			End: SIDEBAR_MAX,
+			Enter: SIDEBAR_DEFAULT
+		}[e.key];
+		if (to === undefined) return;
+		// The arrows seek and skip everywhere else.
+		e.preventDefault();
+		e.stopPropagation();
+		setSidebarWidth(to);
+	}
 </script>
 
 <aside
+	bind:this={aside}
 	data-nav-rail
-	class="flex h-full w-16 shrink-0 flex-col border-r bg-sidebar p-2 text-sidebar-foreground {wide(
-		'lg:w-60'
-	)}"
+	class="relative flex h-full w-(--rail) shrink-0 flex-col rounded-2xl bg-sidebar p-2 text-sidebar-foreground"
 >
 	<div class="flex flex-col items-center gap-1 py-1 {wide('lg:flex-row lg:justify-between lg:pl-3')}">
 		<a href="/" class="flex h-8 items-center gap-2" aria-label="Lantun">
@@ -201,19 +234,6 @@
 				<span class="hidden {wide('lg:inline')}">{n.label}</span>
 			</a>
 		{/each}
-		<button
-			onclick={() => (ui.settingsOpen = true)}
-			title={t('nav.settings')}
-			class="group flex h-8 cursor-pointer items-center justify-center gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide(
-				'lg:justify-start'
-			)}"
-		>
-			<HugeiconsIcon
-				icon={Settings01Icon}
-				class="nav-icon h-[1.125rem] w-[1.125rem] shrink-0"
-			/>
-			<span class="hidden {wide('lg:inline')}">{t('nav.settings')}</span>
-		</button>
 	</nav>
 
 	{#if importing}
@@ -381,4 +401,43 @@
 			{/each}
 		</div>
 	</div>
+
+	<!-- Apart from the list and pinned to the bottom: it opens a dialog, it is not a place. -->
+	<div class="mt-auto border-t pt-2">
+		<button
+			data-nav-settings
+			onclick={() => (ui.settingsOpen = true)}
+			title={t('nav.settings')}
+			class="group flex h-10 shrink-0 cursor-pointer items-center justify-center gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide(
+				'lg:justify-start'
+			)}"
+		>
+			<HugeiconsIcon
+				icon={Settings01Icon}
+				class="nav-icon h-[1.125rem] w-[1.125rem] shrink-0"
+			/>
+			<span class="hidden {wide('lg:inline')}">{t('nav.settings')}</span>
+		</button>
+	</div>
+
+	{#if !collapsed}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			role="separator"
+			tabindex="0"
+			aria-orientation="vertical"
+			aria-label={t('a11y.resize_sidebar')}
+			aria-valuenow={ui.sidebarWidth}
+			aria-valuemin={SIDEBAR_MIN}
+			aria-valuemax={SIDEBAR_MAX}
+			data-dragging={dragging ? '' : undefined}
+			class="sidebar-resize hidden lg:block"
+			onpointerdown={onResizeStart}
+			onpointermove={onResizeMove}
+			onpointerup={onResizeEnd}
+			onpointercancel={onResizeEnd}
+			ondblclick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
+			onkeydown={onResizeKey}
+		></div>
+	{/if}
 </aside>

@@ -1496,6 +1496,7 @@
 		"disconnect": "Putuskan"
 	},
 	"a11y": {
+		"resize_sidebar": "Ubah lebar bilah samping",
 		"close": "Tutup",
 		"close_menu": "Tutup menu",
 		"close_queue": "Tutup antrean",

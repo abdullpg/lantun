@@ -1,6 +1,7 @@
 // Shared reactive app state (playback + auth), set up ONCE by the root layout. Components import
 // `playback`/`auth` and read them reactively; the Rust side drives them via Tauri events.
 // context/11 UI contract — this module only calls commands / subscribes to events.
+import { clampSidebar } from './sidebar';
 import { setWebPref } from './webprefs';
 import { browser } from '$app/environment';
 import { sameAccount } from './account';
@@ -1743,7 +1744,8 @@ export const ui = $state({
 	// Manual sidebar collapse, lg and up (below that the rail is already collapsed by the
 	// breakpoint). Here rather than in Sidebar because the now-playing view and the fullscreen
 	// lyrics panel are overlays that offset themselves by the sidebar's width.
-	sidebarCollapsed: browser && localStorage.getItem('sidebar_collapsed') === '1'
+	sidebarCollapsed: browser && localStorage.getItem('sidebar_collapsed') === '1',
+	sidebarWidth: clampSidebar(Number(browser ? localStorage.getItem('sidebar_width') : 0))
 });
 
 // One promise chain, so the hold and release calls reach Rust in the order they were decided.
@@ -1787,6 +1789,12 @@ export function openChannelPicker(required = false) {
 	ui.channelPickerRequired = required;
 	ui.channelIdentities = [];
 	ui.channelPickerOpen = true;
+}
+
+/** `save` false while the edge is still being dragged. */
+export function setSidebarWidth(width: number, save = true) {
+	ui.sidebarWidth = clampSidebar(width);
+	if (save) setWebPref('sidebar_width', String(ui.sidebarWidth));
 }
 
 export function toggleSidebar() {

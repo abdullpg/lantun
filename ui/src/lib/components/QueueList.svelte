@@ -71,10 +71,11 @@
 	const lastIndex = $derived((view.autoplay.at(-1) ?? view.rows.at(-1))?.i ?? -1);
 
 	// Playing a playlist queues the whole playlist, so this list can be handed five figures of rows
-	// the moment it opens, at roughly 165 KB of web-process memory each (`rows.ts`). Past a couple
-	// of hundred it renders only what is near the viewport, and drops the reorder animation (flip
+	// the moment it opens, at roughly 165 KB of web-process memory each (`rows.ts`). Past a few
+	// dozen it renders only what is near the viewport (mounting 200 rows froze the Queue tab for
+	// half a second on a slow CPU), and drops the reorder animation (flip
 	// measures against the viewport, so it would fight the scroll).
-	const WINDOW_ABOVE = 200;
+	const WINDOW_ABOVE = 60;
 	const sc = rowScroller();
 	// `blockWindows` charges each block a heading. Only the autoplay block draws one; the extra
 	// 40px on the first shifts which slice is picked, never where a row lands, and the overscan

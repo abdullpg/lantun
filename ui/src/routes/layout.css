@@ -666,7 +666,7 @@
 }
 .theme-material [data-app-main] {
 	background: var(--background);
-	border-top-left-radius: 1.5rem;
+	border-radius: 1.5rem;
 }
 
 .theme-material [data-side-panel] {
@@ -680,7 +680,7 @@
 }
 
 .theme-material [data-nav-rail] nav a,
-.theme-material [data-nav-rail] nav button {
+.theme-material [data-nav-rail] [data-nav-settings] {
 	border-radius: 1.25rem;
 	padding-block: 0.625rem;
 	transition:
@@ -689,7 +689,7 @@
 		color 150ms ease;
 }
 .theme-material [data-nav-rail] nav a:active,
-.theme-material [data-nav-rail] nav button:active {
+.theme-material [data-nav-rail] [data-nav-settings]:active {
 	border-radius: 0.75rem;
 }
 .theme-material [data-nav-rail] nav a[data-nav-active] {
@@ -1773,10 +1773,10 @@ input[type='range'].range:active::-webkit-slider-thumb {
 	pointer-events: none;
 	background: var(--mark-bg, var(--background));
 	box-shadow: var(--mark-shadow, none);
+	transform-origin: 0 0;
 	transition:
 		translate var(--dur-base) var(--ease-move),
-		width var(--dur-base) var(--ease-move),
-		height var(--dur-base) var(--ease-move),
+		scale var(--dur-base) var(--ease-move),
 		opacity var(--dur-fast) linear;
 }
 
@@ -1825,4 +1825,127 @@ input[type='range'].range:active::-webkit-slider-thumb {
    shows. imgfallback.ts sets and clears the attribute. */
 img[data-broken] {
 	visibility: hidden;
+}
+
+/* --- Shell: sidebar, page and player as separate rounded surfaces on a darker ground ----------
+   Spacing and radii hold while a video plays (the hole is measured from them); only the paint steps
+   aside then, since everything around the picture is painted by +layout. */
+[data-app-shell] {
+	--rail: 4rem;
+}
+@media (min-width: 64rem) {
+	[data-app-shell]:not([data-sidebar-collapsed]) {
+		--rail: var(--sidebar-w, 15rem);
+	}
+}
+[data-shell-row] {
+	--np-left: calc(var(--rail) + 1rem);
+}
+[data-app-main] {
+	border-radius: 1rem;
+}
+:root:not(.theme-material) [data-app-shell]:not([data-video-hole]) {
+	background: color-mix(in oklab, var(--background), #000 7%);
+}
+:root.dark:not(.theme-material) [data-app-shell]:not([data-video-hole]) {
+	background: color-mix(in oklab, var(--background), #000 45%);
+}
+[data-app-shell]:not([data-video-hole]) > header {
+	background: transparent;
+	border-color: transparent;
+}
+[data-app-shell]:not([data-video-hole]) [data-app-main] {
+	/* A wash of the accent at the top of every page: painted once, scrolls with nothing. */
+	background:
+		radial-gradient(70% 18rem at 20% 0%, color-mix(in oklab, var(--primary) 14%, transparent), transparent),
+		var(--background);
+}
+
+/* The sidebar's draggable edge: a wide hit area, a line that shows when used. */
+.sidebar-resize {
+	position: absolute;
+	top: 1rem;
+	bottom: 1rem;
+	right: -0.5rem;
+	z-index: 10;
+	width: 0.5rem;
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+.sidebar-resize::after {
+	content: '';
+	position: absolute;
+	inset: 0 3px;
+	border-radius: 9999px;
+	background: var(--primary);
+	opacity: 0;
+	transition: opacity var(--dur-fast) linear;
+}
+.sidebar-resize:hover::after,
+.sidebar-resize:focus-visible::after,
+.sidebar-resize[data-dragging]::after {
+	opacity: 1;
+}
+
+/* --- Tab changes: the marker slides (slidemark.ts), the content rises in. */
+.tab-in,
+[data-slot='tabs-content'][data-state='active'] {
+	animation: tab-in var(--dur-slow) var(--ease-out) backwards;
+}
+@keyframes tab-in {
+	from {
+		opacity: 0;
+		translate: 0 10px;
+	}
+}
+
+/* Cards arrive a few at a time, lift under the pointer. */
+.card-grid.content-in > * {
+	animation: enter var(--dur-enter) var(--ease-out) backwards;
+}
+.card-grid.content-in > :nth-child(n + 4) {
+	animation-delay: calc(var(--step) * 2);
+}
+.card-grid.content-in > :nth-child(n + 8) {
+	animation-delay: calc(var(--step) * 4);
+}
+[data-card] {
+	transition: translate var(--dur-base) var(--ease-out);
+}
+[data-card]:hover {
+	translate: 0 -4px;
+}
+
+/* Now playing: the artwork steps back while paused. */
+.cover-rest {
+	transition: scale var(--dur-slow) var(--ease-out);
+}
+.cover-rest[data-paused] {
+	scale: 0.93;
+}
+
+/* Settings: rounded cards, and an icon tile that fills with the accent on the open tab. */
+.settings-dialog [data-settings-card] {
+	border-radius: 1.125rem;
+}
+.settings-tile {
+	display: flex;
+	width: 1.75rem;
+	height: 1.75rem;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0.6rem;
+	background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.settings-tile[data-on] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+	animation: tile-pop var(--dur-slow) var(--ease-out);
+}
+@keyframes tile-pop {
+	from {
+		scale: 0.75;
+	}
 }

@@ -439,7 +439,8 @@
 						{/if}
 					</div>
 
-					<div class="flex min-h-60 flex-1 flex-col px-4 py-3">
+					{#key `${module.kind}:${eqView}`}
+				<div class="tab-in flex min-h-60 flex-1 flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
 							{@const eq = { ...module.params, on: module.on }}
 							{#if eqView === 'sliders'}
@@ -458,6 +459,7 @@
 							</div>
 						{/if}
 					</div>
+				{/key}
 
 					<div class="flex shrink-0 flex-wrap items-center justify-end border-t px-2 py-2 @3xl:gap-1 @3xl:px-3" data-keeps-focus>
 						{#if module.kind === 'equalizer'}

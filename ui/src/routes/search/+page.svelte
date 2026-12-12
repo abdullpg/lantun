@@ -24,6 +24,7 @@
 		Video01Icon,
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import Deferred from '$lib/components/Deferred.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
@@ -530,6 +531,7 @@ import { slideMark } from '$lib/slidemark';
 	</div>
 
 	<div class="w-full max-w-[1400px] px-6 pb-8 pt-3">
+		{#key cat}<Deferred>
 		{#if offline}
 			<p class="mb-3 text-sm text-muted-foreground">{t('search.offline_results')}</p>
 			{#each offline as song, i (song.video_id)}
@@ -711,5 +713,6 @@ import { slideMark } from '$lib/slidemark';
 				{/if}
 			</div>
 		{/if}
+		</Deferred>{/key}
 	</div>
 </div>

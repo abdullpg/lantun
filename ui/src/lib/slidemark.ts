@@ -6,8 +6,8 @@
 // (layout.css has its transition, which the motion setting turns off). The active item must not
 // paint its own background, or it covers the marker. Colour and radius: `--mark-bg`,
 // `--mark-shadow`, and the radius of the active item.
-// ponytail: width/height transition too, on a tiny isolated element, so the pill's radius stays
-// round; `scale` would squash it.
+// Size changes are scaled, not transitioned: the radius stretches for a few frames, and nothing
+// lays out.
 const ACTIVE =
 	'[data-active],[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-nav-active]';
 
@@ -36,9 +36,22 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		if (!placed) mark.style.transition = 'none';
 		const u = options.underline;
 		const y = (u ? r.bottom + 3 - u : r.top) - p.top - node.clientTop + node.scrollTop;
-		mark.style.translate = `${r.left - p.left - node.clientLeft + node.scrollLeft}px ${y}px`;
+		const h = u ?? r.height;
+		// Resize at once, scaled back to the old size, then let `scale` settle: no layout per frame.
+		const oldW = parseFloat(mark.style.width);
+		const oldH = parseFloat(mark.style.height);
+		if (placed && oldW && oldH && r.width && h) {
+			mark.style.transition = 'none';
+			mark.style.scale = `${oldW / r.width} ${oldH / h}`;
+		}
 		mark.style.width = `${r.width}px`;
-		mark.style.height = `${u ?? r.height}px`;
+		mark.style.height = `${h}px`;
+		if (placed) {
+			void mark.offsetWidth;
+			mark.style.transition = '';
+		}
+		mark.style.scale = '1';
+		mark.style.translate = `${r.left - p.left - node.clientLeft + node.scrollLeft}px ${y}px`;
 		mark.style.borderRadius = u ? '0' : getComputedStyle(el).borderRadius;
 		mark.style.opacity = '1';
 		if (!placed) {

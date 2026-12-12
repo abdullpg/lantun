@@ -210,7 +210,7 @@
 	data-playing={playback.paused ? 'false' : 'true'}
 	onpointerdown={(e) => (pressedControl = isControl(e.target))}
 	onclick={onBarClick}
-	class="flex items-center gap-2 border-t bg-card px-2 py-2 sm:gap-4 sm:px-4"
+	class="flex items-center gap-2 rounded-2xl bg-card px-2 py-2 sm:gap-4 sm:px-4"
 >
 	<!-- Now playing. data-ctx: right-clicking the cover or the title opens the ⋮ menu for the track
 	     that's playing (not the buttons beside them — those keep their own meaning). -->

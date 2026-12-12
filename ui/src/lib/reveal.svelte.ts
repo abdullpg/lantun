@@ -12,9 +12,9 @@
 // (`QueueList.svelte`, WINDOW_ABOVE).
 
 /** Grids at or below this render whole, exactly as they always did. */
-const MIN_TO_CHUNK = 200;
+const MIN_TO_CHUNK = 48;
 /** How many more cards each approach to the bottom reveals. */
-const CHUNK = 120;
+const CHUNK = 36;
 
 export function reveal() {
 	let shown = $state(CHUNK);

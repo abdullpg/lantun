@@ -1525,6 +1525,7 @@
 		"disconnect": "Disconnect"
 	},
 	"a11y": {
+		"resize_sidebar": "Resize sidebar",
 		"close": "Close",
 		"close_menu": "Close menu",
 		"close_queue": "Close queue",
