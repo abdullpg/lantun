@@ -4,49 +4,46 @@ Klien desktop YouTube Music. Lantun adalah fork pribadi dari [Limusic](https://g
 
 Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupun proyek Limusic.
 
-## Status rilis
+## Unduh
 
-| Versi | Isi | Paket |
+Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
+
+| Sistem | Berkas | Pasang |
 | --- | --- | --- |
-| [1.0.0](https://github.com/abdullpg/lantun/releases/tag/lantun-v1.0.0) | Rilis pertama | Linux `.deb` |
-| 1.1.0 (percobaan) | Tampilan dan animasi baru, ada di `main` | Belum dirilis |
+| Ubuntu 24.04+, Debian 13+ | `.deb` | `sudo apt install ./Lantun_*.deb` |
+| Fedora 44+ | `.rpm` | `sudo dnf install ./Lantun-*.rpm` |
+| Linux lain (glibc 2.39+) | `.AppImage` | `chmod +x Lantun_*.AppImage && ./Lantun_*.AppImage` |
+| Windows 10/11 | `-setup.exe` atau `.msi` | jalankan installer |
+| macOS 15+ (Apple Silicon) | `.dmg` | lalu `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
-Installer Windows dan macOS belum pernah dibuat. Workflow-nya ada di `.github/workflows/lantun-release.yml`, tetapi belum pernah berjalan.
+Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan. Lantun dikembangkan di Linux; versi Windows dan macOS belum dicoba di perangkat asli.
 
-## Pasang
-
-Ubuntu 24.04+ atau Debian 13+:
-
-```bash
-sudo apt install ./Lantun_1.0.0_amd64.deb
-```
-
-Paket ini menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama. Pembaruan otomatis dimatikan; versi baru dipasang manual.
+Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama. Pembaruan otomatis dimatikan; versi baru dipasang manual.
 
 ## Tampilan
 
-Antarmuka Lantun 1.1.0-rc.3 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
+Antarmuka Lantun 1.1.0 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
+
+![Beranda](assets/docs/lantun-home.png)
 
 ![Player](assets/docs/lantun-player.png)
 
 ![Pencarian](assets/docs/lantun-search.png)
 
-![Data & storage](assets/docs/lantun-settings.png)
+![Settings](assets/docs/lantun-settings.png)
 
 ## Yang berbeda dari Limusic
 
 - Nama dan logo sendiri
+- Tampilan sendiri: sidebar ikon, beranda dengan logo L yang bergerak saat musik diputar, pencarian sebagai popup, Settings berkelompok
+- Bar judul bersih dengan satu menu
+- Tema Mono, sampul hidup, dan animasi yang mengikuti setelan Motion (bisa dimatikan)
 - Lagu baru langsung tampil saat Play dan Next
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
-- Mode teater dengan latar bergerak dari warna sampul (bisa dimatikan: **Efek teater**)
 - Halaman Audio dengan rak efek, equalizer, dan preset headphone (AutoEq)
 - Statistik dan Recap yang lebih lengkap
-- 1.1: player dan sidebar lebih ringkas, lebar sidebar bisa digeser, indikator jeda lirik, grafik penyimpanan, animasi tab dan scroll
-- 1.2: sidebar rel ikon dengan animasi buka/tutup, titlebar satu menu, beranda dengan motif gelombang, pencarian popup di tengah, Settings bertab kecil, panel pemutar bisa dilipat, tema Mono, dan opsi Sampul hidup
 
-Tangkapan layar di atas masih dari 1.1.
-
-Rincian ada di [CHANGELOG.md](CHANGELOG.md).
+Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Fitur dari Limusic
 
@@ -65,7 +62,7 @@ sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
   librsvg2-dev libssl-dev libdbus-1-dev libmpv-dev patchelf file
 cargo install tauri-cli
 cd ui && pnpm install && cd ..
-cargo tauri build --bundles deb
+cargo tauri build --bundles deb   # atau rpm; AppImage lihat workflow rilis
 ```
 
 Platform lain: [docs/BUILD-PLATFORMS.md](docs/BUILD-PLATFORMS.md) (dokumen asli Limusic).

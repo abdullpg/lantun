@@ -133,15 +133,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
-name = "arbitrary"
-version = "1.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d036a3c4ab069c7b410a2ce876bd74808d2d0888a82667669f8e783a898bf1"
-dependencies = [
- "derive_arbitrary",
-]
-
-[[package]]
 name = "arboard"
 version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1577,17 +1568,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
-]
-
-[[package]]
-name = "derive_arbitrary"
-version = "1.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e567bd82dcff979e4b03460c307b3cdc9e96fde3d73bed1496d2bc75d9dd62a"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.118",
 ]
 
 [[package]]
@@ -3188,7 +3168,7 @@ dependencies = [
 
 [[package]]
 name = "innertube"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -3458,7 +3438,7 @@ dependencies = [
 
 [[package]]
 name = "karaoke"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "flacenc",
@@ -3477,7 +3457,7 @@ dependencies = [
  "tokio",
  "tracing",
  "windows 0.61.3",
- "zip 9.9.0",
+ "zip",
 ]
 
 [[package]]
@@ -3668,7 +3648,7 @@ dependencies = [
 
 [[package]]
 name = "limusic-app"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "any_ascii",
  "anyhow",
@@ -3731,7 +3711,7 @@ dependencies = [
  "windows 0.61.3",
  "winreg 0.10.1",
  "zbus 5.18.0",
- "zip 9.9.0",
+ "zip",
 ]
 
 [[package]]
@@ -4001,7 +3981,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "listen-protocol"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5073,7 +5053,7 @@ checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
 
 [[package]]
 name = "player"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hound",
@@ -6917,7 +6897,7 @@ dependencies = [
 
 [[package]]
 name = "sync-server"
-version = "1.1.0-rc.3"
+version = "1.1.0"
 dependencies = [
  "futures-util",
  "listen-protocol",
@@ -7350,7 +7330,6 @@ dependencies = [
  "tokio",
  "url",
  "windows-sys 0.60.2",
- "zip 4.6.1",
 ]
 
 [[package]]
@@ -9752,18 +9731,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.118",
-]
-
-[[package]]
-name = "zip"
-version = "4.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caa8cd6af31c3b31c6631b8f483848b91589021b28fffe50adada48d4f4d2ed1"
-dependencies = [
- "arbitrary",
- "crc32fast",
- "indexmap 2.14.0",
- "memchr",
 ]
 
 [[package]]

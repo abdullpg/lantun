@@ -16,34 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
-		version: '1.2.0-rc.1',
-		date: '2026-12-12',
-		body: `- The sidebar is a slim icon rail: playlists show as artwork, Settings and your account sit at the bottom; drag its edge to bring the labels back
-- A new home: a large two-tone heading, one Play button, a wave that flows while music plays, and Quick picks as a three-column list
-- Headings now use Bricolage Grotesque (bundled, SIL OFL)
-- Search opens as a centred popup (Ctrl+K or the Search button) with your recent searches; the Search page is centred too
-- Settings are split into more, smaller tabs in groups, with your account at the bottom left
-- Opening and closing the sidebar is animated
-- A barer titlebar: links, Listen Together, theater, mini player, refresh, Discord and Last.fm moved into one **...** menu
-- The player view's right panel folds into an icon rail, and the lyric line under the cover hides while lyrics already show beside it
-- New **Living cover** option (Settings > Motion): the cover in the player view and mini player drifts slowly while music plays
-- New **Mono** theme (Settings > Theme): soft black and white, with artwork in grey too
-- Corrected the description of the long-term audio cache: every track is kept as soon as it starts`
-	},
-	{
-		version: '1.1.0-rc.3',
-		date: '2026-12-12',
-		body: `- A new Lantun logo: an L that runs on as a wave
-- Player bar and now-playing view are tidier: tempo and pitch, equalizer, sleep timer, floating lyrics and comments moved into the **...** menu
-- Sidebar: **Settings** sits at the bottom, the width can be dragged (double-click resets), and theme and Discord moved to the account menu
-- Settings dialog redesigned, with a fixed size and smooth tab changes
-- Tabs across the app switch faster, with a sliding indicator
-- Rounded panels, an accent wash, and new page and card animation that follows the Motion setting
-- Search is more compact, floating lyrics are brighter, and the mini player is quieter
-- Instrumental breaks in lyrics show three dots that fill over the length of the break, breathe, and collapse as the line starts
-- Storage use is an animated ring with sizes that count up; hover a row to light its arc
-- Tab changes slide from the side you picked, with the content following in turn
-- Sections and cards rise in one after another as you scroll`
+		version: '1.1.0',
+		date: '2026-12-13',
+		body: `- A new look: a slim icon sidebar, a home with large headings, an L logo that plays along with the music, and quick picks
+- A clean title bar: the buttons at the top right are now one **...** menu
+- Search is a centred popup (**Ctrl+K**), and the Search page is centred too
+- Settings rebuilt: six groups, smaller tabs, and an account card
+- Tidier player and mini player; the right panel folds; the sidebar width can be dragged
+- A **Mono** theme and a **living cover** option
+- Animation: lyric breaks that fill, a storage ring, tab transitions and content that reveals on scroll, all following the Motion setting
+- A new Lantun logo
+- Security updates to dependencies`
 	},
 	{
 		version: '1.0.0',

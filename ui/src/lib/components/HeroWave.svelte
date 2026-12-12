@@ -1,22 +1,12 @@
 <script lang="ts">
-	// Lantun's motif, the logo carried across the page: three nested L stems whose feet run on as
-	// waves. It flows only while music plays, so the page rests when the player does.
+	// Lantun's motif: the logo itself, played. It draws itself once, then while music runs a light
+	// travels along the L, two echoes ring out of it and it sways a little. Paused, it rests.
 	//
-	// Cheap on purpose (WebKitGTK): each wave is one layer moved by exactly one period with
-	// `translate`, clipped at its stem. No path animation, blur or mask.
+	// Cheap on purpose (WebKitGTK): the echoes and the sway are transform/opacity on their own
+	// layers; only the small light is a dash offset, as in LimusicLoader. No blur or filter.
 	import { appearance } from '$lib/theme.svelte';
 	import { playback } from '$lib/player.svelte';
-
-	const P = 160; // one period, px
-	const A = 12; // wave height either side of the baseline
-	const LINES = [
-		{ x: 8, top: 10, base: 172, w: 14, o: 1, s: 7 },
-		{ x: 52, top: 46, base: 132, w: 10, o: 0.5, s: 10 },
-		{ x: 96, top: 82, base: 92, w: 7, o: 0.25, s: 13 }
-	];
-	const wave = (y: number) =>
-		`M0 ${y} Q${P / 4} ${y - A * 2} ${P / 2} ${y}` +
-		Array.from({ length: 9 }, (_, i) => ` T${(P / 2) * (i + 2)} ${y}`).join('');
+	import { MARK, MARK_WIDTH } from './LogoMark.svelte';
 
 	let inView = $state(true);
 	let shown = $state(true);
@@ -38,33 +28,97 @@
 
 <div
 	{@attach watch}
-	data-flow={flowing ? '' : undefined}
-	class="hero-wave pointer-events-none relative h-48 text-primary"
+	class="stage pointer-events-none relative ml-auto mr-10 size-48 text-primary"
+	class:flowing
+	class:drawn={appearance.motion !== 'off'}
 	aria-hidden="true"
 >
-	{#each LINES as l, i (i)}
-		<div class="enter absolute inset-0" style="--i:{i + 1}; opacity:{l.o}">
-			<div class="absolute inset-y-0 right-0 overflow-hidden" style="left:{l.x}px">
-				<svg
-					class="flow absolute top-0 left-0"
-					style="--period:{P}px; animation-duration:{l.s}s"
-					width={P * 5}
-					height="192"
-					fill="none"
-					stroke="currentColor"
-					stroke-width={l.w}
-					stroke-linecap="round"
-				>
-					<path d={wave(l.base)} />
-				</svg>
-			</div>
-			<span
-				class="absolute rounded-full bg-current"
-				style="left:{l.x - l.w / 2}px; top:{l.top}px; width:{l.w}px; height:{l.base +
-					A -
-					l.top +
-					l.w / 2}px"
-			></span>
-		</div>
+	{#each [0, 1] as i (i)}
+		<svg class="echo absolute inset-0" style="animation-delay:{i * -1.2}s" viewBox="0 0 200 200">
+			<path d={MARK} stroke-width="6" />
+		</svg>
 	{/each}
+	<svg class="mark absolute inset-0" viewBox="0 0 200 200">
+		<path class="body" d={MARK} pathLength="1" stroke-width={MARK_WIDTH} />
+		<path class="light" d={MARK} pathLength="1" stroke-width="7" />
+	</svg>
 </div>
+
+<style>
+	svg {
+		width: 100%;
+		height: 100%;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		overflow: visible;
+	}
+	.drawn .body {
+		stroke-dasharray: 1 1;
+		animation: draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+	}
+	@keyframes draw {
+		from {
+			stroke-dashoffset: 1;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+
+	.echo {
+		opacity: 0;
+	}
+	.light {
+		stroke: var(--primary-foreground);
+		stroke-dasharray: 0.12 1;
+		opacity: 0;
+	}
+	.flowing .echo {
+		animation: echo 2.4s ease-out infinite;
+	}
+	.flowing .light {
+		opacity: 0.85;
+		animation: travel 2.4s linear infinite;
+	}
+	.flowing .mark {
+		animation: sway 4.8s ease-in-out infinite;
+	}
+	@keyframes echo {
+		from {
+			opacity: 0.4;
+			transform: scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: scale(1.45);
+		}
+	}
+	@keyframes travel {
+		from {
+			stroke-dashoffset: 0.12;
+		}
+		to {
+			stroke-dashoffset: -1;
+		}
+	}
+	@keyframes sway {
+		25% {
+			transform: rotate(-3deg) translateY(-4px);
+		}
+		75% {
+			transform: rotate(3deg) translateY(2px);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.stage * {
+			animation: none !important;
+		}
+		.light,
+		.echo {
+			opacity: 0 !important;
+		}
+	}
+</style>
