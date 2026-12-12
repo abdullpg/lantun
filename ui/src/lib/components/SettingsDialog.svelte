@@ -39,11 +39,13 @@
 	import * as Select from '$lib/components/ui/select';
 	import { HELP_COMBO, IS_MAC } from '$lib/shortcuts';
 	import { copyText } from '$lib/clipboard';
+	import { appearance, setAppearance } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
 	import { blocked, karaokeAvailability, karaokeConsent, karaokeModels, karaokeSelection, cancelKaraokeModelDownload, deleteKaraokeModel, playback, prefs, refreshLanguage, setAutoplay, ui, toast, unblockArtist, setKaraokeDevice, applyKaraokeStatus, chooseKaraokeModel, refreshKaraokeModels } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { lt } from '$lib/lt.svelte';
 	import AppearanceSettings from '$lib/components/AppearanceSettings.svelte';
+	import AutomaticBackupSettings from '$lib/components/AutomaticBackupSettings.svelte';
 	import Changelog from '$lib/components/Changelog.svelte';
 	import DiscordSettings from '$lib/components/DiscordSettings.svelte';
 	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
@@ -1247,6 +1249,12 @@
 									tall: true
 								})}
 								{@render row({
+									title: t('settings.playback.lyrics_whole_line'),
+									desc: t('settings.playback.lyrics_whole_line_hint'),
+									control: wholeLineSwitch,
+									tall: true
+								})}
+								{@render row({
 									title: t('settings.playback.lyrics_translate'),
 									desc: t('settings.playback.lyrics_translate_hint'),
 									control: translateSwitch,
@@ -1453,6 +1461,7 @@
 									control: backupRestoreButton,
 									tall: true
 								})}
+								<AutomaticBackupSettings />
 							</div>
 						</section>
 					{:else if tab === 'about'}
@@ -1709,6 +1718,11 @@
 	</Popover.Root>
 {/snippet}
 {#snippet preferWordsSwitch()}<Switch checked={preferWordsOn} onCheckedChange={setPreferWords} />{/snippet}
+{#snippet wholeLineSwitch()}<Switch
+		aria-label={t('settings.playback.lyrics_whole_line')}
+		checked={appearance.lyricsWholeLine}
+		onCheckedChange={(on) => setAppearance({ lyricsWholeLine: on })}
+	/>{/snippet}
 {#snippet hideVideoSwitch()}<Switch checked={hideVideosOn} onCheckedChange={setHideVideos} />{/snippet}
 {#snippet bannerSwitch()}<Switch checked={updateBannerOn} onCheckedChange={setUpdateBanner} />{/snippet}
 {#snippet betaSwitch()}<Switch checked={betaOn} onCheckedChange={setBeta} />{/snippet}

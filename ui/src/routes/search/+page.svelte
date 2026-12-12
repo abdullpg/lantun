@@ -667,7 +667,7 @@ import { slideMark } from '$lib/slidemark';
 							</button>
 						</SectionHeading>
 						<div class="flex flex-wrap gap-2">
-							{#each personal.searches as q (q)}
+							{#each personal.searches as { q } (q)}
 								<div
 									class="flex items-center rounded-full bg-foreground/5 text-sm transition-colors hover:bg-foreground/10"
 								>

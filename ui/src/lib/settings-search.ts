@@ -67,7 +67,14 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 
-	['themes', 'settings.sections.theme', [['settings.themes.mode', 'settings.themes.mode_hint']]],
+	[
+		'themes',
+		'settings.sections.theme',
+		[
+			['settings.themes.mode', 'settings.themes.mode_hint'],
+			['settings.themes.match', 'settings.themes.match_hint']
+		]
+	],
 	[
 		'themes',
 		'settings.sections.colors',
@@ -163,7 +170,8 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.lyrics_glow', 'settings.themes.lyrics_glow_hint', 'settings.themes.enhanced_lyrics'],
 			['settings.playback.lyrics_sources', 'settings.playback.lyrics_sources_hint'],
 			['settings.playback.lyrics_prefer_words', 'settings.playback.lyrics_prefer_words_hint'],
-			['settings.playback.lyrics_translate', 'settings.playback.lyrics_translate_hint']
+			['settings.playback.lyrics_translate', 'settings.playback.lyrics_translate_hint'],
+			['settings.playback.lyrics_whole_line', 'settings.playback.lyrics_whole_line_hint']
 		]
 	],
 	[
@@ -302,7 +310,8 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.data.long_cache_limit', 'settings.data.long_cache_limit_hint'],
 			['settings.data.offline_mode', 'settings.data.offline_mode_hint'],
 			['settings.data.backup_export', 'settings.data.backup_export_hint'],
-			['settings.data.backup_restore', 'settings.data.backup_restore_hint']
+			['settings.data.backup_restore', 'settings.data.backup_restore_hint'],
+			['settings.data.auto_backup', 'settings.data.auto_backup_hint']
 		]
 	],
 
