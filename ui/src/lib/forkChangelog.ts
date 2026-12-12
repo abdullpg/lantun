@@ -16,9 +16,10 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
-		version: '1.1.0-rc.2',
+		version: '1.1.0-rc.3',
 		date: '2026-12-12',
-		body: `- Player bar and now-playing view are tidier: tempo and pitch, equalizer, sleep timer, floating lyrics and comments moved into the **...** menu
+		body: `- A new Lantun logo: an L that runs on as a wave
+- Player bar and now-playing view are tidier: tempo and pitch, equalizer, sleep timer, floating lyrics and comments moved into the **...** menu
 - Sidebar: **Settings** sits at the bottom, the width can be dragged (double-click resets), and theme and Discord moved to the account menu
 - Settings dialog redesigned, with a fixed size and smooth tab changes
 - Tabs across the app switch faster, with a sliding indicator

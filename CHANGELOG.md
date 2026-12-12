@@ -2,8 +2,9 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 1.1.0-rc.2 (2026-12-12, percobaan)
+## 1.1.0-rc.3 (2026-12-12, percobaan)
 
+- Logo baru: huruf L yang mengalun jadi gelombang
 - Player bar dan tampilan now-playing lebih ringkas: tempo/pitch, equalizer, sleep timer, lirik mengambang, dan komentar pindah ke menu **...**
 - Sidebar: **Settings** di paling bawah, lebar bisa digeser (klik dua kali untuk reset), tema dan Discord pindah ke menu akun
 - Dialog Settings didesain ulang, ukurannya tetap, pindah tab mulus
