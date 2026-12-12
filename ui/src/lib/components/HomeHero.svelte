@@ -1,11 +1,11 @@
 <script lang="ts">
-	// The top of home: the greeting as a two-tone display heading, one Play button, and the wave.
+	// The top of home: the greeting as a two-tone display heading, one Play button, and the cover of
+	// what is playing.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
-	import HeroWave from './HeroWave.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
-	import { auth, library, personal, playback } from '$lib/player.svelte';
+	import { auth, library, np, personal, playback } from '$lib/player.svelte';
 	import { recentItems, freshen } from '$lib/personal';
 	import { togglePause } from '$lib/api';
 	import { playItem } from '$lib/browse';
@@ -133,6 +133,21 @@
 				</span>
 			</div>
 		</div>
-		<div class="hidden w-[26rem] shrink-0 md:block"><HeroWave /></div>
+		{#if playback.now?.thumbnail && !artFailed}
+			<button
+				onclick={() => (np.open = true)}
+				aria-label={t('player.open_player')}
+				title={playback.now.title}
+				class="enter mr-10 hidden size-52 shrink-0 cursor-pointer overflow-hidden rounded-2xl md:block"
+				style="--i:2"
+			>
+				<img
+					src={thumb(playback.now.thumbnail, 416)}
+					alt=""
+					class="h-full w-full object-cover"
+					onerror={() => (artFailed = true)}
+				/>
+			</button>
+		{/if}
 	</div>
 </header>

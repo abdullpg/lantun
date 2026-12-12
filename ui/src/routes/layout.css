@@ -2145,29 +2145,6 @@ img[data-broken] {
 	--i: 7;
 }
 
-/* Home's wave (HeroWave.svelte): one period per cycle, so the loop has no seam. Paused unless music
-   plays on screen at full motion. */
-.hero-wave .flow {
-	animation: wave-flow 9s linear infinite;
-	animation-play-state: paused;
-}
-.hero-wave[data-flow] .flow {
-	animation-play-state: running;
-}
-@keyframes wave-flow {
-	from {
-		translate: calc(var(--period) * -1) 0;
-	}
-	to {
-		translate: 0 0;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.hero-wave .flow {
-		animation: none;
-	}
-}
-
 /* The rail sits on the window's own ground, so the page is the only surface beside it. */
 :root:not(.theme-material) [data-app-shell]:not([data-video-hole]) [data-nav-rail] {
 	background: transparent;

@@ -2,6 +2,10 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.1.1 (2026-12-13)
+
+- Beranda: logo animasi di kanan diganti sampul lagu yang sedang diputar; klik untuk membuka player
+
 ## 1.1.0 (2026-12-13)
 
 - Tampilan baru: sidebar ikon yang ramping, beranda dengan judul besar, logo L yang bergerak saat musik diputar, dan daftar lagu cepat

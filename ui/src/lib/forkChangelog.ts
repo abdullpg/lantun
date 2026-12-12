@@ -16,6 +16,11 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.1.1',
+		date: '2026-12-13',
+		body: `- Home: the animated logo on the right is now the cover of what is playing; click it to open the player`
+	},
+	{
 		version: '1.1.0',
 		date: '2026-12-13',
 		body: `- A new look: a slim icon sidebar, a home with large headings, an L logo that plays along with the music, and quick picks
