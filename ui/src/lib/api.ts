@@ -558,7 +558,7 @@ export type RackModule = { id: string; on: boolean } & (
 	| { kind: 'stereo'; params: { width: number; balance: number } }
 );
 /** `modules` in the order the audio goes through them. */
-export type Rack = { v: number; modules: RackModule[] };
+export type Rack = { v: number; modules: RackModule[]; loud?: boolean };
 export const getRack = () => invoke<Rack>('get_rack');
 /** Add, remove, switch, reorder or retune. Fine on every step of a drag; resolves to the rack as applied. */
 export const setRack = (rack: Rack) => invoke<Rack>('set_rack', { rack });

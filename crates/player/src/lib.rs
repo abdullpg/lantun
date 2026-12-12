@@ -2553,8 +2553,12 @@ mod tests {
             let _ = p.play();
         };
         let set = |effect: Effect| {
-            p.set_rack(Rack { v: 2, modules: vec![Module { id: String::new(), on: true, effect }] })
-                .unwrap()
+            p.set_rack(Rack {
+                v: 2,
+                modules: vec![Module { id: String::new(), on: true, effect }],
+                loud: false,
+            })
+            .unwrap()
         };
         let af = || p.mpv().get_property::<String>("af").unwrap();
         // `steps` are (parameters, expected dB against the dry source); the first one is built
@@ -3747,7 +3751,7 @@ mod tests {
             Effect::Stereo(Stereo::default()),
         ]
         .map(|effect| Module { id: String::new(), on: true, effect });
-        p.set_rack(Rack { v: 2, modules: modules.into() }).unwrap();
+        p.set_rack(Rack { v: 2, modules: modules.into(), loud: false }).unwrap();
         measure("full rack");
         p.set_meters(true).unwrap();
         measure("full rack + meters");

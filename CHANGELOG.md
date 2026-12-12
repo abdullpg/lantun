@@ -5,6 +5,9 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 ## 1.1.1 (2026-12-13)
 
 - Beranda: logo animasi di kanan diganti sampul lagu yang sedang diputar; klik untuk membuka player
+- Pindah tab: animasi tidak lagi berjalan dua kali
+- Ikon Audio di sidebar diganti, dan tiap efek di halaman Audio punya ikon
+- Halaman Audio: sakelar **Boost penuh** melepas limiter pengaman, sehingga EQ dan bass terdengar sekuat setelannya (bagian keras bisa pecah)
 
 ## 1.1.0 (2026-12-13)
 

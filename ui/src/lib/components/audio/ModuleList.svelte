@@ -1,12 +1,34 @@
 <script lang="ts">
 	// The rack in audio order: pick, switch, move (buttons or drag by the handle), remove, add.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Delete02Icon, DragDropVerticalIcon, PowerIcon } from '@hugeicons/core-free-icons';
+	import {
+		Add01Icon,
+		ArrowDown01Icon,
+		ArrowShrink02Icon,
+		ArrowUp01Icon,
+		AudioWave02Icon,
+		DashboardSpeed01Icon,
+		Delete02Icon,
+		DragDropVerticalIcon,
+		HeadphonesIcon,
+		PowerIcon,
+		SlidersHorizontalIcon,
+		Speaker01Icon
+	} from '@hugeicons/core-free-icons';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Button } from '$lib/components/ui/button';
 	import type { RackModule } from '$lib/api';
 	import { KINDS, type Kind } from '$lib/rack';
 	import { t } from '$lib/i18n.svelte';
+
+	const KIND_ICON: Record<Kind, typeof PowerIcon> = {
+		equalizer: SlidersHorizontalIcon,
+		bass: Speaker01Icon,
+		treble: AudioWave02Icon,
+		compressor: ArrowShrink02Icon,
+		limiter: DashboardSpeed01Icon,
+		stereo: HeadphonesIcon
+	};
 
 	let {
 		modules,
@@ -70,13 +92,14 @@
 			</span>
 			<button
 				type="button"
-				class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring {m.on
+				class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring {m.on
 					? ''
 					: 'text-muted-foreground'}"
 				aria-current={selected === m.kind ? 'true' : undefined}
 				onclick={() => onSelect(m.kind)}
 			>
-				{name}
+				<HugeiconsIcon icon={KIND_ICON[m.kind]} class="h-4 w-4 shrink-0" />
+				<span class="truncate">{name}</span>
 			</button>
 			<button
 				type="button"
@@ -134,12 +157,13 @@
 		{#each missing as kind (kind)}
 			<button
 				type="button"
-				class="cursor-pointer rounded-lg px-2 py-1.5 text-left text-sm hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+				class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
 				onclick={() => {
 					adding = false;
 					onAdd(kind);
 				}}
 			>
+				<HugeiconsIcon icon={KIND_ICON[kind]} class="h-4 w-4 shrink-0" />
 				{t(`audio.modules.${kind}`)}
 			</button>
 		{/each}

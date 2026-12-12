@@ -5,6 +5,12 @@ import { motionMs } from '$lib/theme.svelte';
 
 let io: IntersectionObserver | undefined;
 
+function sliding(el: Element): boolean {
+	for (let a = el.parentElement; a; a = a.parentElement)
+		if (a.matches('.tab-in, [data-slot="tabs-content"]') && a.getAnimations().length) return true;
+	return false;
+}
+
 function observer(): IntersectionObserver {
 	return (io ??= new IntersectionObserver((entries) => {
 		let n = 0;
@@ -13,6 +19,11 @@ function observer(): IntersectionObserver {
 			const el = e.target as HTMLElement;
 			io!.unobserve(el);
 			el.style.setProperty('--n', String(Math.min(n++, 7)));
+			// Already on screen inside a tab that is sliding in: the slide is its entrance.
+			if (sliding(el)) {
+				el.dataset.reveal = 'done';
+				continue;
+			}
 			el.dataset.reveal = 'in';
 			// Spent: nothing replays it when the element is moved or shown again.
 			setTimeout(() => (el.dataset.reveal = 'done'), 1600);

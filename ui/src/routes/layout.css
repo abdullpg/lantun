@@ -2100,6 +2100,12 @@ img[data-broken] {
 	animation-delay: calc((var(--i, 8) + 2) * var(--step));
 }
 
+/* One entrance per tab change: whatever sits inside a sliding tab does not animate again. */
+:is(.tab-in, [data-slot='tabs-content']) :is(.tab-in, [data-slot='tabs-content'], .content-in),
+:is(.tab-in, [data-slot='tabs-content']) .tab-stagger > * {
+	animation: none;
+}
+
 /* Scroll reveal (scrollreveal.ts): waiting below the fold, then up into place in turn. A shelf's
    cards follow their section, one by one. */
 [data-reveal='wait'] {

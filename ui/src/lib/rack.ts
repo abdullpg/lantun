@@ -62,6 +62,7 @@ export function newModule(kind: Kind): RackModule {
 /** An equalizer always carries its balance; the module's switch is the one that counts. */
 export const normalize = (rack: Rack): Rack => ({
 	v: 2,
+	loud: rack.loud ?? false,
 	modules: rack.modules.map((m) =>
 		m.kind === 'equalizer' ? { ...m, id: m.kind, params: { ...m.params, balance: m.params.balance ?? 0, on: m.on } } : { ...m, id: m.kind }
 	)
@@ -145,12 +146,12 @@ export function with31(presets: EqPreset[]): EqPreset[] {
 
 /** A built-in preset is an equalizer curve: the user's other modules stay where they are. */
 export function applyPreset(rack: Rack, p: EqPreset): Rack {
-	if (!p.builtin) return normalize({ v: 2, modules: structuredClone(p.modules) });
+	if (!p.builtin) return normalize({ v: 2, loud: rack.loud, modules: structuredClone(p.modules) });
 	const eq = p.modules.find((m) => m.kind === 'equalizer');
 	if (!eq) return rack;
 	const next = { ...structuredClone(eq), on: true };
 	const has = rack.modules.some((m) => m.kind === 'equalizer');
-	return normalize({ v: 2, modules: has ? rack.modules.map((m) => (m.kind === 'equalizer' ? next : m)) : [next, ...rack.modules] });
+	return normalize({ v: 2, loud: rack.loud, modules: has ? rack.modules.map((m) => (m.kind === 'equalizer' ? next : m)) : [next, ...rack.modules] });
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;

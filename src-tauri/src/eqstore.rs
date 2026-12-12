@@ -177,7 +177,7 @@ pub fn import_presets(db: &Db, json: &[u8]) -> Result<usize, String> {
         if p.modules.is_empty() {
             return Err(format!("Preset \"{}\" has no modules", p.name));
         }
-        let rack = Rack { v: 2, modules: p.modules }.sanitized();
+        let rack = Rack { v: 2, modules: p.modules, loud: false }.sanitized();
         incoming.push(EqPreset::new(valid_name(&p.name)?, false, rack));
     }
     let count = incoming.len();

@@ -18,7 +18,10 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
 		version: '1.1.1',
 		date: '2026-12-13',
-		body: `- Home: the animated logo on the right is now the cover of what is playing; click it to open the player`
+		body: `- Home: the animated logo on the right is now the cover of what is playing; click it to open the player
+- Switching tabs no longer animates twice
+- A new Audio icon in the sidebar, and an icon for each effect on the Audio page
+- Audio page: a **Full boost** switch removes the safety limiter, so EQ and bass hit as hard as set (loud peaks may distort)`
 	},
 	{
 		version: '1.1.0',

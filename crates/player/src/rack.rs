@@ -105,6 +105,9 @@ pub struct Rack {
     pub v: u8,
     /// In the order the audio goes through them.
     pub modules: Vec<Module>,
+    /// Leave out the safety limiter: boosts keep their full strength, loud peaks may clip.
+    #[serde(default)]
+    pub loud: bool,
 }
 
 fn linear(db: f64) -> f64 {
@@ -265,9 +268,9 @@ impl Rack {
     /// The `@rack` filter, or `None` when nothing in it does anything.
     pub fn chain(&self) -> Option<String> {
         let stages: Vec<String> = self.active().flat_map(|m| m.effect.stages()).collect();
-        (!stages.is_empty()).then(|| {
-            format!("@rack:lavfi=[aformat=sample_fmts=dblp,{},{SAFETY}]", stages.join(","))
-        })
+        let safety = if self.loud { String::new() } else { format!(",{SAFETY}") };
+        (!stages.is_empty())
+            .then(|| format!("@rack:lavfi=[aformat=sample_fmts=dblp,{}{safety}]", stages.join(",")))
     }
 
     /// The commands that turn the running graph of `self` into that of `next`, or `None` when
@@ -276,7 +279,7 @@ impl Rack {
     pub fn live_diff(&self, next: &Self) -> Option<Vec<LiveCommand>> {
         let kinds = |r: &Self| r.active().map(|m| m.effect.id()).collect::<Vec<_>>();
         let before = kinds(self);
-        if before.is_empty() || before != kinds(next) {
+        if before.is_empty() || before != kinds(next) || self.loud != next.loud {
             return None;
         }
         let mut out = Vec::new();
@@ -305,7 +308,16 @@ mod tests {
     }
 
     fn rack(modules: Vec<Module>) -> Rack {
-        Rack { v: 2, modules }.sanitized()
+        Rack { v: 2, modules, ..Default::default() }.sanitized()
+    }
+
+    #[test]
+    fn loud_drops_the_safety_limiter_and_rebuilds_the_graph() {
+        let safe = rack(vec![module(Effect::Bass(Shelf { gain: 6.0, ..Default::default() }))]);
+        let loud = Rack { loud: true, ..safe.clone() };
+        assert!(safe.chain().unwrap().contains(SAFETY));
+        assert!(!loud.chain().unwrap().contains("alimiter"));
+        assert!(safe.live_diff(&loud).is_none());
     }
 
     #[test]

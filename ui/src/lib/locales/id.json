@@ -2356,7 +2356,9 @@
 		"unresponsive": "Jendela Limusic berhenti merespons dan dimuat ulang. Musikmu tetap diputar."
 	},
 	"audio": {
-		"nav": "Audio",
+"loud": "Boost penuh",
+		"loud_hint": "EQ dan bass lebih kuat. Bagian keras bisa pecah.",
+				"nav": "Audio",
 		"bypassed": "Dilewati",
 		"preset_label": "Preset",
 		"custom": "Kustom",

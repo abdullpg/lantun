@@ -2430,7 +2430,9 @@
 		"unresponsive": "Limusic's window stopped responding and was reloaded. Your music kept playing."
 	},
 	"audio": {
-		"nav": "Audio",
+"loud": "Full boost",
+		"loud_hint": "Stronger EQ and bass. Loud peaks may distort.",
+				"nav": "Audio",
 		"bypassed": "Bypassed",
 		"preset_label": "Preset",
 		"custom": "Custom",

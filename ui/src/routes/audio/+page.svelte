@@ -4,6 +4,7 @@
 	// the player at once (throttled), and Rust saves it when the changes stop.
 	import { onMount, tick } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Switch } from '$lib/components/ui/switch';
 	import {
 		ArrowReloadHorizontalIcon,
 		CalculateIcon,
@@ -372,6 +373,21 @@
 						{@render action('audio.export_presets', FileExportIcon, exportPresets)}
 					</div>
 					<Button variant="outline" size="sm" onclick={() => (headphoneOpen = true)}>{t('audio.autoeq.button')}</Button>
+				</div>
+				<div class="flex items-center justify-between gap-3 border-t pt-3">
+					<div class="min-w-0">
+						<p class="text-sm font-medium">{t('audio.loud')}</p>
+						<p class="text-xs text-muted-foreground">{t('audio.loud_hint')}</p>
+					</div>
+					<Switch
+						checked={rack.loud ?? false}
+						aria-label={t('audio.loud')}
+						onCheckedChange={(on) => {
+							if (!rack) return;
+							rack.loud = on;
+							apply();
+						}}
+					/>
 				</div>
 				<div class="border-t pt-3">
 					<ModuleList

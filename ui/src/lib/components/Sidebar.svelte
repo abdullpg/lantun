@@ -23,7 +23,7 @@
 		VolumeHighIcon,
 		PlayIcon,
 		PauseIcon,
-		SlidersVerticalIcon
+		AudioWave01Icon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
@@ -52,7 +52,7 @@
 		{ href: '/search', label: t('nav.search'), icon: Search01Icon },
 		{ href: '/library', label: t('nav.library'), icon: LibraryIcon },
 		{ href: '/stats', label: t('nav.stats'), icon: Chart02Icon },
-		{ href: '/audio', label: t('audio.nav'), icon: SlidersVerticalIcon }
+		{ href: '/audio', label: t('audio.nav'), icon: AudioWave01Icon }
 	]);
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
