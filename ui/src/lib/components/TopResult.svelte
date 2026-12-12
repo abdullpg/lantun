@@ -72,11 +72,11 @@
 			<div class="absolute inset-0 bg-gradient-to-b from-card/30 via-card/75 to-card"></div>
 		</div>
 	{/if}
-	<div class="flex items-center gap-4 p-5">
+	<div class="flex items-center gap-3 p-4">
 		<div
 			role="button"
 			tabindex="0"
-			class="flex min-w-0 flex-1 cursor-pointer items-center gap-5"
+			class="flex min-w-0 flex-1 cursor-pointer items-center gap-4"
 			onclick={() => openItem(item)}
 			onkeydown={(e) => {
 				if (e.target !== e.currentTarget) return;
@@ -88,7 +88,7 @@
 			title={item.subtitle ? `${item.title} • ${item.subtitle}` : item.title}
 		>
 			<div
-				class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden bg-muted text-muted-foreground/20 shadow-xl {round
+				class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-muted text-muted-foreground/20 shadow-xl {round
 					? 'rounded-full'
 					: 'rounded-xl'}"
 			>
@@ -108,8 +108,8 @@
 				<div
 					class="line-clamp-2 font-heading font-bold leading-tight tracking-tight {item.title
 						.length > 28
-						? 'text-2xl'
-						: 'text-3xl'}"
+						? 'text-xl'
+						: 'text-2xl'}"
 				>
 					{item.title}
 				</div>
@@ -122,7 +122,7 @@
 			</div>
 		</div>
 		<button
-			class="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
+			class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
 			disabled={busy}
 			aria-label={item.kind === 'artist' ? t('player.start_radio') : t('player.play')}
 			title={item.kind === 'artist' ? t('player.start_radio') : t('player.play')}

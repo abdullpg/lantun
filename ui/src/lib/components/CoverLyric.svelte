@@ -10,7 +10,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyricmotion';
 	import { groups } from '$lib/lyricvoices';
-	import { appearance } from '$lib/theme.svelte';
+	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { prefs as lyricPrefs } from './LyricsView.svelte';
 	import { prefs as playerPrefs } from '$lib/player.svelte';
@@ -144,7 +144,7 @@
 
 	const still = new MediaQuery('prefers-reduced-motion: reduce');
 	// Long enough to read as travel, short enough that fast lines don't queue.
-	const dur = $derived(still.current ? 0 : 650);
+	const dur = $derived(still.current ? 0 : motionMs(650));
 
 	/** The handoff between two lines (Better Lyrics' one-line stage): the old line rises away and
 	 *  fades over 480 ms while the new one rises in from a third of the slot below,
@@ -172,7 +172,7 @@
      margin is the gap the two had before this line existed. It glides between them, except under a
      video: mpv's picture on Linux cannot follow a box that moves every frame (see `holeFor`). -->
 <div
-	class="overflow-hidden pt-3 font-heading leading-[1.35] font-semibold {showVideo() || still.current
+	class="overflow-hidden pt-3 font-heading leading-[1.35] {floating ? 'font-bold' : 'font-semibold'} {showVideo() || still.current
 		? ''
 		: 'transition-[height] duration-300 ease-out'}"
 	style="font-size:{floating
@@ -183,7 +183,7 @@
 		type="button"
 		onclick={onopen}
 		disabled={!lines}
-		class="grid w-full cursor-pointer text-left disabled:cursor-default {floating
+		class="grid w-full cursor-pointer disabled:cursor-default {floating ? 'text-center' : 'text-left'} {floating
 			? ''
 			: translated
 				? 'h-[3.9em]'
@@ -212,7 +212,7 @@
 						<span class="sr-only">{t('lyrics.instrumental')}</span>
 					</span>
 				{:else if key}
-					<span class="{floating ? 'block' : translated ? 'line-clamp-1' : 'line-clamp-2'} text-start [overflow-wrap:anywhere] {wholeLine
+					<span class="{floating ? 'block' : translated ? 'line-clamp-1 text-start' : 'line-clamp-2 text-start'} [overflow-wrap:anywhere] {wholeLine
 						? 'text-foreground'
 						: ''}">
 						{#if words.length}
@@ -236,7 +236,7 @@
 						{/if}
 					</span>
 					{#if translated && translationOf(line)}
-						<span class="{floating ? 'block' : 'line-clamp-1'} text-start text-[0.8em] font-medium text-muted-foreground">
+						<span class="{floating ? 'block' : 'line-clamp-1 text-start'} text-[0.8em] font-medium text-muted-foreground">
 							{translationOf(line)}
 						</span>
 					{/if}

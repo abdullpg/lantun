@@ -8,10 +8,10 @@
 		RepeatIcon,
 		RepeatOne01Icon,
 		Queue01Icon,
-		Comment01Icon,
 		Mic01Icon,
 		VolumeHighIcon,
 		VolumeMute02Icon,
+		Comment01Icon,
 		FavouriteIcon,
 		Add01Icon,
 		InfinityIcon,
@@ -19,15 +19,12 @@
 		ArrowDown01Icon,
 		PreferenceVerticalIcon,
 		GoBackward15SecIcon,
-		GoForward15SecIcon,
-		SlidersVerticalIcon,
-		SubtitleIcon
+		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import * as api from '$lib/api';
 	import {
@@ -56,6 +53,7 @@
 	import Marquee from './Marquee.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
 	import SleepTimerMenu from './SleepTimerMenu.svelte';
+	import { sleepTimer } from '$lib/sleepTimer.svelte';
 	import PlayerOverflow from './PlayerOverflow.svelte';
 	import TrackMenu from './TrackMenu.svelte';
 	import DevicePicker from './DevicePicker.svelte';
@@ -212,7 +210,7 @@
 	data-playing={playback.paused ? 'false' : 'true'}
 	onpointerdown={(e) => (pressedControl = isControl(e.target))}
 	onclick={onBarClick}
-	class="flex items-center gap-2 border-t bg-card px-2 py-2.5 sm:gap-4 sm:px-4 sm:py-3"
+	class="flex items-center gap-2 border-t bg-card px-2 py-2 sm:gap-4 sm:px-4"
 >
 	<!-- Now playing. data-ctx: right-clicking the cover or the title opens the ⋮ menu for the track
 	     that's playing (not the buttons beside them — those keep their own meaning). -->
@@ -314,6 +312,8 @@
 						</span>
 					</Button>
 				{/if}
+				<!-- Save to playlist is in the ⋮ menu; its own button only while there is no menu. -->
+				{#if !currentSong}
 				<Button
 					variant="ghost"
 					size="icon-sm"
@@ -337,6 +337,7 @@
 				>
 					<HugeiconsIcon icon={Add01Icon} class="h-4 w-4 text-muted-foreground" />
 				</Button>
+				{/if}
 				{#if currentSong}
 					<TrackMenu
 						song={currentSong}
@@ -536,35 +537,25 @@
 		<!-- One cluster, so they sit tighter to each other than to the volume slider. -->
 		<div class="flex items-center gap-0.5">
 			{#if link.status !== 'off'}<DevicePicker />{/if}
-			<!-- Speed, pitch, reverb and the sleep timer are this desktop's player's; hidden while it
-			     controls a linked device. -->
+			<!-- Speed/pitch/reverb and the sleep timer live in the … menu; each gets a button here only
+			     while it is doing something, so it can't be forgotten. Both are this desktop's player's. -->
 			{#if !link.remote}
-			<span class="hidden min-[1100px]:contents">
-			<Button
-				variant={ui.tempoPitchOpen ? 'secondary' : 'ghost'}
-				size="icon-sm"
-				onclick={() => (ui.tempoPitchOpen = !ui.tempoPitchOpen)}
-				aria-label={t('dialogs.tempo_pitch.title')}
-				aria-expanded={ui.tempoPitchOpen}
-			>
-				<HugeiconsIcon
-					icon={PreferenceVerticalIcon}
-					class="h-5 w-5 {effectsOn ? 'text-primary' : ''}"
-				/>
-			</Button>
-			<Button
-				variant={page.url.pathname === '/audio' ? 'secondary' : 'ghost'}
-				size="icon-sm"
-				onclick={() => goto('/audio')}
-				aria-label={t('audio.title')}
-				aria-current={page.url.pathname === '/audio' ? 'page' : undefined}
-			>
-				<HugeiconsIcon icon={SlidersVerticalIcon} class="h-5 w-5" />
-			</Button>
-			<SleepTimerMenu />
-			</span>
+				{#if effectsOn || ui.tempoPitchOpen}
+					<Button
+						variant={ui.tempoPitchOpen ? 'secondary' : 'ghost'}
+						size="icon-sm"
+						onclick={() => (ui.tempoPitchOpen = !ui.tempoPitchOpen)}
+						aria-label={t('dialogs.tempo_pitch.title')}
+						aria-expanded={ui.tempoPitchOpen}
+					>
+						<HugeiconsIcon
+							icon={PreferenceVerticalIcon}
+							class="h-5 w-5 {effectsOn ? 'text-primary' : ''}"
+						/>
+					</Button>
+				{/if}
+				{#if sleepTimer.endsAt !== null}<SleepTimerMenu />{/if}
 			{/if}
-			<PlayerOverflow {onToggleComments} {commentsOpen} />
 			<Button
 				variant={lyricsOpen ? 'secondary' : 'ghost'}
 				size="icon-sm"
@@ -579,29 +570,18 @@
 					<span class="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
 				{/if}
 			</Button>
-			<!-- A window of its own (lyricswindow.rs), so it can float over other apps. -->
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="hidden min-[1100px]:inline-flex"
-				onclick={() => api.toggleLyricsWindow().catch((e) => toast.error(String(e)))}
-				aria-label={t('floating_lyrics.toggle')}
-				title={t('floating_lyrics.toggle')}
-			>
-				<HugeiconsIcon icon={SubtitleIcon} class="h-5 w-5" />
-			</Button>
-			<!-- A local file has no YouTube comment thread to open. -->
-			{#if playback.now && !api.isLocalId(playback.now.videoId)}
+			<!-- Comments open from the … menu; the button is here while they are up, to close them. -->
+			{#if commentsOpen}
 				<Button
-					variant={commentsOpen ? 'secondary' : 'ghost'}
+					variant="secondary"
 					size="icon-sm"
-					class="hidden min-[1100px]:inline-flex"
 					onclick={onToggleComments}
 					aria-label={t('player.comments')}
 				>
 					<HugeiconsIcon icon={Comment01Icon} class="h-5 w-5" />
 				</Button>
 			{/if}
+			<PlayerOverflow {onToggleComments} {commentsOpen} />
 			<Button
 				variant={queueOpen ? 'secondary' : 'ghost'}
 				size="icon-sm"

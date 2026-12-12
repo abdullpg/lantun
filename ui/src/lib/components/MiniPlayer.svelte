@@ -90,12 +90,12 @@
 		playback.duration ? Math.min(1, playback.position / playback.duration) : 0
 	);
 
-	// Two rows: enough to see what is next without turning the widget into a list. Real queue
+	// Three rows: enough to see what is next without turning the widget into a list. Real queue
 	// indices so a click can jump to them.
 	const upcoming = $derived.by(() => {
 		const { items, currentIndex } = playback.queue;
 		return items
-			.slice(currentIndex + 1, currentIndex + 3)
+			.slice(currentIndex + 1, currentIndex + 4)
 			.map((item, k) => ({ item, index: currentIndex + 1 + k }));
 	});
 
@@ -332,13 +332,13 @@
 		<div class="flex min-w-0 flex-1 items-center gap-3 p-4">
 			{@render cover('size-[72px] rounded-lg')}
 			<div class="enter flex h-[72px] min-w-0 flex-1 flex-col justify-between" style="--i:1">
-				<div class="min-w-0">
+				{#key now?.videoId}<div class="enter min-w-0">
 					<Marquee
 						text={now?.title ?? t('player.not_playing')}
 						class="font-heading text-sm font-semibold leading-5"
 					/>
 					<Marquee text={now?.artists ?? ''} class="text-xs leading-4 text-muted-foreground" />
-				</div>
+				</div>{/key}
 				<div class="flex items-center gap-1">
 					{@render transport('size-9')}
 					<span class="ms-auto">{@render more()}</span>
@@ -358,13 +358,13 @@
 			<div class="flex min-w-0 items-center gap-4">
 				{@render cover('size-24 rounded-xl')}
 				<div class="enter flex h-24 min-w-0 flex-1 flex-col justify-between" style="--i:1">
-					<div class="min-w-0">
+					{#key now?.videoId}<div class="enter min-w-0">
 						<Marquee
 							text={now?.title ?? t('player.not_playing')}
 							class="font-heading text-base font-semibold leading-6"
 						/>
 						<Marquee text={now?.artists ?? ''} class="text-sm leading-5 text-muted-foreground" />
-					</div>
+					</div>{/key}
 					<div class="-ms-2 flex items-center gap-1">{@render transport('size-10')}</div>
 				</div>
 			</div>
@@ -402,13 +402,13 @@
 		</div>
 
 		<!-- Right: queue or lyrics, one at a time. A hairline, not a different surface. -->
-		<div class="enter flex w-60 shrink-0 flex-col gap-2 border-s border-border/60 py-4 ps-3 pe-3" style="--i:3">
+		<div class="enter flex w-56 shrink-0 flex-col gap-2 border-s border-border/60 py-4 ps-3 pe-3" style="--i:3">
 			<div class="flex items-center justify-between">
 				<div
 					use:slideMark
 					role="tablist"
-					class="flex items-center gap-1 rounded-full bg-muted/50 p-0"
-					style="--mark-bg:var(--background)"
+					class="flex items-center gap-1"
+					style="--mark-bg:var(--muted)"
 				>
 					{#each ['queue', 'lyrics'] as const as id (id)}
 						<button

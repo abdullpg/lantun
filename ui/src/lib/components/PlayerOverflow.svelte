@@ -1,6 +1,5 @@
 <script lang="ts">
-	// Secondary player-bar controls folded into one "…" menu on narrow windows (< 1100px); the bar
-	// shows them inline above that. Same handlers as the inline buttons.
+	// The player bar's secondary controls, folded into one "…" menu at every width.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -34,8 +33,7 @@
 
 <Popover.Root bind:open>
 	<Popover.Trigger
-		class={buttonVariants({ variant: open ? 'secondary' : 'ghost', size: 'icon-sm' }) +
-			' min-[1100px]:hidden'}
+		class={buttonVariants({ variant: open ? 'secondary' : 'ghost', size: 'icon-sm' })}
 		aria-label={t('player.more_controls')}
 		title={t('player.more_controls')}
 	>

@@ -21,7 +21,7 @@
 		SmileIcon,
 		SparklesIcon,
 		StarAward02Icon,
-		Video01Icon
+		Video01Icon,
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -377,10 +377,10 @@ import { slideMark } from '$lib/slidemark';
 		playlists: t('common.playlists')
 	});
 	const chipClass = (active: boolean) =>
-		`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+		`h-8 shrink-0 cursor-pointer rounded-full px-3 text-sm font-medium transition-colors ${
 			active
 				? 'text-primary-foreground'
-				: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'
+				: 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'
 		}`;
 
 	// The field sits on the header's wash until it pins to the top, and only then needs a
@@ -455,22 +455,11 @@ import { slideMark } from '$lib/slidemark';
 <!-- Scrolls <main> like every other page, so the layout's scroll snapshot brings you back to where
      you were when you return from a result. isolate: the wash below sits at -z-10 inside it. -->
 <div class="relative isolate" bind:this={root}>
-	<div
-		class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden"
-		aria-hidden="true"
-	>
-		<div
-			class="absolute inset-0 opacity-[0.18]"
-			style="background:radial-gradient(90% 75% at 10% 0%, var(--primary) 0%, transparent 70%)"
-		></div>
-		<div class="absolute inset-0 bg-gradient-to-b from-transparent to-background"></div>
-	</div>
-
-	<h1 class="px-6 pt-10 font-heading text-4xl font-bold tracking-tight">{t('common.search')}</h1>
+	<h1 class="sr-only">{t('common.search')}</h1>
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div
-		class="sticky top-0 z-20 px-6 pb-3 pt-4 transition-colors duration-200 {stuck
+		class="sticky top-0 z-20 px-6 pb-2 pt-4 transition-colors duration-200 {stuck
 			? 'bg-background'
 			: ''}"
 	>
@@ -489,7 +478,7 @@ import { slideMark } from '$lib/slidemark';
 			<SearchSuggest
 				bind:value={query}
 				placeholder={t('common.search_placeholder')}
-				inputClass="h-12 rounded-full bg-card/80 pl-12 text-base shadow-sm md:text-base"
+				inputClass="h-11 rounded-full bg-card pl-12"
 				onpick={() => {
 					lastQuery = query;
 					noteSearch(query);
@@ -511,8 +500,8 @@ import { slideMark } from '$lib/slidemark';
 			{/if}
 		</form>
 		{#if res || searching}
-			<div class="mt-3 flex items-center gap-2">
-				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label={t('search.filters')}>
+			<div class="mt-2 flex items-center gap-2">
+				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 flex-1 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
 						{#if c !== 'videos' || videos.length}
@@ -540,7 +529,7 @@ import { slideMark } from '$lib/slidemark';
 		{/if}
 	</div>
 
-	<div class="w-full max-w-[1400px] px-6 pb-10 pt-4">
+	<div class="w-full max-w-[1400px] px-6 pb-8 pt-3">
 		{#if offline}
 			<p class="mb-3 text-sm text-muted-foreground">{t('search.offline_results')}</p>
 			{#each offline as song, i (song.video_id)}
@@ -576,10 +565,10 @@ import { slideMark } from '$lib/slidemark';
 		{:else if res && nothing && !showLyrics}
 			<p class="text-sm text-muted-foreground">{t('common.no_results', { query: searched })}</p>
 		{:else if res && cat === 'all'}
-			<div class="content-in @container flex flex-col gap-10">
+			<div class="@container flex flex-col gap-8">
 				{#if top || songList.length}
 					<div
-						class="grid gap-x-8 gap-y-10 {top && songList.length
+						class="enter grid gap-x-6 gap-y-8 {top && songList.length
 							? '@4xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]'
 							: ''}"
 					>
@@ -591,18 +580,14 @@ import { slideMark } from '$lib/slidemark';
 						{/if}
 						{#if songList.length}
 							<section class="min-w-0">
-								<SectionHeading
-									title={t('common.songs')}
-									icon={MusicNote01Icon}
-									onMore={() => pickCat('songs')}
-								>
-									<TrackSelectButton {selection} />
-								</SectionHeading>
+								<!-- Selecting several is on the Songs tab, one "See all" away. -->
+								<SectionHeading title={t('common.songs')} icon={MusicNote01Icon} onMore={() => pickCat('songs')} />
 								{@render rows(songList, selection)}
 							</section>
 						{/if}
 					</div>
 				{/if}
+				<div class="enter flex flex-col gap-8" style="--i:2">
 				{#if res.albums.length}
 					<Shelf title={t('common.albums')} items={res.albums} onMore={() => pickCat('albums')} />
 				{/if}
@@ -611,13 +596,7 @@ import { slideMark } from '$lib/slidemark';
 				{/if}
 				{#if videoList.length}
 					<section>
-						<SectionHeading
-							title={t('common.videos')}
-							icon={Video01Icon}
-							onMore={() => pickCat('videos')}
-						>
-							<TrackSelectButton selection={videoSelection} />
-						</SectionHeading>
+						<SectionHeading title={t('common.videos')} icon={Video01Icon} onMore={() => pickCat('videos')} />
 						{@render rows(videoList, videoSelection)}
 					</section>
 				{/if}
@@ -631,6 +610,7 @@ import { slideMark } from '$lib/slidemark';
 				{#if showLyrics}
 					{@render inLyrics()}
 				{/if}
+				</div>
 			</div>
 		{:else if res && cat === 'songs'}
 			<div class="content-in">{@render rows(songList, selection)}</div>
@@ -655,7 +635,7 @@ import { slideMark } from '$lib/slidemark';
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div class="content-in flex flex-col gap-10">
+			<div class="content-in flex flex-col gap-8">
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>

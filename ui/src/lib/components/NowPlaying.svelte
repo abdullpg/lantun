@@ -4,16 +4,12 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
-		ArrowDown01Icon,
 		FavouriteIcon,
-		Comment01Icon,
 		Maximize01Icon,
 		Minimize01Icon,
 		FullScreenIcon,
-		Mic01Icon,
 		PlayIcon,
 		PauseIcon,
-		Queue01Icon,
 		Video01Icon,
 		VideoOffIcon,
 		VolumeHighIcon,
@@ -45,7 +41,7 @@
 	} from '$lib/video.svelte';
 	import { artRoom } from '$lib/artroom.svelte';
 	import { typing } from '$lib/shortcuts';
-	import { appearance } from '$lib/theme.svelte';
+	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { isMissingThumb, thumb } from '$lib/thumb';
 	import ArtistLine from './ArtistLine.svelte';
@@ -268,7 +264,7 @@
      tokens, same primary-on-muted as the volume slider in the player bar. -->
 {#snippet volPlate()}
 	<div
-		transition:fade={{ duration: 120 }}
+		transition:fade={{ duration: motionMs(120) }}
 		class="pointer-events-none absolute left-3 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border bg-popover/90 px-2 py-3 text-popover-foreground"
 	>
 		<HugeiconsIcon
@@ -295,8 +291,8 @@
 			<!-- No backdrop-blur: re-blurring the plate on every frame of the scale is what made this
 			     stutter on WebKitGTK. Transform and opacity only. -->
 			<div
-				in:scale={{ start: 0.7, duration: 150, easing: cubicOut }}
-				out:scale={{ start: 1.3, duration: 320, easing: cubicOut }}
+				in:scale={{ start: 0.7, duration: motionMs(150), easing: cubicOut }}
+				out:scale={{ start: 1.3, duration: motionMs(320), easing: cubicOut }}
 				class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
 			>
 				<div class="rounded-full bg-black/55 p-3.5 text-white">
@@ -340,7 +336,7 @@
 		{#if !showVideo()}
 			{#if stage}
 				{#key playback.now?.videoId}
-					<div in:scale={{ start: 0.96, duration: 360, easing: cubicOut }} class="relative">
+					<div in:scale={{ start: 0.96, duration: motionMs(360), easing: cubicOut }} class="relative">
 						{@render cover()}
 						<!-- A hairline round the edge, so a cover that is mostly the background's colour
 						     still has one. A ring, not a shadow: the glow behind it is the depth. -->
@@ -403,22 +399,18 @@
 			<div
 				class="flex items-center gap-2 {stage ? 'shrink-0 px-4 pt-3' : ''} {big ? 'justify-end' : ''}"
 			>
-				<!-- Same two glyphs the player bar uses for the queue and lyrics buttons. -->
 				<Tabs.List
 					variant={stage ? 'line' : 'default'}
 					class={big ? 'hidden' : stage ? 'flex-1 justify-start gap-5' : 'flex-1'}
 				>
-					<Tabs.Trigger value="queue" class={stage ? 'flex-none gap-2 px-0.5' : 'gap-2.5'}>
-						<HugeiconsIcon icon={Queue01Icon} class="h-4 w-4" />
+					<Tabs.Trigger value="queue" class={stage ? 'flex-none px-0.5' : ''}>
 						{t('player.queue')}
 					</Tabs.Trigger>
-					<Tabs.Trigger value="lyrics" class={stage ? 'flex-none gap-2 px-0.5' : 'gap-2.5'}>
-						<HugeiconsIcon icon={Mic01Icon} class="h-4 w-4" />
+					<Tabs.Trigger value="lyrics" class={stage ? 'flex-none px-0.5' : ''}>
 						{t('player.lyrics')}
 					</Tabs.Trigger>
 					{#if !api.isLocalId(playback.now?.videoId)}
-						<Tabs.Trigger value="comments" class={stage ? 'flex-none gap-2 px-0.5' : 'gap-2.5'}>
-							<HugeiconsIcon icon={Comment01Icon} class="h-4 w-4" />
+						<Tabs.Trigger value="comments" class={stage ? 'flex-none px-0.5' : ''}>
 							{t('player.comments')}
 						</Tabs.Trigger>
 					{/if}
@@ -475,7 +467,7 @@
 <!-- -bottom-px: at a fractional zoom (110%) the view rounded a pixel short of the player bar and
      the page behind showed through as a line (#661). The bar paints over the extra pixel. -->
 <div
-	transition:fly={{ y: '100%', duration: 320, easing: cubicOut }}
+	transition:fly={{ y: '100%', duration: motionMs(320), easing: cubicOut }}
 	onoutrostart={() => ((settled = pageCover.player = false), setHole(null))}
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
@@ -509,7 +501,7 @@
 					     the square has been stretched, and `cover` would throw away a third of its
 					     colour. -->
 					<div
-						transition:fade={{ duration: 700 }}
+						transition:fade={{ duration: motionMs(700) }}
 						style="background-image:url({room.wash});background-size:100% 100%;{room.washVars}"
 						class="pointer-events-none absolute inset-0 opacity-[min(0.4,var(--wash-light))] dark:opacity-[min(0.5,var(--wash-dark))]"
 					></div>
@@ -529,30 +521,19 @@
 		     the picture (-z-10) stays above the room instead of sinking under it. -->
 		{#if !big}
 			<section
-				class="relative z-0 min-w-0 flex-1 flex-col px-6 pt-4 pb-6 lg:px-10 {tabbed
+				class="relative z-0 min-w-0 flex-1 flex-col px-6 pt-3 pb-4 lg:px-8 {tabbed
 					? 'hidden md:flex'
 					: 'flex'}"
 			>
-				<!-- The way out on the left, the Song/Video switch in the middle. -->
-				<div class="grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center">
-					<button
-						type="button"
-						onclick={() => (np.open = false)}
-						class="flex size-9 cursor-pointer items-center justify-center justify-self-start rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-						aria-label={t('player.minimize_player')}
-						title={t('player.minimize_player')}
-					>
-						<HugeiconsIcon icon={ArrowDown01Icon} class="h-5 w-5" />
-					</button>
-					<!-- The user's choice, not what is on screen: "Video" stays picked while the
-					     picture is still loading, and the artwork stands in until it arrives. -->
-					{#if canSwitch()}
+				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
+				{#if canSwitch()}
+					<div class="flex h-9 shrink-0 items-center justify-center">
 						<div use:slideMark class="flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
 						</div>
-					{/if}
-				</div>
+					</div>
+				{/if}
 
 				<!-- A size container, so the picture can be sized against the space actually left
 				     for it (cqw/cqh) instead of guessing at the window's chrome. -->
@@ -586,7 +567,8 @@
 						<div
 							class="{appearance.coverLyric ? 'mt-3' : 'mt-6'} flex items-start gap-3"
 						>
-							<div class="min-w-0 flex-1">
+							{#key playback.now?.videoId}
+							<div class="enter min-w-0 flex-1">
 								<h1
 									class="font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
 									style="font-size:clamp(1.25rem, var(--side) * 0.06, 2rem)"
@@ -637,6 +619,7 @@
 									{/if}
 								</p>
 							</div>
+							{/key}
 							<!-- Like, and the same ⋮ menu as the player bar's (save to playlist, radio,
 							     go to, tempo). Right-clicking the picture or the title opens it too. -->
 							<div class="flex shrink-0 items-center gap-0.5">

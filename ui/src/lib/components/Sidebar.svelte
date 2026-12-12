@@ -11,8 +11,6 @@
 		Search01Icon,
 		LibraryIcon,
 		Settings01Icon,
-		Sun01Icon,
-		Moon02Icon,
 		Add01Icon,
 		PinIcon,
 		ListRestartIcon,
@@ -24,15 +22,13 @@
 		VolumeHighIcon,
 		PlayIcon,
 		PauseIcon,
-		DiscordIcon,
 		SlidersVerticalIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { playItem } from '$lib/browse';
-	import { toggleMode } from 'mode-watcher';
 	import { Button } from '$lib/components/ui/button';
-	import { DISCORD_URL, ON_REPEAT_ID, isLocalPlaylist, openExternal, togglePause, type BrowseItem } from '$lib/api';
+	import { ON_REPEAT_ID, isLocalPlaylist, togglePause, type BrowseItem } from '$lib/api';
 	import { thumb } from '$lib/thumb';
 	import PlaylistMenu from './PlaylistMenu.svelte';
 	import {
@@ -41,8 +37,7 @@
 		playback,
 		ui,
 		openNewPlaylist,
-		toggleSidebar,
-		toast
+		toggleSidebar
 	} from '$lib/player.svelte';
 	import { mergeSaved, orderLibrary } from '$lib/personal';
 	import { t } from '$lib/i18n.svelte';
@@ -148,54 +143,36 @@
 
 <aside
 	data-nav-rail
-	class="flex h-full w-16 shrink-0 flex-col border-r bg-sidebar p-3 text-sidebar-foreground {wide(
+	class="flex h-full w-16 shrink-0 flex-col border-r bg-sidebar p-2 text-sidebar-foreground {wide(
 		'lg:w-60'
 	)}"
 >
-	<div class="flex items-center justify-center px-2 py-2 {wide('lg:justify-between')}">
-		<span class="hidden font-heading text-lg font-bold tracking-tight {wide('lg:block')}">Lantun</span>
-		<!-- Column on the 64px rail (two buttons don't fit side by side), a row only when wide (#886). -->
-		<div class="flex flex-col items-center gap-1 {wide('lg:flex-row')}">
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="hidden hover:text-primary lg:inline-flex"
-				onclick={toggleSidebar}
-				aria-label={collapsed ? t('a11y.expand_sidebar') : t('a11y.collapse_sidebar')}
-			>
-				<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
-				<HugeiconsIcon
-					icon={SquareArrowLeft01Icon}
-					altIcon={SquareArrowRight01Icon}
-					showAlt={collapsed}
-					strokeWidth={2}
-					class="h-4 w-4"
-				/>
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="hover:text-primary"
-				onclick={toggleMode}
-				aria-label={t('a11y.toggle_theme')}
-			>
-				<HugeiconsIcon icon={Sun01Icon} strokeWidth={2} class="h-4 w-4 dark:hidden" />
-				<HugeiconsIcon icon={Moon02Icon} strokeWidth={2} class="hidden h-4 w-4 dark:block" />
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="hover:text-primary"
-				onclick={() => openExternal(DISCORD_URL).catch((e) => toast.error(t('toasts.browser_failed', { error: String(e) })))}
-				title={t('nav.discord')}
-				aria-label={t('nav.discord')}
-			>
-				<HugeiconsIcon icon={DiscordIcon} strokeWidth={2} class="h-4 w-4" />
-			</Button>
-		</div>
+	<div class="flex flex-col items-center gap-1 py-1 {wide('lg:flex-row lg:justify-between lg:pl-3')}">
+		<a href="/" class="flex h-8 items-center gap-2" aria-label="Lantun">
+			<!-- Turns into place once per track: the sidebar's one sign of life. -->
+			{#key playback.now?.videoId}
+				<span class="mark-in flex text-primary"><LogoMark class="size-6" /></span>
+			{/key}
+			<span class="hidden font-heading text-lg font-bold tracking-tight {wide('lg:block')}">Lantun</span>
+		</a>
+		<Button
+			variant="ghost"
+			size="icon-sm"
+			class="hidden text-muted-foreground lg:inline-flex"
+			onclick={toggleSidebar}
+			aria-label={collapsed ? t('a11y.expand_sidebar') : t('a11y.collapse_sidebar')}
+		>
+			<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
+			<HugeiconsIcon
+				icon={SquareArrowLeft01Icon}
+				altIcon={SquareArrowRight01Icon}
+				showAlt={collapsed}
+				class="h-4 w-4"
+			/>
+		</Button>
 	</div>
 
-	<nav class="mt-2 flex flex-col gap-1" use:slideMark>
+	<nav class="mt-1 flex flex-col gap-0.5" use:slideMark>
 		{#each nav as n (n.href)}
 			<a
 				href={n.href}
@@ -211,7 +188,7 @@
 				title={n.label}
 				data-nav-item
 				data-nav-active={isActive(n.href) ? '' : undefined}
-				class="group relative flex items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors {wide(
+				class="group relative flex h-8 items-center justify-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors {wide(
 					'lg:justify-start'
 				)} {isActive(n.href)
 					? 'text-primary'
@@ -219,7 +196,7 @@
 			>
 				<HugeiconsIcon
 					icon={n.icon}
-					class="h-5 w-5 shrink-0"
+					class="nav-icon h-[1.125rem] w-[1.125rem] shrink-0"
 				/>
 				<span class="hidden {wide('lg:inline')}">{n.label}</span>
 			</a>
@@ -227,13 +204,13 @@
 		<button
 			onclick={() => (ui.settingsOpen = true)}
 			title={t('nav.settings')}
-			class="group flex items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide(
+			class="group flex h-8 cursor-pointer items-center justify-center gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide(
 				'lg:justify-start'
 			)}"
 		>
 			<HugeiconsIcon
 				icon={Settings01Icon}
-				class="h-5 w-5 shrink-0"
+				class="nav-icon h-[1.125rem] w-[1.125rem] shrink-0"
 			/>
 			<span class="hidden {wide('lg:inline')}">{t('nav.settings')}</span>
 		</button>
@@ -263,10 +240,20 @@
 	<!-- Playlists. Hidden on the icon rail (needs labels; matches YTM's collapsed rail). flex-1 lets
 	     the list fill the space and scroll. Always there, signed out included: a playlist can be
 	     made on this machine without an account (#251). -->
-	<div data-nav-playlists class="mt-3 hidden min-h-0 flex-1 flex-col border-t pt-3 {wide('lg:flex')}">
-		<Button variant="outline" size="sm" class="mb-2 w-full gap-2" onclick={() => openNewPlaylist()}>
-			<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" /> {t('nav.new_playlist')}
-		</Button>
+	<div data-nav-playlists class="mt-3 hidden min-h-0 flex-1 flex-col border-t pt-2 {wide('lg:flex')}">
+		<div class="mb-1 flex items-center justify-between pl-3">
+			<span class="text-xs font-medium text-muted-foreground">{t('common.playlists')}</span>
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				class="text-muted-foreground"
+				onclick={() => openNewPlaylist()}
+				aria-label={t('nav.new_playlist')}
+				title={t('nav.new_playlist')}
+			>
+				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />
+			</Button>
+		</div>
 		<!-- `relative z-0` gives the list its own stacking context, which keeps its scrollbar on
 		     screen. Without it, the ⋯ button fading in on a hovered row blanks the thumb on WebKitGTK
 		     for as long as the fade runs (#420, same bug as #343). -->
@@ -284,10 +271,10 @@
 							href={playlistHref(pl)}
 							title={pl.title}
 							data-nav-item
-							class="flex items-center gap-2.5 rounded-lg py-1.5 pl-2 pr-9 transition-colors group-hover/row:bg-sidebar-accent/50"
+							class="flex items-center gap-2.5 rounded-lg py-1 pl-2 pr-9 transition-colors group-hover/row:bg-sidebar-accent/50"
 						>
 							<div
-								class="relative h-10 w-10 shrink-0 overflow-hidden bg-muted {pl.kind === 'artist'
+								class="relative h-9 w-9 shrink-0 overflow-hidden bg-muted {pl.kind === 'artist'
 									? 'rounded-full'
 									: 'rounded-md'}"
 							>
@@ -320,7 +307,7 @@
 							</div>
 							{#if personal.pins.includes(pl.id)}
 								<span
-									class="absolute left-9 top-0.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
+									class="absolute left-8 top-0 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
 								>
 									<HugeiconsIcon icon={PinIcon} class="h-2.5 w-2.5" />
 								</span>
@@ -349,7 +336,7 @@
 							     over artwork, not a theme surface). Shown with visibility, no fade: rows in a
 							     scrolling list carry no transition (docs/UI-PERFORMANCE.md). -->
 							<button
-								class="absolute inset-y-0 left-2 my-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/60 {starting ===
+								class="absolute inset-y-0 left-2 my-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/60 {starting ===
 								pl.id
 									? 'visible'
 									: 'invisible group-hover/row:visible group-focus-within/row:visible'}"

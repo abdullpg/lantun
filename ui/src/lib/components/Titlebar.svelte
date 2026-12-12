@@ -145,7 +145,7 @@
 	<span
 		class="pointer-events-none absolute inset-x-0 hidden text-center text-xs font-medium text-muted-foreground min-[50rem]:block"
 	>
-		Limusic
+		Lantun
 	</span>
 
 	<!-- macOS overlay style floats the traffic lights over the top-left of the webview, so the row

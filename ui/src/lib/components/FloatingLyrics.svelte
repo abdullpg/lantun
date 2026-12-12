@@ -47,7 +47,7 @@
 	let queued = 0;
 	function fit() {
 		if (!box || !inner) return;
-		const base = Math.max(14, Math.min(box.clientHeight * 0.2, box.clientWidth * 0.06, 72));
+		const base = Math.max(14, Math.min(box.clientHeight * 0.24, box.clientWidth * 0.065, 80));
 		let px = base;
 		inner.style.fontSize = `${px}px`;
 		// ponytail: step-down loop, a few reflows per line change; a binary search if it ever shows
@@ -82,28 +82,29 @@
 	}
 </script>
 
-<!-- Fixed light text and a mid-grey for the words not sung yet: the lyric's colours are mixed from
-     these two tokens (`lyricmotion.ts`), and the desktop behind can be any colour. The outline is a
+<!-- Sung words take a vivid shade of the accent; the ones still to come stay near white. The
+     lyric's colours are mixed from these tokens (`lyricmotion.ts`: lit = foreground, unsung =
+     38% of it over background). The desktop behind can be any colour, so the outline is dark and
      drop-shadow because the sung words are background-clipped text, which text-shadow and
      text-stroke don't follow. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={box}
 	class="group relative flex h-screen select-none flex-col overflow-y-auto overflow-x-hidden rounded-xl px-5 transition-colors [scrollbar-width:none] hover:bg-black/35 [&::-webkit-scrollbar]:hidden"
-	style="--foreground:#fff;--background:#3d3d3d;--muted-foreground:#e6e6e6"
+	style="--foreground:oklch(from var(--primary) 0.76 0.23 h);--background:#fff;--muted-foreground:#fff"
 	onmousedown={drag}
 >
 	<!-- my-auto, not justify-center: a line taller than the window would lose its top to the centring. -->
 	<div
 		bind:this={inner}
-		class="my-auto min-w-0 pb-3 [&_button]:cursor-default"
-		style="filter:drop-shadow(0 0 1px rgb(0 0 0 / 0.9)) drop-shadow(0 1px 3px rgb(0 0 0 / 0.7))"
+		class="my-auto min-w-0 pb-3 text-center [&_button]:cursor-default"
+		style="filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.9))"
 	>
 		<CoverLyric floating />
 		{#if view !== 'lines'}
 			<!-- Not while loading: the slot above can still hold room for the last song's line. -->
 			{#if playback.now && view !== 'loading'}
-				<p class="truncate font-heading font-semibold text-foreground">{playback.now.title}</p>
+				<p class="truncate font-heading font-bold text-foreground">{playback.now.title}</p>
 			{/if}
 			<p class="truncate text-[0.6em] font-medium text-muted-foreground">{note}</p>
 		{/if}
