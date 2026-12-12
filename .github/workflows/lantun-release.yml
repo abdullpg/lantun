@@ -540,4 +540,4 @@ jobs:
           mapfile -t files < <(find dist -type f)
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --title "Lantun ${GITHUB_REF_NAME#lantun-v}" \
-            --notes "Rilis pertama Lantun, berbasis Limusic 1.6.0-rc.3. Linux (Ubuntu 24.04+/Debian 13+): sudo apt install ./Lantun_*.deb. Windows: *-setup.exe. macOS 15+ (Apple Silicon): .dmg. Installer belum ditandatangani, jadi Windows/macOS akan menampilkan peringatan."
+            --notes "Perubahan: lihat CHANGELOG.md. Linux (Ubuntu 24.04+/Debian 13+): sudo apt install ./Lantun_*.deb. Windows: *-setup.exe. macOS 15+ (Apple Silicon): .dmg. Installer belum ditandatangani, jadi Windows/macOS akan menampilkan peringatan."

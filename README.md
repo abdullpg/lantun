@@ -1,3 +1,16 @@
+# Lantun
+
+Klien desktop YouTube Music, fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic) (GPL-3.0).
+
+- Unduh: halaman **Releases** repo ini. Linux (Ubuntu 24.04+/Debian 13+): `sudo apt install ./Lantun_*.deb`
+- Perubahan: [CHANGELOG.md](CHANGELOG.md)
+- Rilis: naikkan versi di `Cargo.toml` dan `src-tauri/tauri.conf.json`, lalu push tag `lantun-v<versi>`
+- Update dalam aplikasi dimatikan; pasang versi baru secara manual
+
+Di bawah ini README asli Limusic, dipertahankan agar mudah digabung dengan upstream.
+
+---
+
 <div align="center">
 
 <img src="./assets/docs/limusic-github-image.png" alt="Limusic Banner" width="100%">

@@ -1,0 +1,20 @@
+# Changelog
+
+Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
+
+## 1.1.0-rc.1 (2026-12-12, percobaan)
+
+- Player bar dan tampilan now-playing lebih ringkas: tempo/pitch, equalizer, sleep timer, lirik mengambang, dan komentar pindah ke menu **...**
+- Sidebar: **Settings** di paling bawah, lebar bisa digeser (klik dua kali untuk reset), tema dan Discord pindah ke menu akun
+- Dialog Settings didesain ulang, ukurannya tetap, pindah tab mulus
+- Tab di seluruh aplikasi berpindah lebih cepat dengan indikator geser
+- Panel membulat, sapuan warna aksen, animasi halaman dan kartu (mengikuti setelan Motion)
+- Pencarian lebih padat, lirik mengambang lebih terang, mini player lebih tenang
+
+## 1.0.0 (2026-12-12)
+
+- Nama aplikasi menjadi **Lantun**; setelan, pustaka, dan login tetap
+- Semua pembaruan resmi Limusic sampai 1.6.0-rc.3
+- Lagu baru langsung tampil saat Play dan Next
+- Visualizer di player dihapus; analyzer di halaman Audio tetap ada
+- Mode teater: latar aurora dari warna sampul dan pendar bass (sakelar **Efek teater**)

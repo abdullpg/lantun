@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.1.0-rc.1',
+		date: '2026-12-12',
+		body: `- Player bar and now-playing view are tidier: tempo and pitch, equalizer, sleep timer, floating lyrics and comments moved into the **...** menu
+- Sidebar: **Settings** sits at the bottom, the width can be dragged (double-click resets), and theme and Discord moved to the account menu
+- Settings dialog redesigned, with a fixed size and smooth tab changes
+- Tabs across the app switch faster, with a sliding indicator
+- Rounded panels, an accent wash, and new page and card animation that follows the Motion setting
+- Search is more compact, floating lyrics are brighter, and the mini player is quieter`
+	},
+	{
 		version: '1.0.0',
 		date: '2026-12-12',
 		body: `- The app is now **Lantun**. Your settings, library and sign-in carry over
