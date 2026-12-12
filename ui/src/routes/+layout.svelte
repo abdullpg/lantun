@@ -23,7 +23,8 @@
 		prewarmArtworkAccent,
 		refreshArtworkAccent,
 		initTheme,
-		motionMs
+		motionMs,
+		theme
 	} from '$lib/theme.svelte';
 	import { loadAppIcon } from '$lib/appicon.svelte';
 	import { watchLimusic } from '$lib/limusic.svelte';
@@ -61,7 +62,7 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui, hideNpSide } from '$lib/player.svelte';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
 	import { syncBackupWebPrefs } from '$lib/automatic-backup';
@@ -163,6 +164,11 @@
 	const showQueue = $derived(queueOpen && !tabbed);
 	const showLyrics = $derived(lyricsOpen && !tabbed);
 	const showComments = $derived(commentsOpen && !tabbed);
+	// The bar's queue, lyrics and comments buttons also bring the folded column back.
+	function showTab(tab: typeof np.tab) {
+		np.tab = tab;
+		if (np.sideHidden) hideNpSide(false);
+	}
 	// A local file has no YouTube comments, and the bar and the view hide their comments buttons for
 	// it, so nothing could close them: comments count as closed. Docked, the panel goes; tabbed, the
 	// view goes back to the tab that was open before comments. Opened again on a YouTube track as usual.
@@ -179,7 +185,7 @@
 	// "Adapt colors to artwork": re-run on every track change and on the toggle itself. The 120px
 	// cover is the one the player bar has already loaded, so this costs no extra request. A Matugen
 	// palette owns every colour while it's on, so the artwork stands down.
-	const artworkTint = $derived(appearance.artworkAccent && !appearance.matugen);
+	const artworkTint = $derived(appearance.artworkAccent && !appearance.matugen && theme.id !== 'mono');
 	$effect(() => {
 		applyArtworkAccent(artworkTint ? thumb(playback.now?.thumbnail, 120) : null);
 	});
@@ -405,10 +411,10 @@
 			     earlier in the DOM, which is what puts it behind the bar as it slides in and out. -->
 			<div class="relative z-20 p-2" in:fly={{ y: 64, duration: motionMs(250), easing: cubicOut }}>
 				<PlayerBar
-					onToggleQueue={() => (tabbed ? (np.tab = 'queue') : (queueOpen = !queueOpen))}
+					onToggleQueue={() => (tabbed ? showTab('queue') : (queueOpen = !queueOpen))}
 					queueOpen={tabbed ? np.tab === 'queue' : queueOpen}
 					onToggleLyrics={() => {
-						if (tabbed) np.tab = 'lyrics';
+						if (tabbed) showTab('lyrics');
 						else {
 							lyricsOpen = !lyricsOpen;
 							if (lyricsOpen) commentsOpen = false;
@@ -416,7 +422,7 @@
 					}}
 					lyricsOpen={tabbed ? np.tab === 'lyrics' : lyricsOpen}
 					onToggleComments={() => {
-						if (tabbed) np.tab = 'comments';
+						if (tabbed) showTab('comments');
 						else {
 							commentsOpen = !commentsOpen;
 							if (commentsOpen) lyricsOpen = false;

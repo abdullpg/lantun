@@ -2,7 +2,9 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { slideMark } from '$lib/slidemark';
+	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
+	import { motionMs } from '$lib/theme.svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -139,6 +141,25 @@
 		else imp.open = true;
 	}
 	const wide = (cls: string) => (collapsed ? '' : cls);
+
+	// Opening and closing: the width snaps (animating it would re-lay out the page every frame) and
+	// only `translate` and `opacity` move. The page slides over from where it was, and the rail's
+	// new contents fade in.
+	let wasCollapsed = ui.sidebarCollapsed;
+	$effect.pre(() => {
+		if (ui.sidebarCollapsed === wasCollapsed) return;
+		wasCollapsed = ui.sidebarCollapsed;
+		const from = aside.offsetWidth;
+		tick().then(() => {
+			const moved = from - aside.offsetWidth;
+			const duration = motionMs(280);
+			if (!moved || !duration) return;
+			const timing = { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+			aside.nextElementSibling?.animate([{ translate: `${moved}px 0` }, { translate: '0 0' }], timing);
+			for (const child of aside.children)
+				child.animate([{ opacity: 0, translate: '-8px 0' }, {}], timing);
+		});
+	});
 
 	// Narrower than this mid-drag snaps back to the icon rail; wider than it opens the labels.
 	const SNAP = 150;

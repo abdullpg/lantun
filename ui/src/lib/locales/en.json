@@ -368,7 +368,8 @@
 		"add_to_playlist": "Add to playlist",
 		"pin_to_top": "Pin to top",
 		"unpin": "Unpin",
-		"scroll_to_end": "Scroll to bottom"
+		"scroll_to_end": "Scroll to bottom",
+		"hide_panel": "Hide side panel"
 	},
 	"home": {
 		"good_morning": "Good morning",
@@ -983,7 +984,9 @@
 			"accent_theme": "The theme's own accent",
 			"accent_artwork_note": "While a song plays, the accent comes from its cover. Turn off Adapt colors to artwork to see this one.",
 			"preview": "Preview",
-			"preview_hint": "Sliders and the color picker show here as you drag, and the app follows when you let go."
+			"preview_hint": "Sliders and the color picker show here as you drag, and the app follows when you let go.",
+			"living_cover": "Living cover",
+			"living_cover_hint": "The cover in the player view and mini player drifts slowly while music plays. Only with Motion set to Full."
 		},
 		"playback": {
 			"audio_quality": "Audio quality",
@@ -1603,7 +1606,8 @@
 		"expand_sidebar": "Expand sidebar",
 		"collapse_sidebar": "Collapse sidebar",
 		"show_artwork": "Show artwork",
-		"show_video": "Show video"
+		"show_video": "Show video",
+		"app_menu": "More actions"
 	},
 	"lyrics": {
 		"pick_not_saved": "Couldn't save that source. Try picking it again.",

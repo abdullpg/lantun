@@ -526,6 +526,11 @@
 					desc: t('settings.themes.theater_effects_hint'),
 					control: theaterEffectsSwitch
 				})}
+					{@render row({
+						title: t('settings.themes.living_cover'),
+						desc: t('settings.themes.living_cover_hint'),
+						control: livingCoverSwitch
+					})}
 				</div>
 			</section>
 		{/if}
@@ -762,6 +767,10 @@
 {#snippet theaterEffectsSwitch()}<Switch
 		checked={appearance.theaterEffects}
 		onCheckedChange={(on) => setAppearance({ theaterEffects: on })}
+	/>{/snippet}
+{#snippet livingCoverSwitch()}<Switch
+		checked={appearance.livingCover}
+		onCheckedChange={(on) => setAppearance({ livingCover: on })}
 	/>{/snippet}
 {#snippet theaterClockSwitch()}<Switch
 		checked={appearance.theaterClock}

@@ -13,7 +13,11 @@
 		Video01Icon,
 		VideoOffIcon,
 		VolumeHighIcon,
-		VolumeMute02Icon
+		VolumeMute02Icon,
+		SidebarRight01Icon,
+		Queue01Icon,
+		TextIcon,
+		Comment01Icon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import * as Tabs from '$lib/components/ui/tabs';
@@ -21,6 +25,7 @@
 	import { slideMark } from '$lib/slidemark';
 	import {
 		np,
+		hideNpSide,
 		openAddToPlaylist,
 		pageCover,
 		playback,
@@ -86,6 +91,8 @@
 	// rather than unmounting the tabs: LyricsView must survive it or it refetches and loses its
 	// scroll position.
 	let big = $state(false);
+	// The new layout's column folds to a rail; enlarged lyrics need it open.
+	const folded = $derived(np.sideHidden && !appearance.classicPlayer && !big);
 	/** The picture's box, for the ambient light to glow around. */
 	let picBox = $state<HTMLElement | null>(null);
 	$effect(() => {
@@ -96,6 +103,7 @@
 	function openLyrics() {
 		if (!tabbed) return onLyrics();
 		np.tab = 'lyrics';
+		if (np.sideHidden) hideNpSide(false);
 		big = true;
 	}
 
@@ -385,6 +393,7 @@
      (docs/UI-PERFORMANCE.md). -->
 {#snippet tabs()}
 	<div
+		in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }}
 		class="flex min-h-0 flex-col {big
 			? `flex-1 ${stage ? 'bg-background/45' : ''}`
 			: `w-full md:w-[22rem] xl:w-[26rem] ${stage ? 'border-l border-foreground/10 bg-background/55' : ''}`} {stage
@@ -416,6 +425,17 @@
 						</Tabs.Trigger>
 					{/if}
 				</Tabs.List>
+				{#if stage && !big}
+					<button
+						type="button"
+						onclick={() => hideNpSide(true)}
+						class="order-last flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+						aria-label={t('player.hide_panel')}
+						title={t('player.hide_panel')}
+					>
+						<HugeiconsIcon icon={SidebarRight01Icon} class="h-4 w-4" />
+					</button>
+				{/if}
 				{#if np.tab === 'lyrics'}
 					<button
 						type="button"
@@ -452,6 +472,35 @@
 				</Tabs.Content>
 			{/if}
 		</Tabs.Root>
+	</div>
+{/snippet}
+
+<!-- The folded column: the three tabs as icons, each opens it on that tab. -->
+{#snippet foldedRail()}
+	<div
+		in:fade={{ duration: motionMs(200) }}
+		class="relative z-0 flex w-14 shrink-0 flex-col items-center gap-1 border-l border-foreground/10 bg-background/55 pt-3"
+		data-np-keep
+	>
+		{#each [['queue', Queue01Icon, t('player.queue')], ['lyrics', TextIcon, t('player.lyrics')], ['comments', Comment01Icon, t('player.comments')]] as const as [id, icon, label] (id)}
+			{#if id !== 'comments' || !local}
+				<button
+					type="button"
+					onclick={() => {
+						np.tab = id;
+						hideNpSide(false);
+					}}
+					class="flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors hover:bg-foreground/10 hover:text-foreground {np.tab ===
+					id
+						? 'text-primary'
+						: 'text-muted-foreground'}"
+					aria-label={label}
+					title={label}
+				>
+					<HugeiconsIcon {icon} class="h-5 w-5" />
+				</button>
+			{/if}
+		{/each}
 	</div>
 {/snippet}
 
@@ -541,7 +590,7 @@
 						<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 						<div
 								bind:this={picBox}
-								class="relative {showVideo() ? '' : 'cover-rest'}"
+								class="relative {showVideo() ? '' : 'cover-rest'} {appearance.livingCover ? 'living-cover' : ''}"
 								data-paused={playback.paused ? '' : undefined}
 								onwheel={onWheel}
 							>
@@ -558,7 +607,10 @@
 							{@render picture()}
 						</div>
 
-						{#if appearance.coverLyric}<CoverLyric onopen={openLyrics} />{/if}
+						<!-- Not while the lyrics column is showing the same line beside it. -->
+						{#if appearance.coverLyric && !(tabbed && !folded && np.tab === 'lyrics')}<CoverLyric
+								onopen={openLyrics}
+							/>{/if}
 
 						<!-- What's playing. Title, then artists a step smaller and dimmer, close under
 						     it. The title scales with the picture, so it reads as part of it rather
@@ -679,7 +731,7 @@
 				</div>
 			</section>
 		{/if}
-		{#if tabbed}{@render tabs()}{/if}
+		{#if tabbed && folded}{@render foldedRail()}{:else if tabbed}{@render tabs()}{/if}
 	{:else}
 		<!-- === Original layout ===
 		     The artwork itself, blurred to a wash, is the background: same trick as HomeHero, and it

@@ -209,7 +209,8 @@ import { slideMark } from '$lib/slidemark';
 	// A fresh sidebar visit still opens the last search; Back to an empty search stays empty.
 	afterNavigate(({ type }) => {
 		const q = page.url.searchParams.get('q') ?? '';
-		if (!q && type !== 'popstate' && lastQuery) {
+		// `?browse` (the palette's "Browse") asks for the moods page, not the last search again.
+		if (!q && type !== 'popstate' && lastQuery && !page.url.searchParams.has('browse')) {
 			const params = new URLSearchParams({ q: lastQuery });
 			if (lastCat !== 'all') params.set('cat', lastCat);
 			goto(`/search?${params}`, { replaceState: true, keepFocus: true });

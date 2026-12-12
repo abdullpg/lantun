@@ -57,7 +57,16 @@ export const playback = $state({
  * "play this" path already goes through this module. The open has to happen at the click: a
  * gapless advance looks exactly like a user play from the `now-playing` event alone.
  */
-export const np = $state({ open: false, tab: 'queue' as 'queue' | 'lyrics' | 'comments' });
+export const np = $state({
+	open: false,
+	tab: 'queue' as 'queue' | 'lyrics' | 'comments',
+	/** The player view's right column, folded away to a thin rail. Remembered. */
+	sideHidden: browser && localStorage.getItem('np_side_hidden') === '1'
+});
+export function hideNpSide(hidden: boolean): void {
+	np.sideHidden = hidden;
+	setWebPref('np_side_hidden', hidden ? '1' : '0');
+}
 
 /**
  * A row's own click-to-play (`TrackRow.svelte`) has no promise to await — `onplay()` fires a

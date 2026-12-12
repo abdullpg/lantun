@@ -34,7 +34,7 @@
 	import { fade } from 'svelte/transition';
 	import * as Popover from '$lib/components/ui/popover';
 	import { slideMark } from '$lib/slidemark';
-	import { motionMs } from '$lib/theme.svelte';
+	import { appearance, motionMs } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
 	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
@@ -137,7 +137,12 @@
 <!-- The cover: a real rounded square now, not a bleed behind the text, so nothing here needs a mask.
      Keyed so a track change cross-fades. -->
 {#snippet cover(cls: string)}
-	<div class="relative shrink-0 overflow-hidden bg-muted ring-1 ring-foreground/10 {cls}">
+	<div
+		class="relative shrink-0 overflow-hidden bg-muted ring-1 ring-foreground/10 {cls} {appearance.livingCover
+			? 'living-cover'
+			: ''}"
+		data-paused={playback.paused ? '' : undefined}
+	>
 		{#key now?.videoId}
 			{#if now?.thumbnail && !artFailed}
 				<img

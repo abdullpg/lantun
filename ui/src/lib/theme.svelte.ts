@@ -36,6 +36,7 @@ export type ThemeId =
 	| 'neon'
 	| 'breeze'
 	| 'amoled'
+	| 'mono'
 	| 'material';
 
 // `color` is just the picker swatch.
@@ -49,6 +50,7 @@ export const THEMES: Theme[] = [
 	{ id: 'neon', label: 'Neon', color: 'oklch(0.6726 0.2904 341.4084)' },
 	{ id: 'breeze', label: 'Breeze', color: 'oklch(0.7227 0.1920 149.5793)' },
 	{ id: 'amoled', label: 'AMOLED', color: 'oklch(0 0 0)' },
+	{ id: 'mono', label: 'Mono', color: 'oklch(0.55 0 0)' },
 	{ id: 'material', label: 'Material You', color: 'oklch(0.4955 0.1305 293.7091)' }
 ];
 
@@ -174,6 +176,8 @@ export const appearance = $state({
 	motion: 'full' as 'full' | 'calm' | 'off',
 	/** Theater mode's heavier effects (aurora, bass bloom, breathing cover). Needs full motion. */
 	theaterEffects: true,
+	/** The player view's cover drifts slowly while music plays, like a looping canvas. Full motion only. */
+	livingCover: false,
 	theaterClockFormat: 'auto' as 'auto' | '12' | '24',
 	enhancedLyrics: false,
 	/** Light line-synced lyrics word by word on estimated timings. */
@@ -305,7 +309,8 @@ function apply(): void {
 	root.classList.add(`theme-${t.id}`); // 'default' has no rule: :root/.dark are its tokens
 
 	// The Matugen palette brings its own accent (its stylesheet sets it), so the custom one steps aside.
-	if (custom.accent && !appearance.matugen) setAccentVars(custom.accent);
+	// Mono stays black and white: a custom accent waits until another theme is picked.
+	if (custom.accent && !appearance.matugen && theme.id !== 'mono') setAccentVars(custom.accent);
 	// Last, so the artwork wins while it's on and the user's own theme is back the moment it isn't.
 	if (art) setArtVars(art);
 	if (custom.hue !== null && !(art && theme.id === 'material')) {
@@ -690,6 +695,7 @@ export function initTheme(): void {
 			'matugen',
 			'theaterClock',
 			'theaterEffects',
+			'livingCover',
 			'enhancedLyrics',
 			'lyricsWordByWord',
 			'lyricsWholeLine'

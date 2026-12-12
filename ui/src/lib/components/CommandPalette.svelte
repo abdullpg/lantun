@@ -157,7 +157,7 @@
 			<Command.Group>
 				<Command.Item
 					value="__browse__"
-					onSelect={() => ((ui.paletteOpen = false), goto('/search'))}
+					onSelect={() => ((ui.paletteOpen = false), goto('/search?browse'))}
 					class="gap-3 px-3 py-2 text-muted-foreground"
 				>
 					<HugeiconsIcon icon={DashboardSquare02Icon} class="h-4 w-4 shrink-0" />

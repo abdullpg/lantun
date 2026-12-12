@@ -368,7 +368,8 @@
 		"add_to_playlist": "Tambahkan ke daftar putar",
 		"pin_to_top": "Sematkan di atas",
 		"unpin": "Lepas sematan",
-		"scroll_to_end": "Gulir ke bawah"
+		"scroll_to_end": "Gulir ke bawah",
+		"hide_panel": "Sembunyikan panel samping"
 	},
 	"home": {
 		"good_morning": "Selamat pagi",
@@ -973,7 +974,9 @@
 			"accent_theme": "Warna aksen bawaan tema",
 			"accent_artwork_note": "Saat lagu diputar, warna aksen diambil dari sampulnya. Nonaktifkan Sesuaikan warna dengan sampul untuk melihat warna ini.",
 			"preview": "Pratinjau",
-			"preview_hint": "Perubahan penggeser dan pemilih warna ditampilkan di sini saat Anda menyeretnya, lalu diterapkan ke aplikasi saat Anda melepasnya."
+			"preview_hint": "Perubahan penggeser dan pemilih warna ditampilkan di sini saat Anda menyeretnya, lalu diterapkan ke aplikasi saat Anda melepasnya.",
+			"living_cover": "Sampul hidup",
+			"living_cover_hint": "Sampul di tampilan pemutar dan mini player bergerak pelan selama musik diputar. Hanya jika Gerak diset Penuh."
 		},
 		"playback": {
 			"audio_quality": "Kualitas audio",
@@ -1574,7 +1577,8 @@
 		"expand_sidebar": "Perluas bilah samping",
 		"collapse_sidebar": "Ciutkan bilah samping",
 		"show_artwork": "Tampilkan gambar sampul",
-		"show_video": "Tampilkan video"
+		"show_video": "Tampilkan video",
+		"app_menu": "Aksi lainnya"
 	},
 	"lyrics": {
 		"pick_not_saved": "Sumber itu belum tersimpan. Coba pilih lagi.",

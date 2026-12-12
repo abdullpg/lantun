@@ -23,6 +23,11 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 - Headings now use Bricolage Grotesque (bundled, SIL OFL)
 - Search opens as a centred popup (Ctrl+K or the Search button) with your recent searches; the Search page is centred too
 - Settings are split into more, smaller tabs in groups, with your account at the bottom left
+- Opening and closing the sidebar is animated
+- A barer titlebar: links, Listen Together, theater, mini player, refresh, Discord and Last.fm moved into one **...** menu
+- The player view's right panel folds into an icon rail, and the lyric line under the cover hides while lyrics already show beside it
+- New **Living cover** option (Settings > Motion): the cover in the player view and mini player drifts slowly while music plays
+- New **Mono** theme (Settings > Theme): soft black and white, with artwork in grey too
 - Corrected the description of the long-term audio cache: every track is kept as soon as it starts`
 	},
 	{

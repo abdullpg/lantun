@@ -576,6 +576,83 @@
 	--sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Mono: black and white, easy on the eyes. Soft greys rather than pure black on pure white, and the
+   pictures go grey too (below). */
+.theme-mono {
+	--background: oklch(0.955 0 0);
+	--foreground: oklch(0.27 0 0);
+	--card: oklch(0.975 0 0);
+	--card-foreground: oklch(0.27 0 0);
+	--popover: oklch(0.975 0 0);
+	--popover-foreground: oklch(0.27 0 0);
+	--primary: oklch(0.32 0 0);
+	--primary-foreground: oklch(0.96 0 0);
+	--secondary: oklch(0.905 0 0);
+	--secondary-foreground: oklch(0.27 0 0);
+	--muted: oklch(0.915 0 0);
+	--muted-foreground: oklch(0.48 0 0);
+	--accent: oklch(0.905 0 0);
+	--accent-foreground: oklch(0.27 0 0);
+	--destructive: oklch(0.6 0.17 25);
+	--border: oklch(0.86 0 0);
+	--input: oklch(0.86 0 0);
+	--ring: oklch(0.6 0 0);
+	--chart-1: oklch(0.32 0 0);
+	--chart-2: oklch(0.7 0 0);
+	--chart-3: oklch(0.58 0 0);
+	--chart-4: oklch(0.46 0 0);
+	--chart-5: oklch(0.34 0 0);
+	--sidebar: oklch(0.955 0 0);
+	--sidebar-foreground: oklch(0.27 0 0);
+	--sidebar-primary: oklch(0.32 0 0);
+	--sidebar-primary-foreground: oklch(0.96 0 0);
+	--sidebar-accent: oklch(0.905 0 0);
+	--sidebar-accent-foreground: oklch(0.27 0 0);
+	--sidebar-border: oklch(0.86 0 0);
+	--sidebar-ring: oklch(0.6 0 0);
+}
+.dark.theme-mono {
+	--background: oklch(0.185 0 0);
+	--foreground: oklch(0.88 0 0);
+	--card: oklch(0.215 0 0);
+	--card-foreground: oklch(0.88 0 0);
+	--popover: oklch(0.23 0 0);
+	--popover-foreground: oklch(0.88 0 0);
+	--primary: oklch(0.86 0 0);
+	--primary-foreground: oklch(0.19 0 0);
+	--secondary: oklch(0.27 0 0);
+	--secondary-foreground: oklch(0.88 0 0);
+	--muted: oklch(0.25 0 0);
+	--muted-foreground: oklch(0.68 0 0);
+	--accent: oklch(0.27 0 0);
+	--accent-foreground: oklch(0.88 0 0);
+	--destructive: oklch(0.6 0.17 25);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 14%);
+	--ring: oklch(0.55 0 0);
+	--chart-1: oklch(0.86 0 0);
+	--chart-2: oklch(0.7 0 0);
+	--chart-3: oklch(0.58 0 0);
+	--chart-4: oklch(0.46 0 0);
+	--chart-5: oklch(0.34 0 0);
+	--sidebar: oklch(0.185 0 0);
+	--sidebar-foreground: oklch(0.88 0 0);
+	--sidebar-primary: oklch(0.86 0 0);
+	--sidebar-primary-foreground: oklch(0.19 0 0);
+	--sidebar-accent: oklch(0.27 0 0);
+	--sidebar-accent-foreground: oklch(0.88 0 0);
+	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar-ring: oklch(0.55 0 0);
+}
+/* A static filter, painted with the picture. mpv's native video (Linux) stays in colour. */
+html.theme-mono :is(img, video, [style*='background-image']) {
+	filter: grayscale(1);
+}
+/* These carry their own blur, which `filter` would replace. */
+html.theme-mono img.blur-2xl {
+	filter: blur(40px) grayscale(1);
+}
+
 .theme-material {
 	--hue: 294;
 	--m3-c: 1;
@@ -2094,4 +2171,32 @@ img[data-broken] {
 /* The rail sits on the window's own ground, so the page is the only surface beside it. */
 :root:not(.theme-material) [data-app-shell]:not([data-video-hole]) [data-nav-rail] {
 	background: transparent;
+}
+
+/* Living cover (Settings > Motion): a slow Ken Burns drift inside the frame, transform only. It
+   rests with the player, and only runs at full motion. */
+.living-cover img {
+	animation: cover-drift 24s ease-in-out infinite alternate;
+	animation-play-state: paused;
+}
+.living-cover:not([data-paused]) img {
+	animation-play-state: running;
+}
+.living-cover button > div.relative {
+	overflow: hidden;
+	border-radius: 1rem;
+}
+@keyframes cover-drift {
+	to {
+		scale: 1.09;
+		translate: -2.5% -1.5%;
+	}
+}
+:root:is([data-motion='calm'], [data-motion='off']) .living-cover img {
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.living-cover img {
+		animation: none;
+	}
 }
