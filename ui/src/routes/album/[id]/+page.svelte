@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import { HugeiconsIcon } from "@hugeicons/svelte";
@@ -521,7 +522,7 @@
     <!-- Other versions of this release, and what sits near it. Ruled off from the tracks so the
          page reads as the album first and its surroundings second. -->
     {#if album.sections?.length}
-        <div class="content-in mt-2 flex flex-col gap-8 border-t px-6 pb-8 pt-8">
+        <div use:scrollReveal class="content-in mt-2 flex flex-col gap-8 border-t px-6 pb-8 pt-8">
             {#each album.sections as section, i (i + ":" + section.title)}
                 <Shelf
                     title={section.title}

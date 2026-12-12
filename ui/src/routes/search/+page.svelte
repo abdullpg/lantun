@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -589,7 +590,7 @@ import { slideMark } from '$lib/slidemark';
 						{/if}
 					</div>
 				{/if}
-				<div class="enter flex flex-col gap-8" style="--i:2">
+				<div use:scrollReveal class="flex flex-col gap-8">
 				{#if res.albums.length}
 					<Shelf title={t('common.albums')} items={res.albums} onMore={() => pickCat('albums')} />
 				{/if}
@@ -620,7 +621,7 @@ import { slideMark } from '$lib/slidemark';
 			<div class="content-in">{@render rows(videoList, videoSelection)}</div>
 		{:else if res}
 			{#if cardsLoading}
-				<div class="card-grid">
+				<div use:scrollReveal class="card-grid">
 					{#each Array(12) as _, i (i)}
 						<MediaCardSkeleton />
 					{/each}
@@ -628,7 +629,7 @@ import { slideMark } from '$lib/slidemark';
 			{:else if cardsError}
 				<ErrorState message={cardsError} onRetry={() => loadCards(searched, cat as CardCat)} />
 			{:else if cards.length}
-				<div class="card-grid content-in">
+				<div use:scrollReveal class="card-grid content-in">
 					{#each cards as item (item.id + item.title)}
 						<MediaCard {item} />
 					{/each}
@@ -637,7 +638,7 @@ import { slideMark } from '$lib/slidemark';
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div class="content-in flex flex-col gap-8">
+			<div use:scrollReveal class="content-in flex flex-col gap-8">
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>

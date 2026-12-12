@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	// The effects rack (rack.ts, player/src/rack.rs). This page owns the state; every change goes to
 	// the player at once (throttled), and Rust saves it when the changes stop.
 	import { onMount, tick } from 'svelte';
@@ -451,7 +452,7 @@
 						{:else}
 							{@const params = module.params as unknown as Record<string, number>}
 							<div class="flex-1 rounded-xl border bg-card" data-keeps-focus>
-								<div class="mx-auto flex max-w-3xl flex-col gap-5 p-6">
+								<div use:staggerOnce class="mx-auto flex max-w-3xl flex-col gap-5 p-6">
 									{#each PARAMS[module.kind] as p (`${module.kind}.${p.key}`)}
 										<ParamField slider {p} label={t(`audio.params.${p.label}` as TranslationKey)} value={params[p.key]} onChange={(v) => editParam(p.key, v)} />
 									{/each}

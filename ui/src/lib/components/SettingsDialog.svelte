@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	import { tick, untrack, onDestroy, type Snippet } from 'svelte';
 	import { save } from '@tauri-apps/plugin-dialog';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -39,10 +40,13 @@
 	import * as Select from '$lib/components/ui/select';
 	import { HELP_COMBO, IS_MAC } from '$lib/shortcuts';
 	import { copyText } from '$lib/clipboard';
-	import { appearance, setAppearance } from '$lib/theme.svelte';
+	import { appearance, motionMs, setAppearance } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
 	import { slideMark } from '$lib/slidemark';
 	import Deferred from './Deferred.svelte';
+	import StorageDonut from './StorageDonut.svelte';
+	import { Tween } from 'svelte/motion';
+	import { cubicOut } from 'svelte/easing';
 	import { blocked, karaokeAvailability, karaokeConsent, karaokeModels, karaokeSelection, cancelKaraokeModelDownload, deleteKaraokeModel, playback, prefs, refreshLanguage, setAutoplay, ui, toast, unblockArtist, setKaraokeDevice, applyKaraokeStatus, chooseKaraokeModel, refreshKaraokeModels } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { lt } from '$lib/lt.svelte';
@@ -307,6 +311,17 @@
 		{ id: 'other', color: 'var(--muted-foreground)', hint: 'settings.data.other_hint' }
 	] as const;
 	const usageTotal = $derived(usage ? Object.values(usage).reduce((a, b) => a + b, 0) : 0);
+
+	// The sizes count up once each time the tab shows, and always end on the real number.
+	let hoveredKind = $state<string | null>(null);
+	const countUp = new Tween(0, { easing: cubicOut });
+	const counted = (n: number) => (countUp.current >= 1 ? n : n * countUp.current);
+	const showingUsage = $derived(ui.settingsOpen && tab === 'data' && !!usage);
+	$effect(() => {
+		if (!showingUsage) return;
+		countUp.set(0, { duration: 0 });
+		countUp.set(1, { duration: untrack(() => motionMs(900)) });
+	});
 
 	async function loadStorage() {
 		try {
@@ -851,8 +866,10 @@
 {#snippet row(o: {
 	title: string;
 	desc?: string;
-	/** A legend swatch before the title (the storage bar). */
+	/** A legend swatch before the title (the storage ring). */
 	dot?: string;
+	/** A legend row: its storage kind and place in the list, to light its arc and to enter in turn. */
+	legend?: { id: string; i: number };
 	badge?: string;
 	/** After the title and badge, for a small info affordance that belongs to the title. */
 	extra?: Snippet;
@@ -860,7 +877,16 @@
 	below?: Snippet;
 	tall?: boolean;
 })}
-	<div data-setting-row class="px-4 py-3.5">
+	<!-- svelte-ignore a11y_no_static_element_interactions -- hover only lights the ring -->
+	<div
+		data-setting-row
+		class="px-4 py-3.5 {o.legend ? 'enter-legend' : ''} {o.legend && hoveredKind === o.legend.id
+			? 'bg-foreground/5'
+			: ''}"
+		style:--i={o.legend?.i}
+		onpointerenter={o.legend && (() => (hoveredKind = o.legend!.id))}
+		onpointerleave={o.legend && (() => (hoveredKind = null))}
+	>
 		<div class="flex {o.tall ? 'items-start' : 'items-center'} justify-between gap-6">
 			<div class="min-w-0">
 				<div class="flex items-center gap-2">
@@ -1048,7 +1074,7 @@
 				     be laid out against the dialog, outside this pane, and make the overflow-hidden dialog
 				     scrollable. scrollIntoView then scrolls the dialog too and clips its rail (#406). -->
 				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-6">
-					<div class={tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}>
+					<div use:staggerOnce class="{tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}">
 					{#if !loaded}
 						<p class="text-sm text-muted-foreground">{t('common.loading')}</p>
 					{:else if tab === 'general'}
@@ -1424,10 +1450,9 @@
 								{@render row({
 									title: t('settings.data.used'),
 									desc: t('settings.data.used_hint'),
-									control: usageTotalText,
-									below: usageBar
+									below: usageRing
 								})}
-								{#each STORAGE as s (s.id)}
+								{#each STORAGE as s, i (s.id)}
 									<!-- The action rides next to the title at its height, so every size stays in one column. -->
 									{#snippet action()}
 										{#if s.id === 'audio'}
@@ -1444,13 +1469,14 @@
 									{/snippet}
 									{#snippet size()}
 										<span class="text-xs text-muted-foreground tabular-nums">
-											{usage ? formatCacheSize(usage[s.id]) : '…'}
+											{usage ? formatCacheSize(counted(usage[s.id])) : '…'}
 										</span>
 									{/snippet}
 									{@render row({
 										title: t(`settings.data.${s.id}`),
 										desc: t(s.hint),
 										dot: s.color,
+										legend: { id: s.id, i },
 										extra: action,
 										control: size,
 										tall: true
@@ -1870,22 +1896,15 @@
 	</Select.Root>
 {/snippet}
 
-{#snippet usageTotalText()}
-	<span class="text-sm font-medium tabular-nums">{usage ? formatCacheSize(usageTotal) : '…'}</span>
-{/snippet}
-
-<!-- One segment per kind, sized by its share; the rows below are its legend. -->
-{#snippet usageBar()}
-	<div class="flex h-2 gap-0.5 overflow-hidden rounded-full {usage ? '' : 'bg-muted'}">
-		{#each STORAGE as s (s.id)}
-			{#if usage && usageTotal > 0 && usage[s.id] > 0}
-				<div
-					class="min-w-1 basis-0"
-					style:flex-grow={usage[s.id] / usageTotal}
-					style:background={s.color}
-				></div>
-			{/if}
-		{/each}
+<!-- The rows below are the ring's legend. -->
+{#snippet usageRing()}
+	<div class="flex justify-center py-2">
+		<StorageDonut
+			segments={usage ? STORAGE.map((k) => ({ id: k.id, color: k.color, value: usage![k.id] })) : []}
+			hovered={hoveredKind}
+			onhover={(id) => (hoveredKind = id)}
+			label={usage ? formatCacheSize(counted(usageTotal)) : '…'}
+		/>
 	</div>
 {/snippet}
 

@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { cubicOut, quintOut } from 'svelte/easing';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { MusicNote01Icon } from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import { playback, ui } from '$lib/player.svelte';
 	import { showVideo } from '$lib/video.svelte';
@@ -15,6 +13,8 @@
 	import { prefs as lyricPrefs } from './LyricsView.svelte';
 	import { prefs as playerPrefs } from '$lib/player.svelte';
 	import { scrolling } from '$lib/scrolling';
+	import { isGap } from '$lib/lyricgap';
+	import LyricGap from './LyricGap.svelte';
 
 	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine). Two lines
 	// tall whatever line it holds, so the title under it never moves when a line ends. A one-line
@@ -95,7 +95,12 @@
 		if (nowLyrics.id === playback.now?.videoId) wasOpen = !!lines;
 		return wasOpen;
 	});
-	const text = $derived(line?.text.trim().replace(/^♪$/, ''));
+	const text = $derived(line && !isGap(line.text) ? line.text.trim() : '');
+	// The break on screen: the intro, or a line with nothing to sing.
+	const gapFrom = $derived(line?.time_ms ?? 0);
+	const gapTo = $derived(
+		lines?.[at + 1]?.time_ms ?? line?.end_time_ms ?? Math.max(gapFrom, playback.duration * 1000)
+	);
 
 	// The translation, under the same rules as the lyrics tab: its toggle, ours hidden once
 	// translating is switched off, and none that only repeats the line.
@@ -138,9 +143,9 @@
 		}));
 	});
 	// A change of key is a new line rising in. Before the first line and in an instrumental break the
-	// slot holds a pulsing note, so an intro doesn't read as a song without lyrics, or as lyrics
+	// slot holds the break's dots, so an intro doesn't read as a song without lyrics, or as lyrics
 	// still loading.
-	const key = $derived(!lines ? '' : text ? `${nowLyrics.id}:${at}` : 'wait');
+	const key = $derived(!lines ? '' : `${nowLyrics.id}:${at}`);
 
 	const still = new MediaQuery('prefers-reduced-motion: reduce');
 	// Long enough to read as travel, short enough that fast lines don't queue.
@@ -199,17 +204,9 @@
 				class="[grid-area:1/1] min-w-0 self-center"
 				dir="auto"
 			>
-				{#if key === 'wait'}
-					<!-- The note the lyrics tab draws for a break, pulsing while the song plays and
-					     held while it's paused. -->
-					<span class="flex h-[1.35em] items-center text-foreground">
-						<HugeiconsIcon
-							icon={MusicNote01Icon}
-							class="size-[1.1em] motion-safe:animate-note-pulse {playback.paused
-								? '[animation-play-state:paused]'
-								: ''}"
-						/>
-						<span class="sr-only">{t('lyrics.instrumental')}</span>
+				{#if key && !text}
+					<span class="flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
+						<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
 					</span>
 				{:else if key}
 					<span class="{floating ? 'block' : translated ? 'line-clamp-1 text-start' : 'line-clamp-2 text-start'} [overflow-wrap:anywhere] {wholeLine

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	// The Scrobbling tab (#327, #404): when a play counts, what it is sent as, rules that rewrite
 	// every track, and fixes for single tracks. Built like the Discord tab, options on the left and a
 	// live preview on the right, because "find (?i)vevo$ in the artist" means nothing until you see
@@ -365,7 +366,7 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 max-lg:flex-col">
-	<div class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+	<div use:staggerOnce class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
 		<section class={GROUP}>
 			<!-- The account, the way Last.fm's own profile header shows it: avatar, name, and the
 			     three counts under it. -->

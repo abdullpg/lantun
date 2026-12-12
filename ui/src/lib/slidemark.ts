@@ -64,7 +64,25 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		if (!frame) frame = requestAnimationFrame(place);
 	};
 
-	const mo = new MutationObserver(later);
+	// Which way the pick went, for the content's slide (layout.css). No layout read here: this runs
+	// right after the click's DOM update.
+	const current = () => [...node.querySelectorAll(selector)].find((e) => e !== mark);
+	let last = current();
+	const mo = new MutationObserver(() => {
+		const el = current();
+		if (el && last && el !== last && last.isConnected) {
+			const forward = !!(last.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+			document.documentElement.dataset.tabDir = node.classList.contains('flex-col')
+				? forward
+					? 'down'
+					: 'up'
+				: forward
+					? 'right'
+					: 'left';
+		}
+		last = el ?? last;
+		later();
+	});
 	mo.observe(node, {
 		subtree: true,
 		childList: true,

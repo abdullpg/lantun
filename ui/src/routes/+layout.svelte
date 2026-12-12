@@ -370,7 +370,7 @@
 			     the feed, so aiming at the top edge scrolls this container while the drag is in flight. -->
 			<main
 				data-app-main
-				class="min-w-0 flex-1 overflow-y-auto {video.hole ? 'invisible' : ''}"
+				class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden {video.hole ? 'invisible' : ''}"
 				bind:this={scroller}
 				{@attach dragScroll}
 			>

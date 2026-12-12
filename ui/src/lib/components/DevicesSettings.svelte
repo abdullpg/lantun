@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	// The Devices tab: link Limusic on a phone so the two control each other and move the music
 	// between them (src-tauri/src/devicelink.rs). Three states: nothing linked, pairing (steps and
 	// the code), and the devices as cards: this computer first, then each linked phone with what it
@@ -136,7 +137,7 @@
 	</div>
 {/snippet}
 
-<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
 	<header class="mb-7 flex items-center gap-4">
 		<div class="flex shrink-0 items-center" aria-hidden="true">
 			<span class="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">

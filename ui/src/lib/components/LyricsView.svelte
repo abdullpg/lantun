@@ -81,6 +81,8 @@
 	import { playback, prefs as playerPrefs } from '$lib/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { appearance, motionMs } from '$lib/theme.svelte';
+	import { isGap } from '$lib/lyricgap';
+	import LyricGap from './LyricGap.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import LyricsSourcePicker from './LyricsSourcePicker.svelte';
 	import KaraokeButton from './KaraokeButton.svelte';
@@ -527,7 +529,11 @@
 			{/each}
 		</div>
 	{:else if lyrics?.instrumental}
-		<p class="py-8 text-center text-lg text-muted-foreground">{t('lyrics.instrumental')} ♪</p>
+		<!-- The whole song is the break: the dots fill over its length. -->
+		<div class="flex flex-col items-center gap-3 py-8 text-4xl">
+			<LyricGap from={0} to={playback.duration * 1000} pos={posMs} active paused={playback.paused} />
+			<p class="text-lg text-muted-foreground" aria-hidden="true">{t('lyrics.instrumental')}</p>
+		</div>
 	{:else if lyrics && lyrics.synced}
 		<!-- Bottom padding only, so the last lines can still center-scroll. A matching top padding
 		     would put half a panel of void above line 1, which is all you see until the song has
@@ -536,6 +542,20 @@
 		     behaves. -->
 		<div class="pb-[55vh] {expanded ? 'mx-auto max-w-3xl' : ''}">
 			{#key shownRound}
+				<!-- The wait for the first line. Not a `data-line`: the glide counts those. -->
+				{@const first = lyrics.lines[0]}
+				{#if (first?.time_ms ?? 0) >= 3000 && !isGap(first.text)}
+					<div class="py-2 {expanded ? 'text-[1.875em]' : compact ? 'text-[0.875em]' : 'text-[1.25em]'}">
+						<LyricGap
+							from={0}
+							to={first.time_ms ?? 0}
+							pos={posMs}
+							active={activeIndex < 0}
+							done={activeIndex >= 0}
+							paused={playback.paused}
+						/>
+					</div>
+				{/if}
 			{#each lyrics.lines as line, i (i)}
 				{@const isActive = activeLines.has(i)}
 				{@const isPast = i < activeIndex && !isActive}
@@ -586,7 +606,16 @@
 							{turn[i]}
 						</span>
 					{/if}
-					{#if v?.runs && words === line.words}
+					{#if isGap(line.text)}
+						<LyricGap
+							from={line.time_ms ?? 0}
+							to={releases[i]}
+							pos={posMs}
+							active={isActive}
+							done={isPast}
+							paused={playback.paused}
+						/>
+					{:else if v?.runs && words === line.words}
 						<!-- Background vocals are a quieter line of their own, under the lead they
 						     answer: smaller, and dimmed as a group (see the note on `opacity` above).
 						     They sweep on their own timings, which overlap the lead's. -->
@@ -601,26 +630,11 @@
 						{/each}
 					{:else if words.length > 0}
 						{@render sweep(words, lit, halo, v?.far)}
-					{:else if line.text}
-						<span>{line.text}</span>
 					{:else}
-						<!-- An instrumental break: a timed line with no text. Three dots that bob while
-						     it plays and light one by one over its length. Drawn, not the font's ♪,
-						     which the heading face lacks. -->
-						{@const from = line.time_ms ?? 0}
-						{@const thirds = isActive ? (3 * (posMs - from)) / (releases[i] - from) : 0}
-						<span
-							class="lyric-dots {isActive ? 'on' : ''} {playback.paused ? 'paused' : ''}"
-							aria-hidden="true"
-						>
-							{#each { length: 3 } as _, k (k)}
-								<span class={!isActive || thirds > k ? 'lit' : ''} style="--k:{k}"></span>
-							{/each}
-						</span>
-						<span class="sr-only">{t('lyrics.instrumental')}</span>
+						<span>{line.text}</span>
 					{/if}
 
-					{#if showRomanized && line.romanized}
+					{#if showRomanized && line.romanized && !isGap(line.text)}
 						<!-- Relative size, so it follows the line from the mini player to theater mode.
 						     A timed reading (Apple's, or ours on a word-synced line) sweeps with the line. -->
 						<span class="mt-0.5 block text-[length:max(0.62em,11px)] font-semibold">
@@ -658,7 +672,7 @@
 				{#if line.text}
 					<div>
 						<p>{line.text}</p>
-						{#if showRomanized && line.romanized}
+						{#if showRomanized && line.romanized && !isGap(line.text)}
 							<p class="text-[0.85em] text-muted-foreground">{line.romanized}</p>
 						{/if}
 						{#if showTranslation && translationOf(line)}

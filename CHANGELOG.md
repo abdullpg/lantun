@@ -10,6 +10,10 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Tab di seluruh aplikasi berpindah lebih cepat dengan indikator geser
 - Panel membulat, sapuan warna aksen, animasi halaman dan kartu (mengikuti setelan Motion)
 - Pencarian lebih padat, lirik mengambang lebih terang, mini player lebih tenang
+- Jeda instrumental di lirik kini tiga titik yang terisi sesuai lama jeda, bernapas, lalu menyusut saat baris mulai
+- Pemakaian penyimpanan jadi cincin beranimasi dengan angka yang menghitung naik; arahkan ke baris untuk menyorot bagiannya
+- Pindah tab bergeser sesuai arah dengan isi muncul bergantian
+- Bagian dan kartu muncul satu per satu saat halaman digulir
 
 ## 1.0.0 (2026-12-12)
 

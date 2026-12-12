@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	import { page } from '$app/state';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
@@ -55,7 +56,7 @@
 <div class="p-6">
 	<h1 class="mb-6 font-heading text-2xl font-bold">{title}</h1>
 	{#if loading}
-		<div class="card-grid">
+		<div use:scrollReveal class="card-grid">
 			{#each Array(12) as _, i (i)}
 				<MediaCardSkeleton />
 			{/each}
@@ -63,7 +64,7 @@
 	{:else if error}
 		<ErrorState message={error} onRetry={() => load(id, params)} />
 	{:else if items.length}
-		<div class="card-grid content-in">
+		<div use:scrollReveal class="card-grid content-in">
 			{#each items.slice(0, rv.count(items.length)) as item (item.id + item.title)}
 				<MediaCard {item} />
 			{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	// The Appearance tab. A miniature of the app beside the controls shows the result before the app
 	// takes it.
 	//
@@ -310,7 +311,7 @@
      strip above the options, since under the options it would be out of sight while dragging. -->
 <div class="flex min-h-0 flex-1 max-lg:flex-col-reverse">
 	<!-- relative: see the content pane in SettingsDialog (#406). -->
-	<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+	<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.theme')}</h3>
 			<div data-settings-card class={CARD}>

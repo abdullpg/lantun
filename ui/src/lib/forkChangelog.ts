@@ -23,7 +23,11 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 - Settings dialog redesigned, with a fixed size and smooth tab changes
 - Tabs across the app switch faster, with a sliding indicator
 - Rounded panels, an accent wash, and new page and card animation that follows the Motion setting
-- Search is more compact, floating lyrics are brighter, and the mini player is quieter`
+- Search is more compact, floating lyrics are brighter, and the mini player is quieter
+- Instrumental breaks in lyrics show three dots that fill over the length of the break, breathe, and collapse as the line starts
+- Storage use is an animated ring with sizes that count up; hover a row to light its arc
+- Tab changes slide from the side you picked, with the content following in turn
+- Sections and cards rise in one after another as you scroll`
 	},
 	{
 		version: '1.0.0',

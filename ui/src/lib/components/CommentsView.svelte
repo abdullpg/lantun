@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { staggerOnce } from '$lib/scrollreveal';
 	import { untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowDown01Icon, ArrowUp01Icon } from '@hugeicons/core-free-icons';
@@ -169,7 +170,7 @@
 		</div>
 	{/if}
 
-	<div class="min-h-0 flex-1 overflow-y-auto" bind:this={scroller}>
+	<div use:staggerOnce class="min-h-0 flex-1 overflow-y-auto" bind:this={scroller}>
 		<!-- The comment box: only when the response carried a way to post (signed in). -->
 		{#if comments.header?.composer && (comments.status === 'ready' || comments.status === 'loading')}
 			<div class="border-b px-4 py-3">

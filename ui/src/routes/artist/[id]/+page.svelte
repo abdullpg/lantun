@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -271,7 +272,7 @@
 		</div>
 	</div>
 
-	<div class="content-in flex flex-col gap-8 p-6">
+	<div use:scrollReveal class="content-in flex flex-col gap-8 p-6">
 		{#if artist.topSongs.length}
 			<section>
 				<!-- Same header shape as Shelf: title and "See all" both navigate. -->

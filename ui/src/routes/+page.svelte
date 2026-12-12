@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
@@ -462,7 +463,7 @@
 		     instead of above them, and a drag in Edit home can put any of them anywhere.
 		     Space is the only thing between sections, no rules (#319), so it has to be generous:
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
-		<div class="content-in flex flex-col gap-12">
+		<div use:scrollReveal class="content-in flex flex-col gap-12">
 			{#each visible as block (block.id)}
 				{#if block.shelf}
 					<Shelf

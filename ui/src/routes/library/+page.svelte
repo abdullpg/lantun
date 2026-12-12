@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -126,7 +127,7 @@
 {#snippet grid(items: BrowseItem[], empty: string, rv: ReturnType<typeof reveal>, nudge = false)}
 	{#if items.length}
 		<Deferred>
-			<div class="card-grid content-in">
+			<div use:scrollReveal class="card-grid content-in">
 				{#each items.slice(0, rv.count(items.length)) as item (item.kind + item.id)}
 					<MediaCard {item} />
 				{/each}
@@ -298,7 +299,7 @@
 						<Tabs.Content value="albums">
 							{#if uploadTab === 'albums'}
 								{#if library.uploadAlbumsLoading && !library.uploadAlbums.length}
-									<div class="card-grid">
+									<div use:scrollReveal class="card-grid">
 										{#each Array(6) as _, i (i)}
 											<MediaCardSkeleton />
 										{/each}
@@ -333,7 +334,7 @@
 		{#if tab === 'local' || tab === 'songs' || tab === 'uploads' || tab === 'downloads'}
 			<!-- nothing else: the grid states below have no bearing on these four -->
 		{:else if loading}
-			<div class="card-grid">
+			<div use:scrollReveal class="card-grid">
 				{#each Array(12) as _, i (i)}
 					<MediaCardSkeleton />
 				{/each}

@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+	import { scrollReveal } from '$lib/scrollreveal';
 	// Listening stats (#396): how much, what and when, from the plays this device has counted. One
 	// local query per visit, range switch or new song (`listening_stats` in Rust); the only network
 	// is the top artists' photos, through the same cache as the artist pages.
@@ -395,7 +396,7 @@
 			<p class="max-w-sm text-xs text-muted-foreground/70">{t(onDevice)}</p>
 		</div>
 	{:else if stats}
-		<div class="content-in flex flex-col gap-12 px-6 pb-10 pt-12">
+		<div use:scrollReveal class="content-in flex flex-col gap-12 px-6 pb-10 pt-12">
 			<section>
 				<SectionHeading strokeWidth={STROKE} title={t('stats.activity')} icon={Chart02Icon} />
 				<div class="mb-4 flex flex-wrap gap-x-10 gap-y-3">
