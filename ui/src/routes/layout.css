@@ -1983,29 +1983,9 @@ img[data-broken] {
 	scale: 0.93;
 }
 
-/* Settings: rounded cards, and an icon tile that fills with the accent on the open tab. */
+/* Settings: rounded cards. */
 .settings-dialog [data-settings-card] {
 	border-radius: 1.125rem;
-}
-.settings-tile {
-	display: flex;
-	width: 1.75rem;
-	height: 1.75rem;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: center;
-	border-radius: 0.6rem;
-	background: color-mix(in oklab, var(--foreground) 7%, transparent);
-}
-.settings-tile[data-on] {
-	background: var(--primary);
-	color: var(--primary-foreground);
-	animation: tile-pop var(--dur-slow) var(--ease-out);
-}
-@keyframes tile-pop {
-	from {
-		scale: 0.75;
-	}
 }
 
 /* --- Tab changes: the marker slides (slidemark.ts), the content slides in from the side of the tab

@@ -32,6 +32,7 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import ColorPicker from '$lib/components/ColorPicker.svelte';
 	import ThemeMock from '$lib/components/ThemeMock.svelte';
+	import Segmented from './Segmented.svelte';
 	import { LEVELS as ZOOM_LEVELS, setZoom, zoom } from '$lib/zoom.svelte';
 	import { playback, toast } from '$lib/player.svelte';
 	import { link } from '$lib/link.svelte';
@@ -64,7 +65,11 @@
 		type Custom
 	} from '$lib/theme.svelte';
 
-	const GROUP = 'mb-7 last:mb-1';
+	// One component, four small tabs: they share the preview, the font state and the row shape.
+	let { view }: { view: 'themes' | 'layout' | 'player' | 'motion' } = $props();
+	const preview = $derived(view === 'themes' || view === 'layout');
+
+	const GROUP = 'mb-5 last:mb-1';
 	const LABEL =
 		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
@@ -311,7 +316,8 @@
      strip above the options, since under the options it would be out of sight while dragging. -->
 <div class="flex min-h-0 flex-1 max-lg:flex-col-reverse">
 	<!-- relative: see the content pane in SettingsDialog (#406). -->
-	<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+	<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
+		{#if view === 'themes'}
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.theme')}</h3>
 			<div data-settings-card class={CARD}>
@@ -390,6 +396,7 @@
 			</div>
 		</section>
 
+		{:else if view === 'layout'}
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.interface')}</h3>
 			<div data-settings-card class={CARD}>
@@ -445,6 +452,7 @@
 			</div>
 		</section>
 
+		{:else if view === 'player'}
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.player_view')}</h3>
 			<div data-settings-card class={CARD}>
@@ -474,11 +482,6 @@
 					control: openPlayerSwitch
 				})}
 				{@render row({
-					title: t('settings.themes.motion'),
-					desc: t('settings.themes.motion_hint'),
-					control: motionSelect
-				})}
-				{@render row({
 					title: t('settings.themes.empty_click_player'),
 					desc: t('settings.themes.empty_click_player_hint'),
 					control: emptyClickSwitch
@@ -492,11 +495,6 @@
 					title: t('settings.themes.artwork_background'),
 					desc: t('settings.themes.artwork_background_hint'),
 					control: artworkBgSwitch
-				})}
-				{@render row({
-					title: t('settings.themes.theater_effects'),
-					desc: t('settings.themes.theater_effects_hint'),
-					control: theaterEffectsSwitch
 				})}
 				{@render row({
 					title: t('settings.themes.theater_clock'),
@@ -515,11 +513,28 @@
 				{/if}
 			</div>
 		</section>
+		{:else}
+			<section class={GROUP}>
+				<div data-settings-card class={CARD}>
+					{@render row({
+					title: t('settings.themes.motion'),
+					desc: t('settings.themes.motion_hint'),
+					control: motionSelect
+				})}
+					{@render row({
+					title: t('settings.themes.theater_effects'),
+					desc: t('settings.themes.theater_effects_hint'),
+					control: theaterEffectsSwitch
+				})}
+				</div>
+			</section>
+		{/if}
 	</div>
 
+	{#if preview}
 	<aside
 		data-settings-aside
-		class="flex shrink-0 gap-3 bg-muted/30 px-5 py-5 lg:w-[22rem] lg:flex-col lg:border-l max-lg:items-center max-lg:border-b max-lg:py-3"
+		class="flex shrink-0 gap-3 px-4 py-4 lg:w-[17rem] lg:flex-col lg:border-l max-lg:items-center max-lg:border-b max-lg:py-3"
 	>
 		<h3 class="{LABEL} max-lg:hidden">{t('settings.themes.preview')}</h3>
 		<div class="max-lg:w-52 max-lg:shrink-0">
@@ -538,6 +553,7 @@
 			</div>
 		</div>
 	</aside>
+	{/if}
 </div>
 
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
@@ -753,70 +769,30 @@
 	/>{/snippet}
 
 {#snippet motionSelect()}
-	{@const label = {
-		full: t('settings.themes.motion_full'),
-		calm: t('settings.themes.motion_calm'),
-		off: t('settings.themes.motion_off')
-	}}
-	<Select.Root
-		type="single"
+	<Segmented
+		label={t('settings.themes.motion')}
 		value={appearance.motion}
-		onValueChange={(v) => setAppearance({ motion: v as 'full' | 'calm' | 'off' })}
-	>
-		<Select.Trigger class="w-44 shrink-0" aria-label={t('settings.themes.motion')}>
-			<span class="min-w-0 flex-1 truncate text-left">{label[appearance.motion]}</span>
-		</Select.Trigger>
-		<Select.Content>
-			{#each ['full', 'calm', 'off'] as const as level (level)}
-				<Select.Item value={level} label={label[level]}>{label[level]}</Select.Item>
-			{/each}
-		</Select.Content>
-	</Select.Root>
+		options={(['full', 'calm', 'off'] as const).map((v) => ({ value: v, label: t(`settings.themes.motion_${v}`) }))}
+		onpick={(motion) => setAppearance({ motion })}
+	/>
 {/snippet}
 
 {#snippet theaterClockSideSelect()}
-	<Select.Root
-		type="single"
+	<Segmented
+		label={t('settings.themes.theater_clock_side')}
 		value={appearance.theaterClockSide}
-		onValueChange={(v) => setAppearance({ theaterClockSide: v as 'left' | 'right' })}
-	>
-		<Select.Trigger class="w-44 shrink-0" aria-label={t('settings.themes.theater_clock_side')}>
-			<span class="min-w-0 flex-1 truncate text-left">
-				{appearance.theaterClockSide === 'left'
-					? t('settings.themes.theater_clock_left')
-					: t('settings.themes.theater_clock_right')}
-			</span>
-		</Select.Trigger>
-		<Select.Content>
-			<Select.Item value="left" label={t('settings.themes.theater_clock_left')}>
-				{t('settings.themes.theater_clock_left')}
-			</Select.Item>
-			<Select.Item value="right" label={t('settings.themes.theater_clock_right')}>
-				{t('settings.themes.theater_clock_right')}
-			</Select.Item>
-		</Select.Content>
-	</Select.Root>
+		options={(['left', 'right'] as const).map((v) => ({ value: v, label: t(`settings.themes.theater_clock_${v}`) }))}
+		onpick={(theaterClockSide) => setAppearance({ theaterClockSide })}
+	/>
 {/snippet}
 
 {#snippet theaterClockFormatSelect()}
-	<Select.Root
-		type="single"
+	<Segmented
+		label={t('settings.themes.theater_clock_format')}
 		value={appearance.theaterClockFormat}
-		onValueChange={(v) => setAppearance({ theaterClockFormat: v as 'auto' | '12' | '24' })}
-	>
-		<Select.Trigger class="w-44 shrink-0" aria-label={t('settings.themes.theater_clock_format')}>
-			<span class="min-w-0 flex-1 truncate text-left">
-				{t(`settings.themes.theater_clock_format_${appearance.theaterClockFormat}`)}
-			</span>
-		</Select.Trigger>
-		<Select.Content>
-			{#each ['auto', '12', '24'] as const as f (f)}
-				<Select.Item value={f} label={t(`settings.themes.theater_clock_format_${f}`)}>
-					{t(`settings.themes.theater_clock_format_${f}`)}
-				</Select.Item>
-			{/each}
-		</Select.Content>
-	</Select.Root>
+		options={(['auto', '12', '24'] as const).map((v) => ({ value: v, label: t(`settings.themes.theater_clock_format_${v}`) }))}
+		onpick={(theaterClockFormat) => setAppearance({ theaterClockFormat })}
+	/>
 {/snippet}
 
 {#snippet classicPlayerSwitch()}<Switch

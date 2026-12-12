@@ -10,15 +10,26 @@ import type { TranslationKey } from './i18n.svelte';
 import type { Indexed } from './localsearch.ts';
 
 export type SettingsTab =
-	| 'general'
-	| 'themes'
-	| 'playback'
+	| 'account'
 	| 'contributing'
+	| 'audio'
+	| 'queue'
+	| 'video'
+	| 'lyrics'
+	| 'karaoke'
 	| 'hotkeys'
+	| 'themes'
+	| 'layout'
+	| 'player'
+	| 'lyricslook'
+	| 'motion'
 	| 'discord'
 	| 'scrobbling'
 	| 'devices'
+	| 'general'
 	| 'data'
+	| 'network'
+	| 'help'
 	| 'about';
 
 export interface SettingEntry {
@@ -36,37 +47,67 @@ type Row = [title: K, desc?: K, under?: K];
 // [tab, section label or null, rows], in the order the dialog shows them.
 const TABLE: [SettingsTab, K | null, Row[]][] = [
 	// One entry per tab, so a word from a tab's hint ("phone") finds the tab itself.
-	['general', null, [['settings.tabs.general', 'settings.tabs.general_hint']]],
-	['themes', null, [['settings.tabs.themes', 'settings.tabs.themes_hint']]],
-	['playback', null, [['settings.tabs.playback', 'settings.tabs.playback_hint']]],
+	['account', null, [['settings.tabs.account', 'settings.tabs.account_hint']]],
 	['contributing', null, [['settings.tabs.contributing', 'settings.tabs.contributing_hint']]],
+	['audio', null, [['settings.tabs.audio', 'settings.tabs.audio_hint']]],
+	['queue', null, [['settings.tabs.queue', 'settings.tabs.queue_hint']]],
+	['video', null, [['settings.tabs.video', 'settings.tabs.video_hint']]],
+	['lyrics', null, [['settings.tabs.lyrics', 'settings.tabs.lyrics_hint']]],
+	['karaoke', null, [['settings.tabs.karaoke', 'settings.tabs.karaoke_hint']]],
 	['hotkeys', null, [['settings.tabs.hotkeys', 'settings.tabs.hotkeys_hint']]],
+	['themes', null, [['settings.tabs.themes', 'settings.tabs.themes_hint']]],
+	['layout', null, [['settings.tabs.layout', 'settings.tabs.layout_hint']]],
+	['player', null, [['settings.tabs.player', 'settings.tabs.player_hint']]],
+	['lyricslook', null, [['settings.tabs.lyricslook', 'settings.tabs.lyricslook_hint']]],
+	['motion', null, [['settings.tabs.motion', 'settings.tabs.motion_hint']]],
 	['discord', null, [['settings.tabs.discord', 'settings.tabs.discord_hint']]],
 	['scrobbling', null, [['settings.tabs.scrobbling', 'settings.tabs.scrobbling_hint']]],
 	['devices', null, [['settings.tabs.devices', 'settings.tabs.devices_hint']]],
+	['general', null, [['settings.tabs.general', 'settings.tabs.general_hint']]],
 	['data', null, [['settings.tabs.data', 'settings.tabs.data_hint']]],
+	['network', null, [['settings.tabs.network', 'settings.tabs.network_hint']]],
+	['help', null, [['settings.tabs.help', 'settings.tabs.help_hint']]],
 	['about', null, [['settings.tabs.about', 'settings.tabs.about_hint']]],
 
-	['general', 'settings.sections.language', [['settings.general.language', 'settings.general.language_hint']]],
-	['general', 'settings.sections.activity', [['player.history', 'settings.playback.play_history_hint']]],
+
+
+
+	[
+		'account',
+		null,
+		[
+			['nav.account', 'settings.tabs.account_hint'],
+			['nav.switch_channel', 'nav.choose_channel_desc'],
+			['nav.add_account', 'settings.tabs.add_account_hint']
+		]
+	],
+	[
+		'account',
+		'settings.sections.activity',
+		[
+			['player.history', 'settings.playback.play_history_hint']
+		]
+	],
+	[
+		'general',
+		'settings.sections.language',
+		[
+			['settings.general.language', 'settings.general.language_hint']
+		]
+	],
 	[
 		'general',
 		'settings.sections.system',
 		[
 			['settings.general.close_to_tray', 'settings.general.close_to_tray_hint'],
 			['settings.general.track_notifications', 'settings.general.track_notifications_hint'],
-			[
-				'settings.general.track_notifications_focused',
-				'settings.general.track_notifications_focused_hint',
-				'settings.general.track_notifications'
-			],
+			['settings.general.track_notifications_focused', 'settings.general.track_notifications_focused_hint', 'settings.general.track_notifications'],
 			['settings.general.play_on_start', 'settings.general.play_on_start_hint'],
 			['settings.general.autostart', 'settings.general.autostart_hint'],
 			['settings.general.start_minimized', 'settings.general.start_minimized_hint', 'settings.general.autostart'],
 			['settings.general.system_titlebar', 'settings.general.system_titlebar_hint']
 		]
 	],
-
 	[
 		'themes',
 		'settings.sections.theme',
@@ -86,7 +127,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 	[
-		'themes',
+		'layout',
 		'settings.sections.interface',
 		[
 			['settings.themes.roundness', 'settings.themes.roundness_hint'],
@@ -97,7 +138,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 	[
-		'themes',
+		'layout',
 		'settings.sections.typography',
 		[
 			['settings.themes.interface_font_label', 'settings.themes.interface_font_short_hint'],
@@ -106,7 +147,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 	[
-		'themes',
+		'player',
 		'settings.sections.player_view',
 		[
 			['settings.themes.classic_player', 'settings.themes.classic_player_hint'],
@@ -114,34 +155,52 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.cover_lyric_romanized', 'settings.themes.cover_lyric_romanized_hint'],
 			['settings.themes.player_album', 'settings.themes.player_album_hint'],
 			['settings.themes.open_player', 'settings.themes.open_player_hint'],
-			['settings.themes.motion', 'settings.themes.motion_hint'],
 			['settings.themes.empty_click_player', 'settings.themes.empty_click_player_hint'],
 			['settings.themes.tabbed_player', 'settings.themes.tabbed_player_hint'],
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
-			['settings.themes.theater_effects', 'settings.themes.theater_effects_hint'],
 			['settings.themes.theater_clock', 'settings.themes.theater_clock_hint'],
 			['settings.themes.theater_clock_side', undefined, 'settings.themes.theater_clock'],
 			['settings.themes.theater_clock_format', undefined, 'settings.themes.theater_clock']
 		]
 	],
-
 	[
-		'playback',
+		'motion',
+		null,
+		[
+			['settings.themes.motion', 'settings.themes.motion_hint'],
+			['settings.themes.theater_effects', 'settings.themes.theater_effects_hint']
+		]
+	],
+	[
+		'audio',
 		'settings.sections.audio',
 		[
 			['settings.playback.audio_quality', 'settings.playback.audio_quality_hint'],
 			['settings.playback.normalize_volume', 'settings.playback.normalize_volume_hint'],
-			['settings.playback.autoplay', 'settings.playback.autoplay_hint'],
 			['settings.playback.crossfade', 'settings.playback.crossfade_hint'],
 			['settings.playback.crossfade_duration', 'settings.playback.crossfade_duration_hint', 'settings.playback.crossfade'],
+			['settings.playback.auto_pause_other_audio', 'settings.playback.auto_pause_other_audio_hint']
+		]
+	],
+	[
+		'queue',
+		null,
+		[
+			['settings.playback.autoplay', 'settings.playback.autoplay_hint'],
 			['settings.playback.prevent_duplicates', 'settings.playback.prevent_duplicates_hint'],
-			['settings.playback.auto_pause_other_audio', 'settings.playback.auto_pause_other_audio_hint'],
 			['settings.playback.sticky_shuffle', 'settings.playback.sticky_shuffle_hint'],
 			['settings.playback.shuffle_whole_queue', 'settings.playback.shuffle_whole_queue_hint']
 		]
 	],
 	[
-		'playback',
+		'queue',
+		'settings.sections.blocked',
+		[
+			['settings.playback.blocked_artists', 'settings.playback.blocked_artists_hint']
+		]
+	],
+	[
+		'video',
 		'settings.sections.video',
 		[
 			['settings.playback.music_videos', 'settings.playback.music_videos_hint'],
@@ -150,33 +209,30 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.playback.hide_videos', 'settings.playback.hide_videos_hint']
 		]
 	],
-	['playback', 'settings.sections.blocked', [['settings.playback.blocked_artists', 'settings.playback.blocked_artists_hint']]],
 	[
-		'playback',
+		'lyrics',
+		'settings.sections.lyrics',
+		[
+			['settings.playback.lyrics_sources', 'settings.playback.lyrics_sources_hint'],
+			['settings.playback.lyrics_prefer_words', 'settings.playback.lyrics_prefer_words_hint'],
+			['settings.playback.lyrics_translate', 'settings.playback.lyrics_translate_hint']
+		]
+	],
+	[
+		'lyricslook',
 		'settings.sections.lyrics',
 		[
 			['settings.themes.enhanced_lyrics', 'settings.themes.enhanced_lyrics_hint'],
-			[
-				'settings.themes.enhanced_lyrics_line_sync',
-				'settings.themes.enhanced_lyrics_line_sync_hint',
-				'settings.themes.enhanced_lyrics'
-			],
+			['settings.themes.enhanced_lyrics_line_sync', 'settings.themes.enhanced_lyrics_line_sync_hint', 'settings.themes.enhanced_lyrics'],
 			['settings.themes.lyrics_anim', 'settings.themes.lyrics_anim_hint', 'settings.themes.enhanced_lyrics'],
 			['settings.themes.lyrics_style', 'settings.themes.lyrics_style_hint', 'settings.themes.enhanced_lyrics'],
-			[
-				'settings.themes.lyrics_anim_strength',
-				'settings.themes.lyrics_anim_strength_hint',
-				'settings.themes.enhanced_lyrics'
-			],
+			['settings.themes.lyrics_anim_strength', 'settings.themes.lyrics_anim_strength_hint', 'settings.themes.enhanced_lyrics'],
 			['settings.themes.lyrics_glow', 'settings.themes.lyrics_glow_hint', 'settings.themes.enhanced_lyrics'],
-			['settings.playback.lyrics_sources', 'settings.playback.lyrics_sources_hint'],
-			['settings.playback.lyrics_prefer_words', 'settings.playback.lyrics_prefer_words_hint'],
-			['settings.playback.lyrics_translate', 'settings.playback.lyrics_translate_hint'],
 			['settings.playback.lyrics_whole_line', 'settings.playback.lyrics_whole_line_hint']
 		]
 	],
 	[
-		'playback',
+		'karaoke',
 		'karaoke.settings.title',
 		[
 			['karaoke.settings.model', 'karaoke.settings.model_desc'],
@@ -187,8 +243,28 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['karaoke.settings.credit', 'karaoke.consent.credit']
 		]
 	],
-	['playback', 'settings.sections.advanced', [['settings.general.stream_clients']]],
-
+	[
+		'network',
+		'settings.sections.network',
+		[
+			['settings.general.proxy', 'settings.general.proxy_hint']
+		]
+	],
+	[
+		'network',
+		'settings.sections.advanced',
+		[
+			['settings.general.stream_clients']
+		]
+	],
+	[
+		'help',
+		'settings.sections.support',
+		[
+			['dialogs.shortcuts.title'],
+			['settings.about.discord', 'settings.about.discord_hint']
+		]
+	],
 	['contributing', 'limusic.drafts.title', [['limusic.drafts.title', 'limusic.drafts.hint']]],
 
 	['hotkeys', null, [['settings.hotkeys.enable', 'settings.hotkeys.description']]],
@@ -296,7 +372,6 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 
-	['data', 'settings.sections.network', [['settings.general.proxy', 'settings.general.proxy_hint']]],
 	[
 		'data',
 		'settings.sections.storage',
@@ -320,7 +395,6 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		'about',
 		'settings.sections.support',
 		[
-			['settings.about.discord', 'settings.about.discord_hint'],
 			['settings.about.kofi', 'settings.about.kofi_hint']
 		]
 	],
@@ -334,7 +408,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		]
 	],
 	[
-		'about',
+		'help',
 		'settings.sections.report',
 		[
 			['settings.about.diagnostics', 'settings.about.diagnostics_hint'],

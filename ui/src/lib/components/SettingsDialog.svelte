@@ -27,7 +27,17 @@
 		Search01Icon,
 		ArrowRight01Icon,
 		Download04Icon,
-		Upload04Icon
+		Upload04Icon,
+		VolumeHighIcon,
+		Queue01Icon,
+		Video01Icon,
+		ClosedCaptionIcon,
+		Mic01Icon,
+		TextFontIcon,
+		SparklesIcon,
+		HelpCircleIcon,
+		UserCircleIcon,
+		Logout01Icon
 	} from '@hugeicons/core-free-icons';
 	import { goto } from '$app/navigation';
 	import { Button } from '$lib/components/ui/button';
@@ -82,27 +92,66 @@
 	import EnhancedLyricsSettings from '$lib/components/EnhancedLyricsSettings.svelte';
 	import GroqLyricsSettings from '$lib/components/GroqLyricsSettings.svelte';
 	import LanguagePicker from '$lib/components/LanguagePicker.svelte';
+	import Segmented from './Segmented.svelte';
+	import { auth, openChannelPicker } from '$lib/player.svelte';
+	import { thumb } from '$lib/thumb';
 
 	type TabId = SettingsTab;
-	const TABS = $derived<{ id: TabId; label: string; hint: string; icon: typeof Settings02Icon }[]>([
-		{ id: 'general', label: t('settings.tabs.general'), hint: t('settings.tabs.general_hint'), icon: Settings02Icon },
-		{ id: 'themes', label: t('settings.tabs.themes'), hint: t('settings.tabs.themes_hint'), icon: PaintBoardIcon },
-		{ id: 'playback', label: t('settings.tabs.playback'), hint: t('settings.tabs.playback_hint'), icon: PlayCircleIcon },
-		// Only once the service has said it takes contributions (`limusic.available`).
-		...(limusic.available
-			? [{ id: 'contributing' as const, label: t('settings.tabs.contributing'), hint: t('settings.tabs.contributing_hint'), icon: PencilEdit02Icon }]
-			: []),
-		{ id: 'hotkeys', label: t('settings.tabs.hotkeys'), hint: t('settings.tabs.hotkeys_hint'), icon: KeyboardIcon },
-		{ id: 'discord', label: t('settings.tabs.discord'), hint: t('settings.tabs.discord_hint'), icon: DiscordIcon },
-		{ id: 'scrobbling', label: t('settings.tabs.scrobbling'), hint: t('settings.tabs.scrobbling_hint'), icon: LastFmIcon },
-		{ id: 'devices', label: t('settings.tabs.devices'), hint: t('settings.tabs.devices_hint'), icon: ComputerPhoneSyncIcon },
-		{ id: 'data', label: t('settings.tabs.data'), hint: t('settings.tabs.data_hint'), icon: Database02Icon },
-		{ id: 'about', label: t('settings.tabs.about'), hint: t('settings.tabs.about_hint'), icon: InformationCircleIcon }
-	]);
+	type Tab = { id: TabId; label: string; hint: string; icon: typeof Settings02Icon };
+	const ICONS: Record<TabId, typeof Settings02Icon> = {
+		account: UserCircleIcon,
+		contributing: PencilEdit02Icon,
+		audio: VolumeHighIcon,
+		queue: Queue01Icon,
+		video: Video01Icon,
+		lyrics: ClosedCaptionIcon,
+		karaoke: Mic01Icon,
+		hotkeys: KeyboardIcon,
+		themes: PaintBoardIcon,
+		layout: TextFontIcon,
+		player: PlayCircleIcon,
+		lyricslook: MusicNote01Icon,
+		motion: SparklesIcon,
+		discord: DiscordIcon,
+		scrobbling: LastFmIcon,
+		devices: ComputerPhoneSyncIcon,
+		general: Settings02Icon,
+		data: Database02Icon,
+		network: Globe02Icon,
+		help: HelpCircleIcon,
+		about: InformationCircleIcon
+	};
+	// The rail, group by group. Small tabs on purpose: no one tab is a wall of controls.
+	const LAYOUT = [
+		['account', ['account', 'contributing']],
+		['player', ['audio', 'queue', 'video', 'lyrics', 'karaoke', 'hotkeys']],
+		['interface', ['themes', 'layout', 'player', 'lyricslook', 'motion']],
+		['integrations', ['discord', 'scrobbling', 'devices']],
+		['application', ['general', 'data', 'network']],
+		['help', ['help', 'about']]
+	] as const;
+	const GROUPS = $derived(
+		LAYOUT.map(([id, ids]) => ({
+			id,
+			label: t(`settings.groups.${id}`),
+			tabs: (ids as readonly TabId[])
+				// Contributing only once the service has said it takes contributions.
+				.filter((tb) => tb !== 'contributing' || limusic.available)
+				.map(
+					(tb): Tab => ({
+						id: tb,
+						label: t(`settings.tabs.${tb}`),
+						hint: t(`settings.tabs.${tb}_hint`),
+						icon: ICONS[tb]
+					})
+				)
+		}))
+	);
+	const TABS = $derived(GROUPS.flatMap((g) => g.tabs));
 
 	// Shared shapes for the settings rows. Kept as strings so the markup below stays readable and
 	// every group looks identical without a wrapper component per row.
-	const GROUP = 'mb-7 last:mb-1';
+	const GROUP = 'mb-5 last:mb-1';
 	const LABEL =
 		'mb-2 px-1 text-[11px] font-semibold text-muted-foreground';
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
@@ -120,7 +169,7 @@
 		return null;
 	}
 
-	let tab = $state<TabId>('general');
+	let tab = $state<TabId>('account');
 	const currentTab = $derived(TABS.find((tb) => tb.id === tab) ?? TABS[0]);
 	const shortcutsHint = $derived(t('settings.general.shortcuts_hint').split('{key}'));
 	const currentLocaleLabel = $derived(
@@ -162,28 +211,14 @@
 		if (!ui.settingsOpen) return;
 		untrack(() => {
 			query = '';
-			// Opened on a section from elsewhere (the lyrics source picker): its tab, scrolled to it
-			// once the tab has rendered. The Last.fm menu and "Edit scrobble" open a whole tab.
-			if (ui.settingsFocus === 'scrobbling' || ui.settingsFocus === 'devices') {
-				tab = ui.settingsFocus;
+			// Opened on a section from elsewhere (the lyrics source picker, the Last.fm menu).
+			const focus = ui.settingsFocus;
+			if (focus) {
+				tab = focus === 'limusic' ? 'contributing' : focus;
 				ui.settingsFocus = null;
-				load();
-				loadKaraoke();
-			} else if (ui.settingsFocus === 'limusic') {
-				tab = 'contributing';
-				ui.settingsFocus = null;
-				load();
-				loadKaraoke();
-			} else if (ui.settingsFocus) {
-				tab = 'playback';
-				const id = `settings-${ui.settingsFocus}`;
-				ui.settingsFocus = null;
-				load().then(() => scrollWhenMounted(() => document.getElementById(id)));
-				loadKaraoke();
-			} else {
-				load();
-				loadKaraoke();
 			}
+			load();
+			loadKaraoke();
 			updateResult = null;
 		});
 	});
@@ -375,8 +410,7 @@
 
 	// Models are removed one by one in Playback > Karaoke, so the storage row links there.
 	function showKaraokeSettings() {
-		tab = 'playback';
-		scrollWhenMounted(() => document.getElementById('settings-karaoke'));
+		tab = 'karaoke';
 	}
 
 	async function clearKaraokeCache() {
@@ -583,6 +617,7 @@
 	const unavailable = $derived(
 		new Set<string>([
 			...(IS_MAC ? ['settings.playback.auto_pause_other_audio'] : []),
+			...(auth.account?.signedIn ? [] : ['nav.switch_channel', 'nav.add_account']),
 			...(systemTitlebarFixed ? ['settings.general.system_titlebar'] : []),
 			...(betaAvailable ? [] : ['settings.about.beta']),
 			...(karaokeAvailability.gpuSupported ? [] : ['karaoke.settings.device'])
@@ -938,18 +973,16 @@
 				query = '';
 			}
 		}}
-		class="settings-dialog gap-0 overflow-hidden p-0 sm:max-w-5xl"
+		class="settings-dialog gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl"
 	>
 		<Dialog.Description class="sr-only">{t('settings.title')}</Dialog.Description>
 
-		<div class="flex min-w-0 h-[min(42rem,84vh)]">
-			<!-- Tab rail -->
-			<nav data-settings-nav class="flex w-56 shrink-0 flex-col overflow-y-auto border-r bg-muted/30 p-3">
-				<Dialog.Title class="px-2 pt-1 pb-3 font-heading text-lg font-bold tracking-tight">
-					{t('settings.title')}
-				</Dialog.Title>
-				<div class="relative mb-2.5">
-					<span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-muted-foreground">
+		<div class="flex min-w-0 h-[min(44rem,86vh)]">
+			<!-- Tab rail: search on top, the groups, the account card at the foot. -->
+			<div data-settings-nav class="flex w-60 shrink-0 flex-col p-2.5">
+				<Dialog.Title class="sr-only">{t('settings.title')}</Dialog.Title>
+				<div class="relative mb-1">
+					<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
 						<HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
 					</span>
 					<Input
@@ -960,60 +993,90 @@
 						aria-label={t('settings.search.placeholder')}
 						autocomplete="off"
 						spellcheck={false}
-						class="h-8 rounded-lg pr-7 pl-8 text-[13px] md:text-[13px]"
+						class="h-9 rounded-xl pr-7 pl-9 text-[13px] md:text-[13px]"
 					/>
 					{#if !query}
-						<span class="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+						<span class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center">
 							<kbd class="rounded border px-1 font-mono text-[10px] leading-4 text-muted-foreground">/</kbd>
 						</span>
 					{/if}
 				</div>
-				<div class="flex flex-col gap-0.5 [--mark-bg:var(--background)] [--mark-shadow:var(--shadow-sm)]" use:slideMark>
-					{#each TABS as tb (tb.id)}
-						{@const active = !searching && tab === tb.id}
-						<button
-							onclick={() => {
-								tab = tb.id;
-								query = '';
-							}}
-							aria-current={active}
-							data-active={active ? '' : undefined}
-							class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors {active
-								? 'text-foreground'
-								: 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'}"
-						>
-							<span class="settings-tile" data-on={active ? '' : undefined}>
-								<HugeiconsIcon icon={tb.icon} size={16} strokeWidth={2} />
-							</span>
-							<span class="truncate">{tb.label}</span>
-							{#if tb.id === 'contributing' && limusic.unreadNotes > 0}
-								<span class="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label={t('limusic.notes_unread')}></span>
-							{/if}
-						</button>
+				<nav
+					class="min-h-0 flex-1 overflow-y-auto [--mark-bg:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+					use:slideMark
+				>
+					{#each GROUPS as g (g.id)}
+						<h3 class="px-2.5 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">{g.label}</h3>
+						{#each g.tabs as tb (tb.id)}
+							{@const active = !searching && tab === tb.id}
+							<button
+								onclick={() => {
+									tab = tb.id;
+									query = '';
+								}}
+								aria-current={active}
+								data-active={active ? '' : undefined}
+								class="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors {active
+									? 'text-foreground'
+									: 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'}"
+							>
+								<HugeiconsIcon
+									icon={tb.icon}
+									size={16}
+									strokeWidth={1.8}
+									class="shrink-0 {active ? 'text-primary' : ''}"
+								/>
+								<span class="truncate">{tb.label}</span>
+								{#if tb.id === 'contributing' && limusic.unreadNotes > 0}
+									<span class="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label={t('limusic.notes_unread')}></span>
+								{/if}
+							</button>
+						{/each}
 					{/each}
-				</div>
-				{#if version}
-					<span class="mt-auto px-3 pb-1 text-[11px] text-muted-foreground">v{version}</span>
-				{/if}
-			</nav>
+				</nav>
+				<button
+					type="button"
+					onclick={() => {
+						tab = 'account';
+						query = '';
+					}}
+					class="mt-2 flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl bg-muted/50 p-2 text-left transition-colors hover:bg-muted"
+				>
+					{#if auth.account?.signedIn && auth.account.thumbnail}
+						<img
+							src={thumb(auth.account.localThumbnail ?? auth.account.thumbnail, 64)}
+							alt=""
+							style="width:2rem;height:2rem;max-width:none"
+							class="shrink-0 rounded-full object-cover"
+						/>
+					{:else}
+						<HugeiconsIcon icon={UserCircleIcon} class="size-8 shrink-0 text-muted-foreground" />
+					{/if}
+					<span class="min-w-0 flex-1">
+						<span class="block truncate text-[13px] font-medium">
+							{auth.account?.signedIn ? (auth.account.name ?? t('nav.account')) : t('nav.sign_in')}
+						</span>
+						<span class="block truncate text-[11px] text-muted-foreground">
+							{auth.account?.handle ?? (version ? `Lantun ${version}` : 'Lantun')}
+						</span>
+					</span>
+				</button>
+			</div>
 
 			<!-- Content pane. min-w-0: a flex child's min-width is auto, so without it one wide row
 			     (a long font name, a long path) widens the pane and pushes every tab off the modal. -->
-			<div bind:this={pane} class="flex min-w-0 flex-1 flex-col">
-				<!-- h-14 also keeps the dialog's close button clear of the first row. -->
-				<header
-					data-settings-header
-					class="flex h-20 shrink-0 flex-col justify-center border-b px-8 pr-14"
-				>
-					<h2 class="font-heading text-2xl font-bold tracking-tight">{searching ? t('common.search') : currentTab.label}</h2>
-					<p class="truncate text-xs text-muted-foreground">
+			<div bind:this={pane} class="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-muted/40">
+				<!-- pr-14 keeps the title clear of the dialog's close button. -->
+				<header data-settings-header class="shrink-0 px-6 pt-5 pr-14 pb-1">
+					<h2 class="font-heading text-xl font-bold tracking-tight">{searching ? t('common.search') : currentTab.label}</h2>
+					<p class="text-[13px] text-muted-foreground">
 						{searching ? t('settings.search.hint') : currentTab.hint}
 					</p>
 				</header>
 
 				{#if searching}
 					<!-- No hover transition: these rows scroll (docs/UI-PERFORMANCE.md). -->
-					<div class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-5">
+					<div class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
 						{#each results as g (g.tab.id)}
 							<section class={GROUP}>
 								<h3 class={LABEL}>{g.tab.label}</h3>
@@ -1067,46 +1130,42 @@
 					<ScrobbleSettings {settings} />
 				{:else if tab === 'devices'}
 					<DevicesSettings />
-				{:else if tab === 'themes'}
-					<AppearanceSettings />
+				{:else if tab === 'themes' || tab === 'layout' || tab === 'player' || tab === 'motion'}
+					<AppearanceSettings view={tab} />
 				{:else}
 				<!-- relative: an absolute child (the lyrics sources' sr-only live region) would otherwise
 				     be laid out against the dialog, outside this pane, and make the overflow-hidden dialog
 				     scrollable. scrollIntoView then scrolls the dialog too and clips its rail (#406). -->
-				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-6">
+				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
 					<div use:staggerOnce class="{tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}">
 					{#if !loaded}
 						<p class="text-sm text-muted-foreground">{t('common.loading')}</p>
-					{:else if tab === 'general'}
-						<!-- The shortcuts list has no other entry point in the chrome. Closing settings
-						     first: two stacked dialogs would trap focus in the wrong one. -->
-						<button
-							type="button"
-							class="mb-5 inline-flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-							onclick={() => {
-								ui.settingsOpen = false;
-								ui.shortcutsOpen = true;
-							}}
-						>
-							<HugeiconsIcon icon={KeyboardIcon} class="h-3.5 w-3.5" />
-							<span
-								>{shortcutsHint[0]}<kbd class="font-mono font-medium">{HELP_COMBO}</kbd>{shortcutsHint[1] ??
-									''}</span
-							>
-						</button>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.language')}</h3>
+						{:else if tab === 'account'}
+							<section class={GROUP}>
 							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.general.language'),
-									desc: t('settings.general.language_hint'),
-									control: languageTrigger,
-									below: langOpen ? languageList : undefined
-								})}
+									{@render row({
+										title: t('nav.account'),
+										desc: auth.account?.signedIn
+											? (auth.account.handle ?? auth.account.email ?? auth.account.name ?? undefined)
+											: t('nav.sign_in_hint'),
+										control: signButton
+									})}
+									{#if auth.account?.signedIn}
+										{@render row({
+											title: t('nav.switch_channel'),
+											desc: t('nav.choose_channel_desc'),
+											control: channelButton
+										})}
+										{@render row({
+											title: t('nav.add_account'),
+											desc: t('settings.tabs.add_account_hint'),
+											control: addAccountButton
+										})}
+									{/if}
 							</div>
-						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.activity')}</h3>
+							</section>
+							<section class={GROUP}>
+								<h3 class={LABEL}>{t('settings.sections.activity')}</h3>
 							<div data-settings-card class={CARD}>
 								{@render row({
 									title: t('player.history'),
@@ -1114,56 +1173,9 @@
 									control: historySwitch
 								})}
 							</div>
-						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.system')}</h3>
-							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.general.close_to_tray'),
-									desc: t('settings.general.close_to_tray_hint'),
-									control: traySwitch
-								})}
-								{@render row({
-									title: t('settings.general.track_notifications'),
-									desc: t('settings.general.track_notifications_hint'),
-									control: trackNotificationsSwitch
-								})}
-								{#if trackNotificationsOn}
-									{@render row({
-										title: t('settings.general.track_notifications_focused'),
-										desc: t('settings.general.track_notifications_focused_hint'),
-										control: trackNotificationsFocusedSwitch
-									})}
-								{/if}
-								{@render row({
-									title: t('settings.general.play_on_start'),
-									desc: t('settings.general.play_on_start_hint'),
-									control: playOnStartSwitch
-								})}
-								{@render row({
-									title: t('settings.general.autostart'),
-									desc: t('settings.general.autostart_hint'),
-									control: autostartSwitch
-								})}
-								{#if autostartOn}
-									{@render row({
-										title: t('settings.general.start_minimized'),
-										desc: t('settings.general.start_minimized_hint'),
-										control: startMinimizedSwitch
-									})}
-								{/if}
-								{#if !systemTitlebarFixed}
-									{@render row({
-										title: t('settings.general.system_titlebar'),
-										desc: t('settings.general.system_titlebar_hint'),
-										control: systemTitlebarSwitch
-									})}
-								{/if}
-							</div>
-						</section>
-					{:else if tab === 'playback'}
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.audio')}</h3>
+							</section>
+						{:else if tab === 'audio'}
+							<section class={GROUP}>
 							<div data-settings-card class={CARD}>
 								{@render row({
 									title: t('settings.playback.audio_quality'),
@@ -1177,11 +1189,6 @@
 									tall: true
 								})}
 								{@render row({
-									title: t('settings.playback.autoplay'),
-									desc: t('settings.playback.autoplay_hint'),
-									control: autoplaySwitch
-								})}
-								{@render row({
 									title: t('settings.playback.crossfade'),
 									badge: t('settings.themes.experimental'),
 									desc: crossfadeSuspended
@@ -1192,29 +1199,38 @@
 									control: crossfadeSwitch,
 									tall: true
 								})}
-								{#if crossfadeOn}
+{#if crossfadeOn}
 									{@render row({
 										title: t('settings.playback.crossfade_duration'),
 										desc: t('settings.playback.crossfade_duration_hint'),
 										control: crossfadeSlider,
 										tall: true
 									})}
-								{/if}
-								{@render row({
-									title: t('settings.playback.prevent_duplicates'),
-									desc: t('settings.playback.prevent_duplicates_hint'),
-									control: dupSwitch,
-									tall: true
-								})}
-								<!-- there is no media watcher on macOS, so the setting isn't offered there -->
-								{#if !IS_MAC}
+{/if}
+{#if !IS_MAC}
 									{@render row({
 										title: t('settings.playback.auto_pause_other_audio'),
 										desc: t('settings.playback.auto_pause_other_audio_hint'),
 										control: autoPauseSwitch,
 										tall: true
 									})}
-								{/if}
+{/if}
+							</div>
+							</section>
+						{:else if tab === 'queue'}
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.playback.autoplay'),
+									desc: t('settings.playback.autoplay_hint'),
+									control: autoplaySwitch
+								})}
+								{@render row({
+									title: t('settings.playback.prevent_duplicates'),
+									desc: t('settings.playback.prevent_duplicates_hint'),
+									control: dupSwitch,
+									tall: true
+								})}
 								{@render row({
 									title: t('settings.playback.sticky_shuffle'),
 									desc: t('settings.playback.sticky_shuffle_hint'),
@@ -1228,9 +1244,19 @@
 									tall: true
 								})}
 							</div>
-						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.video')}</h3>
+							</section>
+							<section class={GROUP}>
+								<h3 class={LABEL}>{t('settings.sections.blocked')}</h3>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.playback.blocked_artists'),
+									desc: t('settings.playback.blocked_artists_hint'),
+									below: blockedList
+								})}
+							</div>
+							</section>
+						{:else if tab === 'video'}
+							<section class={GROUP}>
 							<div data-settings-card class={CARD}>
 								{@render row({
 									title: t('settings.playback.music_videos'),
@@ -1239,7 +1265,7 @@
 									control: musicVideoSwitch,
 									tall: true
 								})}
-								{#if musicVideosOn}
+{#if musicVideosOn}
 									{@render row({
 										title: t('settings.playback.videos_first'),
 										desc: t('settings.playback.videos_first_hint'),
@@ -1254,7 +1280,7 @@
 										control: ambientSwitch,
 										tall: true
 									})}
-								{/if}
+{/if}
 								{@render row({
 									title: t('settings.playback.hide_videos'),
 									desc: t('settings.playback.hide_videos_hint'),
@@ -1262,34 +1288,17 @@
 									tall: true
 								})}
 							</div>
-						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.blocked')}</h3>
-							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.playback.blocked_artists'),
-									desc: t('settings.playback.blocked_artists_hint'),
-									below: blockedList
-								})}
-							</div>
-						</section>
-						<section class={GROUP} id="settings-lyrics">
-							<h3 class={LABEL}>{t('settings.sections.lyrics')}</h3>
-							<div class="space-y-3">
-								<EnhancedLyricsSettings />
+							</section>
+						{:else if tab === 'lyrics'}
+							<div class="mb-5">
 								<LyricsSourcesSettings {settings} />
 							</div>
-							<div data-settings-card class="mt-3 {CARD}">
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
 								{@render row({
 									title: t('settings.playback.lyrics_prefer_words'),
 									desc: t('settings.playback.lyrics_prefer_words_hint'),
 									control: preferWordsSwitch,
-									tall: true
-								})}
-								{@render row({
-									title: t('settings.playback.lyrics_whole_line'),
-									desc: t('settings.playback.lyrics_whole_line_hint'),
-									control: wholeLineSwitch,
 									tall: true
 								})}
 								{@render row({
@@ -1299,15 +1308,15 @@
 									tall: true
 								})}
 							</div>
-							<div data-settings-card class="mt-3 {CARD}">
+							</section>
+							<div data-settings-card class={CARD}>
 								<GroqLyricsSettings {settings} />
 							</div>
-						</section>
-						<section class={GROUP} id="settings-karaoke">
+						{:else if tab === 'karaoke'}
+							<section class={GROUP}>
 							<h3 class="{LABEL} flex items-center gap-2">
-								{t('karaoke.settings.title')}
-								<ExperimentalBadge tooltip={t('karaoke.experimental_tooltip')} />
-							</h3>
+									<ExperimentalBadge tooltip={t('karaoke.experimental_tooltip')} />
+								</h3>
 							<div class={CARD}>
 								{@render row({
 									title: t('karaoke.settings.model'),
@@ -1349,13 +1358,21 @@
 								})}
 							</div>
 						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.advanced')}</h3>
-							<div data-settings-card class={CARD}>
-								{@render row({ title: t('settings.general.stream_clients'), below: clientList })}
+						{:else if tab === 'lyricslook'}
+							<div class="mb-5">
+								<EnhancedLyricsSettings />
 							</div>
-						</section>
-					{:else if tab === 'contributing'}
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.playback.lyrics_whole_line'),
+									desc: t('settings.playback.lyrics_whole_line_hint'),
+									control: wholeLineSwitch,
+									tall: true
+								})}
+							</div>
+							</section>
+						{:else if tab === 'contributing'}
 						<!-- Limusic Lyrics: who you are there, and how lyrics get added. Its own tab: as a
 						     section at the bottom of Playback nobody found it. -->
 						<section class={GROUP}>
@@ -1404,9 +1421,66 @@
 								</div>
 							</div>
 						</section>
-					{:else if tab === 'hotkeys'}
-						<GlobalHotkeysSettings />
-					{:else if tab === 'data'}
+						{:else if tab === 'hotkeys'}
+							<GlobalHotkeysSettings />
+						{:else if tab === 'general'}
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.general.language'),
+									desc: t('settings.general.language_hint'),
+									control: languageTrigger,
+									below: langOpen ? languageList : undefined
+								})}
+							</div>
+							</section>
+							<section class={GROUP}>
+							<h3 class={LABEL}>{t('settings.sections.system')}</h3>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.general.close_to_tray'),
+									desc: t('settings.general.close_to_tray_hint'),
+									control: traySwitch
+								})}
+								{@render row({
+									title: t('settings.general.track_notifications'),
+									desc: t('settings.general.track_notifications_hint'),
+									control: trackNotificationsSwitch
+								})}
+								{#if trackNotificationsOn}
+									{@render row({
+										title: t('settings.general.track_notifications_focused'),
+										desc: t('settings.general.track_notifications_focused_hint'),
+										control: trackNotificationsFocusedSwitch
+									})}
+								{/if}
+								{@render row({
+									title: t('settings.general.play_on_start'),
+									desc: t('settings.general.play_on_start_hint'),
+									control: playOnStartSwitch
+								})}
+								{@render row({
+									title: t('settings.general.autostart'),
+									desc: t('settings.general.autostart_hint'),
+									control: autostartSwitch
+								})}
+								{#if autostartOn}
+									{@render row({
+										title: t('settings.general.start_minimized'),
+										desc: t('settings.general.start_minimized_hint'),
+										control: startMinimizedSwitch
+									})}
+								{/if}
+								{#if !systemTitlebarFixed}
+									{@render row({
+										title: t('settings.general.system_titlebar'),
+										desc: t('settings.general.system_titlebar_hint'),
+										control: systemTitlebarSwitch
+									})}
+								{/if}
+							</div>
+						</section>
+						{:else if tab === 'data'}
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.downloads')}</h3>
 							<div data-settings-card class={CARD}>
@@ -1416,7 +1490,7 @@
 									control: offlineSwitch
 								})}
 							</div>
-							<div data-settings-card class={CARD}>
+							<div data-settings-card class="mt-3 {CARD}">
 								<div class="flex flex-wrap items-center gap-3 px-4 py-3">
 									<p class="min-w-40 flex-1 text-xs text-muted-foreground">
 										{t('settings.data.downloads_list_moved')}
@@ -1434,16 +1508,7 @@
 								</div>
 							</div>
 						</section>
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.network')}</h3>
-							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.general.proxy'),
-									desc: t('settings.general.proxy_hint'),
-									below: proxyForm
-								})}
-							</div>
-						</section>
+						
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.storage')}</h3>
 							<div data-settings-card class={CARD}>
@@ -1502,8 +1567,63 @@
 								<AutomaticBackupSettings />
 							</div>
 						</section>
-					{:else if tab === 'about'}
-						<div
+						{:else if tab === 'network'}
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.general.proxy'),
+									desc: t('settings.general.proxy_hint'),
+									below: proxyForm
+								})}
+							</div>
+							</section>
+							<section class={GROUP}>
+								<h3 class={LABEL}>{t('settings.sections.advanced')}</h3>
+							<div data-settings-card class={CARD}>
+								{@render row({ title: t('settings.general.stream_clients'), below: clientList })}
+							</div>
+							</section>
+						{:else if tab === 'help'}
+														<section class={GROUP}>
+								<h3 class={LABEL}>{t('settings.sections.support')}</h3>
+							<div data-settings-card class={CARD}>
+{@render row({
+										title: t('dialogs.shortcuts.title'),
+										desc: shortcutsHint.join(HELP_COMBO),
+										control: shortcutsButton
+									})}
+								{@render row({
+									title: t('settings.about.discord'),
+									desc: t('settings.about.discord_hint'),
+									control: discordButton,
+									tall: true
+								})}
+							</div>
+							</section>
+							<section class={GROUP}>
+							<h3 class={LABEL}>{t('settings.sections.report')}</h3>
+							<div data-settings-card class={CARD}>
+								{@render row({
+									title: t('settings.about.diagnostics'),
+									desc: t('settings.about.diagnostics_hint'),
+									control: copyDiagButton,
+									tall: true,
+									below: diagError ? diagAlert : undefined
+								})}
+								{@render row({
+									title: t('settings.about.diagnostics_save'),
+									desc: t('settings.about.diagnostics_save_hint'),
+									control: saveDiagButton
+								})}
+								{@render row({
+									title: t('settings.about.report_issue'),
+									desc: t('settings.about.report_issue_hint'),
+									control: reportButton
+								})}
+							</div>
+						</section>
+						{:else if tab === 'about'}
+													<div
 							class="mb-7 rounded-xl border bg-primary/5 px-4 py-4"
 						>
 							<div class="flex items-center gap-2">
@@ -1522,14 +1642,7 @@
 						</div>
 
 						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.support')}</h3>
 							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.about.discord'),
-									desc: t('settings.about.discord_hint'),
-									control: discordButton,
-									tall: true
-								})}
 								{@render row({
 									title: t('settings.about.kofi'),
 									desc: t('settings.about.kofi_hint'),
@@ -1537,7 +1650,7 @@
 									tall: true
 								})}
 							</div>
-						</section>
+							</section>
 
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.updates')}</h3>
@@ -1569,28 +1682,7 @@
 							</div>
 						</section>
 
-						<section class={GROUP}>
-							<h3 class={LABEL}>{t('settings.sections.report')}</h3>
-							<div data-settings-card class={CARD}>
-								{@render row({
-									title: t('settings.about.diagnostics'),
-									desc: t('settings.about.diagnostics_hint'),
-									control: copyDiagButton,
-									tall: true,
-									below: diagError ? diagAlert : undefined
-								})}
-								{@render row({
-									title: t('settings.about.diagnostics_save'),
-									desc: t('settings.about.diagnostics_save_hint'),
-									control: saveDiagButton
-								})}
-								{@render row({
-									title: t('settings.about.report_issue'),
-									desc: t('settings.about.report_issue_hint'),
-									control: reportButton
-								})}
-							</div>
-						</section>
+						
 
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.whats_new')}</h3>
@@ -1768,23 +1860,55 @@
 {#snippet bannerSwitch()}<Switch checked={updateBannerOn} onCheckedChange={setUpdateBanner} />{/snippet}
 {#snippet betaSwitch()}<Switch checked={betaOn} onCheckedChange={setBeta} />{/snippet}
 
-<!-- Segmented, not three buttons: the options are one exclusive choice and should look like it. -->
 {#snippet qualityPicker()}
-	<div class="flex rounded-lg bg-muted p-0.5">
-		{#each QUALITIES as q (q.id)}
-			<button
-				type="button"
-				onclick={() => setQuality(q.id)}
-				aria-pressed={quality === q.id}
-				class="cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors {quality ===
-				q.id
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground hover:text-foreground'}"
-			>
-				{t(q.key)}
-			</button>
-		{/each}
-	</div>
+	<Segmented
+		label={t('settings.playback.audio_quality')}
+		value={quality}
+		options={QUALITIES.map((q) => ({ value: q.id as string, label: t(q.key) }))}
+		onpick={setQuality}
+	/>
+{/snippet}
+
+{#snippet signButton()}
+	{#if auth.account?.signedIn}
+		<Button variant="outline" size="sm" class="gap-1.5" onclick={() => api.signOut()}>
+			<HugeiconsIcon icon={Logout01Icon} class="size-4" />
+			{t('nav.sign_out')}
+		</Button>
+	{:else}
+		<Button size="sm" onclick={() => api.loginWebview()}>{t('common.sign_in_google')}</Button>
+	{/if}
+{/snippet}
+
+{#snippet channelButton()}
+	<Button
+		variant="outline"
+		size="sm"
+		onclick={() => {
+			ui.settingsOpen = false;
+			openChannelPicker();
+		}}
+	>
+		{t('nav.switch_channel')}
+	</Button>
+{/snippet}
+
+{#snippet addAccountButton()}
+	<Button variant="outline" size="sm" onclick={() => api.loginWebview(true)}>{t('nav.add_account')}</Button>
+{/snippet}
+
+{#snippet shortcutsButton()}
+	<Button
+		variant="outline"
+		size="sm"
+		onclick={() => {
+			ui.settingsOpen = false;
+			ui.shortcutsOpen = true;
+		}}
+	>
+		<HugeiconsIcon icon={KeyboardIcon} class="size-4" />
+		{HELP_COMBO}
+	</Button>
 {/snippet}
 
 {#snippet clientList()}
@@ -1969,22 +2093,12 @@
 {/snippet}
 
 {#snippet karaokeDeviceControl()}
-	<Select.Root
-		type="single"
+	<Segmented
+		label={t('karaoke.settings.device')}
 		value={karaokeAvailability.device}
-		onValueChange={(v) => void setKaraokeDevice(v as api.KaraokeDevice)}
-	>
-		<Select.Trigger class="w-48 shrink-0" aria-label={t('karaoke.settings.device')}>
-			<span class="flex-1 truncate text-left">
-				{karaokeDeviceOptions.find((o) => o.value === karaokeAvailability.device)?.label ?? karaokeDeviceOptions[0].label}
-			</span>
-		</Select.Trigger>
-		<Select.Content>
-			{#each karaokeDeviceOptions as opt (opt.value)}
-				<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
-			{/each}
-		</Select.Content>
-	</Select.Root>
+		options={karaokeDeviceOptions}
+		onpick={(v) => void setKaraokeDevice(v)}
+	/>
 {/snippet}
 
 {#snippet karaokeModelControl()}
