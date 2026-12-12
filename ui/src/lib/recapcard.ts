@@ -5,7 +5,7 @@
 // taint and `toBlob` can't throw.
 // Limusic's own look, the same for everyone whatever their theme: lime field, ink and red. The
 // image leaves the app, and a card people recognise in a feed is the point of it.
-import { NOTE, RIND } from './components/LogoMark.svelte';
+import { MARK, MARK_WIDTH } from './components/LogoMark.svelte';
 import { flowChips } from './recap.ts';
 
 export interface Card {
@@ -77,9 +77,11 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(size / 200, size / 200);
-	ctx.fillStyle = color;
-	ctx.fill(new Path2D(RIND));
-	ctx.fill(new Path2D(NOTE));
+	ctx.strokeStyle = color;
+	ctx.lineWidth = MARK_WIDTH;
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	ctx.stroke(new Path2D(MARK));
 	ctx.restore();
 }
 
