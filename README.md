@@ -22,7 +22,7 @@ Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka
 
 ## Tampilan
 
-Antarmuka Lantun 1.1.0 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
+Antarmuka Lantun 1.1.1 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
 
 ![Beranda](assets/docs/lantun-home.png)
 
@@ -40,6 +40,7 @@ Antarmuka Lantun 1.1.0 dirender di browser dengan **data contoh** (lagu, artis, 
 - Tema Mono, sampul hidup, dan animasi yang mengikuti setelan Motion (bisa dimatikan)
 - Lagu baru langsung tampil saat Play dan Next
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
+- Sakelar Boost penuh di halaman Audio untuk EQ dan bass tanpa limiter pengaman (bagian keras bisa pecah)
 - Halaman Audio dengan rak efek, equalizer, dan preset headphone (AutoEq)
 - Statistik dan Recap yang lebih lengkap
 
