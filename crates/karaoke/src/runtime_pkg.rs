@@ -806,7 +806,10 @@ pub fn extract_part(
                 let mut zip_entry = zip_archive
                     .by_index(i)
                     .map_err(|e| crate::runtime::Unavailable::LoadFailed(e.to_string()))?;
-                let name = zip_entry.name().to_string();
+                let name = zip_entry
+                    .name()
+                    .map_err(|e| crate::runtime::Unavailable::LoadFailed(e.to_string()))?
+                    .into_owned();
 
                 if let Some((idx, pf)) =
                     part.files.iter().enumerate().find(|(_, pf)| pf.entry == name)
