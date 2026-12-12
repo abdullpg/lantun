@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "limusic",
-  "version": "1.2.0-rc.20261208052452",
+  "productName": "Lantun",
+  "mainBinaryName": "lantun",
+  "version": "1.0.0",
   "identifier": "com.limusic.desktop",
   "build": {
     "frontendDist": "../ui/build",
@@ -13,7 +14,7 @@
     "windows": [
       {
         "create": false,
-        "title": "Limusic",
+        "title": "Lantun",
         "width": 1200,
         "height": 800,
         "minWidth": 640,
@@ -39,7 +40,7 @@
     "active": true,
     "category": "Music",
     "targets": ["deb", "rpm", "appimage"],
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/icon.png",
       "icons/32x32.png",
@@ -55,7 +56,9 @@
     "linux": {
       "deb": {
         "desktopTemplate": "limusic.desktop",
-        "depends": ["libwebkit2gtk-4.1-0", "libmpv2", "libc6 (>= 2.39)"]
+        "depends": ["libwebkit2gtk-4.1-0", "libmpv2", "libc6 (>= 2.39)"],
+        "conflicts": ["limusic"],
+        "replaces": ["limusic"]
       },
       "rpm": {
         "desktopTemplate": "limusic.desktop",

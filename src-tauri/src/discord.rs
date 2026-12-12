@@ -693,7 +693,7 @@ impl Presence {
                 // Only ever alongside the artwork: `small_image` on its own is not a badge, it becomes
                 // the card's image.
                 if cfg.badge {
-                    let name = if cfg.app_name.is_empty() { "Limusic" } else { &cfg.app_name };
+                    let name = if cfg.app_name.is_empty() { "Lantun" } else { &cfg.app_name };
                     assets = assets.small_image(BADGE_URL).small_text(field(name));
                 }
                 act = act.assets(assets);

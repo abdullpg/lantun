@@ -27,7 +27,7 @@ pub fn toggle(app: &AppHandle) -> Result<(), String> {
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         // Untranslated on purpose, for the same reason as the mini player's: compositor rules
         // match the title, and a language switch must not break them.
-        .title("Limusic — Lirik")
+        .title("Lantun — Lirik")
         .inner_size(SIZE.0, SIZE.1)
         .min_inner_size(MIN.0, MIN.1)
         .resizable(true)

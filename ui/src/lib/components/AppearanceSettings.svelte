@@ -493,6 +493,11 @@
 					control: artworkBgSwitch
 				})}
 				{@render row({
+					title: t('settings.themes.theater_effects'),
+					desc: t('settings.themes.theater_effects_hint'),
+					control: theaterEffectsSwitch
+				})}
+				{@render row({
 					title: t('settings.themes.theater_clock'),
 					desc: t('settings.themes.theater_clock_hint'),
 					control: theaterClockSwitch
@@ -736,6 +741,10 @@
 {#snippet nowPlayingPillSwitch()}<Switch
 		checked={appearance.nowPlayingPill}
 		onCheckedChange={(on) => setAppearance({ nowPlayingPill: on })}
+	/>{/snippet}
+{#snippet theaterEffectsSwitch()}<Switch
+		checked={appearance.theaterEffects}
+		onCheckedChange={(on) => setAppearance({ theaterEffects: on })}
 	/>{/snippet}
 {#snippet theaterClockSwitch()}<Switch
 		checked={appearance.theaterClock}

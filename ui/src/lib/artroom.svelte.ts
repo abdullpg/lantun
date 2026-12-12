@@ -131,6 +131,17 @@ export function artRoom(on: () => boolean = () => true) {
 		}, transparent)`
 	);
 
+	// Theater's aurora: the same three hues as the mesh, as separate colours to move about.
+	const aurora = $derived(
+		hue === null
+			? [44, 34, 26].map((pct) => `color-mix(in oklab, var(--primary) ${pct}%, transparent)`)
+			: [
+					`hsl(${hue} 85% 55% / 0.42)`,
+					`hsl(${(hue + 55) % 360} 80% 52% / 0.34)`,
+					`hsl(${(hue + 300) % 360} 75% 58% / 0.3)`
+				]
+	);
+
 	// How strong the wash may be before text over it stops reading. On a dark theme its brightest
 	// spot may lift the room to about 20% grey at most, on a light one its darkest may pull it down
 	// to about 85%. A dim cover on a dark theme keeps the view's own cap, a white one drops to a
@@ -155,6 +166,9 @@ export function artRoom(on: () => boolean = () => true) {
 		},
 		get mesh() {
 			return mesh;
+		},
+		get aurora() {
+			return aurora;
 		},
 		get glow() {
 			return glow;

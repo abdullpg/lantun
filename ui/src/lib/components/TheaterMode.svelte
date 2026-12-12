@@ -595,6 +595,12 @@
 	const titleScale = $derived(columns ? (bare ? 0.08 : 0.065) : bare ? 0.085 : 0.07);
 	const titleMax = $derived(bare ? '4rem' : columns ? '2.25rem' : '3rem');
 
+	// "Theater effects": the heavy layer of motion, at full motion only.
+	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
+	const heavy = $derived(
+		appearance.theaterEffects && appearance.motion === 'full' && !reducedMotion.current
+	);
+
 	// The backdrop moves only while someone can see it and the music is going.
 	let pageVisible = $state(true);
 	$effect(() => {
@@ -764,6 +770,9 @@
 			glow={room.glow}
 			live={windowView.visible && pageVisible && !playback.paused}
 			boost={bare}
+			{heavy}
+			visible={windowView.visible && pageVisible}
+			aurora={room.aurora}
 		/>
 		<!-- The vignette, centred on the picture, and the floor under the dock: the two things that
 		        keep text legible over whatever the cover happened to be. -->
@@ -900,7 +909,12 @@
 								<!-- A new track's cover settles in from a little smaller: the one motion on
 								     the stage, and it says the song changed. -->
 								{#key playback.now?.videoId}
-									<div in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }} class="relative">
+									<div
+										in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }}
+										class="relative"
+										class:breathe={heavy}
+										class:breathing={heavy && !playback.paused && windowView.visible && pageVisible}
+									>
 										{#if src && attempt < srcs.length}
 											<!-- The 120 underneath is the one the player bar already has, so it
 											     paints on the frame the track changes (#77). -->
@@ -939,6 +953,7 @@
 							data-in
 							style="--i:2;--y:28px"
 							class={columns ? 'mt-6' : 'mt-8 text-center'}
+							class:stagger={heavy}
 						>
 							<h1
 								bind:this={titleEl}
@@ -1477,6 +1492,27 @@
 			opacity var(--t) var(--ease-in) var(--d),
 			translate var(--t) var(--ease-in) var(--d),
 			visibility 0s linear calc(var(--t) + var(--d));
+	}
+	/* Theater effects: the cover breathes, and the artist line follows the title in. */
+	.breathe {
+		animation: breathe 4s steps(96) infinite alternate paused;
+	}
+	.breathing {
+		animation-play-state: running;
+	}
+	.stagger > p {
+		animation: late var(--dur-enter) var(--ease-out) 140ms backwards;
+	}
+	@keyframes breathe {
+		to {
+			transform: scale(1.022);
+		}
+	}
+	@keyframes late {
+		from {
+			opacity: 0;
+			translate: 0 0.75rem;
+		}
 	}
 	@keyframes rise {
 		from {

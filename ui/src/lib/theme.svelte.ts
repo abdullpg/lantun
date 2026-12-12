@@ -171,6 +171,8 @@ export const appearance = $state({
 	/** How much the interface moves: all of it, a shorter and quieter version, or none. Drives the
 	 *  `--dur-*` tokens (layout.css) through `data-motion` on <html>, and `motionMs` for JS motion. */
 	motion: 'full' as 'full' | 'calm' | 'off',
+	/** Theater mode's heavier effects (aurora, bass bloom, breathing cover). Needs full motion. */
+	theaterEffects: true,
 	theaterClockFormat: 'auto' as 'auto' | '12' | '24',
 	enhancedLyrics: false,
 	/** Light line-synced lyrics word by word on estimated timings. */
@@ -686,6 +688,7 @@ export function initTheme(): void {
 			'theaterQueue',
 			'matugen',
 			'theaterClock',
+			'theaterEffects',
 			'enhancedLyrics',
 			'lyricsWordByWord',
 			'lyricsWholeLine'

@@ -870,6 +870,8 @@
 			"motion_full": "Penuh",
 			"motion_calm": "Tenang",
 			"motion_off": "Mati",
+			"theater_effects": "Efek teater",
+			"theater_effects_hint": "Aurora warna bergerak, cahaya mengikuti bass, dan sampul yang bernapas di mode teater. Lebih berat di CPU/GPU dan menyalakan penganalisis spektrum selama terbuka. Hanya saat Gerak diatur Penuh.",
 			"empty_click_player": "Klik ruang kosong untuk membuka atau menutup pemutar",
 			"empty_click_player_hint": "Jika diaktifkan, mengklik bagian kosong pada bilah pemutar akan membuka atau menutup tampilan pemutar. Jika dinonaktifkan, hanya tombol panah, tombol Esc, dan pintasan keyboard yang berfungsi untuk itu.",
 			"tabbed_player": "Antrean dan lirik di tampilan pemutar",

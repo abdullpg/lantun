@@ -16,6 +16,14 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.0.0',
+		date: '2026-12-12',
+		body: `- The app is now **Lantun**. Your settings, library and sign-in carry over
+- Includes everything in Limusic 1.6.0-rc.3: automatic backups, whole-line lyrics, tempo and pitch above the player bar, and many fixes
+- A new song shows at once on Play and Next: the bar and lyrics no longer wait on the previous one
+- The visualizer in the player view is gone; the analyzer on the Audio page stays`
+	},
+	{
 		version: '1.2.0-rc.20261208052452',
 		date: '2026-12-08',
 		body: `- Theater mode opens and closes with a growing disc, and the app behind it steps back

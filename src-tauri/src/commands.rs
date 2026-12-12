@@ -959,7 +959,7 @@ pub fn global_hotkeys_on_wayland() -> Option<HotkeyCommand> {
     let program = std::env::var("APPIMAGE")
         .ok()
         .or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
-        .unwrap_or_else(|| "limusic-app".into());
+        .unwrap_or_else(|| "lantun".into());
     // Pasted into a shell command line, so a path with a space needs its quotes.
     let program = if program.contains(' ') { format!("'{program}'") } else { program };
     let hyprland = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();

@@ -154,7 +154,7 @@ mod imp {
         }
 
         fn title(&self) -> String {
-            "Limusic".into()
+            "Lantun".into()
         }
 
         fn icon_pixmap(&self) -> Vec<Icon> {
@@ -292,7 +292,7 @@ mod imp {
         let mut builder = TrayIconBuilder::with_id("main")
             .menu(&menu)
             .show_menu_on_left_click(false)
-            .tooltip("Limusic")
+            .tooltip("Lantun")
             .on_menu_event(|app, event| handle_menu(app, event.id.as_ref()))
             .on_tray_icon_event(|tray, event| {
                 #[cfg(target_os = "macos")]
@@ -316,7 +316,7 @@ mod imp {
         let tray = builder.build(app)?;
         #[cfg(target_os = "macos")]
         {
-            let _ = tray.set_tooltip(Some("Limusic"));
+            let _ = tray.set_tooltip(Some("Lantun"));
             patch_macos_tray();
         }
         #[cfg(not(target_os = "macos"))]

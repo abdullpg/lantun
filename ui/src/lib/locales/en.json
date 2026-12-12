@@ -878,6 +878,8 @@
 			"motion_full": "Full",
 			"motion_calm": "Calm",
 			"motion_off": "Off",
+			"theater_effects": "Theater effects",
+			"theater_effects_hint": "Drifting colour aurora, bass glow and a breathing cover in theater mode. Uses more CPU/GPU and runs the spectrum analyzer while open. Only with Motion set to Full.",
 			"empty_click_player": "Click empty space to open or close the player",
 			"empty_click_player_hint": "On, clicking an empty part of the player bar opens or closes the player view. Off, only the arrow buttons, Esc and the keyboard shortcut do.",
 			"tabbed_player": "Queue and lyrics in the player view",

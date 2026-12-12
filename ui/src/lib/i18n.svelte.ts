@@ -83,14 +83,22 @@ export function t(key: TranslationKey, params?: Record<string, string | number>)
 	// catalog must render English, not a blank label.
 	if (typeof str !== 'string' || str === '') str = getNestedValue(translations.en, key);
 	if (typeof str !== 'string') return key;
-	if (!params) return str;
-	return str.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
+	const text = brand(key, str);
+	if (!params) return text;
+	return text.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
+}
+
+/** The app is Lantun; the catalogs stay upstream's so their translation updates merge clean. Keys
+ *  about upstream's own services (Limusic Lyrics and its account, Discord, donations) keep theirs. */
+function brand(key: string, str: string): string {
+	const upstream = /^(limusic|lyrics|lyrics_editor|review|team)\.|contributing|discord|kofi/.test(key);
+	return upstream ? str : str.replaceAll('Limusic', 'Lantun');
 }
 
 /** The English string whatever the active language: the settings search matches it too. */
 export function tEn(key: TranslationKey): string {
 	const str = getNestedValue(translations.en, key);
-	return typeof str === 'string' ? str : key;
+	return typeof str === 'string' ? brand(key, str) : key;
 }
 
 /**
