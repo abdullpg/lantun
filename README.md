@@ -42,6 +42,9 @@ Antarmuka Lantun 1.1.0-rc.3 dirender di browser dengan **data contoh** (lagu, ar
 - Halaman Audio dengan rak efek, equalizer, dan preset headphone (AutoEq)
 - Statistik dan Recap yang lebih lengkap
 - 1.1: player dan sidebar lebih ringkas, lebar sidebar bisa digeser, indikator jeda lirik, grafik penyimpanan, animasi tab dan scroll
+- 1.2: sidebar rel ikon dengan animasi buka/tutup, titlebar satu menu, beranda dengan motif gelombang, pencarian popup di tengah, Settings bertab kecil, panel pemutar bisa dilipat, tema Mono, dan opsi Sampul hidup
+
+Tangkapan layar di atas masih dari 1.1.
 
 Rincian ada di [CHANGELOG.md](CHANGELOG.md).
 

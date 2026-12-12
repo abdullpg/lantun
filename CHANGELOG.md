@@ -9,6 +9,11 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Huruf judul bawaan kini Bricolage Grotesque (SIL OFL, dibundel)
 - Pencarian: popup di tengah (Ctrl+K atau tombol Cari) dengan pencarian terakhir; halaman Cari ikut di tengah
 - Settings dikelompokkan jadi banyak tab kecil, dengan kartu akun di kiri bawah
+- Buka/tutup sidebar kini beranimasi
+- Titlebar diringkas: tautan, Listen Together, mode teater, mini player, muat ulang, Discord, dan Last.fm masuk satu menu **...**
+- Panel kanan di tampilan pemutar bisa dilipat jadi rel ikon; baris lirik di bawah sampul disembunyikan saat lirik sudah tampil di samping
+- Opsi baru **Sampul hidup** (Settings > Gerak): sampul di pemutar dan mini player bergerak pelan selama musik diputar
+- Tema baru **Mono** (Settings > Tema): hitam putih lembut, sampul dan gambar ikut abu-abu
 - Keterangan cache audio jangka panjang diperbaiki: semua lagu disimpan begitu mulai diputar
 
 ## 1.1.0-rc.3 (2026-12-12, percobaan)

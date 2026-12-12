@@ -298,3 +298,15 @@ what removing it would cost.
   WebKitGTK before trusting them (see Measuring).
 
 **Decoration yields to a scroll.** `scrolling()` (`lib/scrolling.ts`) is true for 150 ms after any scroll event; the spectrum canvas, the M3 seek wave and the cover-lyric sweep clock skip their frame while it is. Chromium at 8x throttle, playing, scrolling the lyrics fast: median 27.7 -> 17.5 ms, p95 65 -> 42, frames >33 ms 35 -> 16. Chromium, not WebKitGTK.
+
+## 2026-12-12, loops added in 1.2
+
+Three loops, all `translate`/`scale` on one layer each, none measured on WebKitGTK yet:
+
+- Home's wave (`HeroWave.svelte`): runs only while music plays, the hero is on screen, the window is
+  visible and Motion is Full.
+- Living cover (`.living-cover`, off by default): a 24s drift of the artwork, paused with playback.
+- Mono theme is not a loop, but puts a static `grayscale` filter on every picture. Check scroll frame
+  times with it on before making it anyone's default.
+
+The sidebar opens and closes by snapping its width once and animating `translate`/`opacity` only.
