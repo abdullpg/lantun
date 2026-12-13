@@ -6,7 +6,7 @@ function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
 }
 
-ok(JSON.stringify(readViz(null)) === JSON.stringify(VIZ_DEFAULT) && readViz('{').style === 'area' && readViz('null').height === 120, 'defaults');
+ok(JSON.stringify(readViz(null)) === JSON.stringify(VIZ_DEFAULT) && readViz('{').style === 'area' && readViz('null').height === 88, 'defaults');
 const s = readViz('{"style":"bars","height":9999,"lo":33,"custom":"red","peaks":false}');
 ok(s.style === 'bars' && s.height === 240 && s.lo === 20 && s.custom === VIZ_DEFAULT.custom && !s.peaks, 'each field on its own');
 ok(posOf(20, 20, 2000) === 0 && Math.abs(posOf(200, 20, 2000) - 0.5) < 1e-12, 'log position');

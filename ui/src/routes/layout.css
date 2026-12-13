@@ -136,7 +136,7 @@
 	--secondary: oklch(0.33 calc(0.045 * var(--pc)) var(--ph));
 	--secondary-foreground: oklch(0.93 0.035 var(--ph));
 	--muted: oklch(0.262 0.018 var(--hue));
-	--muted-foreground: oklch(0.73 0.02 var(--hue));
+	--muted-foreground: oklch(0.77 0.02 var(--hue));
 	--destructive: oklch(0.72 0.17 22);
 	--border: oklch(1 0 0 / 10%);
 	--input: oklch(1 0 0 / 15%);
@@ -171,7 +171,7 @@
 	--secondary: oklch(0.205 0 0);
 	--secondary-foreground: oklch(0.985 0 0);
 	--muted: oklch(0.17 0 0);
-	--muted-foreground: oklch(0.708 0 0);
+	--muted-foreground: oklch(0.75 0 0);
 	--accent: oklch(0.24 0 0);
 	--accent-foreground: oklch(0.985 0 0);
 	--destructive: oklch(0.704 0.191 22.216);
@@ -240,7 +240,7 @@
 	--secondary: oklch(0.27 0 0);
 	--secondary-foreground: oklch(0.88 0 0);
 	--muted: oklch(0.25 0 0);
-	--muted-foreground: oklch(0.68 0 0);
+	--muted-foreground: oklch(0.73 0 0);
 	--accent: oklch(0.27 0 0);
 	--accent-foreground: oklch(0.88 0 0);
 	--destructive: oklch(0.6 0.17 25);
@@ -429,9 +429,9 @@ html [data-player-bar] [data-player-art] {
 	border-radius: 0.875rem;
 }
 html [data-player-bar] [data-play-button] {
-	width: 2.625rem;
-	height: 2.625rem;
-	border-radius: 1.3125rem;
+	width: 3rem;
+	height: 3rem;
+	border-radius: 1.5rem;
 	box-shadow: var(--shadow-xs);
 	transition:
 		border-radius 320ms cubic-bezier(0.2, 0, 0, 1),
@@ -440,7 +440,7 @@ html [data-player-bar] [data-play-button] {
 		transform 150ms ease;
 }
 html [data-player-bar][data-playing='true'] [data-play-button] {
-	border-radius: 0.875rem;
+	border-radius: 1rem;
 }
 html [data-player-bar] [data-play-button]:active {
 	border-radius: 0.625rem;
@@ -933,15 +933,21 @@ html.art-tint.theme-amoled {
    Three sections, one family: the name top left, YouTube's colour for the tile (--mood, set inline)
    mixed into --card so the name stays --foreground on every theme whatever colour YouTube picked,
    and a cover from the tile's category fading into the card on the right. What changes per section
-   is how that cover sits: For you gets a panel and the app's mark, Moods & moments a record that
+   is how that cover sits: For you gets a panel, Moods & moments a record that
    spins under the pointer, Genres a tilted sleeve with its colour glowing up from behind it.
    Every hover effect is a transform or an opacity, and only on the one tile under the pointer. */
 .mood-grid {
 	display: grid;
 	gap: 0.75rem;
 }
+/* Three across, so YouTube's six fill two rows instead of leaving one on its own. */
 .mood-grid.for-you {
-	grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1000px) {
+	.mood-grid.for-you {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 .mood-grid.moods {
 	grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
@@ -1017,21 +1023,6 @@ html.art-tint.theme-amoled {
 .for-you .mood:hover .mood-art {
 	transform: scale(1.06);
 }
-.mood-logo {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.875rem;
-	height: 1.875rem;
-	border-radius: 9999px;
-	background: color-mix(in oklab, var(--background) 70%, transparent);
-	box-shadow: 0 0 0 1px color-mix(in oklab, var(--mood) 50%, transparent);
-}
-.mood-logo img {
-	width: 1.125rem;
-	height: 1.125rem;
-}
-
 /* Moods & moments: the cover as a record half off the right edge. The fade lives on the outer
    ring and the spin on the inner one, or the fade would turn with the record. */
 .moods .mood {
@@ -1086,13 +1077,6 @@ html.art-tint.theme-amoled {
 		transform: rotate(360deg);
 	}
 }
-.mood-pill {
-	width: 1.75rem;
-	height: 0.3125rem;
-	border-radius: 9999px;
-	background: var(--mood);
-}
-
 /* Genres: the cover as a tilted sleeve in the corner that straightens under the pointer, with the
    genre's colour as light coming from behind it rather than a mark of its own. Below the sleeve
    (-2 against its -1), above the card's tint. */
@@ -1425,6 +1409,11 @@ input[type='range'].range:focus-visible::-webkit-slider-thumb {
 }
 input[type='range'].range:active::-webkit-slider-thumb {
 	transform: scale(1.25);
+}
+/* A slider in a small menu shows its handle at rest, or nothing says it can be dragged. */
+input[type='range'].range.thumb-always::-webkit-slider-thumb {
+	opacity: 1;
+	transform: none;
 }
 
 /* Custom scrollbars everywhere (KI-5). WebKitGTK paints its *native* overlay

@@ -7,7 +7,7 @@
 	import { view } from '$lib/video.svelte';
 	import { np } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { bandColor, EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
+	import { EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
 	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio-eq';
 	import { bandFreqs, follower } from '$lib/viz';
 	import { motionMs } from '$lib/theme.svelte';
@@ -267,7 +267,7 @@
 					'graphic31'
 						? 'size-4'
 						: 'size-6'} {selected === i ? 'z-10' : ''}"
-					style="--primary:{bandColor(i)}; left:{freqToX(band.f, 100)}%; top:{dbToY(hasGain(band) ? band.g : 0, 100, RANGE)}%"
+					style="left:{freqToX(band.f, 100)}%; top:{dbToY(hasGain(band) ? band.g : 0, 100, RANGE)}%"
 					aria-label="{t('audio.band_n', { n: i + 1 })}: {fmtFreq(band.f)}, {fmtDb(band.g)}, Q {band.q.toFixed(2)}"
 					aria-pressed={selected === i}
 					onpointerdown={(e) => down(e, i)}

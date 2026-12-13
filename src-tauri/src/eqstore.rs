@@ -192,6 +192,44 @@ pub fn delete_preset(db: &Db, name: &str) -> Result<(), String> {
     })
 }
 
+/// Give the user's preset `from` the name `to`, in its place in the list.
+pub fn rename_preset(db: &Db, from: &str, to: &str) -> Result<(), String> {
+    let to = valid_name(to)?;
+    edit_presets(db, |list| {
+        let i = own_index(list, from)?;
+        if to != from {
+            free_name(list, to)?;
+            list[i].name = to.into();
+        }
+        Ok(())
+    })
+}
+
+/// A copy of the user's preset `from` under the new name `to`.
+pub fn duplicate_preset(db: &Db, from: &str, to: &str) -> Result<(), String> {
+    let to = valid_name(to)?;
+    edit_presets(db, |list| {
+        let i = own_index(list, from)?;
+        free_name(list, to)?;
+        let copy = EqPreset { name: to.into(), ..list[i].clone() };
+        put(list, copy)
+    })
+}
+
+fn own_index(list: &[EqPreset], name: &str) -> Result<usize, String> {
+    list.iter()
+        .position(|p| p.name == name)
+        .ok_or_else(|| "No preset of yours has that name".into())
+}
+
+/// Unlike saving, renaming and copying never replace another preset.
+fn free_name(list: &[EqPreset], name: &str) -> Result<(), String> {
+    if list.iter().any(|p| p.name == name) {
+        return Err("A preset with that name already exists".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +353,43 @@ mod tests {
         import_presets(&to, one(&good).as_bytes()).unwrap();
         let clamped = serde_json::to_string(&presets(&to).pop().unwrap()).unwrap();
         assert!(clamped.contains(r#""ceiling":-24.0"#), "{clamped}");
+    }
+
+    #[test]
+    fn renames_and_duplicates_only_the_users_own_presets() {
+        let db = db();
+        let rack = |g: f64| Rack::from_eq(EqConfig::graphic10(&[g; 10]));
+        save_preset(&db, "A", rack(1.0)).unwrap();
+        save_preset(&db, "B", rack(2.0)).unwrap();
+        let own = || user_presets(&db).unwrap();
+        let names = || own().iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        let a = own()[0].clone();
+
+        rename_preset(&db, "A", " A2 ").unwrap();
+        assert_eq!(names(), ["A2", "B"], "keeps its place");
+        assert_eq!((&own()[0].eq, &own()[0].modules), (&a.eq, &a.modules));
+
+        duplicate_preset(&db, "A2", "A3").unwrap();
+        assert_eq!(names(), ["A2", "B", "A3"]);
+        assert_eq!((&own()[2].eq, &own()[2].modules), (&a.eq, &a.modules));
+        save_preset(&db, "A3", rack(5.0)).unwrap();
+        assert_eq!(own()[0].modules, a.modules, "the copy is independent");
+
+        let before = own();
+        for (from, to) in [
+            ("A2", "B"),
+            ("A2", "flat"),
+            ("A2", "Rock_31"),
+            ("A2", "  "),
+            ("flat", "C"),
+            ("no", "C"),
+        ] {
+            assert!(rename_preset(&db, from, to).is_err(), "rename {from} -> {to}");
+            assert!(duplicate_preset(&db, from, to).is_err(), "duplicate {from} -> {to}");
+        }
+        assert_eq!(own(), before, "a refused change wrote something");
+        rename_preset(&db, "A2", "A2").unwrap();
+        assert_eq!(own(), before);
     }
 
     #[tokio::test]

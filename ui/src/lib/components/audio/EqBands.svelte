@@ -1,13 +1,14 @@
 <script lang="ts">
-	// Every band as a fader with the level of its slice of the sound behind it, and under them the
-	// dials of the one picked: type, frequency, gain, Q, Mute, Solo, Bypass.
+	// Every band as a fader with the level of its slice of the sound behind it, the picked one's gain
+	// typed right under it. Below them what else that band has: type, frequency, Q, Mute, Solo,
+	// Bypass. One accent colour: the shape of the curve is what should stand out.
 	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 	import * as Select from '$lib/components/ui/select';
 	import Knob from './Knob.svelte';
 	import { prepare } from './meterdraw';
-	import { EQ_LIMITS, bandColor, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/eq-curve';
+	import { EQ_LIMITS, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/eq-curve';
 	import type { Param } from '$lib/rack';
 	import { t } from '$lib/i18n.svelte';
 	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
@@ -42,25 +43,25 @@
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let strip: HTMLElement | undefined = $state();
 	let faders: HTMLElement[] = $state([]);
-	let slots: { x: number; y: number; h: number; color: string }[] = [];
+	let slots: { x: number; y: number; h: number }[] = [];
 	let heights: number[] = [];
 	function measure() {
 		if (!strip) return;
 		const from = strip.getBoundingClientRect();
-		slots = faders.slice(0, eq.bands.length).map((el, i) => {
+		slots = faders.slice(0, eq.bands.length).map((el) => {
 			const r = el.getBoundingClientRect();
-			return { x: r.left - from.left + r.width / 2 - 12, y: r.top - from.top, h: r.height, color: bandColor(i) };
+			return { x: r.left - from.left + r.width / 2 - 12, y: r.top - from.top, h: r.height };
 		});
 		paint();
 	}
 	function paint() {
 		const g = prepare(canvas);
 		if (!g) return;
-		g.ctx.globalAlpha = 0.28;
-		slots.forEach(({ x, y, h, color }, i) => {
-			g.ctx.fillStyle = color;
-			// Blocks of 4 with 2 between, like a hardware meter.
-			for (let at = 0; at < (heights[i] ?? 0) * h; at += 6) g.ctx.fillRect(x, y + h - at - 4, 24, 4);
+		g.ctx.fillStyle = getComputedStyle(canvas!).color;
+		g.ctx.globalAlpha = 0.14;
+		slots.forEach(({ x, y, h }, i) => {
+			const level = (heights[i] ?? 0) * h;
+			g.ctx.fillRect(x, y + h - level, 24, level);
 		});
 	}
 	$effect(() => {
@@ -102,6 +103,9 @@
 	const SCALE = [24, 12, 0, -12, -24];
 	const hasGain = (b: EqBand) => b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf';
 	const short = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
+	// What a frequency sounds like, for the tooltip.
+	const REGIONS = [[60, 'sub'], [250, 'bass'], [500, 'low_mid'], [2000, 'mid'], [4000, 'high_mid'], [6000, 'presence'], [Infinity, 'air']] as const;
+	const about = (f: number) => `${fmtFreq(f)} · ${t(`audio.regions.${REGIONS.find(([below]) => f < below)![1]}`)}`;
 	// Height of a gain on the fader, % from the top.
 	const top = (g: number) => (1 - (g - L.gMin) / (L.gMax - L.gMin)) * 100;
 
@@ -123,7 +127,7 @@
 
 <div class="scroll-layers flex min-h-[15rem] flex-1 overflow-x-auto rounded-xl border bg-card" data-keeps-focus>
 	<div class="relative flex w-max min-w-full shrink-0" bind:this={strip}>
-		<canvas bind:this={canvas} class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+		<canvas bind:this={canvas} class="pointer-events-none absolute inset-0 h-full w-full text-primary" aria-hidden="true"></canvas>
 		<!-- The dB scale, built like a column so its marks line up with the faders. -->
 		<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
 			<div class="h-9"></div>
@@ -139,7 +143,7 @@
 		{#each eq.bands as b, i (i)}
 			<div
 				class="flex min-w-[2.75rem] max-w-20 flex-1 flex-col items-center rounded-lg py-2 {picked === i ? 'bg-primary/10' : 'hover:bg-foreground/5'}"
-				style="--primary:{bandColor(i)}"
+				title={about(b.f)}
 				role="group"
 				aria-label={t('audio.band_n', { n: i + 1 })}
 				data-band={i}
@@ -147,8 +151,8 @@
 				onpointerdown={() => (selected = i)}
 			>
 				<div class="flex h-9 flex-col items-center text-[10px] leading-4 tabular-nums">
-					<span class="font-semibold" style="color:var(--primary)">{i + 1}</span>
-					<span class="whitespace-nowrap font-medium" title={fmtFreq(b.f)}>{short(b.f)}</span>
+					<span class="font-semibold {picked === i ? 'text-primary' : 'text-muted-foreground'}">{i + 1}</span>
+					<span class="whitespace-nowrap font-medium">{short(b.f)}</span>
 				</div>
 				<div bind:this={faders[i]} class="relative my-2 min-h-0 w-full flex-1 {b.on ? '' : 'opacity-40'}">
 					<span class="pointer-events-none absolute left-1/2 top-1/2 h-px w-8 -translate-x-1/2 bg-foreground/25" aria-hidden="true"></span>
@@ -156,10 +160,27 @@
 						<Knob fader p={GAIN} label="{fmtFreq(b.f)}, {t('audio.params.gain')}" value={b.g} onChange={(g) => onEdit(i, { g })} />
 					{/if}
 				</div>
-				<span class="h-4 text-[11px] font-medium leading-4 tabular-nums {b.g && hasGain(b) ? 'text-foreground' : 'text-muted-foreground'}">
-					{hasGain(b) ? `${b.g > 0 ? '+' : ''}${b.g.toFixed(1)}` : '–'}
-				</span>
-				<span class="h-4 text-[10px] font-bold leading-4" style="color:var(--primary)">
+				{#if picked === i && hasGain(b)}
+					<input
+						type="number"
+						class="h-4 w-full min-w-0 [appearance:textfield] rounded bg-foreground/10 text-center text-xs leading-4 font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none"
+						min={L.gMin}
+						max={L.gMax}
+						step="0.1"
+						value={b.g.toFixed(1)}
+						aria-label="{fmtFreq(b.f)}, {t('audio.params.gain')} (dB)"
+						onchange={(e) => {
+							const el = e.currentTarget;
+							if (Number.isFinite(el.valueAsNumber)) onEdit(i, { g: el.valueAsNumber });
+							else el.value = String(+b.g.toFixed(1));
+						}}
+					/>
+				{:else}
+					<span class="h-4 text-xs font-medium leading-4 tabular-nums {b.g && hasGain(b) ? 'text-foreground' : 'text-muted-foreground'}">
+						{hasGain(b) ? `${b.g > 0 ? '+' : ''}${b.g.toFixed(1)}` : '–'}
+					</span>
+				{/if}
+				<span class="h-4 text-[10px] font-bold leading-4 text-primary">
 					{b.solo ? 'S' : ''}{b.mute ? 'M' : ''}{b.on ? '' : 'B'}
 				</span>
 			</div>
@@ -183,14 +204,17 @@
 
 <div class="mt-3 flex shrink-0 flex-wrap items-stretch gap-3" data-keeps-focus>
 	{#if band}
-		<fieldset class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2" style="--primary:{bandColor(picked)}">
+		<fieldset class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2">
 			<legend class="sr-only">{t('audio.band_n', { n: picked + 1 })}</legend>
 			<div class="flex flex-col gap-2">
 				<div class="flex items-center gap-1">
 					<button type="button" class={icon} aria-label={t('audio.prev_band')} title={t('audio.prev_band')} onclick={() => step(-1)}>
 						<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
 					</button>
-					<span class="w-20 text-center text-sm font-semibold" style="color:var(--primary)">{t('audio.band_n', { n: picked + 1 })}</span>
+					<span class="w-24 text-center leading-tight" title={about(band.f)}>
+						<span class="block text-sm font-semibold text-primary">{t('audio.band_n', { n: picked + 1 })}</span>
+						<span class="block text-xs tabular-nums text-muted-foreground">{fmtFreq(band.f)}</span>
+					</span>
 					<button type="button" class={icon} aria-label={t('audio.next_band')} title={t('audio.next_band')} onclick={() => step(1)}>
 						<HugeiconsIcon icon={ArrowRight01Icon} class="h-4 w-4" />
 					</button>
@@ -226,7 +250,7 @@
 				{#if parametric}
 					<Knob p={FREQ} label={t('audio.params.frequency')} value={band.f} onChange={(f) => onEdit(picked, { f })} />
 				{/if}
-				{#if hasGain(band)}
+				{#if parametric && hasGain(band)}
 					<Knob p={GAIN} label={t('audio.params.gain')} value={band.g} onChange={(g) => onEdit(picked, { g })} />
 				{/if}
 				{#if parametric}

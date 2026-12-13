@@ -46,6 +46,8 @@
 		ui,
 		wheelVolume
 	} from '$lib/player.svelte';
+	import { MOD, MUTE_COMBO } from '$lib/shortcuts';
+	import { fmtClock as fmt } from '$lib/clock';
 	import { thumb } from '$lib/thumb';
 	import { appearance } from '$lib/theme.svelte';
 	import ArtistLine from './ArtistLine.svelte';
@@ -108,16 +110,6 @@
 	function onNextPointerLeave() {
 		clearTimeout(nextHoldTimer);
 	}
-
-	const fmt = (secs: number) => {
-		if (!secs || secs < 0) return '0:00';
-		const t = Math.floor(secs);
-		const h = Math.floor(t / 3600);
-		const m = Math.floor((t % 3600) / 60);
-		const s = t % 60;
-		const mm = h ? m.toString().padStart(2, '0') : `${m}`;
-		return `${h ? `${h}:` : ''}${mm}:${s.toString().padStart(2, '0')}`;
-	};
 
 	const shuffleOn = $derived(playback.queue.shuffle ?? false);
 	const dynamicOn = $derived(shuffleOn && !!playback.queue.dynamic);
@@ -200,6 +192,8 @@
 		if (!appearance.emptyClickTogglesPlayer || pressedControl || isControl(e.target)) return;
 		np.open = !np.open;
 	}
+	// Native tooltip text: what the control does, then its key (shortcuts.ts).
+	const hint = (label: string, keys: string) => `${label} (${keys})`;
 </script>
 
 <!-- The chevron button below is the keyboard equivalent of clicking the bar, so the bar itself
@@ -299,6 +293,7 @@
 						class="hidden lg:inline-flex"
 						onclick={toggleLike}
 						aria-label={t('common.like')}
+						title={hint(t('common.like'), `${MOD}L`)}
 					>
 						<span
 							class="inline-flex"
@@ -334,6 +329,7 @@
 						);
 					}}
 					aria-label={t('player.save_to_playlist')}
+					title={t('player.save_to_playlist')}
 				>
 					<HugeiconsIcon icon={Add01Icon} class="h-4 w-4 text-muted-foreground" />
 				</Button>
@@ -353,7 +349,7 @@
 	</div>
 
 	<!-- Transport -->
-	<div class="flex flex-[1.5] flex-col items-center gap-1">
+	<div class="flex flex-[1.5] flex-col items-center gap-1 lg:flex-[2]">
 		<div class="flex items-center gap-1">
 			{#if episode}
 				<SpeedPicker
@@ -365,7 +361,7 @@
 					size="icon-sm"
 					onclick={() => api.toggleShuffle()}
 					aria-label={shuffleLabel}
-					title={shuffleLabel}
+					title={hint(shuffleLabel, `${MOD}S`)}
 					aria-pressed={shuffleOn}
 				>
 					<ShuffleMark
@@ -374,7 +370,7 @@
 					/>
 				</Button>
 			{/if}
-			<Button variant="ghost" size="icon-sm" onclick={() => api.prevTrack()} aria-label={t('player.previous')}>
+			<Button variant="ghost" size="icon-sm" onclick={() => api.prevTrack()} aria-label={t('player.previous')} title={hint(t('player.previous'), `${MOD}D`)}>
 				<HugeiconsIcon icon={PreviousIcon} class="h-5 w-5" />
 			</Button>
 			{#if episode}
@@ -383,6 +379,7 @@
 					size="icon-sm"
 					onclick={() => skipBy(-SKIP_SECS)}
 					aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
+					title={t('player.skip_back', { seconds: SKIP_SECS })}
 				>
 					<HugeiconsIcon icon={GoBackward15SecIcon} class="h-5 w-5" />
 				</Button>
@@ -395,6 +392,7 @@
 				onclick={() => api.togglePause()}
 				disabled={!!pendingPlay.videoId}
 				aria-label={playback.paused ? t('player.play') : t('player.pause')}
+				title={hint(playback.paused ? t('player.play') : t('player.pause'), 'Space')}
 			>
 				{#if pendingPlay.videoId}
 					<!-- A play request is in flight somewhere (any row, any card) — pause/resume on
@@ -407,7 +405,7 @@
 					icon={PauseIcon}
 					altIcon={PlayIcon}
 					showAlt={playback.paused}
-					class="h-5 w-5"
+					class="size-6"
 				/>
 				{/if}
 			</Button>
@@ -417,6 +415,7 @@
 					size="icon-sm"
 					onclick={() => skipBy(SKIP_SECS)}
 					aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
+					title={t('player.skip_forward', { seconds: SKIP_SECS })}
 				>
 					<HugeiconsIcon icon={GoForward15SecIcon} class="h-5 w-5" />
 				</Button>
@@ -429,7 +428,7 @@
 				onpointerleave={onNextPointerLeave}
 				onpointercancel={onNextPointerLeave}
 				aria-label={t('player.next')}
-				title={t('player.next_hold_hint')}
+				title={hint(t('player.next_hold_hint'), `${MOD}F`)}
 			>
 				<HugeiconsIcon
 					icon={NextIcon}
@@ -443,6 +442,9 @@
 				aria-label={t('player.repeat_state', {
 					state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all')
 				})}
+				title={hint(t('player.repeat_state', {
+					state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all')
+				}), `${MOD}R`)}
 				aria-pressed={repeat !== 'off'}
 			>
 				<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount (see play/pause above) -->
@@ -457,11 +459,11 @@
 		{#if playback.now?.live}
 			<!-- Same height as the seek row below, so the transport doesn't move when a broadcast
 			     starts or ends. -->
-			<div class="flex h-4 w-full max-w-md items-center justify-center">
+			<div class="flex h-4 w-full max-w-2xl items-center justify-center">
 				<LiveBadge />
 			</div>
 		{:else}
-			<div class="flex w-full max-w-md items-center gap-2 text-xs text-muted-foreground">
+			<div class="flex w-full max-w-2xl items-center gap-2 text-xs font-medium text-foreground/80">
 				<!-- Fixed slots, or the seek bar twitches as the position ticks: DM Sans has no tabular
 				     figures, so `tabular-nums` does nothing there (#463). -->
 				<span class="min-w-[5ch] text-right tabular-nums">{fmt(shownPosition)}</span>
@@ -485,6 +487,7 @@
 						oninput={onSeekInput}
 						onchange={onSeekCommit}
 						aria-label={t('player.seek')}
+						title={hint(t('player.seek'), '← / →')}
 					/>
 				</div>
 				<span class="min-w-[5ch] tabular-nums">{fmt(shownDuration)}</span>
@@ -503,6 +506,7 @@
 				class="text-muted-foreground"
 				onclick={toggleMute}
 				aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}
+				title={hint(playback.volume === 0 ? t('player.unmute') : t('player.mute'), MUTE_COMBO)}
 			>
 				<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount (see play/pause above) -->
 				<HugeiconsIcon
@@ -523,6 +527,7 @@
 				onchange={onVolumeCommit}
 				onwheel={wheelVolume}
 				aria-label={t('player.volume')}
+				title={hint(t('player.volume'), '↑ / ↓')}
 				aria-valuetext={volumePct}
 			/>
 			<!-- The level as a number while the slider is in use (#609), hidden the rest of the time so
@@ -546,6 +551,7 @@
 						size="icon-sm"
 						onclick={() => (ui.tempoPitchOpen = !ui.tempoPitchOpen)}
 						aria-label={t('dialogs.tempo_pitch.title')}
+						title={t('dialogs.tempo_pitch.title')}
 						aria-expanded={ui.tempoPitchOpen}
 					>
 						<HugeiconsIcon
@@ -562,7 +568,7 @@
 				class="relative"
 				onclick={onToggleLyrics}
 				aria-label={t('player.lyrics')}
-				title={playback.karaoke ? t('karaoke.lyrics_hint') : undefined}
+				title={playback.karaoke ? t('karaoke.lyrics_hint') : t('player.lyrics')}
 			>
 				<HugeiconsIcon icon={Mic01Icon} class="h-5 w-5" />
 				<!-- Karaoke's switch is in the lyrics footer; the dot says it's on, and where. -->
@@ -577,6 +583,7 @@
 					size="icon-sm"
 					onclick={onToggleComments}
 					aria-label={t('player.comments')}
+					title={t('player.comments')}
 				>
 					<HugeiconsIcon icon={Comment01Icon} class="h-5 w-5" />
 				</Button>
@@ -587,6 +594,7 @@
 				size="icon-sm"
 				onclick={onToggleQueue}
 				aria-label={t('player.queue')}
+				title={t('player.queue')}
 			>
 				<HugeiconsIcon icon={Queue01Icon} class="h-5 w-5" />
 			</Button>
@@ -597,6 +605,7 @@
 				size="icon-sm"
 				onclick={() => (np.open = !np.open)}
 				aria-label={np.open ? t('player.minimize_player') : t('player.open_player')}
+				title={hint(np.open ? t('player.minimize_player') : t('player.open_player'), `${MOD}E`)}
 				aria-expanded={np.open}
 			>
 				<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount (see play/pause above) -->

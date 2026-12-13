@@ -1654,6 +1654,8 @@ pub fn run() {
             commands::list_eq_presets,
             commands::save_eq_preset,
             commands::delete_eq_preset,
+            commands::rename_eq_preset,
+            commands::duplicate_eq_preset,
             commands::autoeq_index,
             commands::autoeq_apply,
             commands::export_eq_presets,

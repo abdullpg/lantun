@@ -235,7 +235,7 @@
      reactive ternary, which is the only way HugeiconsIcon takes it (it freezes at mount). -->
 {#snippet rateButton(icon: IconSvgElement, want: 'like' | 'dislike', label: string)}
 	<button
-		class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
+		class="cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
 		aria-label={rated === want ? t('player.remove_rating') : label}
 		aria-pressed={rated === want}
 		onclick={(e) => {
@@ -322,7 +322,9 @@
 				<span
 					class="relative w-5 shrink-0 text-center text-xs {active
 						? 'text-primary'
-						: 'text-muted-foreground'}"
+						: compact
+							? 'font-semibold text-foreground/80'
+							: 'text-muted-foreground'}"
 				>
 					{#if pending}
 						<LimusicLoader class="absolute inset-0 m-auto size-3.5 text-primary" />
@@ -394,7 +396,7 @@
 		</div>
 		<div class="min-w-0 flex-1">
 			<div class="flex min-w-0 items-center gap-2">
-				<span class="min-w-0 truncate text-sm font-medium {active ? 'text-primary' : ''}">
+				<span class="min-w-0 truncate text-sm font-medium {active ? 'text-primary' : ''}" title={song.title}>
 					{song.title}
 				</span>
 				{#if song.queued_by}
@@ -557,7 +559,7 @@
 		{#if compact}
 			<!-- Persistent, not hover-only: a filled heart is state the row has to keep showing. -->
 			<button
-				class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
+				class="cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
 				aria-label={isLiked(song) ? t('player.remove_from_liked') : t('player.save_to_liked')}
 				aria-pressed={isLiked(song)}
 				onclick={(e) => {
@@ -579,7 +581,7 @@
 			{playlistId}
 			{queueIndex}
 			{inLibraryList}
-			triggerClass="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground {compact
+			triggerClass="cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent/20 hover:text-foreground {compact
 				? ''
 				: 'invisible group-focus-within:visible group-hover:visible'}"
 		/>

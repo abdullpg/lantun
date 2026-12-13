@@ -10,6 +10,8 @@
 		ArrowReloadHorizontalIcon,
 		CalculateIcon,
 		Delete02Icon,
+		Copy01Icon,
+		PencilEdit02Icon,
 		FileExportIcon,
 		FileImportIcon,
 		MoreVerticalIcon,
@@ -83,7 +85,25 @@
 	// The id of the module on screen.
 	let picked = $state('equalizer');
 	let band = $state(-1);
-	let eqView = $state<'sliders' | 'curve'>('sliders');
+	type EqView = 'simple' | 'sliders' | 'curve';
+	const EQ_VIEW = 'limusic:eq-view';
+	const EQ_VIEWS: EqView[] = ['simple', 'sliders', 'curve'];
+	const storedView = () => {
+		try {
+			return EQ_VIEWS.find((v) => v === localStorage.getItem(EQ_VIEW));
+		} catch {
+			return undefined;
+		}
+	};
+	let eqView = $state<EqView>(storedView() ?? 'sliders');
+	function showEq(v: EqView) {
+		eqView = v;
+		try {
+			localStorage.setItem(EQ_VIEW, v);
+		} catch {
+			// A locked store only loses the choice for the next launch.
+		}
+	}
 	let error = $state<string | null>(null);
 
 	// What the page shows, the user's to choose.
@@ -140,6 +160,9 @@
 	const eqModule = $derived(rack ? equalizerOf(rack.modules, module?.id) : undefined);
 	const title = (m: RackModule) =>
 		isHeadphone(m) ? t('audio.modules.headphone') : `${t(`audio.modules.${m.kind}`)}${numberOf(m) > 1 ? ` ${numberOf(m)}` : ''}`;
+
+	// Simple is presets and tone dials; a headphone correction has neither.
+	const eqShown = $derived(eqView === 'simple' && module && isHeadphone(module) ? 'sliders' : eqView);
 
 	// Changing the sound switches a bypassed module on: otherwise it would seem dead under the first
 	// drag.
@@ -308,7 +331,17 @@
 	let deleteName = $state('');
 	let deleteOpen = $state(false);
 	let name = $state('');
+	// What the name dialog does; `source` is the preset being renamed or copied.
+	let naming = $state<'save_as' | 'rename' | 'duplicate'>('save_as');
+	let source = '';
+	function openCopy(how: 'rename' | 'duplicate') {
+		source = current!.name;
+		name = how === 'rename' ? source : `${source.slice(0, 62)} 2`;
+		naming = how;
+		saveOpen = true;
+	}
 	function openSave() {
+		naming = 'save_as';
 		// Offer the user's own preset being worked on, so saving over it is one Enter.
 		name = presets.find((p) => !p.builtin && presetId(p) === lastPicked)?.name ?? '';
 		saveOpen = true;
@@ -317,9 +350,14 @@
 		e.preventDefault();
 		if (!rack || !name.trim()) return;
 		try {
-			// The player's rack is what gets saved: make sure it has the last change.
-			await apply();
-			await api.saveEqPreset(name.trim());
+			if (naming === 'save_as') {
+				// The player's rack is what gets saved: make sure it has the last change.
+				await apply();
+				await api.saveEqPreset(name.trim());
+			} else {
+				const copy = naming === 'rename' ? api.renameEqPreset : api.duplicateEqPreset;
+				await copy(source, name.trim());
+			}
 			lastPicked = `u:${name.trim()}`;
 			await reloadPresets();
 			saveOpen = false;
@@ -367,6 +405,7 @@
 	function saveHeadphone(profile: string) {
 		headphoneOpen = false;
 		name = profile.slice(0, 64);
+		naming = 'save_as';
 		saveOpen = true;
 	}
 
@@ -485,7 +524,7 @@
 	<!-- The page itself never scrolls: the spectrum and the chain stay put, the effect scrolls under them. -->
 	<div class="flex h-full flex-col overflow-hidden">
 		{#if panels.spectrum}
-			<Visualizer {active} eq={module?.kind === 'equalizer' ? { ...module.params, on: module.on } : null} selected={band} />
+			<Visualizer {active} eq={module?.kind === 'equalizer' ? { ...module.params, on: module.on } : null} selected={band} onHide={() => show('spectrum', false)} />
 		{/if}
 
 		<div class="flex min-h-0 flex-1">
@@ -539,7 +578,10 @@
 					/>
 				</div>
 				<label class="mt-auto flex cursor-pointer items-center justify-between gap-3 border-t pt-3 text-sm font-medium" title={t('audio.loud_hint')}>
-					{t('audio.loud')}
+					<span class="min-w-0">
+						{t('audio.loud')}
+						<span class="block text-xs font-normal text-muted-foreground">{t('audio.loud_hint')}</span>
+					</span>
 					<Switch
 						size="sm"
 						checked={rack.loud ?? false}
@@ -572,28 +614,30 @@
 						</h2>
 					{#if module.kind === 'equalizer'}
 						{@const graphic = isGraphic(module.params.mode)}
-							{#if !isHeadphone(module)}
+							{#if !isHeadphone(module) && eqShown !== 'simple'}
 							<div class="flex flex-col gap-1">
 								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
 									{#each [false, true] as g (g)}
-										<button type="button" class={seg(graphic === g)} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
+										<button type="button" class={seg(graphic === g)} title={t(g ? 'audio.graphic_hint' : 'audio.parametric_hint')} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
 											{t(g ? 'audio.graphic' : 'audio.parametric')}
 										</button>
 									{/each}
 								</div>
 							</div>
 							{/if}
-							<ParamField
-								class="w-16"
-								p={COUNT}
-								label={t('audio.bands')}
-								value={module.params.bands.length}
-								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
-							/>
+							{#if eqShown !== 'simple'}
+								<ParamField
+									class="w-16"
+									p={COUNT}
+									label={t('audio.bands')}
+									value={module.params.bands.length}
+									onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
+								/>
+							{/if}
 							<div class="flex flex-col gap-1">
 								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
-									{#each ['sliders', 'curve'] as const as v (v)}
-										<button type="button" class={seg(eqView === v)} aria-pressed={eqView === v} onclick={() => (eqView = v)}>
+									{#each isHeadphone(module) ? EQ_VIEWS.slice(1) : EQ_VIEWS as v (v)}
+										<button type="button" class={seg(eqShown === v)} aria-pressed={eqShown === v} onclick={() => showEq(v)}>
 											{t(`audio.views.${v}`)}
 										</button>
 									{/each}
@@ -609,8 +653,8 @@
 								</Button>
 							{:else}
 								<Select.Root type="single" value={current ? presetId(current) : ''} onValueChange={pick}>
-									<Select.Trigger size="sm" class="w-44" aria-label={t('audio.preset_label')}>
-										<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
+									<Select.Trigger size="sm" class="w-56" aria-label={t('audio.preset_label')}>
+										<span class="truncate"><span class="text-muted-foreground">{t('audio.preset_label')}:</span> {current ? presetLabel(current) : t('audio.custom')}</span>
 									</Select.Trigger>
 									<Select.Content>
 										{#each groups as g (g.label)}
@@ -646,6 +690,8 @@
 										<hr class="my-1" />
 										{@render item('audio.import_presets', FileImportIcon, importPresets)}
 										{@render item('audio.export_presets', FileExportIcon, exportPresets)}
+										{@render item('audio.rename_preset', PencilEdit02Icon, () => openCopy('rename'), !current || current.builtin)}
+										{@render item('audio.duplicate_preset', Copy01Icon, () => openCopy('duplicate'), !current || current.builtin)}
 										{@render item(
 											'audio.delete_preset',
 											Delete02Icon,
@@ -666,18 +712,38 @@
 						{/if}
 					</div>
 
-					{#key `${module.id}:${eqView}:${module.kind === 'equalizer' && isGraphic(module.params.mode)}`}
+					{#key `${module.id}:${eqShown}:${module.kind === 'equalizer' && isGraphic(module.params.mode)}`}
 				<div class="tab-in flex flex-[1_0_auto] flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
 							{@const eq = { ...module.params, on: module.on }}
 							{#snippet tone()}
 								<Knob p={BALANCE} label={t('audio.params.balance')} value={module.params.balance ?? 0} onChange={(balance) => editEq(() => ({ balance }))} />
 								{#if !isHeadphone(module)}
-									<Knob p={TONE} label={t('audio.modules.bass')} value={toneValue('bass')} onChange={(v) => editTone('bass', v)} />
-									<Knob p={TONE} label={t('audio.modules.treble')} value={toneValue('treble')} onChange={(v) => editTone('treble', v)} />
+									<Knob p={TONE} hint={t('audio.tone_hint')} label={t('audio.modules.bass')} value={toneValue('bass')} onChange={(v) => editTone('bass', v)} />
+									<Knob p={TONE} hint={t('audio.tone_hint')} label={t('audio.modules.treble')} value={toneValue('treble')} onChange={(v) => editTone('treble', v)} />
 								{/if}
 							{/snippet}
-							{#if eqView === 'sliders'}
+							{#if eqShown === 'simple'}
+								<div class="mx-auto flex w-full max-w-3xl flex-col gap-5" data-keeps-focus>
+									<p class="text-sm text-muted-foreground">{t('audio.simple_hint')}</p>
+									<div class="flex flex-wrap gap-2" role="group" aria-label={t('audio.preset_label')}>
+										{#each presets.filter((p) => !p.builtin || p.mode !== 'graphic31') as p (presetId(p))}
+											{@const on = !!current && presetId(current) === presetId(p)}
+											<button
+												type="button"
+												class="h-9 max-w-64 cursor-pointer truncate rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring {on
+													? 'border-primary bg-primary text-primary-foreground'
+													: 'bg-card hover:bg-foreground/10'}"
+												aria-pressed={on}
+												onclick={() => pick(presetId(p))}
+											>
+												{presetLabel(p)}
+											</button>
+										{/each}
+									</div>
+									<div class="flex flex-wrap justify-center gap-8 rounded-xl border bg-card p-5">{@render tone()}</div>
+								</div>
+							{:else if eqShown === 'sliders'}
 								<EqBands {eq} bind:selected={band} onEdit={editBand} onAdd={() => addBand()} onRemove={removeBand} {tone} />
 							{:else}
 								<EqGraph {eq} bind:selected={band} onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
@@ -743,7 +809,7 @@
 
 <Dialog.Root bind:open={saveOpen}>
 	<Dialog.Content class="sm:max-w-sm">
-		<Dialog.Title class="font-heading text-base font-semibold">{t('audio.save_as')}</Dialog.Title>
+		<Dialog.Title class="font-heading text-base font-semibold">{t(naming === 'save_as' ? 'audio.save_as' : `audio.${naming}_preset`)}</Dialog.Title>
 		<form class="flex flex-col gap-3" onsubmit={save}>
 			<Input bind:value={name} maxlength={64} placeholder={t('audio.preset_name')} aria-label={t('audio.preset_name')} />
 			<Button type="submit" class="self-end" disabled={!name.trim()}>{t('common.save')}</Button>

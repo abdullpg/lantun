@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The top of home: the greeting as a two-tone display heading, one Play button, and the cover of
-	// what is playing.
+	// The top of home: the cover of what is playing beside the greeting, one Play button and that
+	// track's title. One compact row, so the first section starts high on the page.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
@@ -60,7 +60,7 @@
 	     `art-wash` is on the canvas, not the image, so the wash and the gradients that fade it out
 	     rasterize into one layer (WebKitGTK flickered a row otherwise, perf/navprobe.py). -->
 	<div
-		class="art-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] overflow-hidden"
+		class="art-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[20rem] overflow-hidden"
 		aria-hidden="true"
 	>
 		<!-- Clipped 4rem short of the canvas, where the fade below is already opaque. -->
@@ -90,27 +90,38 @@
 		></div>
 	</div>
 
-	<div class="flex items-end justify-between gap-6 pt-12 pb-5 pl-6">
-		<div class="min-w-0 shrink pr-2">
-			<h1 class="font-heading font-bold tracking-tight">
-				<span class="enter block truncate text-[clamp(1.75rem,3.4vw,2.75rem)] leading-tight" style="--i:0">
-					{lines[0]}
-				</span>
-				{#if lines[1]}
-					<span
-						class="enter block truncate pb-1 text-[clamp(3rem,7vw,5.5rem)] leading-none text-primary"
-						style="--i:1"
-					>
-						{lines[1]}
-					</span>
-				{/if}
+	<div class="flex items-center gap-5 px-6 pt-8 pb-4">
+		<!-- Next to the title it belongs to: on its own at the far end it read as a profile photo. -->
+		{#if playback.now?.thumbnail && !artFailed}
+			<button
+				onclick={() => (np.open = true)}
+				aria-label={t('player.open_player')}
+				title={playback.now.title}
+				class="enter size-28 shrink-0 cursor-pointer overflow-hidden rounded-2xl"
+				style="--i:0"
+			>
+				<img
+					src={thumb(playback.now.thumbnail, 400)}
+					alt=""
+					class="h-full w-full object-cover"
+					onerror={() => (artFailed = true)}
+				/>
+			</button>
+		{/if}
+		<div class="min-w-0 flex-1">
+			<h1
+				class="enter truncate font-heading text-[clamp(1.5rem,2.4vw,2rem)] leading-tight font-bold tracking-tight"
+				style="--i:0"
+			>
+				{lines[0]}
+				{#if lines[1]}<span class="text-primary">{lines[1]}</span>{/if}
 			</h1>
-			<div class="enter mt-5 flex items-center gap-3" style="--i:2">
+			<div class="enter mt-3 flex items-center gap-3" style="--i:1">
 				{#if playback.now || fallback}
 					<button
 						onclick={play}
 						disabled={busy}
-						class="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-[filter,scale] hover:brightness-110 active:scale-95"
+						class="flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-[filter,scale] hover:brightness-110 active:scale-95"
 					>
 						{#if busy}
 							<LimusicLoader class="size-5 text-primary-foreground" />
@@ -124,30 +135,14 @@
 					onclick={() => goto('/history')}
 					title={t('nav.history')}
 					aria-label={t('nav.history')}
-					class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground"
+					class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground"
 				>
 					<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 				</button>
-				<span class="ml-1 min-w-0 truncate text-sm text-muted-foreground">
+				<span class="ml-1 min-w-0 truncate text-sm text-muted-foreground" title={playback.now?.title ?? fallback?.title}>
 					{playback.now?.title ?? fallback?.title ?? ''}
 				</span>
 			</div>
 		</div>
-		{#if playback.now?.thumbnail && !artFailed}
-			<button
-				onclick={() => (np.open = true)}
-				aria-label={t('player.open_player')}
-				title={playback.now.title}
-				class="enter mr-10 hidden size-52 shrink-0 cursor-pointer overflow-hidden rounded-2xl md:block"
-				style="--i:2"
-			>
-				<img
-					src={thumb(playback.now.thumbnail, 416)}
-					alt=""
-					class="h-full w-full object-cover"
-					onerror={() => (artFailed = true)}
-				/>
-			</button>
-		{/if}
 	</div>
 </header>

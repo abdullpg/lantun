@@ -151,7 +151,7 @@
 				</span>
 			</button>
 		{:else}
-			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
+			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-2">
 				{#each picks as item (item.id)}
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}
@@ -162,7 +162,7 @@
 							<div class="absolute -left-1 bottom-0 top-0 z-20 w-0.5 rounded-full bg-primary"></div>
 						{/if}
 						<div
-							class="flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded-xl bg-foreground/5 text-left transition-colors hover:bg-foreground/10"
+							class="flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.06] bg-foreground/5 text-left transition-colors hover:bg-foreground/10"
 							data-pick-tile
 							role="button"
 							tabindex="0"
@@ -228,7 +228,7 @@
 							</div>
 							<!-- pr-14 keeps the title clear of the ⋯ and remove buttons in the corner. -->
 							<div class="min-w-0 flex-1 pr-14">
-								<div class="truncate text-sm font-medium">{item.title}</div>
+								<div class="line-clamp-2 text-sm leading-tight font-medium">{item.title}</div>
 								{#if item.subtitle}
 									<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
 								{/if}

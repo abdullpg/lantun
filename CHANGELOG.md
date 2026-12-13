@@ -2,6 +2,18 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.2.1 (2026-12-13)
+
+Rilis pertama sejak 1.1.0: versi ini juga membawa 1.1.1 sampai 1.2.0 (halaman Audio baru, multiband 2–8 band, warna jade, gerak ala iOS, Stats berkartu, Charts). Rinciannya di [CHANGELOG.md](https://github.com/abdullpg/lantun/blob/main/CHANGELOG.md).
+
+- Halaman Audio punya tampilan **Sederhana**: preset, bass, treble, dan balance. Fader memakai satu warna, gain band terpilih bisa diketik, spektrum lebih kecil dan bisa disembunyikan, meter yang clipping bertulisan CLIP
+- Preset equalizer bisa **diganti nama** dan **diduplikat**
+- Mini player: seek bar selebar kartu dengan waktu dan pratinjau, shuffle, repeat, dan suka di kartu, sampul untuk kembali ke Lantun, nama sumber antrean
+- Player bar: tombol Play lebih besar, tooltip beserta shortcut, seek bar lebih panjang
+- Home: header ringkas dengan sampul di samping judul lagu, panah baris geser selalu terlihat
+- Search: judul rata kiri, grid For you tiga kolom, pencarian terakhir berbentuk chip dan petunjuk Esc di overlay
+- Teks sekunder tema gelap lebih terang; tombol suka komentar lebih besar
+
 ## 1.2.0 (2026-12-13)
 
 - Warna baru Lantun: **jade**, disusun dari roda warna. Ikon aplikasi ikut berganti

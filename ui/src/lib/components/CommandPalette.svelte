@@ -146,12 +146,18 @@
 		{:else if query.trim().length < 2}
 			{#if personal.searches.length}
 				<Command.Group heading={t('search.recent')}>
-					{#each personal.searches.slice(0, 6) as { q } (q)}
-						<Command.Item value={`r:${q}`} onSelect={() => search(q)} class="gap-3 px-3 py-2">
-							<HugeiconsIcon icon={HistoryIcon} class="h-4 w-4 shrink-0 text-muted-foreground" />
-							<span class="truncate text-sm">{q}</span>
-						</Command.Item>
-					{/each}
+					<div class="flex flex-wrap gap-2 px-2 pb-1">
+						{#each personal.searches.slice(0, 6) as { q } (q)}
+							<Command.Item
+								value={`r:${q}`}
+								onSelect={() => search(q)}
+								class="max-w-full cursor-pointer gap-2 in-data-[slot=dialog-content]:rounded-full! bg-foreground/5 px-3.5 py-1.5 [&>.cn-command-item-indicator]:hidden"
+							>
+								<HugeiconsIcon icon={Search01Icon} class="size-3.5 shrink-0 text-muted-foreground" />
+								<span class="truncate text-sm font-medium">{q}</span>
+							</Command.Item>
+						{/each}
+					</div>
 				</Command.Group>
 			{/if}
 			<Command.Group>
@@ -258,6 +264,14 @@
 			</Command.Group>
 		{/if}
 	</Command.List>
+	<button
+		type="button"
+		onclick={() => (ui.paletteOpen = false)}
+		class="flex w-full cursor-pointer items-center justify-end gap-2 border-t px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+	>
+		<kbd class="rounded border px-1.5 py-0.5 font-sans">Esc</kbd>
+		{t('common.close')}
+	</button>
 	<!-- No visible trigger: a palette row is too small for a hover-only ⋯, and this only ever opens
 	     from a right-click. -->
 	{#if ctxItem}

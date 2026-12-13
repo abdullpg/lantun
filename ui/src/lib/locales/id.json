@@ -369,7 +369,9 @@
 		"pin_to_top": "Sematkan di atas",
 		"unpin": "Lepas sematan",
 		"scroll_to_end": "Gulir ke bawah",
-		"hide_panel": "Sembunyikan panel samping"
+		"hide_panel": "Sembunyikan panel samping",
+		"mini_back": "Buka Lantun",
+		"mini_from": "Dari {name}"
 	},
 	"home": {
 		"good_morning": "Selamat pagi",
@@ -1004,7 +1006,7 @@
 			"sticky_shuffle": "Pertahankan pengacakan di semua antrean",
 			"sticky_shuffle_hint": "Biarkan nonaktif dan pengacakan hanya berlaku untuk apa yang sedang diputar: membuka album atau daftar putar setelahnya akan memutarnya secara berurutan.",
 			"shuffle_whole_queue": "Acak seluruh antrean",
-			"shuffle_whole_queue_hint": "Pengacakan mencampurkan lagu yang Anda masukkan lewat 'Tambahkan ke antrean' bersama daftar putar. Jika nonaktif, lagu-lagu itu diputar setelah daftar putar sesuai urutan penambahan. 'Putar berikutnya' selalu diputar berikutnya.",
+			"shuffle_whole_queue_hint": "Ikutkan lagu dari Tambahkan ke antrean dalam acak. Mati: diputar setelah daftar putar, sesuai urutan. Putar berikutnya selalu duluan.",
 			"play_history_hint": "Ingat trek yang baru saja diputar untuk rekomendasi yang dipersonalisasi.",
 			"music_videos": "Aktifkan video musik",
 			"music_videos_hint": "Tampilkan stream video jika tersedia, bukan hanya audio.",
@@ -1299,7 +1301,8 @@
 			"integrations": "Integrasi",
 			"application": "Aplikasi",
 			"help": "Bantuan"
-		}
+		},
+		"queue_title": "Pengaturan antrean"
 	},
 	"downloads": {
 		"empty": "Belum ada unduhan.",
@@ -2367,6 +2370,8 @@
 		"save_as": "Simpan sebagai…",
 		"preset_name": "Nama preset",
 		"delete_preset": "Hapus preset",
+		"rename_preset": "Ganti nama preset",
+		"duplicate_preset": "Duplikat preset",
 		"delete_title": "Hapus “{name}”?",
 		"delete_desc": "Preset dihapus. Suara yang sedang diputar tidak berubah.",
 		"mode_label": "Mode",
@@ -2494,7 +2499,8 @@
 		"view": "Tampilan",
 		"views": {
 			"sliders": "Slider",
-			"curve": "Kurva"
+			"curve": "Kurva",
+			"simple": "Sederhana"
 		},
 		"band_settings": "Pengaturan band {n}",
 		"flatten": "Ratakan",
@@ -2641,7 +2647,21 @@
 		"bypass_hint": "Lewati pengaturan band ini, untuk membandingkan",
 		"split_band": "Pecah band terpilih menjadi dua",
 		"upward": "Ke atas",
-		"upward_hint": "Naikkan yang di bawah ambang, bukan menurunkan yang di atasnya"
+		"upward_hint": "Naikkan yang di bawah ambang, bukan menurunkan yang di atasnya",
+		"simple_hint": "Pilih preset, atau cukup putar bass dan treble. Band Anda tidak berubah sampai Anda memilih preset.",
+		"graphic_hint": "Frekuensi tetap: atur keras-pelannya saja",
+		"parametric_hint": "Geser tiap band: frekuensi, lebar, dan gain",
+		"tone_hint": "Filter nada terpisah, di atas band",
+		"hide_spectrum": "Sembunyikan spektrum (tampilkan lagi lewat tombol tata letak)",
+		"regions": {
+			"sub": "Sub-bass",
+			"bass": "Bass",
+			"low_mid": "Mid bawah",
+			"mid": "Mid",
+			"high_mid": "Mid atas",
+			"presence": "Presence",
+			"air": "Treble"
+		}
 	},
 	"backup": {
 		"export_title": "Ekspor cadangan",

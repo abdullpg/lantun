@@ -1068,7 +1068,7 @@
 			<div bind:this={pane} class="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-muted/40">
 				<!-- pr-14 keeps the title clear of the dialog's close button. -->
 				<header data-settings-header class="shrink-0 px-6 pt-5 pr-14 pb-1">
-					<h2 class="font-heading text-xl font-bold tracking-tight">{searching ? t('common.search') : currentTab.label}</h2>
+					<h2 class="font-heading text-xl font-bold tracking-tight">{searching ? t('common.search') : currentTab.id === 'queue' ? t('settings.queue_title') : currentTab.label}</h2>
 					<p class="text-[13px] text-muted-foreground">
 						{searching ? t('settings.search.hint') : currentTab.hint}
 					</p>

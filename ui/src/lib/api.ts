@@ -582,6 +582,8 @@ export const listEqPresets = () => invoke<EqPreset[]>('list_eq_presets');
 /** Saves the rack as it is playing. */
 export const saveEqPreset = (name: string) => invoke<void>('save_eq_preset', { name });
 export const deleteEqPreset = (name: string) => invoke<void>('delete_eq_preset', { name });
+export const renameEqPreset = (name: string, to: string) => invoke<void>('rename_eq_preset', { name, to });
+export const duplicateEqPreset = (name: string, to: string) => invoke<void>('duplicate_eq_preset', { name, to });
 /** The user's presets as one JSON file; false / null if the dialog was cancelled. */
 export const exportEqPresets = (filter: string) => invoke<boolean>('export_eq_presets', { filter });
 export const importEqPresets = (filter: string) => invoke<number | null>('import_eq_presets', { filter });

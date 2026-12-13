@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use innertube::{
     ActionError, AlbumPage, BrowseItem, Comment, CommentAction, CommentReplies, CommentThread,
-    CommentWrite, CommentsPage, HomePage, MoodSection, PlaylistPage, PlaylistSort, PlaylistSuggestions,
-    Provenance, Rating, SearchResults, SearchSuggestions, SongItem, VoteState,
+    CommentWrite, CommentsPage, HomePage, MoodSection, PlaylistPage, PlaylistSort,
+    PlaylistSuggestions, Provenance, Rating, SearchResults, SearchSuggestions, SongItem, VoteState,
 };
 use tauri::{Emitter, Manager, State};
 
@@ -460,6 +460,16 @@ pub async fn save_eq_preset(state: St<'_>, name: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn delete_eq_preset(state: St<'_>, name: String) -> Result<(), String> {
     crate::eqstore::delete_preset(&state.db, &name)
+}
+
+#[tauri::command]
+pub async fn rename_eq_preset(state: St<'_>, name: String, to: String) -> Result<(), String> {
+    crate::eqstore::rename_preset(&state.db, &name, &to)
+}
+
+#[tauri::command]
+pub async fn duplicate_eq_preset(state: St<'_>, name: String, to: String) -> Result<(), String> {
+    crate::eqstore::duplicate_preset(&state.db, &name, &to)
 }
 
 /// The spectrum analyzer on or off (`spectrum.rs`). The UI turns it on while a view shows it and

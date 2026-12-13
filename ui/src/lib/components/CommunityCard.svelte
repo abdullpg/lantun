@@ -115,7 +115,7 @@
 <div
 	bind:this={root}
 	data-ctx
-	class="group relative flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-foreground/5 p-2.5 transition-colors hover:bg-foreground/10"
+	class="group relative flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-foreground/[0.06] bg-foreground/5 p-2.5 transition-colors hover:bg-foreground/10"
 >
 	<ItemMenu
 		{item}
@@ -167,15 +167,15 @@
 			<div class="truncate text-center text-xs text-muted-foreground">{item.subtitle}</div>
 		{/if}
 		{#if stats}
-			<div class="truncate text-center text-[0.6875rem] text-muted-foreground/70">{stats}</div>
+			<div class="truncate text-center text-[0.6875rem] text-muted-foreground">{stats}</div>
 		{/if}
 	</div>
 
-	<div class="flex min-w-0 flex-col gap-0.5">
+	<div class="flex min-w-0 flex-col gap-1">
 		{#if tracks.length}
 			{#each tracks as t, i (t.video_id + ':' + i)}
 				<button
-					class="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-accent/10"
+					class="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-accent/10"
 					onclick={() => playFrom(item, pl!.items, i, item.id, undefined, pl!.continuation)}
 					title={t.artists ? `${t.title} — ${t.artists}` : t.title}
 				>
@@ -183,11 +183,11 @@
 						<img
 							src={thumb(t.thumbnail, 100)}
 							alt=""
-							class="h-8 w-8 shrink-0 rounded-md bg-muted object-cover"
+							class="h-9 w-9 shrink-0 rounded-md bg-muted object-cover"
 							loading="lazy"
 						/>
 					{:else}
-						<div class="h-8 w-8 shrink-0 rounded-md bg-muted"></div>
+						<div class="h-9 w-9 shrink-0 rounded-md bg-muted"></div>
 					{/if}
 					<!-- flex-1, not a bare min-w-0: with flex-basis left at auto the wrapper asks for its
 					     content's width and a long title pushes the row wide instead of ellipsing. The
@@ -207,8 +207,8 @@
 			     animate. -->
 			{@const still = loading ? '' : 'animate-none'}
 			{#each Array(3) as _, i (i)}
-				<div class="flex items-center gap-2 p-1">
-					<Skeleton class="h-8 w-8 shrink-0 rounded-md {still}" />
+				<div class="flex items-center gap-2.5 p-1.5">
+					<Skeleton class="h-9 w-9 shrink-0 rounded-md {still}" />
 					<div class="min-w-0 flex-1">
 						<Skeleton class="mb-1 h-3 w-3/5 rounded {still}" />
 						<Skeleton class="h-2.5 w-2/5 rounded {still}" />

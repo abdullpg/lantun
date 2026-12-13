@@ -828,13 +828,19 @@ mod tests {
         assert_eq!((m.bands[1].ratio, m.bands[2].mute), (4.0, 1.0));
 
         // Eight bands out of order still make rising splits, and a bypassed one compresses nothing.
-        let mut eight = Multiband { bands: vec![CompBand { upto: 100.0, ..Default::default() }; 9], ..Default::default() };
+        let mut eight = Multiband {
+            bands: vec![CompBand { upto: 100.0, ..Default::default() }; 9],
+            ..Default::default()
+        };
         eight.bands[3].bypass = 1.0;
         eight.sanitize();
         assert_eq!(eight.bands.len(), MAX_COMP_BANDS);
         assert!(eight.bands.windows(2).all(|w| w[1].upto > w[0].upto));
         let graph = multiband_stage(&eight, "");
-        assert!(graph.contains("amix=inputs=8") && graph.matches("acompressor").count() == 7, "{graph}");
+        assert!(
+            graph.contains("amix=inputs=8") && graph.matches("acompressor").count() == 7,
+            "{graph}"
+        );
     }
 
     #[test]

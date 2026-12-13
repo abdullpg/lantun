@@ -27,7 +27,7 @@ export type VizSettings = {
 	fill: number;
 };
 
-export const VIZ_DEFAULT: VizSettings = { style: 'area', height: 120, smooth: 0.35, peaks: true, color: 'accent', custom: '#4f9cf9', lo: 20, hi: 20000, floor: -90, grid: true, fill: 0.28 };
+export const VIZ_DEFAULT: VizSettings = { style: 'area', height: 88, smooth: 0.35, peaks: true, color: 'accent', custom: '#4f9cf9', lo: 20, hi: 20000, floor: -90, grid: true, fill: 0.18 };
 export const VIZ_HEIGHT = { min: 64, max: 240 };
 
 /** Saved settings, each field falling back on its own. */

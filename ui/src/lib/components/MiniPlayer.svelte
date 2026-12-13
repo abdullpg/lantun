@@ -18,7 +18,7 @@
 		PauseIcon,
 		RepeatIcon,
 		RepeatOne01Icon,
-		ThumbsUpIcon,
+		FavouriteIcon,
 		ThumbsDownIcon,
 		MaximizeScreenIcon,
 		VolumeHighIcon,
@@ -44,6 +44,8 @@
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from './LiveBadge.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
+	import { MOD, MUTE_COMBO } from '$lib/shortcuts';
+	import { fmtClock } from '$lib/clock';
 
 	// Which of the two the right column is showing. Local, and reset when the widget is destroyed:
 	// nothing here is worth persisting. The queue is the default because it is the cheaper view —
@@ -99,10 +101,26 @@
 			.map((item, k) => ({ item, index: currentIndex + 1 + k }));
 	});
 
-	// Every plain icon button: a 32px round target (the glyph stays 16), flex-centred so neighbours
-	// line up, with a visible keyboard focus ring.
-	const iconBtn =
-		'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+	// Every plain icon button: flex-centred so neighbours line up, with a visible keyboard focus ring.
+	// Size and colour are added by each kind, so two utilities never fight over one.
+	const iconBase =
+		'relative flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+	const iconBtn = `${iconBase} size-8 text-muted-foreground hover:text-foreground`;
+	// Previous and next are the second thing reached for: bigger and at full contrast.
+	const skipBtn = `${iconBase} size-9 text-foreground`;
+	// Shuffle and repeat say they are on with colour and a dot, so colour is not the only sign.
+	const toggleBtn = `${iconBtn} aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:bottom-0.5 aria-pressed:after:size-1 aria-pressed:after:rounded-full aria-pressed:after:bg-primary`;
+	// Native tooltip text: what the control does, then its key (shortcuts.ts).
+	const hint = (label: string, keys: string) => `${label} (${keys})`;
+	// Where the pointer is along the seek bar, 0..1, for the time under it.
+	let hoverAt = $state<number | null>(null);
+	function onSeekHover(e: PointerEvent) {
+		const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		hoverAt = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+	}
+	// Back to the app. The command destroys this very window, so its reply lands nowhere: the
+	// rejection is swallowed rather than left dangling.
+	const openApp = () => api.closeMini().catch(() => {});
 	const playBtn =
 		'flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:opacity-60';
 	let menuOpen = $state(false);
@@ -161,35 +179,117 @@
 	</div>
 {/snippet}
 
-<!-- prev / play / next: the only controls the card always shows. -->
+<!-- The cover is also the way back to the app; the mark over it on hover says so. -->
+{#snippet coverButton(cls: string, round: string)}
+	<button
+		class="group/cover relative shrink-0 cursor-pointer {round} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+		onclick={openApp}
+		title={t('player.mini_back')}
+		aria-label={t('player.mini_back')}
+	>
+		{@render cover(`${cls} ${round}`)}
+		<span class="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 group-hover/cover:shown group-focus-visible/cover:shown {round}">
+			<HugeiconsIcon icon={MaximizeScreenIcon} class="size-5" />
+		</span>
+	</button>
+{/snippet}
+
+<!-- prev / play / next. -->
 {#snippet transport(playSize: string)}
-	<button class={iconBtn} onclick={() => api.prevTrack()} aria-label={t('a11y.previous')}>
-		<HugeiconsIcon icon={PreviousIcon} class="h-4 w-4" />
+	<button class={skipBtn} onclick={() => api.prevTrack()} aria-label={t('a11y.previous')} title={hint(t('a11y.previous'), `${MOD}D`)}>
+		<HugeiconsIcon icon={PreviousIcon} strokeWidth={2} class="h-5 w-5" />
 	</button>
 	<button
 		class="{playBtn} {playSize}"
 		onclick={() => api.togglePause()}
 		disabled={!!pendingPlay.videoId}
 		aria-label={playback.paused ? t('player.play') : t('player.pause')}
+		title={hint(playback.paused ? t('player.play') : t('player.pause'), 'Space')}
 	>
 		{#if pendingPlay.videoId}
 			<LimusicLoader class="h-4 w-4 text-primary-foreground" />
 		{:else}
 			<!-- HugeiconsIcon freezes `icon` at mount: swap through altIcon/showAlt. -->
-			<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-4 w-4" />
+			<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-5 w-5" />
 		{/if}
 	</button>
-	<button class={iconBtn} onclick={() => api.nextTrack()} aria-label={t('a11y.next')}>
-		<HugeiconsIcon icon={NextIcon} class="h-4 w-4" />
+	<button class={skipBtn} onclick={() => api.nextTrack()} aria-label={t('a11y.next')} title={hint(t('a11y.next'), `${MOD}F`)}>
+		<HugeiconsIcon icon={NextIcon} strokeWidth={2} class="h-5 w-5" />
 	</button>
 {/snippet}
 
-<!-- Everything secondary lives behind one "..." button: volume, ratings, shuffle/repeat (or the
-     episode skips), resize and the way back to the app. -->
+{#snippet like()}
+	{#if likeable}
+		{@const label = playback.rating === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked')}
+		<button
+			class="{iconBtn} aria-pressed:text-primary"
+			onclick={toggleLike}
+			aria-label={label}
+			title={hint(label, `${MOD}L`)}
+			aria-pressed={playback.rating === 'like'}
+		>
+			<span class="flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
+				<HugeiconsIcon icon={FavouriteIcon} class="h-4 w-4 {playback.rating === 'like' ? 'fill-current' : ''}" />
+			</span>
+		</button>
+	{/if}
+{/snippet}
+
+<!-- Shuffle and repeat, or an episode's two skips: the left one and the right one. -->
+{#snippet before()}
+	{#if episode}
+		<button
+			class={iconBtn}
+			onclick={() => skipBy(-SKIP_SECS)}
+			aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
+			title={t('player.skip_back', { seconds: SKIP_SECS })}
+		>
+			<HugeiconsIcon icon={GoBackward15SecIcon} class="h-4 w-4" />
+		</button>
+	{:else}
+		<button
+			class={toggleBtn}
+			onclick={() => api.toggleShuffle()}
+			aria-label={shuffleLabel}
+			title={hint(shuffleLabel, `${MOD}S`)}
+			aria-pressed={shuffleOn}
+		>
+			<ShuffleMark dynamic={dynamicOn} class="h-4 w-4" />
+		</button>
+	{/if}
+{/snippet}
+{#snippet after()}
+	{#if episode}
+		<button
+			class={iconBtn}
+			onclick={() => skipBy(SKIP_SECS)}
+			aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
+			title={t('player.skip_forward', { seconds: SKIP_SECS })}
+		>
+			<HugeiconsIcon icon={GoForward15SecIcon} class="h-4 w-4" />
+		</button>
+	{:else}
+		{@const label = t('player.repeat_state', {
+			state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all')
+		})}
+		<button
+			class={toggleBtn}
+			onclick={cycleRepeat}
+			aria-label={label}
+			title={hint(label, `${MOD}R`)}
+			aria-pressed={repeat !== 'off'}
+		>
+			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="h-4 w-4" />
+		</button>
+	{/if}
+{/snippet}
+
+<!-- Behind one "..." button: volume, dislike, resize, back to the app, and on the compact card the
+     shuffle and repeat it has no room for. -->
 {#snippet more()}
 	<Popover.Root bind:open={menuOpen}>
 		<Popover.Trigger
-			class="{iconBtn} {menuOpen ? 'bg-muted text-foreground' : ''}"
+			class="{iconBtn} {menuOpen ? 'bg-muted' : ''}"
 			aria-label={t('player.more_controls')}
 			title={t('player.more_controls')}
 		>
@@ -200,24 +300,20 @@
 			align={compact ? 'start' : 'end'}
 			sideOffset={4}
 			collisionPadding={8}
-			class="w-60 gap-2 p-2"
+			class="w-52 gap-1 p-1.5"
 		>
-			<div class="flex items-center gap-2" role="group" aria-label={t('a11y.volume')}>
+			<div class="flex items-center gap-1" role="group" aria-label={t('a11y.volume')}>
 				<button
 					class={iconBtn}
 					onclick={toggleMute}
 					aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}
+					title={hint(playback.volume === 0 ? t('player.unmute') : t('player.mute'), MUTE_COMBO)}
 				>
-					<HugeiconsIcon
-						icon={VolumeHighIcon}
-						altIcon={VolumeMute02Icon}
-						showAlt={playback.volume === 0}
-						class="h-4 w-4"
-					/>
+					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={playback.volume === 0} class="h-4 w-4" />
 				</button>
 				<input
 					type="range"
-					class="range min-w-0 flex-1"
+					class="range thumb-always min-w-0 flex-1"
 					style="--pct:{playback.volume}%"
 					min="0"
 					max="100"
@@ -226,81 +322,25 @@
 					onchange={(e) => commitVolume(Number(e.currentTarget.value))}
 					onwheel={wheelVolume}
 					aria-label={t('a11y.volume')}
+					title={hint(t('a11y.volume'), '↑ / ↓')}
 				/>
+				<span class="w-8 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground" aria-hidden="true">{Math.round(playback.volume)}%</span>
 			</div>
-			<div class="flex items-center justify-between">
+			<div class="flex items-center justify-between border-t pt-1">
+				{#if compact}
+					{@render before()}
+					{@render after()}
+				{/if}
 				{#if likeable}
-					<button
-						class="{iconBtn} {playback.rating === 'like' ? 'text-primary' : ''}"
-						onclick={toggleLike}
-						aria-label={playback.rating === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked')}
-						aria-pressed={playback.rating === 'like'}
-					>
-						<span
-							class="flex"
-							class:animate-heart-pop={justLiked}
-							onanimationend={() => (justLiked = false)}
-						>
-							<HugeiconsIcon
-								icon={ThumbsUpIcon}
-								class="h-4 w-4 {playback.rating === 'like' ? 'fill-current' : ''}"
-							/>
-						</span>
-					</button>
 					<!-- Dislike skips the track and drops it from the queue (see dropDisliked). -->
 					<button
-						class="{iconBtn} {playback.rating === 'dislike' ? 'text-primary' : ''}"
+						class="{iconBtn} aria-pressed:text-primary"
 						onclick={() => toggleNowPlayingRating('dislike')}
 						aria-label={playback.rating === 'dislike' ? t('player.remove_dislike') : t('common.dislike')}
+						title={playback.rating === 'dislike' ? t('player.remove_dislike') : t('common.dislike')}
 						aria-pressed={playback.rating === 'dislike'}
 					>
-						<HugeiconsIcon
-							icon={ThumbsDownIcon}
-							class="h-4 w-4 {playback.rating === 'dislike' ? 'fill-current' : ''}"
-						/>
-					</button>
-				{/if}
-				{#if episode}
-					<button
-						class={iconBtn}
-						onclick={() => skipBy(-SKIP_SECS)}
-						aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
-						title={t('player.skip_back', { seconds: SKIP_SECS })}
-					>
-						<HugeiconsIcon icon={GoBackward15SecIcon} class="h-4 w-4" />
-					</button>
-					<button
-						class={iconBtn}
-						onclick={() => skipBy(SKIP_SECS)}
-						aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
-						title={t('player.skip_forward', { seconds: SKIP_SECS })}
-					>
-						<HugeiconsIcon icon={GoForward15SecIcon} class="h-4 w-4" />
-					</button>
-				{:else}
-					<button
-						class="{iconBtn} {shuffleOn ? 'text-primary' : ''}"
-						onclick={() => api.toggleShuffle()}
-						aria-label={shuffleLabel}
-						title={shuffleLabel}
-						aria-pressed={shuffleOn}
-					>
-						<ShuffleMark dynamic={dynamicOn} class="h-4 w-4" />
-					</button>
-					<button
-						class="{iconBtn} {repeat !== 'off' ? 'text-primary' : ''}"
-						onclick={cycleRepeat}
-						aria-label={t('player.repeat_state', {
-							state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all')
-						})}
-						aria-pressed={repeat !== 'off'}
-					>
-						<HugeiconsIcon
-							icon={RepeatIcon}
-							altIcon={RepeatOne01Icon}
-							showAlt={repeat === 'one'}
-							class="h-4 w-4"
-						/>
+						<HugeiconsIcon icon={ThumbsDownIcon} class="h-4 w-4 {playback.rating === 'dislike' ? 'fill-current' : ''}" />
 					</button>
 				{/if}
 				<button
@@ -311,14 +351,7 @@
 				>
 					<HugeiconsIcon icon={compact ? ArrowExpand01Icon : MinimizeIcon} class="h-4 w-4" />
 				</button>
-				<!-- Back to the app. The command destroys this very window, so its reply lands nowhere:
-				     the rejection is swallowed rather than left dangling. -->
-				<button
-					class={iconBtn}
-					onclick={() => api.closeMini().catch(() => {})}
-					title={t('common.back')}
-					aria-label={t('common.back')}
-				>
+				<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
 					<HugeiconsIcon icon={MaximizeScreenIcon} class="h-4 w-4" />
 				</button>
 			</div>
@@ -331,21 +364,22 @@
      The card rises in once (opacity + translate only); the rest of its contents follow a step later. -->
 <div
 	data-tauri-drag-region="deep"
-	class="card-in relative flex h-screen w-screen select-none overflow-hidden rounded-2xl border border-border/60 bg-card text-foreground"
+	class="card-in relative flex h-screen w-screen select-none flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground"
 >
 	{#if compact}
-		<div class="flex min-w-0 flex-1 items-center gap-3 p-4">
-			{@render cover('size-[72px] rounded-lg')}
+		<div class="flex min-h-0 flex-1 items-center gap-3 p-4">
+			{@render coverButton('size-[72px]', 'rounded-lg')}
 			<div class="enter flex h-[72px] min-w-0 flex-1 flex-col justify-between" style="--i:1">
-				{#key now?.videoId}<div class="enter min-w-0">
+				{#key now?.videoId}<div class="enter min-w-0" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
 					<Marquee
 						text={now?.title ?? t('player.not_playing')}
 						class="font-heading text-sm font-semibold leading-5"
 					/>
 					<Marquee text={now?.artists ?? ''} class="text-xs leading-4 text-muted-foreground" />
 				</div>{/key}
-				<div class="flex items-center gap-1">
+				<div class="flex items-center gap-0.5">
 					{@render transport('size-9')}
+					{@render like()}
 					<span class="ms-auto">{@render more()}</span>
 				</div>
 			</div>
@@ -359,117 +393,142 @@
 			></div>
 		{/if}
 	{:else}
-		<div class="flex min-w-0 flex-1 flex-col justify-center gap-4 py-5 ps-5 pe-4">
-			<div class="flex min-w-0 items-center gap-4">
-				{@render cover('size-24 rounded-xl')}
+		<div class="flex min-h-0 flex-1">
+			<div class="flex min-w-0 flex-1 items-center gap-4 ps-5 pe-3 pt-2">
+				{@render coverButton('size-24', 'rounded-xl')}
 				<div class="enter flex h-24 min-w-0 flex-1 flex-col justify-between" style="--i:1">
-					{#key now?.videoId}<div class="enter min-w-0">
+					{#key now?.videoId}<div class="enter min-w-0" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
 						<Marquee
 							text={now?.title ?? t('player.not_playing')}
-							class="font-heading text-base font-semibold leading-6"
+							class="font-heading text-base font-semibold leading-5"
 						/>
-						<Marquee text={now?.artists ?? ''} class="text-sm leading-5 text-muted-foreground" />
+						<Marquee text={now?.artists ?? ''} class="text-sm leading-[1.125rem] text-muted-foreground" />
+						{#if playback.queue.sourceName}
+							<p class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
+								{t('player.mini_from', { name: playback.queue.sourceName })}
+							</p>
+						{/if}
 					</div>{/key}
-					<div class="-ms-2 flex items-center gap-1">{@render transport('size-10')}</div>
+					<div class="-ms-2 flex items-center">
+						{@render before()}
+						{@render transport('size-10')}
+						{@render after()}
+						{@render like()}
+					</div>
 				</div>
 			</div>
 
-			<div class="enter" style="--i:2">
-				{#if now?.live}
-					<div class="flex h-4 items-center justify-center">
-						<LiveBadge />
-					</div>
-				{:else}
+			<!-- Right: queue or lyrics, one at a time. A hairline, not a different surface. -->
+			<div class="enter flex w-56 shrink-0 flex-col gap-1 border-s border-border pt-3 ps-3 pe-3" style="--i:3">
+				<div class="flex items-center justify-between gap-2">
 					<div
-						class="m3-seek relative flex min-w-0 items-center"
-						style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
+						use:slideMark
+						role="tablist"
+						class="flex items-center gap-0.5 rounded-full bg-foreground/5 p-0.5"
+						style="--mark-bg:color-mix(in oklab, var(--foreground) 14%, transparent)"
 					>
-						<M3SeekWave
-							pct={shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
-							paused={playback.paused}
-							duration={shownDuration}
-							dragging={seekDrag !== null}
-						/>
-						<input
-							type="range"
-							class="range min-w-0 flex-1"
-							style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
-							min="0"
-							max={shownDuration || 0}
-							value={shownPosition}
-							oninput={onSeekInput}
-							onchange={onSeekCommit}
-							aria-label={t('a11y.seek')}
-						/>
+						{#each ['queue', 'lyrics'] as const as id (id)}
+							<button
+								role="tab"
+								aria-selected={tab === id}
+								class="h-7 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
+									? 'text-foreground'
+									: 'text-muted-foreground hover:text-foreground'}"
+								onclick={() => (tab = id)}
+							>
+								{t(id === 'queue' ? 'player.queue' : 'player.lyrics')}
+							</button>
+						{/each}
 					</div>
-				{/if}
+					{@render more()}
+				</div>
+
+				<!-- The two views overlap while one fades out and the other in. -->
+				<div class="relative min-h-0 flex-1" role="tabpanel">
+					{#if tab === 'lyrics'}
+						<div class="absolute inset-0 flex flex-col overflow-hidden" transition:fade={{ duration: motionMs(200) }}>
+							<LyricsView compact />
+						</div>
+					{/if}
+					{#if tab === 'queue'}
+						<div class="absolute inset-0 flex flex-col gap-0.5 overflow-hidden" transition:fade={{ duration: motionMs(200) }}>
+							{#each upcoming as { item, index } (item.video_id + index)}
+								<button
+									class="flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-1.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									onclick={() => api.playIndex(index)}
+									title="{item.title} · {item.artists}"
+								>
+									{#if item.thumbnail && !queueThumbFailed.has(item.video_id + index)}
+										<img
+											src={thumb(item.thumbnail, 64)}
+											alt=""
+											style="max-width:none"
+											class="size-7 shrink-0 rounded-md object-cover"
+											onerror={() =>
+												(queueThumbFailed = new Set(queueThumbFailed).add(item.video_id + index))}
+										/>
+									{:else}
+										<div
+											class="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground/30"
+										>
+											<LogoMark class="size-3/4" />
+										</div>
+									{/if}
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-xs leading-4 font-medium">{item.title}</span>
+										<span class="block truncate text-[0.6875rem] leading-4 text-muted-foreground">{item.artists}</span>
+									</span>
+								</button>
+							{:else}
+								<p class="px-2 py-2 text-xs text-muted-foreground">{t('player.empty_queue')}</p>
+							{/each}
+						</div>
+					{/if}
+				</div>
 			</div>
 		</div>
 
-		<!-- Right: queue or lyrics, one at a time. A hairline, not a different surface. -->
-		<div class="enter flex w-56 shrink-0 flex-col gap-2 border-s border-border/60 py-4 ps-3 pe-3" style="--i:3">
-			<div class="flex items-center justify-between">
-				<div
-					use:slideMark
-					role="tablist"
-					class="flex items-center gap-1"
-					style="--mark-bg:var(--muted)"
-				>
-					{#each ['queue', 'lyrics'] as const as id (id)}
-						<button
-							role="tab"
-							aria-selected={tab === id}
-							class="h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
-								? 'text-foreground'
-								: 'text-muted-foreground hover:text-foreground'}"
-							onclick={() => (tab = id)}
-						>
-							{t(id === 'queue' ? 'player.queue' : 'player.lyrics')}
-						</button>
-					{/each}
+		<!-- The seek bar runs the whole card, with the time gone by and the length at its ends. -->
+		<div class="enter flex h-8 shrink-0 items-center gap-2 px-5 pb-2 text-[0.6875rem] font-medium tabular-nums text-foreground/80" style="--i:2">
+			{#if now?.live}
+				<div class="flex flex-1 justify-center">
+					<LiveBadge />
 				</div>
-				{@render more()}
-			</div>
-
-			<!-- The two views overlap while one fades out and the other in. -->
-			<div class="relative min-h-0 flex-1" role="tabpanel">
-				{#if tab === 'lyrics'}
-					<div class="absolute inset-0 flex flex-col overflow-hidden" transition:fade={{ duration: motionMs(200) }}>
-						<LyricsView compact />
-					</div>
-				{/if}
-				{#if tab === 'queue'}
-					<div class="absolute inset-0 flex flex-col gap-1 overflow-hidden" transition:fade={{ duration: motionMs(200) }}>
-						{#each upcoming as { item, index } (item.video_id + index)}
-							<button
-								class="flex h-10 shrink-0 cursor-pointer items-center gap-3 rounded-lg px-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-								onclick={() => api.playIndex(index)}
-								title={item.title}
-							>
-								{#if item.thumbnail && !queueThumbFailed.has(item.video_id + index)}
-									<img
-										src={thumb(item.thumbnail, 64)}
-										alt=""
-										style="max-width:none"
-										class="size-8 shrink-0 rounded-md object-cover"
-										onerror={() =>
-											(queueThumbFailed = new Set(queueThumbFailed).add(item.video_id + index))}
-									/>
-								{:else}
-									<div
-										class="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground/30"
-									>
-										<LogoMark class="size-3/4" />
-									</div>
-								{/if}
-								<span class="truncate text-xs">{item.title}</span>
-							</button>
-						{:else}
-							<p class="px-2 py-2 text-xs text-muted-foreground">{t('player.empty_queue')}</p>
-						{/each}
-					</div>
-				{/if}
-			</div>
+			{:else}
+				<span class="min-w-[4ch] text-right">{fmtClock(shownPosition)}</span>
+				<div
+					class="m3-seek relative flex min-w-0 flex-1 items-center"
+					style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
+					role="presentation"
+					onpointermove={onSeekHover}
+					onpointerleave={() => (hoverAt = null)}
+				>
+					<M3SeekWave
+						pct={shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
+						paused={playback.paused}
+						duration={shownDuration}
+						dragging={seekDrag !== null}
+					/>
+					<input
+						type="range"
+						class="range min-w-0 flex-1"
+						style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
+						min="0"
+						max={shownDuration || 0}
+						value={shownPosition}
+						oninput={onSeekInput}
+						onchange={onSeekCommit}
+						aria-label={t('a11y.seek')}
+					/>
+					{#if hoverAt !== null && shownDuration}
+						<span
+							class="pointer-events-none absolute bottom-full mb-0.5 -translate-x-1/2 rounded-md border bg-popover px-1.5 text-popover-foreground"
+							style="left:{hoverAt * 100}%">{fmtClock(hoverAt * shownDuration)}</span
+						>
+					{/if}
+				</div>
+				<span class="min-w-[4ch]">{fmtClock(shownDuration)}</span>
+			{/if}
 		</div>
 	{/if}
 </div>

@@ -185,9 +185,10 @@ impl EqConfig {
             || (self.preamp == 0.0
                 && self.out == 0.0
                 && self.balance == 0.0
-                && self.bands.iter().all(|b| {
-                    !b.mute && !b.solo && (!b.on || (b.kind.has_gain() && b.g == 0.0))
-                }))
+                && self
+                    .bands
+                    .iter()
+                    .all(|b| !b.mute && !b.solo && (!b.on || (b.kind.has_gain() && b.g == 0.0))))
     }
 
     /// The equalizer's part of the rack's graph, empty when switched off or flat. Once there,
@@ -303,7 +304,10 @@ mod tests {
         };
         let stages = eq.stages("").join(",");
         assert!(stages.contains("bandreject@m0=f=100"), "{stages}");
-        assert!(stages.contains("bandpass@s1=f=1000") && !stages.contains("bandpass@s2"), "{stages}");
+        assert!(
+            stages.contains("bandpass@s1=f=1000") && !stages.contains("bandpass@s2"),
+            "{stages}"
+        );
         // A moved muted band retunes its notch; switching Mute off rebuilds.
         let mut next = eq.clone();
         next.bands[0].f = 120.0;

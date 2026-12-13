@@ -52,7 +52,6 @@
 		playback
 	} from '$lib/player.svelte';
 	import { asSong } from '$lib/browse';
-	import { appIcon } from '$lib/appicon.svelte';
 	import { thumb } from '$lib/thumb';
 import { slideMark } from '$lib/slidemark';
 	import { twoTone } from '$lib/twotone';
@@ -476,22 +475,25 @@ import { slideMark } from '$lib/slidemark';
 <div class="relative isolate" bind:this={root}>
 	{#if !res && !searching && !error && !offline}
 		{@const tone = twoTone(t('search.headline'))}
-		<h1 class="enter px-6 pt-12 pb-2 text-center font-heading text-[clamp(2rem,4.5vw,3.5rem)] leading-tight font-bold tracking-tight">
-			{tone[0]} <span class="text-primary">{tone[1]}</span>
-		</h1>
+		<div class="mx-auto w-full max-w-[1400px] px-6">
+			<h1 class="enter pt-10 pb-1 font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
+				{tone[0]} <span class="text-primary">{tone[1]}</span>
+			</h1>
+		</div>
 	{:else}
 		<h1 class="sr-only">{t('common.search')}</h1>
 	{/if}
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div
-		class="sticky top-0 z-20 px-6 pb-2 pt-4 transition-colors duration-200 {stuck
+		class="sticky top-0 z-20 pb-2 pt-4 transition-colors duration-200 {stuck
 			? 'bg-background'
 			: ''}"
 	>
+		<div class="mx-auto w-full max-w-[1400px] px-6">
 		<form
 			id="search-form"
-			class="relative mx-auto max-w-2xl"
+			class="relative max-w-2xl"
 			onsubmit={(e) => {
 				e.preventDefault();
 				submitSearch();
@@ -526,7 +528,7 @@ import { slideMark } from '$lib/slidemark';
 			{/if}
 		</form>
 		{#if res || searching}
-			<div class="mt-2 flex items-center justify-center gap-2">
+			<div class="mt-2 flex items-center gap-2">
 				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
@@ -548,6 +550,7 @@ import { slideMark } from '$lib/slidemark';
 				{/if}
 			</div>
 		{/if}
+		</div>
 		{#if stuck}
 			<div
 				class="pointer-events-none absolute inset-x-0 top-full h-5 bg-gradient-to-b from-background to-transparent"
@@ -719,10 +722,8 @@ import { slideMark } from '$lib/slidemark';
 											{#if kind === 'genres'}<span class="mood-dot"></span>{/if}{m.title}
 										</span>
 										{#if kind === 'for-you'}
-											<span class="mood-logo"><img src={appIcon.src} alt="" /></span>
 											{@render cover(m.params)}
 										{:else if kind === 'moods'}
-											<span class="mood-pill"></span>
 											<span class="mood-disc"><span class="mood-spin">{@render cover(m.params)}</span></span>
 										{:else}
 											<span class="mood-sleeve">{@render cover(m.params)}</span>

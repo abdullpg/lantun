@@ -4,7 +4,7 @@
 	// silent or paused, or while nobody can see it (`active`).
 	import { onMount, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Settings01Icon } from '@hugeicons/core-free-icons';
+	import { Settings01Icon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
 	import { Slider } from '$lib/components/ui/slider';
@@ -14,10 +14,10 @@
 	import { motionMs } from '$lib/theme.svelte';
 	import { VIZ_COLORS, VIZ_FLOORS, VIZ_HEIGHT, VIZ_HIGHS, VIZ_LOWS, VIZ_STYLES, axisTicks, bandFreqs, drawViz, follower, posOf, type VizSettings } from '$lib/viz';
 	import { t } from '$lib/i18n.svelte';
-	import { bandColor, curve, type EqState } from '$lib/eq-curve';
+	import { curve, type EqState } from '$lib/eq-curve';
 
 	// `eq` is the equalizer being worked on: its response is drawn over the sound, its bands as dots.
-	let { active, eq = null, selected = -1 }: { active: boolean; eq?: EqState | null; selected?: number } = $props();
+	let { active, eq = null, selected = -1, onHide }: { active: boolean; eq?: EqState | null; selected?: number; onHide: () => void } = $props();
 
 	const response = $derived(eq ? curve({ ...eq, on: true }, 48000, 200) : null);
 	// The full height is this many dB either side of 0.
@@ -98,8 +98,8 @@
 		ctx.setLineDash([]);
 		for (const [i, b] of eq.bands.entries()) {
 			const gain = b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf' ? b.g : 0;
-			ctx.globalAlpha = b.on ? 1 : 0.4;
-			ctx.fillStyle = bandColor(i);
+			ctx.globalAlpha = !b.on ? 0.25 : i === selected ? 1 : 0.55;
+			ctx.fillStyle = line;
 			ctx.beginPath();
 			ctx.arc(x(b.f), y(gain), (i === selected ? 6 : 3.5) * px, 0, Math.PI * 2);
 			ctx.fill();
@@ -204,6 +204,15 @@
 			>
 		{/each}
 	</div>
+	<button
+		type="button"
+		class="absolute right-11 top-2 flex size-7 cursor-pointer items-center justify-center rounded-md border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+		aria-label={t('audio.hide_spectrum')}
+		title={t('audio.hide_spectrum')}
+		onclick={onHide}
+	>
+		<HugeiconsIcon icon={ViewOffSlashIcon} class="h-4 w-4" />
+	</button>
 	<Popover.Root>
 		<Popover.Trigger
 			class="absolute right-2 top-2 flex size-7 cursor-pointer items-center justify-center rounded-md border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

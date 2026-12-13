@@ -11,8 +11,9 @@
 		value,
 		onChange,
 		bar = false,
-		fader = false
-	}: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean; fader?: boolean } = $props();
+		fader = false,
+		hint
+	}: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean; fader?: boolean; hint?: string } = $props();
 
 	const scale = $derived(p.scale ?? 1);
 	const shown = (v: number) => +(v * scale).toFixed(p.scale ? 0 : p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0);
@@ -102,19 +103,19 @@
 		onkeydown={key}
 		{@attach wheel}
 	>
-		<span class="absolute inset-y-0 left-1/2 w-1.5 -translate-x-1/2 rounded-full bg-foreground/10"></span>
+		<span class="absolute inset-y-0 left-1/2 w-2 -translate-x-1/2 rounded-full bg-foreground/10"></span>
 		<!-- From the default to the value: a boost and a cut both start in the middle. -->
 		<span
-			class="absolute left-1/2 w-1.5 -translate-x-1/2 rounded-full bg-primary"
+			class="absolute left-1/2 w-2 -translate-x-1/2 rounded-full bg-primary"
 			style="bottom:{Math.min(pos, toPos(p, p.def)) / 10}%;height:{Math.abs(pos - toPos(p, p.def)) / 10}%"
 		></span>
 		<span
-			class="absolute left-1/2 h-3 w-6 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-primary bg-card shadow-sm group-hover:bg-primary/20"
+			class="absolute left-1/2 h-3.5 w-7 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-primary bg-card shadow-sm group-hover:bg-primary/20"
 			style="bottom:{pos / 10}%"><span class="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary"></span></span
 		>
 	</div>
 {:else}
-<div class="flex w-[4.75rem] flex-col items-center gap-1">
+<div class="flex w-[4.75rem] flex-col items-center gap-1" title={hint}>
 	<span class="w-full truncate text-center text-xs font-medium text-muted-foreground" title={label}>{label}</span>
 	<div
 		role="slider"
@@ -140,7 +141,7 @@
 				<div class="absolute inset-0 origin-bottom bg-primary/70" style="transform:scaleY({pos / 1000})"></div>
 			</div>
 		{:else}
-			<svg viewBox="0 0 48 48" class="size-12" aria-hidden="true">
+			<svg viewBox="0 0 48 48" class="size-14" aria-hidden="true">
 				<path d={arc(1)} fill="none" class="stroke-foreground/15" stroke-width="4" stroke-linecap="round" />
 				{#if pos > 0}
 					<path d={arc(pos / 1000)} fill="none" class="stroke-primary" stroke-width="4" stroke-linecap="round" />

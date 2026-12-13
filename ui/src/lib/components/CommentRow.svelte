@@ -84,10 +84,10 @@
 	const canEdit = $derived(comment.writes.includes('edit'));
 	const canDelete = $derived(comment.writes.includes('delete'));
 	const writeLink =
-		'inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground enabled:hover:text-foreground disabled:cursor-default disabled:opacity-50';
+		'inline-flex min-h-8 cursor-pointer items-center gap-1 px-1 text-xs text-muted-foreground enabled:hover:text-foreground disabled:cursor-default disabled:opacity-50';
 	// Colour only: no transition on a row in a scrolling list (docs/UI-PERFORMANCE.md).
 	const vote =
-		'inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground enabled:hover:text-foreground disabled:cursor-default disabled:opacity-50 aria-pressed:text-primary aria-pressed:disabled:opacity-100 focus-visible:outline-2 focus-visible:outline-ring';
+		'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground enabled:hover:text-foreground disabled:cursor-default disabled:opacity-50 aria-pressed:text-primary aria-pressed:disabled:opacity-100 focus-visible:outline-2 focus-visible:outline-ring';
 </script>
 
 {#snippet composer()}

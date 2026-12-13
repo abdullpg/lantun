@@ -199,7 +199,7 @@
 						type="button"
 						class="h-16 w-11 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-ring {clipped[side.key][ch] ? 'ring-2 ring-destructive' : ''}"
 						aria-label="{t(clipped[side.key][ch] ? 'audio.meters.clipped' : 'audio.meters.no_clip', { name: `${name} ${letter}` })}: {whole(said[side.key].peak[ch])} dB"
-						title={t('audio.meters.reset_clip')}
+						title={clipped[side.key][ch] ? t('audio.meters.reset_clip') : `${name} ${letter}`}
 						onclick={() => {
 							clipped[side.key][ch] = false;
 							draw();
@@ -207,7 +207,7 @@
 					>
 						<canvas bind:this={boxes[`${side.key}${ch}`]} class="meter block h-full w-full text-foreground" aria-hidden="true"></canvas>
 					</button>
-					<span class="text-[10px] text-muted-foreground" aria-hidden="true">{letter}</span>
+					<span class="text-[10px] {clipped[side.key][ch] ? 'font-bold text-destructive' : 'text-muted-foreground'}" aria-hidden="true">{clipped[side.key][ch] ? 'CLIP' : letter}</span>
 				</div>
 			{/each}
 		</div>

@@ -1,8 +1,14 @@
 # <img src="src-tauri/icons/64x64.png" alt="" width="40" align="center"> Lantun
 
-Klien desktop YouTube Music. Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic) karya SimoHypers dan kontributornya. Hampir seluruh mesin dan fiturnya berasal dari sana.
+Klien desktop YouTube Music untuk Linux, Windows, dan macOS, dengan equalizer dan rak efek sendiri.
 
-Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupun proyek Limusic.
+Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic) karya SimoHypers dan kontributornya. Hampir seluruh mesin dan fiturnya berasal dari sana. Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupun proyek Limusic.
+
+![Beranda](assets/docs/lantun-home.png)
+
+> Semua tangkapan layar di halaman ini adalah antarmuka Lantun 1.2.1 yang dirender di browser dengan **data contoh**: lagu, artis, sampul, dan angka meternya rekaan. Di aplikasi terpasang, isinya dari YouTube Music. Antarmuka juga tersedia dalam bahasa Indonesia.
+
+**Isi:** [Unduh](#unduh) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
 
 ## Unduh
 
@@ -16,40 +22,81 @@ Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 | Windows 10/11 | `-setup.exe` atau `.msi` | jalankan installer |
 | macOS 15+ (Apple Silicon) | `.dmg` | lalu `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
-Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan. Lantun dikembangkan di Linux; versi Windows dan macOS belum dicoba di perangkat asli.
-
-Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama. Pembaruan otomatis dimatikan; versi baru dipasang manual.
+- Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan.
+- Lantun dikembangkan di Linux. Versi Windows dan macOS belum dicoba di perangkat asli.
+- Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama.
+- Pembaruan otomatis dimatikan; versi baru dipasang manual.
 
 ## Tampilan
 
-Antarmuka Lantun 1.1.1 dirender di browser dengan **data contoh** (lagu, artis, dan sampulnya rekaan). Di aplikasi terpasang, isinya dari YouTube Music.
+### Player
 
-![Beranda](assets/docs/lantun-home.png)
+Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komentar.
 
-![Player](assets/docs/lantun-player.png)
+![Player dengan antrean](assets/docs/lantun-player.png)
+
+### Pencarian
+
+`Ctrl+K` membuka pencarian di atas halaman apa pun, dengan riwayat pencarian terakhir.
 
 ![Pencarian](assets/docs/lantun-search.png)
 
+### Settings
+
+Setelan berkelompok dengan kotak cari.
+
 ![Settings](assets/docs/lantun-settings.png)
 
-## Yang berbeda dari Limusic
+## Equalizer dan efek
 
-- Nama dan logo sendiri
-- Tampilan sendiri: sidebar ikon, beranda dengan sampul lagu yang sedang diputar, pencarian sebagai popup, Settings berkelompok
-- Bar judul bersih dengan satu menu
-- Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS
-- Charts YouTube Music di halaman Search
-- Tema Mono, sampul hidup, dan animasi yang mengikuti setelan Motion (bisa dimatikan)
-- Lagu baru langsung tampil saat Play dan Next
-- Visualizer di player dihapus; analyzer di halaman Audio tetap ada
-- Sakelar Boost penuh di halaman Audio untuk EQ dan bass tanpa limiter pengaman (bagian keras bisa pecah)
-- Halaman Audio dengan rak efek bertumpuk (equalizer dengan Mute/Solo/Bypass per band, reverb ruangan, kompresor multiband 2–8 band, clipper multiband, dan lainnya), meter loudness dan true peak, spektrum FFT di Linux, dan preset headphone (AutoEq)
-- Lirik melayang tiga baris
-- Statistik dan Recap yang lebih lengkap
+Halaman **Audio** punya tiga cara mengatur equalizer.
 
-Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
+**Sederhana:** pilih preset, atau putar Bass, Treble, dan Balance.
 
-## Fitur dari Limusic
+![Equalizer tampilan Sederhana](assets/docs/lantun-audio-simple.png)
+
+**Slider:** satu fader per band dengan level suara di belakangnya, lengkap dengan meter input, output, loudness, dan true peak.
+
+![Equalizer tampilan Slider](assets/docs/lantun-audio.png)
+
+- Grafik 10, 15, atau 31 band, atau parametrik, dengan **Mute, Solo, dan Bypass** per band. Tampilan **Kurva** menggambarkan hasilnya
+- Preset bisa disimpan, diganti nama, diduplikat, diimpor, dan diekspor. Ada preset headphone dari AutoEq
+- Rak efek bertumpuk: kompresor multiband 2–8 band, clipper multiband, limiter, reverb ruangan, dan lainnya
+- **Full boost** melepas limiter pengaman untuk EQ dan bass yang lebih kuat. Bagian lagu yang keras bisa pecah
+- Spektrum FFT di Linux
+
+## Mini player
+
+Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. Klik sampulnya untuk kembali ke Lantun.
+
+<img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
+
+Ukuran ringkas, lewat menu `…`:
+
+<img src="assets/docs/lantun-mini-compact.png" alt="Mini player ringkas" width="360">
+
+## Shortcut keyboard
+
+Di macOS, `Ctrl` diganti `⌘`.
+
+| Tombol | Fungsi |
+| --- | --- |
+| `Space` | Putar atau jeda |
+| `←` `→` | Mundur atau maju 10 detik |
+| `↑` `↓` | Volume |
+| `Ctrl+D` / `Ctrl+F` | Lagu sebelumnya / berikutnya |
+| `Ctrl+S` / `Ctrl+R` | Acak / ulangi |
+| `Ctrl+L` | Suka |
+| `Ctrl+M` (macOS `⌘⇧M`) | Bisukan |
+| `Ctrl+K` | Pencarian |
+| `Ctrl+E` | Buka player |
+| `F` atau `T` | Mode teater |
+| `Ctrl+H` (macOS `⌘/`) | Daftar semua shortcut |
+| `Ctrl+Q` | Keluar |
+
+## Fitur lain
+
+Dari Limusic:
 
 - Memutar langsung dari YouTube Music lewat libmpv, gapless, dengan normalisasi volume
 - Lirik sinkron dari beberapa sumber, terjemahan, lirik mengambang, dan karaoke di komputer sendiri
@@ -59,14 +106,27 @@ Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
 
 Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proyek Limusic.
 
+## Yang berbeda dari Limusic
+
+- Nama, logo, dan tampilan sendiri: sidebar ikon, beranda dengan sampul lagu yang sedang diputar, pencarian sebagai popup, Settings berkelompok
+- Bar judul bersih dengan satu menu
+- Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS yang bisa dimatikan
+- Halaman Audio dan rak efek di atas
+- Charts YouTube Music di halaman Search
+- Lirik melayang tiga baris, sampul hidup, Statistik dan Recap yang lebih lengkap
+- Visualizer di player dihapus; analyzer di halaman Audio tetap ada
+
+Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
+
 ## Build dari sumber (Ubuntu)
 
 ```bash
 sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
   librsvg2-dev libssl-dev libdbus-1-dev libmpv-dev patchelf file
 cargo install tauri-cli
-cd ui && pnpm install && cd ..
-cargo tauri build --bundles deb   # atau rpm; AppImage lihat workflow rilis
+cd ui && pnpm install && pnpm build && cd ..
+# UI sudah di-build di atas, jadi beforeBuildCommand dikosongkan. rpm sama; AppImage lihat workflow rilis
+cargo tauri build --bundles deb --config '{"build":{"beforeBuildCommand":""}}'
 ```
 
 Platform lain: [docs/BUILD-PLATFORMS.md](docs/BUILD-PLATFORMS.md) (dokumen asli Limusic).

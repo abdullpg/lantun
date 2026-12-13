@@ -559,7 +559,8 @@
 		transition:fade={{ duration: 150 }}
 		onclick={() => scroller?.scrollTo({ top: 0, behavior: 'smooth' })}
 		aria-label={t('a11y.back_to_top')}
-		class="fixed right-6 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 {playback.now
+		title={t('a11y.back_to_top')}
+		class="fixed right-6 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border bg-card text-foreground shadow-lg transition-transform active:scale-95 {playback.now
 			? 'bottom-24'
 			: 'bottom-6'}"
 	>

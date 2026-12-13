@@ -369,7 +369,9 @@
 		"pin_to_top": "Pin to top",
 		"unpin": "Unpin",
 		"scroll_to_end": "Scroll to bottom",
-		"hide_panel": "Hide side panel"
+		"hide_panel": "Hide side panel",
+		"mini_back": "Open Lantun",
+		"mini_from": "From {name}"
 	},
 	"home": {
 		"good_morning": "Good morning",
@@ -1014,7 +1016,7 @@
 			"sticky_shuffle": "Keep shuffle on across queues",
 			"sticky_shuffle_hint": "Leave off and shuffle applies only to what's playing: opening an album or playlist afterwards plays it in order.",
 			"shuffle_whole_queue": "Shuffle the whole queue",
-			"shuffle_whole_queue_hint": "Shuffle mixes the songs you added with Add to queue in with the playlist. Leave off and they play after it, in the order you added them. Play next always plays next.",
+			"shuffle_whole_queue_hint": "Mix songs from Add to queue into the shuffle. Off: they play after the playlist, in order. Play next always goes first.",
 			"play_history_hint": "Remember recently played tracks for personalized recommendations.",
 			"music_videos": "Enable music videos",
 			"music_videos_hint": "Show video stream when available instead of audio only.",
@@ -1328,7 +1330,8 @@
 			"integrations": "Integrations",
 			"application": "Application",
 			"help": "Help"
-		}
+		},
+		"queue_title": "Queue settings"
 	},
 	"downloads": {
 		"empty": "No downloads yet.",
@@ -2441,6 +2444,8 @@
 		"save_as": "Save as…",
 		"preset_name": "Preset name",
 		"delete_preset": "Delete preset",
+		"rename_preset": "Rename preset",
+		"duplicate_preset": "Duplicate preset",
 		"delete_title": "Delete “{name}”?",
 		"delete_desc": "The preset is removed. What is playing does not change.",
 		"mode_label": "Mode",
@@ -2568,7 +2573,8 @@
 		"view": "View",
 		"views": {
 			"sliders": "Sliders",
-			"curve": "Curve"
+			"curve": "Curve",
+			"simple": "Simple"
 		},
 		"band_settings": "Band {n} settings",
 		"flatten": "Flatten",
@@ -2715,6 +2721,20 @@
 		"bypass_hint": "Leave this band's setting out, to compare",
 		"split_band": "Split the selected band in two",
 		"upward": "Upward",
-		"upward_hint": "Raise what is under the threshold instead of lowering what is over it"
+		"upward_hint": "Raise what is under the threshold instead of lowering what is over it",
+		"simple_hint": "Pick a preset, or just turn the bass and treble. Your bands stay as they are until you pick one.",
+		"graphic_hint": "Fixed frequencies: set only how loud each one is",
+		"parametric_hint": "Move each band: frequency, width and gain",
+		"tone_hint": "A separate tone filter, on top of the bands",
+		"hide_spectrum": "Hide spectrum (bring it back from the layout button)",
+		"regions": {
+			"sub": "Sub-bass",
+			"bass": "Bass",
+			"low_mid": "Low mids",
+			"mid": "Mids",
+			"high_mid": "Upper mids",
+			"presence": "Presence",
+			"air": "Treble and air"
+		}
 	}
 }

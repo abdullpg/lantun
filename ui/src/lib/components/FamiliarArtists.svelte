@@ -164,14 +164,14 @@
 {#if loading ? ids.length >= MIN : artists.length >= MIN}
 	<section>
 		<SectionHeading title={t('home.familiar_artists')} />
-		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 			{#if loading}
 				{#each Array(Math.min(ids.length, COUNT)) as _, i (i)}
-					<Skeleton class="aspect-[4/5] w-full rounded-2xl" />
+					<Skeleton class="aspect-square w-full rounded-2xl" />
 				{/each}
 			{:else}
 				{#each artists as a, i (a.channelId)}
-					<div class="group relative aspect-[4/5] w-full" data-ctx>
+					<div class="group relative aspect-square w-full" data-ctx>
 						<div
 							class="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-muted"
 							role="button"

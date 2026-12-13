@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.1',
+		date: '2026-12-13',
+		body: `- The Audio page has a **Simple** view: presets, bass, treble and balance. Faders are one colour, the picked band's gain can be typed, the spectrum is smaller and can be hidden, and a clipped meter says CLIP
+- Equalizer presets can be **renamed** and **duplicated**
+- Mini player: a full-width seek bar with times and a preview, shuffle, repeat and like on the card, the cover takes you back to Lantun, and the queue's source is named
+- Player bar: a bigger Play button, tooltips with their shortcuts, a longer seek bar
+- Home: a compact header with the cover beside the track title, and row arrows that show without hovering
+- Search: a left-aligned heading, three columns of For you, recent searches as chips and an Esc hint in the overlay
+- Brighter secondary text on the dark themes, bigger comment like buttons`
+	},
+	{
 		version: '1.2.0',
 		date: '2026-12-13',
 		body: `- A new Lantun colour, **jade**, built on the colour wheel, and a matching app icon

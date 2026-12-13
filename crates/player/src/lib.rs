@@ -29,9 +29,9 @@ mod rack;
 mod room;
 pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
 pub use rack::{
-    AutoGain, BassEnhancer, Clipper, Compressor, Crossfeed, Crystalizer, Deesser, Echo, Effect,
-    Exciter, Gate, Highpass, Limiter, Lowpass, Module, MultiClipper, Multiband, Rack, CompBand, Room, Shelf,
-    Stereo,
+    AutoGain, BassEnhancer, Clipper, CompBand, Compressor, Crossfeed, Crystalizer, Deesser, Echo,
+    Effect, Exciter, Gate, Highpass, Limiter, Lowpass, Module, MultiClipper, Multiband, Rack, Room,
+    Shelf, Stereo,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -1252,7 +1252,8 @@ impl Player {
         let map = self.mpv().get_property::<MpvNode>("af-metadata/loud").ok()?.map()?;
         let mut out = [VIZ_FLOOR_DB, VIZ_FLOOR_DB, VIZ_FLOOR_DB, 0.0, VIZ_FLOOR_DB, VIZ_FLOOR_DB];
         for (k, v) in map {
-            let Some(v) = v.str().and_then(|s| s.parse::<f32>().ok()).filter(|v| v.is_finite()) else {
+            let Some(v) = v.str().and_then(|s| s.parse::<f32>().ok()).filter(|v| v.is_finite())
+            else {
                 continue;
             };
             match k.as_ref() {
@@ -1261,8 +1262,12 @@ impl Player {
                 "lavfi.r128.I" => out[2] = v.clamp(VIZ_FLOOR_DB, 20.0),
                 "lavfi.r128.LRA" => out[3] = v.clamp(0.0, 90.0),
                 // Linear amplitude, unlike the loudness values.
-                "lavfi.r128.true_peaks_ch0" => out[4] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0),
-                "lavfi.r128.true_peaks_ch1" => out[5] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0),
+                "lavfi.r128.true_peaks_ch0" => {
+                    out[4] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0)
+                }
+                "lavfi.r128.true_peaks_ch1" => {
+                    out[5] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0)
+                }
                 _ => {}
             }
         }
