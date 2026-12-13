@@ -146,29 +146,22 @@ params! {
         low_boost = 0.5 in 0.0..=1.0,
         boost_freq = 600.0 in 100.0..=1500.0,
     }
-    /// Three bands, each with its own compressor. Thresholds, knees and gains in dB, times in ms.
-    /// `solo` and `mute` are switches, 0 or 1.
-    Multiband {
-        low_knee = 9.0 in 0.0..=18.0, mid_knee = 9.0 in 0.0..=18.0, high_knee = 9.0 in 0.0..=18.0,
-        low_solo = 0.0 in 0.0..=1.0, mid_solo = 0.0 in 0.0..=1.0, high_solo = 0.0 in 0.0..=1.0,
-        low_mute = 0.0 in 0.0..=1.0, mid_mute = 0.0 in 0.0..=1.0, high_mute = 0.0 in 0.0..=1.0,
-        split_low = 150.0 in 40.0..=800.0,
-        split_high = 2500.0 in 1000.0..=12000.0,
-        low_threshold = -18.0 in -60.0..=0.0,
-        low_ratio = 2.0 in 1.0..=10.0,
-        low_attack = 20.0 in 0.01..=2000.0,
-        low_release = 250.0 in 0.01..=9000.0,
-        low_gain = 0.0 in 0.0..=24.0,
-        mid_threshold = -18.0 in -60.0..=0.0,
-        mid_ratio = 2.0 in 1.0..=10.0,
-        mid_attack = 10.0 in 0.01..=2000.0,
-        mid_release = 150.0 in 0.01..=9000.0,
-        mid_gain = 0.0 in 0.0..=24.0,
-        high_threshold = -18.0 in -60.0..=0.0,
-        high_ratio = 2.0 in 1.0..=10.0,
-        high_attack = 5.0 in 0.01..=2000.0,
-        high_release = 100.0 in 0.01..=9000.0,
-        high_gain = 0.0 in 0.0..=24.0,
+    /// One band of the multiband compressor: it reaches from the band below up to `upto` Hz (the
+    /// last one to the top). Thresholds, knees and gains in dB, times in ms, `mix` of the compressed
+    /// sound against the dry one. `upward`, `solo`, `mute` and `bypass` are switches, 0 or 1.
+    CompBand {
+        upto = 20000.0 in 20.0..=20000.0,
+        threshold = -18.0 in -60.0..=0.0,
+        ratio = 2.0 in 1.0..=10.0,
+        knee = 9.0 in 0.0..=18.0,
+        attack = 20.0 in 0.01..=2000.0,
+        release = 250.0 in 0.01..=9000.0,
+        gain = 0.0 in 0.0..=24.0,
+        mix = 1.0 in 0.0..=1.0,
+        upward = 0.0 in 0.0..=1.0,
+        solo = 0.0 in 0.0..=1.0,
+        mute = 0.0 in 0.0..=1.0,
+        bypass = 0.0 in 0.0..=1.0,
     }
     /// Three bands, each with its own soft clipper.
     MultiClipper {
@@ -178,9 +171,76 @@ params! {
         low_gain = 0.0 in -12.0..=12.0, mid_gain = 0.0 in -12.0..=12.0, high_gain = 0.0 in -12.0..=12.0,
         low_solo = 0.0 in 0.0..=1.0, mid_solo = 0.0 in 0.0..=1.0, high_solo = 0.0 in 0.0..=1.0,
         low_mute = 0.0 in 0.0..=1.0, mid_mute = 0.0 in 0.0..=1.0, high_mute = 0.0 in 0.0..=1.0,
+        low_bypass = 0.0 in 0.0..=1.0, mid_bypass = 0.0 in 0.0..=1.0, high_bypass = 0.0 in 0.0..=1.0,
     }
     /// Soft clipper: `threshold` in dBFS where it flattens, `output` the level after, in dB.
     Clipper { threshold = -3.0 in -24.0..=0.0, output = 0.0 in -12.0..=12.0, }
+}
+
+pub const MIN_COMP_BANDS: usize = 2;
+pub const MAX_COMP_BANDS: usize = 8;
+
+/// A compressor of its own for each of 2 to 8 bands.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Multiband {
+    #[serde(default)]
+    pub bands: Vec<CompBand>,
+    /// The three-band form's numbers (`low_threshold`, `split_high`, …), read once from a rack
+    /// saved before the bands could be counted.
+    #[serde(flatten, skip_serializing)]
+    old: std::collections::BTreeMap<String, f64>,
+}
+
+impl Default for Multiband {
+    fn default() -> Self {
+        Self::three(&Default::default())
+    }
+}
+
+impl Multiband {
+    fn three(old: &std::collections::BTreeMap<String, f64>) -> Self {
+        let get = |key: &str, or: f64| old.get(key).copied().unwrap_or(or);
+        let band = |name: &str, upto: f64, attack: f64, release: f64| {
+            let n = |key: &str, or: f64| get(&format!("{name}_{key}"), or);
+            let d = CompBand::default();
+            CompBand {
+                upto,
+                threshold: n("threshold", d.threshold),
+                ratio: n("ratio", d.ratio),
+                knee: n("knee", d.knee),
+                attack: n("attack", attack),
+                release: n("release", release),
+                gain: n("gain", d.gain),
+                solo: n("solo", 0.0),
+                mute: n("mute", 0.0),
+                ..d
+            }
+        };
+        let bands = vec![
+            band("low", get("split_low", 150.0), 20.0, 250.0),
+            band("mid", get("split_high", 2500.0), 10.0, 150.0),
+            band("high", 20000.0, 5.0, 100.0),
+        ];
+        Self { bands, old: Default::default() }
+    }
+
+    /// 2 to [`MAX_COMP_BANDS`] bands, each ending above the one below.
+    fn sanitize(&mut self) {
+        if self.bands.len() < MIN_COMP_BANDS {
+            *self = Self::three(&self.old);
+        }
+        self.old.clear();
+        self.bands.truncate(MAX_COMP_BANDS);
+        let count = self.bands.len();
+        let mut below = 20.0;
+        for (i, b) in self.bands.iter_mut().enumerate() {
+            b.sanitize();
+            // Room is left above for the bands still to come.
+            let ceiling = 18000.0 / 1.1f64.powi((count - 1 - i) as i32);
+            b.upto = if i + 1 == count { 20000.0 } else { b.upto.clamp(below * 1.1, ceiling) };
+            below = b.upto;
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -645,83 +705,86 @@ impl Rack {
     }
 }
 
-/// Three bands through their own filters and summed again, as one stage of the chain. With a band
-/// soloed only the soloed ones sound; a muted or unsoloed band is turned to nothing.
-fn split_stage(
-    name: &str,
-    t: &str,
-    (low, high): (f64, f64),
-    solo: [f64; 3],
-    mute: [f64; 3],
-    filters: [String; 3],
-) -> String {
-    let soloing = solo.iter().any(|&s| s >= 0.5);
-    let bands: Vec<String> = ["l", "m", "h"]
-        .iter()
-        .zip(filters)
+/// Bands through their own filters and summed again, as one stage of the chain: `splits` in Hz,
+/// one `(solo, mute, filter)` a band. With a band soloed only the soloed ones sound; a muted or
+/// unsoloed band is turned to nothing.
+fn split_stage(name: &str, t: &str, splits: &[f64], bands: Vec<(f64, f64, String)>) -> String {
+    let soloing = bands.iter().any(|&(solo, ..)| solo >= 0.5);
+    let pad = |i: usize, end: &str| format!("[{name}{i}{end}_{t}]");
+    let inputs: String = (0..bands.len()).map(|i| pad(i, "")).collect();
+    let outputs: String = (0..bands.len()).map(|i| pad(i, "c")).collect();
+    let count = bands.len();
+    let chains: Vec<String> = bands
+        .into_iter()
         .enumerate()
-        .map(|(i, (band, filter))| {
-            let heard = if soloing { solo[i] >= 0.5 } else { mute[i] < 0.5 };
+        .map(|(i, (solo, mute, filter))| {
+            let heard = if soloing { solo >= 0.5 } else { mute < 0.5 };
             let filter = if heard { filter } else { "volume=0".into() };
-            format!("[{name}{band}{t}]{filter}[{name}{band}c{t}]")
+            format!("{}{filter}{}", pad(i, ""), pad(i, "c"))
         })
         .collect();
+    let splits: Vec<String> = splits.iter().map(f64::to_string).collect();
     format!(
-        "acrossover=split={low}|{high}:order=4th[{name}l{t}][{name}m{t}][{name}h{t}];{};\
-         [{name}lc{t}][{name}mc{t}][{name}hc{t}]amix=inputs=3:normalize=0",
-        bands.join(";"),
+        "acrossover=split={}:order=4th{inputs};{};{outputs}amix=inputs={count}:normalize=0",
+        splits.join("|"),
+        chains.join(";"),
     )
 }
 
 fn multiband_stage(m: &Multiband, t: &str) -> String {
-    let comp = |threshold: f64, ratio: f64, knee: f64, attack: f64, release: f64, gain: f64| {
-        format!(
-            "acompressor=threshold={}:ratio={ratio}:knee={}:attack={attack}:release={release}:makeup={}",
-            linear(threshold).max(0.000977),
-            // The filter takes a factor of 1 to 8.
-            linear(knee).min(8.0),
-            linear(gain).min(64.0),
-        )
-    };
-    split_stage(
-        "mb",
-        t,
-        (m.split_low, m.split_high),
-        [m.low_solo, m.mid_solo, m.high_solo],
-        [m.low_mute, m.mid_mute, m.high_mute],
-        [
-            comp(m.low_threshold, m.low_ratio, m.low_knee, m.low_attack, m.low_release, m.low_gain),
-            comp(m.mid_threshold, m.mid_ratio, m.mid_knee, m.mid_attack, m.mid_release, m.mid_gain),
-            comp(
-                m.high_threshold,
-                m.high_ratio,
-                m.high_knee,
-                m.high_attack,
-                m.high_release,
-                m.high_gain,
-            ),
-        ],
-    )
+    let mut m = m.clone();
+    m.sanitize();
+    let splits: Vec<f64> = m.bands[..m.bands.len() - 1].iter().map(|b| b.upto).collect();
+    let bands = m
+        .bands
+        .iter()
+        .map(|b| {
+            let mut filter = format!(
+                "acompressor=threshold={}:ratio={}:knee={}:attack={}:release={}:makeup={}",
+                linear(b.threshold).max(0.000977),
+                b.ratio,
+                // The filter takes a factor of 1 to 8.
+                linear(b.knee).min(8.0),
+                b.attack,
+                b.release,
+                linear(b.gain).min(64.0),
+            );
+            if b.upward >= 0.5 {
+                filter.push_str(":mode=upward");
+            }
+            if b.mix < 1.0 {
+                filter.push_str(&format!(":mix={}", b.mix));
+            }
+            if b.bypass >= 0.5 {
+                filter = "anull".into();
+            }
+            (b.solo, b.mute, filter)
+        })
+        .collect();
+    split_stage("mb", t, &splits, bands)
 }
 
 fn multiclipper_stage(m: &MultiClipper, t: &str) -> String {
-    let clip = |threshold: f64, gain: f64| {
-        format!(
-            "asoftclip=type=tanh:threshold={}:output={}:oversample=4",
-            linear(threshold),
-            linear(gain),
-        )
+    let clip = |solo: f64, mute: f64, bypass: f64, threshold: f64, gain: f64| {
+        let filter = if bypass >= 0.5 {
+            "anull".into()
+        } else {
+            format!(
+                "asoftclip=type=tanh:threshold={}:output={}:oversample=4",
+                linear(threshold),
+                linear(gain),
+            )
+        };
+        (solo, mute, filter)
     };
     split_stage(
         "mc",
         t,
-        (m.split_low, m.split_high),
-        [m.low_solo, m.mid_solo, m.high_solo],
-        [m.low_mute, m.mid_mute, m.high_mute],
-        [
-            clip(m.low_threshold, m.low_gain),
-            clip(m.mid_threshold, m.mid_gain),
-            clip(m.high_threshold, m.high_gain),
+        &[m.split_low, m.split_high],
+        vec![
+            clip(m.low_solo, m.low_mute, m.low_bypass, m.low_threshold, m.low_gain),
+            clip(m.mid_solo, m.mid_mute, m.mid_bypass, m.mid_threshold, m.mid_gain),
+            clip(m.high_solo, m.high_mute, m.high_bypass, m.high_threshold, m.high_gain),
         ],
     )
 }
@@ -749,6 +812,29 @@ mod tests {
 
     fn rack(modules: Vec<Module>) -> Rack {
         Rack { v: 2, modules, ..Default::default() }.sanitized()
+    }
+
+    #[test]
+    fn multiband_counts_its_bands_and_reads_the_old_form() {
+        let old: Rack = serde_json::from_str(
+            r#"{"v":2,"modules":[{"id":"multiband","on":true,"kind":"multiband",
+                "params":{"split_low":200,"split_high":3000,"mid_ratio":4,"high_mute":1}}]}"#,
+        )
+        .unwrap();
+        let old = old.sanitized();
+        let Effect::Multiband(m) = &old.modules[0].effect else { panic!() };
+        let upto: Vec<f64> = m.bands.iter().map(|b| b.upto).collect();
+        assert_eq!(upto, [200.0, 3000.0, 20000.0]);
+        assert_eq!((m.bands[1].ratio, m.bands[2].mute), (4.0, 1.0));
+
+        // Eight bands out of order still make rising splits, and a bypassed one compresses nothing.
+        let mut eight = Multiband { bands: vec![CompBand { upto: 100.0, ..Default::default() }; 9], ..Default::default() };
+        eight.bands[3].bypass = 1.0;
+        eight.sanitize();
+        assert_eq!(eight.bands.len(), MAX_COMP_BANDS);
+        assert!(eight.bands.windows(2).all(|w| w[1].upto > w[0].upto));
+        let graph = multiband_stage(&eight, "");
+        assert!(graph.contains("amix=inputs=8") && graph.matches("acompressor").count() == 7, "{graph}");
     }
 
     #[test]

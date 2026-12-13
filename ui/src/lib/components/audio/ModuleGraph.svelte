@@ -4,14 +4,15 @@
 	// a room's sound dies away. Redrawn only when a number moves.
 	import type { RackModule } from '$lib/api';
 	import { curve, type EqType } from '$lib/eq-curve';
-	import type { BandName } from '$lib/rack';
+	import type { BandName, CompBand } from '$lib/rack';
 	import { t } from '$lib/i18n.svelte';
 	import { motionMs } from '$lib/theme.svelte';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
 	import { untrack } from 'svelte';
 
-	let { module, band }: { module: RackModule; band?: BandName } = $props();
+	// `band` names a band of the multiband clipper, `comp` is one of the multiband compressor.
+	let { module, band, comp }: { module: RackModule; band?: BandName; comp?: CompBand } = $props();
 
 	const FILTERS: Partial<Record<RackModule['kind'], EqType>> = { bass: 'lowshelf', treble: 'highshelf', highpass: 'highpass', lowpass: 'lowpass' };
 	// dBFS at the left and bottom edges of a transfer curve.
@@ -83,10 +84,14 @@
 			return { kind: 'response' as const, y: db.map((v) => 50 - (Math.max(-24, Math.min(24, v)) / 24) * 50) };
 		}
 		const out: ((db: number) => number) | null =
-			band && module.kind === 'multiband'
-				? compress(p[`${band}_threshold`], p[`${band}_ratio`], p[`${band}_gain`], p[`${band}_knee`])
+			comp
+				? comp.bypass
+					? (v) => v
+					: compress(comp.threshold, comp.ratio, comp.gain, comp.knee)
 				: band && module.kind === 'multiclipper'
-					? clipped(p[`${band}_threshold`], p[`${band}_gain`])
+					? p[`${band}_bypass`]
+						? (v) => v
+						: clipped(p[`${band}_threshold`], p[`${band}_gain`])
 					: module.kind === 'compressor'
 				? compress(p.threshold, p.ratio, p.makeup)
 				: module.kind === 'clipper'
@@ -121,7 +126,7 @@
 	</figure>
 {:else if graph}
 	<figure class="flex flex-col gap-1">
-		<svg viewBox="0 0 100 100" preserveAspectRatio="none" class="{band ? 'h-28' : 'h-40'} w-full rounded-lg border bg-background text-primary" aria-hidden="true">
+		<svg viewBox="0 0 100 100" preserveAspectRatio="none" class="{band || comp ? 'h-28' : 'h-40'} w-full rounded-lg border bg-background text-primary" aria-hidden="true">
 			<g class="text-foreground" stroke="currentColor" stroke-opacity="0.12" fill="none">
 				{#each [25, 50, 75] as at (at)}
 					<path d="M0 {at}H100M{at} 0V100" vector-effect="non-scaling-stroke" />
@@ -131,7 +136,7 @@
 			</g>
 			<path d={path(graph.y)} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
 		</svg>
-		{#if !band}
+		{#if !band && !comp}
 			<figcaption class="text-xs text-muted-foreground">
 				{t(graph.kind === 'response' ? 'audio.graph_response' : 'audio.graph_transfer')}
 			</figcaption>

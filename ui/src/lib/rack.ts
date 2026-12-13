@@ -44,25 +44,60 @@ const hertz = (key: string, label: string, section: string, def: number, min: nu
 export const BANDS = ['low', 'mid', 'high'] as const;
 export type BandName = (typeof BANDS)[number];
 
-/** A band's Solo and Mute, 0 or 1: the page draws them as buttons, not dials. */
+/** A band's Solo, Mute and Bypass, 0 or 1: the page draws them as buttons, not dials. */
 const switches = (name: BandName): Param[] =>
-	['solo', 'mute'].map((key) => ({ key: `${name}_${key}`, label: key, unit: '', min: 0, max: 1, step: 1, def: 0, section: name, toggle: true }));
+	['solo', 'mute', 'bypass'].map((key) => ({ key: `${name}_${key}`, label: key, unit: '', min: 0, max: 1, step: 1, def: 0, section: name, toggle: true }));
 
-/** One compressor of the multiband, its keys prefixed with the band. */
-const band = (name: BandName, attack: number, release: number): Param[] => [
-	...(
-		
-		[
-			{ key: 'threshold', label: 'threshold', unit: 'dB', min: -60, max: 0, step: 0.1, def: -18 },
-			{ key: 'ratio', label: 'ratio', unit: ': 1', min: 1, max: 10, step: 0.1, def: 2 },
-			{ key: 'attack', label: 'attack', unit: 'ms', min: 0.01, max: 2000, step: 0.01, def: attack, log: true },
-			{ key: 'release', label: 'release', unit: 'ms', min: 0.01, max: 9000, step: 0.01, def: release, log: true },
-			{ key: 'knee', label: 'knee', unit: 'dB', min: 0, max: 18, step: 0.1, def: 9 },
-			{ key: 'gain', label: 'makeup', unit: 'dB', min: 0, max: 24, step: 0.1, def: 0 }
-		] satisfies Param[]
-	).map((p) => ({ ...p, key: `${name}_${p.key}`, section: name })),
-	...switches(name)
+/** One band of the multiband compressor (`CompBand` in rack.rs); it ends at `upto` Hz. */
+export type CompBand = {
+	upto: number;
+	threshold: number;
+	ratio: number;
+	knee: number;
+	attack: number;
+	release: number;
+	gain: number;
+	mix: number;
+	upward: number;
+	solo: number;
+	mute: number;
+	bypass: number;
+};
+export const COMP_BANDS = { min: 2, max: 8 } as const;
+export const COMP_PARAMS: (Param & { key: keyof CompBand })[] = [
+	{ key: 'threshold', label: 'threshold', unit: 'dB', min: -60, max: 0, step: 0.1, def: -18 },
+	{ key: 'ratio', label: 'ratio', unit: ': 1', min: 1, max: 10, step: 0.1, def: 2 },
+	{ key: 'knee', label: 'knee', unit: 'dB', min: 0, max: 18, step: 0.1, def: 9 },
+	{ key: 'attack', label: 'attack', unit: 'ms', min: 0.01, max: 2000, step: 0.01, def: 20, log: true },
+	{ key: 'release', label: 'release', unit: 'ms', min: 0.01, max: 9000, step: 0.01, def: 250, log: true },
+	{ key: 'gain', label: 'makeup', unit: 'dB', min: 0, max: 24, step: 0.1, def: 0 },
+	{ key: 'mix', label: 'mix', unit: '%', min: 0, max: 1, step: 0.01, def: 1, scale: 100 }
 ];
+const compBand = (upto: number, attack = 20, release = 250): CompBand => ({
+	...(Object.fromEntries(COMP_PARAMS.map((p) => [p.key, p.def])) as CompBand),
+	upto,
+	attack,
+	release,
+	upward: 0,
+	solo: 0,
+	mute: 0,
+	bypass: 0
+});
+export const compBands = (): CompBand[] => [compBand(150), compBand(2500, 10, 150), compBand(20000, 5, 100)];
+/** The band at `at` cut in two where its range's middle is, by ratio; both keep its settings. */
+export function splitBand(bands: CompBand[], at: number): CompBand[] {
+	const b = bands[at];
+	if (!b || bands.length >= COMP_BANDS.max) return bands;
+	const from = at ? bands[at - 1].upto : 20;
+	return bands.toSpliced(at, 1, { ...b, upto: Math.round(Math.sqrt(from * b.upto)) }, { ...b });
+}
+/** Without the band at `at`; its range goes to the one above, or below for the last. */
+export function joinBand(bands: CompBand[], at: number): CompBand[] {
+	if (bands.length <= COMP_BANDS.min) return bands;
+	const rest = bands.toSpliced(at, 1);
+	rest[rest.length - 1] = { ...rest[rest.length - 1], upto: 20000 };
+	return rest;
+}
 
 /** One clipper of the multiband clipper. */
 const clip = (name: BandName): Param[] => [
@@ -144,12 +179,8 @@ export const PARAMS: Record<Exclude<Kind, 'equalizer'>, Param[]> = {
 		{ ...percent('low_boost', 'low_boost', 0.5), section: 'lows' },
 		hertz('boost_freq', 'boost_freq', 'lows', 600, 100, 1500)
 	],
-	multiband: [
-		...crossover(),
-		...band('low', 20, 250),
-		...band('mid', 10, 150),
-		...band('high', 5, 100)
-	],
+	// Its bands can be counted, so it has its own list: COMP_PARAMS.
+	multiband: [],
 	multiclipper: [...crossover(), ...BANDS.flatMap(clip)],
 	clipper: [
 		{ key: 'threshold', label: 'threshold', unit: 'dB', min: -24, max: 0, step: 0.1, def: -3 },
@@ -204,7 +235,8 @@ export function fromPos(p: Param, pos: number): number {
 export const flatEq = (): EqParams => ({ on: true, preamp: 0, out: 0, balance: 0, mode: 'graphic10', bands: graphicBands('graphic10') });
 
 export function newModule(kind: Kind, id: string = kind): RackModule {
-	const params = kind === 'equalizer' ? flatEq() : Object.fromEntries(PARAMS[kind].map((p) => [p.key, p.def]));
+	const params =
+		kind === 'equalizer' ? flatEq() : kind === 'multiband' ? { bands: compBands() } : Object.fromEntries(PARAMS[kind].map((p) => [p.key, p.def]));
 	return { id, on: true, kind, params } as RackModule;
 }
 
@@ -334,6 +366,10 @@ function sameModule(a: RackModule, b: RackModule): boolean {
 		const x = a.params;
 		const y = b.params as typeof x;
 		return sameEq(x, y) && near(x.balance ?? 0, y.balance ?? 0);
+	}
+	if (a.kind === 'multiband') {
+		const y = (b.params as typeof a.params).bands;
+		return a.params.bands.length === y.length && a.params.bands.every((x, i) => Object.entries(x).every(([k, v]) => near(v, y[i][k as keyof CompBand])));
 	}
 	const y = b.params as Record<string, number>;
 	return Object.entries(a.params as Record<string, number>).every(([k, v]) => near(v, y[k]));

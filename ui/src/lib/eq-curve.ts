@@ -3,7 +3,8 @@
 // with t=q, i.e. width = Q. Every function is total: bad input is clamped, never thrown on.
 
 export type EqType = 'peak' | 'lowshelf' | 'highshelf' | 'lowpass' | 'highpass' | 'bandpass' | 'notch';
-export type EqBand = { on: boolean; type: EqType; f: number; g: number; q: number };
+/** `mute` cuts the band's region out, `solo` leaves only it: for listening, absent when off. */
+export type EqBand = { on: boolean; type: EqType; f: number; g: number; q: number; mute?: boolean; solo?: boolean };
 export type EqMode = 'graphic10' | 'graphic15' | 'graphic31' | 'parametric';
 export type EqState = { on: boolean; preamp: number; out: number; mode: EqMode; bands: EqBand[]; headphone?: string };
 export type Coeffs = { b0: number; b1: number; b2: number; a1: number; a2: number };
@@ -24,7 +25,9 @@ export function clampBand(b: Partial<EqBand>): EqBand {
 		type: TYPES.includes(b.type as EqType) ? (b.type as EqType) : 'peak',
 		f: clamp(b.f as number, L.fMin, L.fMax, 1000),
 		g: clamp(b.g as number, L.gMin, L.gMax, 0),
-		q: clamp(b.q as number, L.qMin, L.qMax, 1)
+		q: clamp(b.q as number, L.qMin, L.qMax, 1),
+		...(b.mute && { mute: true }),
+		...(b.solo && { solo: true })
 	};
 }
 
@@ -112,10 +115,14 @@ export function curve(state: EqState, fs = 48000, n = 384): { freqs: number[]; d
 	const db = new Array<number>(freqs.length).fill(0);
 	if (!state || state.on === false) return { freqs, db };
 	const pre = clamp(state.preamp, -48, 48, 0);
-	for (const raw of (state.bands ?? []).slice(0, EQ_LIMITS.maxBands)) {
-		const b = clampBand(raw);
-		if (!b.on) continue;
-		const r = responseDb(biquad(b.type, fs, b.f, b.g, b.q), fs, freqs);
+	const bands = (state.bands ?? []).slice(0, EQ_LIMITS.maxBands).map(clampBand);
+	const filters = bands.filter((b) => b.on).map((b) => [b.type, b] as const);
+	// The filters player/src/eq.rs adds after the bands for Mute, and for the one Solo it honours.
+	for (const b of bands) if (b.mute) filters.push(['notch', b]);
+	const solo = bands.find((b) => b.solo);
+	if (solo) filters.push(['bandpass', solo]);
+	for (const [type, b] of filters) {
+		const r = responseDb(biquad(type, fs, b.f, b.g, b.q), fs, freqs);
 		for (let i = 0; i < db.length; i++) db[i] += r[i];
 	}
 	for (let i = 0; i < db.length; i++) db[i] += pre;

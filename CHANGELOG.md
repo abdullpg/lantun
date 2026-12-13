@@ -2,6 +2,22 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.1.3 (2026-12-13)
+
+- Halaman Audio tidak lagi patah-patah saat musik diputar atau saat digulir (diukur di WebKitGTK: dari 94% satu core dan 41 fps menjadi sekitar 15% dan 60 fps)
+- Spektrum tetap bergerak saat halaman digulir
+- Equalizer: fader per band dengan level suara di belakangnya, satu panel untuk band terpilih, dan **Mute, Solo, Bypass** per band
+- Kurva equalizer beserta titik tiap band digambar di atas spektrum
+- Meter kotak untuk Input dan Output, ditambah panel loudness (Momentary, Short-term, Integrated, Range) dan True Peak; angkanya berjalan menuju nilai berikutnya
+- Kompresor multiband: 2 sampai 8 band (pecah dan gabung), Mute, Solo, Bypass, mode ke atas (upward), dan campuran dry/wet. Rak lama tiga band tetap terbaca
+- Clipper multiband: tombol Bypass per band
+- Semua knob dan fader bisa diputar dengan roda mouse tanpa diklik dulu
+- Daftar preset yang panjang sekarang bisa digulir
+
+## 1.1.2 (2026-12-13)
+
+- Crossfade tidak lagi hilang suara di antara lagu: hening di awal lagu berikutnya dilewati, dan filternya tidak dibangun ulang di tengah fade
+
 ## 1.1.1 (2026-12-13)
 
 - Beranda: logo animasi di kanan diganti sampul lagu yang sedang diputar; klik untuk membuka player

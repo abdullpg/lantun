@@ -88,6 +88,7 @@ fn filter(words: &[&str]) -> Option<EqBand> {
         f: after("fc")?,
         g: after("gain").unwrap_or(0.0),
         q: after("q").or_else(width).unwrap_or(*default_q),
+        ..Default::default()
     })
 }
 

@@ -16,6 +16,23 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.1.3',
+		date: '2026-12-13',
+		body: `- The Audio page no longer stutters while music plays or while you scroll, and the spectrum keeps moving during a scroll
+- Equalizer: a fader per band with the sound's level behind it, one panel for the picked band, and **Mute, Solo and Bypass** per band
+- The equalizer's curve and band points are drawn over the spectrum
+- Box meters for Input and Output, plus loudness and true peak; the numbers run to their next value
+- Multiband compressor: 2 to 8 bands, Mute, Solo, Bypass, upward mode and dry/wet mix
+- Multiband clipper: Bypass per band
+- Knobs and faders turn with the mouse wheel without a click first
+- Long preset lists scroll`
+	},
+	{
+		version: '1.1.2',
+		date: '2026-12-13',
+		body: `- Crossfade no longer drops to silence between songs: the silent start of the next one is skipped`
+	},
+	{
 		version: '1.1.1',
 		date: '2026-12-13',
 		body: `- Home: the animated logo on the right is now the cover of what is playing; click it to open the player

@@ -1,10 +1,18 @@
 <script lang="ts">
-	// One number of the rack as a rotary control, or with `bar` as a vertical level. Drag up and down
-	// (Shift for fine), wheel, arrow keys, double-click for the default, or type under it.
+	// One number of the rack as a rotary control, with `bar` as a vertical level, or with `fader` as a
+	// bare fader that fills the height it is given. Drag up and down (Shift for fine), wheel over it,
+	// arrow keys, double-click for the default, or type under it.
 	import { clampTo, fromPos, toPos, type Param } from '$lib/rack';
+	import { scrolling } from '$lib/scrolling';
 
-	let { p, label, value, onChange, bar = false }: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean } =
-		$props();
+	let {
+		p,
+		label,
+		value,
+		onChange,
+		bar = false,
+		fader = false
+	}: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean; fader?: boolean } = $props();
 
 	const scale = $derived(p.scale ?? 1);
 	const shown = (v: number) => +(v * scale).toFixed(p.scale ? 0 : p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0);
@@ -28,23 +36,25 @@
 		else onChange(clampTo(p, +(value + direction * p.step * (big ? 10 : 1)).toFixed(3)));
 	}
 
-	let drag: { y: number; pos: number } | null = null;
+	let drag: { y: number; pos: number; span: number } | null = null;
 	function down(e: PointerEvent) {
 		if (e.button !== 0) return;
 		e.preventDefault();
 		const el = e.currentTarget as HTMLElement;
 		el.focus({ preventScroll: true });
 		el.setPointerCapture(e.pointerId);
-		drag = { y: e.clientY, pos };
+		// A fader's cap stays under the pointer; a dial takes 160 px for its whole sweep.
+		drag = { y: e.clientY, pos, span: fader ? el.clientHeight : 160 };
 	}
 	function move(e: PointerEvent) {
-		if (drag) set(drag.pos + ((drag.y - e.clientY) / (e.shiftKey ? 800 : 160)) * 1000);
+		if (drag) set(drag.pos + ((drag.y - e.clientY) / (drag.span * (e.shiftKey ? 5 : 1))) * 1000);
 	}
 
 	// Not passive: the page must not scroll while the wheel turns a dial.
 	function wheel(node: HTMLElement) {
 		const turn = (e: WheelEvent) => {
-			if (document.activeElement !== node || !e.deltaY) return;
+			// A page already on the move keeps moving: only a wheel that starts here turns the dial.
+			if (!e.deltaY || scrolling()) return;
 			e.preventDefault();
 			nudge(e.deltaY < 0 ? 1 : -1);
 		};
@@ -72,6 +82,38 @@
 	}
 </script>
 
+{#if fader}
+	<div
+		role="slider"
+		tabindex="0"
+		aria-label={label}
+		aria-valuemin={shown(p.min)}
+		aria-valuemax={shown(p.max)}
+		aria-valuenow={shown(value)}
+		aria-valuetext="{shown(value)} {p.unit}"
+		aria-orientation="vertical"
+		class="group absolute inset-0 cursor-ns-resize touch-none rounded-md outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+		onpointerdown={down}
+		onpointermove={move}
+		onpointerup={() => (drag = null)}
+		onpointercancel={() => (drag = null)}
+		onlostpointercapture={() => (drag = null)}
+		ondblclick={() => onChange(p.def)}
+		onkeydown={key}
+		{@attach wheel}
+	>
+		<span class="absolute inset-y-0 left-1/2 w-1.5 -translate-x-1/2 rounded-full bg-foreground/10"></span>
+		<!-- From the default to the value: a boost and a cut both start in the middle. -->
+		<span
+			class="absolute left-1/2 w-1.5 -translate-x-1/2 rounded-full bg-primary"
+			style="bottom:{Math.min(pos, toPos(p, p.def)) / 10}%;height:{Math.abs(pos - toPos(p, p.def)) / 10}%"
+		></span>
+		<span
+			class="absolute left-1/2 h-3 w-6 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-primary bg-card shadow-sm group-hover:bg-primary/20"
+			style="bottom:{pos / 10}%"><span class="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary"></span></span
+		>
+	</div>
+{:else}
 <div class="flex w-[4.75rem] flex-col items-center gap-1">
 	<span class="w-full truncate text-center text-xs font-medium text-muted-foreground" title={label}>{label}</span>
 	<div
@@ -123,3 +165,4 @@
 		<span class="text-[11px] text-muted-foreground" aria-hidden="true">{p.unit}</span>
 	</span>
 </div>
+{/if}

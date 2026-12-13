@@ -21,11 +21,11 @@
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
 	import HeadphoneDialog from '$lib/components/audio/HeadphoneDialog.svelte';
 	import EqBands from '$lib/components/audio/EqBands.svelte';
-	import EqWave from '$lib/components/audio/EqWave.svelte';
 	import Meters from '$lib/components/audio/Meters.svelte';
 	import ModuleGraph from '$lib/components/audio/ModuleGraph.svelte';
 	import ModuleList from '$lib/components/audio/ModuleList.svelte';
 	import Knob from '$lib/components/audio/Knob.svelte';
+	import Multiband from '$lib/components/audio/Multiband.svelte';
 	import ParamField from '$lib/components/audio/ParamField.svelte';
 	import Visualizer from '$lib/components/audio/Visualizer.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -67,6 +67,7 @@
 		setBandCount,
 		setEqMode,
 		sortBands,
+		type CompBand,
 		type EqParams,
 		type Kind,
 		type Param
@@ -94,7 +95,12 @@
 			return {};
 		}
 	})();
-	let panels = $state({ spectrum: saved.spectrum !== false, meters: saved.meters !== false, graphs: saved.graphs !== false });
+	let panels = $state({
+		spectrum: saved.spectrum !== false,
+		meters: saved.meters !== false,
+		levels: saved.levels !== false,
+		graphs: saved.graphs !== false
+	});
 	function show(key: keyof typeof panels, on: boolean) {
 		panels[key] = on;
 		try {
@@ -156,6 +162,14 @@
 		params[key] = v;
 		power(m, true);
 		(REBUILDS.includes(m.kind) ? sendSlow : send)();
+	}
+
+	function editComp(bands: CompBand[]) {
+		const m = module;
+		if (m?.kind !== 'multiband') return;
+		m.params.bands = bands;
+		power(m, true);
+		sendSlow();
 	}
 
 	function editBand(i: number, patch: Partial<EqBand>) {
@@ -423,7 +437,7 @@
 	<section class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3" aria-label={t(`audio.sections.${name}`)}>
 		<div class="flex items-center gap-1">
 			<h3 class="mr-auto text-sm font-semibold">{t(`audio.sections.${name}`)}</h3>
-			{#each ['solo', 'mute'] as const as key (key)}
+			{#each ['solo', 'mute', 'bypass'] as const as key (key)}
 				{@const on = !!values[`${name}_${key}`]}
 				<button
 					type="button"
@@ -433,7 +447,7 @@
 					aria-pressed={on}
 					onclick={() => editParam(`${name}_${key}`, on ? 0 : 1)}
 				>
-					{t(`audio.params.${key}`)}
+					{t(key === 'bypass' ? 'audio.bypass' : `audio.params.${key}`)}
 				</button>
 			{/each}
 		</div>
@@ -471,7 +485,7 @@
 	<!-- The page itself never scrolls: the spectrum and the chain stay put, the effect scrolls under them. -->
 	<div class="flex h-full flex-col overflow-hidden">
 		{#if panels.spectrum}
-			<Visualizer {active} />
+			<Visualizer {active} eq={module?.kind === 'equalizer' ? { ...module.params, on: module.on } : null} selected={band} />
 		{/if}
 
 		<div class="flex min-h-0 flex-1">
@@ -487,7 +501,7 @@
 							<HugeiconsIcon icon={ViewIcon} class="h-4 w-4" />
 						</Popover.Trigger>
 						<Popover.Content align="start" class="w-64 gap-2.5" data-keeps-focus>
-							{#each ['spectrum', 'meters', 'graphs'] as const as key (key)}
+							{#each ['spectrum', 'meters', 'levels', 'graphs'] as const as key (key)}
 								<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
 									{t(`audio.show.${key}`)}
 									<Switch size="sm" checked={panels[key]} onCheckedChange={(on) => show(key, on)} />
@@ -538,10 +552,10 @@
 				</label>
 			</aside>
 
-			<section class="@container flex min-w-0 flex-1 flex-col overflow-y-auto">
+			<section class="scroll-layers @container flex min-w-0 flex-1 flex-col overflow-y-auto">
 				{#if panels.meters}
 					<div class="shrink-0 border-b px-4 py-3" data-keeps-focus>
-						<Meters {active} {gain} />
+						<Meters {active} {gain} detail={panels.levels} />
 					</div>
 				{/if}
 
@@ -556,6 +570,37 @@
 								<span class="text-xs font-medium text-muted-foreground">{t('audio.bypassed')}</span>
 							{/if}
 						</h2>
+					{#if module.kind === 'equalizer'}
+						{@const graphic = isGraphic(module.params.mode)}
+							{#if !isHeadphone(module)}
+							<div class="flex flex-col gap-1">
+								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
+									{#each [false, true] as g (g)}
+										<button type="button" class={seg(graphic === g)} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
+											{t(g ? 'audio.graphic' : 'audio.parametric')}
+										</button>
+									{/each}
+								</div>
+							</div>
+							{/if}
+							<ParamField
+								class="w-16"
+								p={COUNT}
+								label={t('audio.bands')}
+								value={module.params.bands.length}
+								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
+							/>
+							<div class="flex flex-col gap-1">
+								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
+									{#each ['sliders', 'curve'] as const as v (v)}
+										<button type="button" class={seg(eqView === v)} aria-pressed={eqView === v} onclick={() => (eqView = v)}>
+											{t(`audio.views.${v}`)}
+										</button>
+									{/each}
+								</div>
+							</div>
+					{/if}
+
 						{#if module.kind === 'equalizer'}
 							{#if isHeadphone(module)}
 								<Button variant="outline" size="sm" class="max-w-72" onclick={() => (headphoneOpen = true)}>
@@ -621,65 +666,26 @@
 						{/if}
 					</div>
 
-					{#if module.kind === 'equalizer'}
-						{@const graphic = isGraphic(module.params.mode)}
-						<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
-							{#if !isHeadphone(module)}
-							<div class="flex flex-col gap-1">
-								<span class="text-xs font-medium text-muted-foreground">{t('audio.mode_label')}</span>
-								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
-									{#each [false, true] as g (g)}
-										<button type="button" class={seg(graphic === g)} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
-											{t(g ? 'audio.graphic' : 'audio.parametric')}
-										</button>
-									{/each}
-								</div>
-							</div>
-							{/if}
-							<ParamField
-								class="w-16"
-								p={COUNT}
-								label={t('audio.bands')}
-								value={module.params.bands.length}
-								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
-							/>
-							<div class="flex flex-col gap-1">
-								<span class="text-xs font-medium text-muted-foreground">{t('audio.view')}</span>
-								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
-									{#each ['sliders', 'curve'] as const as v (v)}
-										<button type="button" class={seg(eqView === v)} aria-pressed={eqView === v} onclick={() => (eqView = v)}>
-											{t(`audio.views.${v}`)}
-										</button>
-									{/each}
-								</div>
-							</div>
-						</div>
-					{/if}
-
 					{#key `${module.id}:${eqView}:${module.kind === 'equalizer' && isGraphic(module.params.mode)}`}
 				<div class="tab-in flex flex-[1_0_auto] flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
 							{@const eq = { ...module.params, on: module.on }}
-							{#if eqView === 'sliders'}
-								<EqBands {eq} bind:selected={band} onEdit={editBand} onAdd={() => addBand()} onRemove={removeBand} />
-							{:else}
-								<EqGraph {eq} bind:selected={band} onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
-							{/if}
-							<div class="mt-3 flex shrink-0 items-center gap-4" data-keeps-focus>
-								<div class="min-w-0 flex-1">
-									{#if eqView === 'sliders' && panels.graphs}
-										<EqWave {eq} />
-									{/if}
-								</div>
+							{#snippet tone()}
 								<Knob p={BALANCE} label={t('audio.params.balance')} value={module.params.balance ?? 0} onChange={(balance) => editEq(() => ({ balance }))} />
 								{#if !isHeadphone(module)}
 									<Knob p={TONE} label={t('audio.modules.bass')} value={toneValue('bass')} onChange={(v) => editTone('bass', v)} />
 									<Knob p={TONE} label={t('audio.modules.treble')} value={toneValue('treble')} onChange={(v) => editTone('treble', v)} />
 								{/if}
-							</div>
+							{/snippet}
+							{#if eqView === 'sliders'}
+								<EqBands {eq} bind:selected={band} onEdit={editBand} onAdd={() => addBand()} onRemove={removeBand} {tone} />
+							{:else}
+								<EqGraph {eq} bind:selected={band} onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
+								<div class="mt-3 flex shrink-0 justify-end gap-1" data-keeps-focus>{@render tone()}</div>
+							{/if}
 						{:else}
 							{@const groups = sections(PARAMS[module.kind])}
-							{@const banded = module.kind === 'multiband' || module.kind === 'multiclipper'}
+							{@const banded = module.kind === 'multiclipper'}
 							<div class="flex-1 transition-opacity {module.on ? '' : 'opacity-60'}" data-keeps-focus>
 								<div use:staggerOnce class="mx-auto flex max-w-4xl flex-col gap-3">
 									<div class="flex flex-wrap items-center justify-between gap-3">
@@ -697,7 +703,9 @@
 											</Select.Root>
 										{/if}
 									</div>
-									{#if panels.graphs && !banded}
+									{#if module.kind === 'multiband'}
+										<Multiband {module} graphs={panels.graphs} onChange={editComp} />
+									{:else if panels.graphs && !banded}
 										<ModuleGraph {module} />
 									{/if}
 									{#if banded}
@@ -714,7 +722,7 @@
 										{/if}
 									{:else}
 										<div class="flex flex-wrap items-stretch gap-3">
-											{#each groups as g (g.name)}
+											{#each module.kind === 'multiband' ? [] : groups as g (g.name)}
 												{@render box(module, g)}
 											{/each}
 										</div>

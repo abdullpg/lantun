@@ -2183,3 +2183,9 @@ img[data-broken] {
 		animation: none;
 	}
 }
+
+/* WebKitGTK repaints a scrolled box on the CPU every frame unless what moves has a layer of its
+   own. Measured on the Audio page: 80-90% of a core while scrolling without this, under 30% with. */
+.scroll-layers > * {
+	will-change: transform;
+}

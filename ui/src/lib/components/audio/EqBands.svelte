@@ -1,19 +1,18 @@
 <script lang="ts">
-	// Every band as a column with a vertical gain slider. A graphic band is its centre and gain; a
-	// parametric one adds a switch, its shape, and dials for frequency and Q. Behind each slider, the level of the sound in that band, live.
+	// Every band as a fader with the level of its slice of the sound behind it, and under them the
+	// dials of the one picked: type, frequency, gain, Q, Mute, Solo, Bypass.
+	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Add01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
+	import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 	import * as Select from '$lib/components/ui/select';
-	import { Slider } from '$lib/components/ui/slider';
-	import { Switch } from '$lib/components/ui/switch';
 	import Knob from './Knob.svelte';
+	import { prepare } from './meterdraw';
 	import { EQ_LIMITS, bandColor, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/eq-curve';
 	import type { Param } from '$lib/rack';
 	import { t } from '$lib/i18n.svelte';
 	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
 	import { bandLevel, follower } from '$lib/viz';
 	import { view } from '$lib/video.svelte';
-	import { scrolling } from '$lib/scrolling';
 	import { motionMs } from '$lib/theme.svelte';
 	import { np } from '$lib/player.svelte';
 
@@ -22,19 +21,55 @@
 		selected = $bindable(),
 		onEdit,
 		onAdd,
-		onRemove
+		onRemove,
+		tone
 	}: {
 		eq: EqState;
 		selected: number;
 		onEdit: (i: number, patch: Partial<EqBand>) => void;
 		onAdd: () => void;
 		onRemove: (i: number) => void;
+		/** The equalizer's own dials, at the end of the band's. */
+		tone: Snippet;
 	} = $props();
 
 	const L = EQ_LIMITS;
-	const graphic = $derived(eq.mode !== 'parametric');
+	const parametric = $derived(eq.mode === 'parametric');
+	const picked = $derived(Math.max(0, Math.min(selected, eq.bands.length - 1)));
+	const band = $derived(eq.bands[picked] as EqBand | undefined);
 
-	let meters: HTMLElement[] = $state([]);
+	// One canvas behind all the faders; where each fader sits is measured when the layout changes.
+	let canvas: HTMLCanvasElement | undefined = $state();
+	let strip: HTMLElement | undefined = $state();
+	let faders: HTMLElement[] = $state([]);
+	let slots: { x: number; y: number; h: number; color: string }[] = [];
+	let heights: number[] = [];
+	function measure() {
+		if (!strip) return;
+		const from = strip.getBoundingClientRect();
+		slots = faders.slice(0, eq.bands.length).map((el, i) => {
+			const r = el.getBoundingClientRect();
+			return { x: r.left - from.left + r.width / 2 - 12, y: r.top - from.top, h: r.height, color: bandColor(i) };
+		});
+		paint();
+	}
+	function paint() {
+		const g = prepare(canvas);
+		if (!g) return;
+		g.ctx.globalAlpha = 0.28;
+		slots.forEach(({ x, y, h, color }, i) => {
+			g.ctx.fillStyle = color;
+			// Blocks of 4 with 2 between, like a hardware meter.
+			for (let at = 0; at < (heights[i] ?? 0) * h; at += 6) g.ctx.fillRect(x, y + h - at - 4, 24, 4);
+		});
+	}
+	$effect(() => {
+		void [eq.bands.length, strip, canvas];
+		if (!strip) return;
+		const resize = new ResizeObserver(measure);
+		resize.observe(strip);
+		return () => resize.disconnect();
+	});
 	const follow = follower(() => viz, () => motionMs(1) === 0);
 	/** Each column's slice of the spectrum: halfway to its neighbours, a third of an octave alone. */
 	const ranges = $derived.by(() => {
@@ -50,63 +85,133 @@
 	$effect(() => {
 		if (!pageVisible || !view.visible || np.open) return;
 		const release = subscribeSpectrum((db) => {
-			const heights = follow(ranges.map(([lo, hi]) => bandLevel(db, lo, hi)));
-			if (scrolling() && db.some((v) => v > -90)) return;
-			// Straight to a transform: no layout, and no re-render 30 times a second.
-			heights.forEach((h, i) => meters[i] && (meters[i].style.transform = `scaleY(${h})`));
+			heights = follow(ranges.map(([lo, hi]) => bandLevel(db, lo, hi)));
+			paint();
 		});
 		return () => {
 			release();
-			for (const m of meters) if (m) m.style.transform = 'scaleY(0)';
+			heights = [];
+			paint();
 		};
 	});
+
 	const TYPES: EqType[] = ['peak', 'lowshelf', 'highshelf', 'lowpass', 'highpass', 'bandpass', 'notch'];
-	const FREQ: Param = { key: 'f', label: 'frequency', unit: 'Hz', min: L.fMin, max: L.fMax, step: 0.1, def: 1000 };
-	const Q: Param = { key: 'q', label: 'q', unit: '', min: L.qMin, max: L.qMax, step: 0.01, def: 1 };
+	const FREQ: Param = { key: 'f', label: 'frequency', unit: 'Hz', min: L.fMin, max: L.fMax, step: 0.1, def: 1000, log: true };
+	const Q: Param = { key: 'q', label: 'q', unit: '', min: L.qMin, max: L.qMax, step: 0.01, def: 1, log: true };
+	const GAIN: Param = { key: 'g', label: 'gain', unit: 'dB', min: L.gMin, max: L.gMax, step: 0.1, def: 0 };
 	const SCALE = [24, 12, 0, -12, -24];
 	const hasGain = (b: EqBand) => b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf';
 	const short = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
-	// Height of a gain on the slider, % from the top.
+	// Height of a gain on the fader, % from the top.
 	const top = (g: number) => (1 - (g - L.gMin) / (L.gMax - L.gMin)) * 100;
+
+	// One Solo at a time, as the player honours one.
+	function solo(i: number) {
+		const on = !eq.bands[i].solo;
+		if (on) eq.bands.forEach((b, j) => j !== i && b.solo && onEdit(j, { solo: false }));
+		onEdit(i, { solo: on });
+	}
+	const step = (by: number) => (selected = (picked + by + eq.bands.length) % eq.bands.length);
+
+	const chip = (on: boolean) =>
+		`h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`;
+	const icon =
+		'flex size-8 cursor-pointer items-center justify-center rounded-lg border text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 </script>
 
 <svelte:document onvisibilitychange={() => (pageVisible = document.visibilityState === 'visible')} />
 
-<div class="flex flex-1 overflow-x-auto rounded-xl border bg-card {graphic ? 'min-h-[20rem]' : 'min-h-[28rem]'}" data-keeps-focus>
-	<!-- The dB scale, built like a column so its marks line up with the sliders. -->
-	<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
-		<div class={graphic ? 'h-9' : 'h-16'}></div>
-		<div class="relative my-2 min-h-0 flex-1">
-			{#each SCALE as db (db)}
-				<span class="absolute right-1 -translate-y-1/2" style="top:{top(db)}%">{db > 0 ? `+${db}` : db}</span>
-			{/each}
+<div class="scroll-layers flex min-h-[15rem] flex-1 overflow-x-auto rounded-xl border bg-card" data-keeps-focus>
+	<div class="relative flex w-max min-w-full shrink-0" bind:this={strip}>
+		<canvas bind:this={canvas} class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+		<!-- The dB scale, built like a column so its marks line up with the faders. -->
+		<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
+			<div class="h-9"></div>
+			<div class="relative my-2 min-h-0 flex-1">
+				{#each SCALE as db (db)}
+					<span class="absolute right-1 -translate-y-1/2" style="top:{top(db)}%">{db > 0 ? `+${db}` : db}</span>
+				{/each}
+			</div>
+			<div class="h-4 text-right leading-4">dB</div>
+			<div class="h-4"></div>
 		</div>
-		<div class="h-4 text-right leading-4">dB</div>
-		{#if !graphic}
-			<div class="h-[13.5rem]"></div>
+
+		{#each eq.bands as b, i (i)}
+			<div
+				class="flex min-w-[2.75rem] max-w-20 flex-1 flex-col items-center rounded-lg py-2 {picked === i ? 'bg-primary/10' : 'hover:bg-foreground/5'}"
+				style="--primary:{bandColor(i)}"
+				role="group"
+				aria-label={t('audio.band_n', { n: i + 1 })}
+				data-band={i}
+				onfocusin={() => (selected = i)}
+				onpointerdown={() => (selected = i)}
+			>
+				<div class="flex h-9 flex-col items-center text-[10px] leading-4 tabular-nums">
+					<span class="font-semibold" style="color:var(--primary)">{i + 1}</span>
+					<span class="whitespace-nowrap font-medium" title={fmtFreq(b.f)}>{short(b.f)}</span>
+				</div>
+				<div bind:this={faders[i]} class="relative my-2 min-h-0 w-full flex-1 {b.on ? '' : 'opacity-40'}">
+					<span class="pointer-events-none absolute left-1/2 top-1/2 h-px w-8 -translate-x-1/2 bg-foreground/25" aria-hidden="true"></span>
+					{#if hasGain(b)}
+						<Knob fader p={GAIN} label="{fmtFreq(b.f)}, {t('audio.params.gain')}" value={b.g} onChange={(g) => onEdit(i, { g })} />
+					{/if}
+				</div>
+				<span class="h-4 text-[11px] font-medium leading-4 tabular-nums {b.g && hasGain(b) ? 'text-foreground' : 'text-muted-foreground'}">
+					{hasGain(b) ? `${b.g > 0 ? '+' : ''}${b.g.toFixed(1)}` : '–'}
+				</span>
+				<span class="h-4 text-[10px] font-bold leading-4" style="color:var(--primary)">
+					{b.solo ? 'S' : ''}{b.mute ? 'M' : ''}{b.on ? '' : 'B'}
+				</span>
+			</div>
+		{:else}
+			<p class="self-center px-4 text-sm text-muted-foreground">{t('audio.no_bands')}</p>
+		{/each}
+
+		{#if parametric && eq.bands.length < L.maxBands}
+			<button
+				type="button"
+				class="flex w-10 shrink-0 cursor-pointer items-center justify-center border-l text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+				aria-label={t('audio.add_band')}
+				title={t('audio.add_band')}
+				onclick={onAdd}
+			>
+				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />
+			</button>
 		{/if}
 	</div>
+</div>
 
-	{#each eq.bands as band, i (i)}
-		<div
-			class="flex flex-col items-center py-2 {graphic ? 'min-w-[2.625rem] max-w-20 flex-1' : 'w-28 shrink-0 border-r'} {selected === i ? 'bg-primary/10' : ''} {band.on ? '' : 'opacity-45'}"
-			style={graphic ? undefined : `--primary:${bandColor(i)}`}
-			role="group"
-			aria-label={t('audio.band_n', { n: i + 1 })}
-			data-band={i}
-			onfocusin={() => (selected = i)}
-		>
-			<div class="flex {graphic ? 'h-9' : 'h-16'} w-full flex-col items-center gap-1 px-1.5 text-[10px] leading-4 tabular-nums">
-				{#if graphic}
-					<span class="font-semibold">{i + 1}</span>
-					<span class="whitespace-nowrap font-medium" title={fmtFreq(band.f)}>{short(band.f)}</span>
-				{:else}
-					<label class="flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
-						<span style="color:var(--primary)">{i + 1}</span>
-						<Switch size="sm" checked={band.on} onCheckedChange={(on) => onEdit(i, { on })} aria-label="{t('audio.active')} {i + 1}" />
-					</label>
-					<Select.Root type="single" value={band.type} onValueChange={(v) => onEdit(i, { type: v as EqType })}>
-						<Select.Trigger size="sm" class="w-full text-xs" aria-label="{t('audio.type')} {i + 1}">
+<div class="mt-3 flex shrink-0 flex-wrap items-stretch gap-3" data-keeps-focus>
+	{#if band}
+		<fieldset class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2" style="--primary:{bandColor(picked)}">
+			<legend class="sr-only">{t('audio.band_n', { n: picked + 1 })}</legend>
+			<div class="flex flex-col gap-2">
+				<div class="flex items-center gap-1">
+					<button type="button" class={icon} aria-label={t('audio.prev_band')} title={t('audio.prev_band')} onclick={() => step(-1)}>
+						<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
+					</button>
+					<span class="w-20 text-center text-sm font-semibold" style="color:var(--primary)">{t('audio.band_n', { n: picked + 1 })}</span>
+					<button type="button" class={icon} aria-label={t('audio.next_band')} title={t('audio.next_band')} onclick={() => step(1)}>
+						<HugeiconsIcon icon={ArrowRight01Icon} class="h-4 w-4" />
+					</button>
+				</div>
+				<div class="flex items-center gap-1">
+					<button type="button" class={chip(!!band.mute)} aria-pressed={!!band.mute} title={t('audio.mute_hint')} onclick={() => onEdit(picked, { mute: !band.mute })}>
+						{t('audio.params.mute')}
+					</button>
+					<button type="button" class={chip(!!band.solo)} aria-pressed={!!band.solo} title={t('audio.solo_hint')} onclick={() => solo(picked)}>
+						{t('audio.params.solo')}
+					</button>
+					<button type="button" class={chip(!band.on)} aria-pressed={!band.on} title={t('audio.bypass_hint')} onclick={() => onEdit(picked, { on: !band.on })}>
+						{t('audio.bypass')}
+					</button>
+				</div>
+			</div>
+			{#if parametric}
+				<div class="flex flex-col gap-1">
+					<span class="text-xs font-medium text-muted-foreground">{t('audio.type')}</span>
+					<Select.Root type="single" value={band.type} onValueChange={(v) => onEdit(picked, { type: v as EqType })}>
+						<Select.Trigger size="sm" class="w-32" aria-label="{t('audio.type')} {picked + 1}">
 							<span class="truncate">{t(`audio.types.${band.type}`)}</span>
 						</Select.Trigger>
 						<Select.Content>
@@ -115,71 +220,33 @@
 							{/each}
 						</Select.Content>
 					</Select.Root>
-				{/if}
-			</div>
-			<div class="relative my-2 flex min-h-0 w-full flex-1 justify-center">
-				<!-- 0 dB, and the fill from it to the gain: a boost and a cut both start here. -->
-				<span
-					bind:this={meters[i]}
-					class="pointer-events-none absolute inset-y-0 w-4 origin-bottom rounded-sm bg-primary/15"
-					style="transform:scaleY(0)"
-					aria-hidden="true"
-				></span>
-				<span class="absolute top-1/2 h-px w-5 bg-foreground/25" aria-hidden="true"></span>
-				<Slider
-					orientation="vertical"
-					type="single"
-					value={band.g}
-					min={L.gMin}
-					max={L.gMax}
-					step={0.1}
-					thumbPositioning="exact"
-					disabled={!hasGain(band)}
-					class="!h-full !min-h-0 [&_[data-slot=slider-range]]:hidden [&_[data-slot=slider-track]]:!w-1"
-					thumbLabel="{fmtFreq(band.f)}: {fmtDb(band.g)}"
-					ondblclick={() => onEdit(i, { g: 0 })}
-					onValueChange={(v: number) => onEdit(i, { g: +v.toFixed(1) })}
-				/>
-				{#if hasGain(band)}
-					<span
-						class="pointer-events-none absolute w-1 bg-primary"
-						style="top:{top(Math.max(0, band.g))}%;height:{(Math.abs(band.g) / (L.gMax - L.gMin)) * 100}%"
-						aria-hidden="true"
-					></span>
-				{/if}
-			</div>
-			<span class="h-4 text-[11px] leading-4 tabular-nums text-muted-foreground">
-				{hasGain(band) ? `${band.g > 0 ? '+' : ''}${band.g.toFixed(1)} dB` : '–'}
-			</span>
-			{#if !graphic}
-				<div class="flex flex-col items-center gap-2 pt-2">
-					<Knob p={FREQ} label={t('audio.params.frequency')} value={band.f} onChange={(f) => onEdit(i, { f })} />
-					<Knob p={Q} label={t('audio.params.q')} value={band.q} onChange={(q) => onEdit(i, { q })} />
-					<button
-						type="button"
-						class="flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
-						aria-label={t('audio.remove_band', { n: i + 1 })}
-						title={t('audio.remove_band', { n: i + 1 })}
-						onclick={() => onRemove(i)}
-					>
-						<HugeiconsIcon icon={Delete02Icon} class="h-3.5 w-3.5" />
-					</button>
 				</div>
 			{/if}
-		</div>
-	{:else}
-		<p class="self-center px-4 text-sm text-muted-foreground">{t('audio.no_bands')}</p>
-	{/each}
-
-	{#if eq.mode === 'parametric' && eq.bands.length < L.maxBands}
-		<button
-			type="button"
-			class="flex w-10 shrink-0 cursor-pointer items-center justify-center border-l text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-			aria-label={t('audio.add_band')}
-			title={t('audio.add_band')}
-			onclick={onAdd}
-		>
-			<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />
-		</button>
+			<div class="flex items-start gap-1">
+				{#if parametric}
+					<Knob p={FREQ} label={t('audio.params.frequency')} value={band.f} onChange={(f) => onEdit(picked, { f })} />
+				{/if}
+				{#if hasGain(band)}
+					<Knob p={GAIN} label={t('audio.params.gain')} value={band.g} onChange={(g) => onEdit(picked, { g })} />
+				{/if}
+				{#if parametric}
+					<Knob p={Q} label={t('audio.params.q')} value={band.q} onChange={(q) => onEdit(picked, { q })} />
+				{/if}
+			</div>
+			{#if parametric}
+				<button
+					type="button"
+					class="{icon} hover:text-destructive"
+					aria-label={t('audio.remove_band', { n: picked + 1 })}
+					title={t('audio.remove_band', { n: picked + 1 })}
+					onclick={() => onRemove(picked)}
+				>
+					<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
+				</button>
+			{/if}
+		</fieldset>
 	{/if}
+	<div class="flex items-center gap-1 rounded-xl border bg-card px-2 py-2">
+		{@render tone()}
+	</div>
 </div>

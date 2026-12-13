@@ -3164,6 +3164,7 @@ impl AppState {
         if self.player.current_path().as_deref() == Some(&url) {
             return;
         }
+        self.player.set_next_gain(self.track_gain(data.loudness_db));
         if let Err(e) = self.player.enqueue(&url) {
             tracing::warn!(error = %e, "enqueue lookahead failed");
             return;

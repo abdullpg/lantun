@@ -311,6 +311,29 @@ Three loops, all `translate`/`scale` on one layer each, none measured on WebKitG
 
 The sidebar opens and closes by snapping its width once and animating `translate`/`opacity` only.
 
+## 2026-12-13, the Audio page stutter
+
+Measured in WebKitGTK 2.52.6 on Intel UHD 630, the page loaded with a stand-in backend feeding the
+spectrum and meters. One core; "before" is the 1.1.2 layout.
+
+| | before | after |
+|---|---|---|
+| Playing, idle | 94%, 41 fps, p95 53 ms | 13-18%, 60 fps, p95 17 ms |
+| Scrolling | 91%, 41 fps | 14-21%, 60 fps |
+
+What cost it, in the order found:
+
+- **A scrolled box without a layer is repainted on the CPU every frame.** `.scroll-layers > *`
+  (`layout.css`) gives the content one. Alone this took scrolling from 80-90% to under 30%, feeds off.
+- **A CSS transition on a bar that updates 15 times a second redraws at every screen frame**, and a
+  script animation on text repaints what is around it. Both removed.
+- **Many small elements that change a dozen times a second cost a repaint each.** The meters,
+  loudness rows and the level behind each EQ fader are canvases now (`meterdraw.ts`, `EqBands.svelte`).
+
+A canvas in normal flow takes its size from its own bitmap and grows with each redraw: position it
+absolutely inside a sized box. This replaces the old "drop frames while scrolling or dragging" rule
+on this page.
+
 ## 2026-12-13, sweep rate and the FFT spectrum
 
 - **Lyric sweep at 30 a second** (`lib/frames.ts`), every display frame with Settings > Motion >

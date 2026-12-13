@@ -5,7 +5,6 @@
 	import { onMount, tick } from 'svelte';
 	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
 	import { view } from '$lib/video.svelte';
-	import { scrolling } from '$lib/scrolling';
 	import { np } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { bandColor, EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
@@ -115,7 +114,7 @@
 		levels = follow(next);
 		// A change of detail changes what each index means.
 		peaks = stepPeaks(peaks.db.length === next.length ? peaks : noPeaks(), next, performance.now());
-		if (!scrolling()) redraw();
+		redraw();
 	};
 
 	$effect(() => {

@@ -556,9 +556,10 @@ export type RackModule = { id: string; on: boolean } & (
 	| { kind: 'compressor'; params: { threshold: number; ratio: number; attack: number; release: number; makeup: number } }
 	| { kind: 'limiter'; params: { ceiling: number; release: number } }
 	| { kind: 'stereo'; params: { width: number; balance: number } }
+	| { kind: 'multiband'; params: { bands: import('./rack').CompBand[] } }
 	| {
 			// Numbers only; `PARAMS` in rack.ts lists them with their ranges.
-			kind: 'highpass' | 'lowpass' | 'gate' | 'deesser' | 'exciter' | 'bassenhancer' | 'crystalizer' | 'autogain' | 'crossfeed' | 'echo' | 'room' | 'multiband' | 'clipper' | 'multiclipper';
+			kind: 'highpass' | 'lowpass' | 'gate' | 'deesser' | 'exciter' | 'bassenhancer' | 'crystalizer' | 'autogain' | 'crossfeed' | 'echo' | 'room' | 'clipper' | 'multiclipper';
 			params: Record<string, number>;
 	  }
 );
@@ -603,8 +604,11 @@ export const setMeters = (on: boolean) => invoke<void>('set_meters', { on });
 /** Left and right, dBFS -90..0. */
 export type MeterLevels = { peak: [number, number]; rms: [number, number] };
 /** About 18 times a second while on. */
-export const onMeters = (cb: (m: { input: MeterLevels; output: MeterLevels }) => void): Promise<UnlistenFn> =>
-	listen<{ input: MeterLevels; output: MeterLevels }>('meters', (e) => cb(e.payload));
+/** `loudness` is of the output: momentary, short-term, integrated (LUFS), range (LU), true peak L
+ *  and R (dBTP). Absent where the build cannot measure it. */
+export type Meters = { input: MeterLevels; output: MeterLevels; loudness?: number[] | null };
+export const onMeters = (cb: (m: Meters) => void): Promise<UnlistenFn> =>
+	listen<Meters>('meters', (e) => cb(e.payload));
 export const getQueue = () => invoke<QueueState>('get_queue');
 /** A `limusicvideo://` URL for the track's music video, or null when there isn't one. `maxHeight`
  *  caps the picture at what the box on screen can actually show. The bytes are proxied through

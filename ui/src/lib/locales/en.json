@@ -2556,7 +2556,9 @@
 			"output": "Output",
 			"knee": "Knee",
 			"solo": "Solo",
-			"mute": "Mute"
+			"mute": "Mute",
+			"upto": "Up to",
+			"bands": "Bands"
 		},
 		"input_gain": "Input gain",
 		"output_gain": "Output gain",
@@ -2613,7 +2615,13 @@
 			"output": "Output",
 			"clipped": "{name}: clipped. Press to clear",
 			"no_clip": "{name}: no clipping",
-			"reset_clip": "Clear clip indicator"
+			"reset_clip": "Clear clip indicator",
+			"momentary": "Momentary",
+			"shortterm": "Short-term",
+			"integrated": "Integrated",
+			"range": "Range",
+			"tp_left": "True peak L",
+			"tp_right": "True peak R"
 		},
 		"group_bands": "{n} bands",
 		"group_user": "Your presets",
@@ -2640,7 +2648,8 @@
 		"show": {
 			"spectrum": "Spectrum",
 			"meters": "Level meters",
-			"graphs": "Effect graphs"
+			"graphs": "Effect graphs",
+			"levels": "Loudness"
 		},
 		"graph_response": "Frequency response, 20 Hz to 20 kHz, ±24 dB",
 		"graph_transfer": "Level in (across) against level out (up), −80 to 0 dB",
@@ -2667,7 +2676,7 @@
 			"crossfeed": "For headphones: blends a little of each side into the other, like speakers in a room.",
 			"echo": "Repeats the sound after a short delay.",
 			"room": "Puts the sound in a room: its reflections, how long it rings and how bright it is.",
-			"multiband": "Compresses low, middle and high separately, so a kick drum does not pull down the vocal.",
+			"multiband": "Compresses each band on its own, so a kick drum does not pull down the vocal.",
 			"clipper": "Rounds off the peaks: louder without a limiter pumping, with some added grit.",
 			"multiclipper": "Clips low, middle and high separately, so loud bass does not dirty the vocal."
 		},
@@ -2697,6 +2706,15 @@
 		"more": "More",
 		"anim": "Animation",
 		"anim_off": "Off",
-		"anim_hint": "Frames a second for the spectrum, bars and meters. Fewer uses less CPU."
+		"anim_hint": "Frames a second for the spectrum, bars and meters. Fewer uses less CPU.",
+		"bypass": "Bypass",
+		"prev_band": "Previous band",
+		"next_band": "Next band",
+		"mute_hint": "Cut this band's region out of the sound",
+		"solo_hint": "Hear only this band's region",
+		"bypass_hint": "Leave this band's setting out, to compare",
+		"split_band": "Split the selected band in two",
+		"upward": "Upward",
+		"upward_hint": "Raise what is under the threshold instead of lowering what is over it"
 	}
 }

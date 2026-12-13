@@ -30,20 +30,8 @@ const storedRate = typeof localStorage !== 'undefined' ? localStorage.getItem(RA
 export const anim = $state({ rate: RATES.find((r) => String(r) === storedRate) ?? 30 });
 
 // One byte per band: 0..255 is -90..0 dBFS.
-// While the user is dragging, turning or typing, the moving parts slow down so the control under
-// their hand stays quick: every redraw competes with it.
-let held = false;
-let nudged = 0;
-if (typeof window !== 'undefined') {
-	const hold = (on: boolean) => () => (held = on);
-	const nudge = () => (nudged = performance.now() + 300);
-	addEventListener('pointerdown', hold(true), true);
-	for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, hold(false), true);
-	addEventListener('wheel', nudge, { capture: true, passive: true });
-	addEventListener('keydown', nudge, true);
-}
-/** The least time between two redraws right now, in ms. */
-export const redrawGap = () => 1000 / (held || performance.now() < nudged ? Math.min(anim.rate, 8) : anim.rate) - 4;
+/** The least time between two redraws, in ms. */
+export const redrawGap = () => 1000 / anim.rate - 4;
 
 let drawn = 0;
 function receive(bytes: ArrayBuffer) {

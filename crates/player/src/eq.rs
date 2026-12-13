@@ -59,11 +59,17 @@ pub struct EqBand {
     pub f: f64,
     pub g: f64,
     pub q: f64,
+    /// Cut this band's region out, to hear what is left without it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mute: bool,
+    /// Leave only this band's region. The first one counts.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub solo: bool,
 }
 
 impl Default for EqBand {
     fn default() -> Self {
-        Self { on: true, kind: EqType::Peak, f: 1000.0, g: 0.0, q: 1.0 }
+        Self { on: true, kind: EqType::Peak, f: 1000.0, g: 0.0, q: 1.0, mute: false, solo: false }
     }
 }
 
@@ -72,6 +78,12 @@ impl EqBand {
     fn name(&self, i: usize, tag: &str) -> String {
         let sep = if tag.is_empty() { "" } else { "_" };
         format!("{}@b{i}{sep}{tag}", self.kind.filter())
+    }
+
+    /// The extra filter of a muted (`m`) or soloed (`s`) band.
+    fn extra(filter: &str, kind: char, i: usize, tag: &str) -> String {
+        let sep = if tag.is_empty() { "" } else { "_" };
+        format!("{filter}@{kind}{i}{sep}{tag}")
     }
 }
 
@@ -173,7 +185,9 @@ impl EqConfig {
             || (self.preamp == 0.0
                 && self.out == 0.0
                 && self.balance == 0.0
-                && self.bands.iter().all(|b| !b.on || (b.kind.has_gain() && b.g == 0.0)))
+                && self.bands.iter().all(|b| {
+                    !b.mute && !b.solo && (!b.on || (b.kind.has_gain() && b.g == 0.0))
+                }))
     }
 
     /// The equalizer's part of the rack's graph, empty when switched off or flat. Once there,
@@ -195,9 +209,21 @@ impl EqConfig {
             }
             stages.push(stage);
         }
+        for (name, b) in self.extras(tag) {
+            stages.push(format!("{name}=f={}:t=q:w={}", b.f, b.q));
+        }
         stages.push(format!("volume@out{tag}=volume={}dB:precision=double", self.out));
         stages.push(format!("stereotools@bal{tag}=balance_out={}", self.balance));
         stages
+    }
+
+    /// The filters after the bands: a notch for each muted one, a bandpass for the first soloed.
+    fn extras<'a>(&'a self, tag: &'a str) -> impl Iterator<Item = (String, &'a EqBand)> {
+        let muted = self.bands.iter().enumerate().filter(|(_, b)| b.mute);
+        let soloed = self.bands.iter().enumerate().find(|(_, b)| b.solo);
+        muted
+            .map(move |(i, b)| (EqBand::extra("bandreject", 'm', i, tag), b))
+            .chain(soloed.map(move |(i, b)| (EqBand::extra("bandpass", 's', i, tag), b)))
     }
 
     /// The commands that turn the running graph of `self` into that of `next`, or `None` when the
@@ -206,7 +232,11 @@ impl EqConfig {
         let same_shape = !self.is_flat()
             && !next.is_flat()
             && self.bands.len() == next.bands.len()
-            && self.bands.iter().zip(&next.bands).all(|(a, b)| a.kind == b.kind);
+            && self
+                .bands
+                .iter()
+                .zip(&next.bands)
+                .all(|(a, b)| a.kind == b.kind && a.mute == b.mute && a.solo == b.solo);
         if !same_shape {
             return None;
         }
@@ -232,6 +262,14 @@ impl EqConfig {
                 push(target, "mix", if b.on { "1" } else { "0" }.into());
             }
         }
+        for ((_, a), (target, b)) in self.extras(tag).zip(next.extras(tag)) {
+            if a.f != b.f {
+                push(target.clone(), "frequency", b.f.to_string());
+            }
+            if a.q != b.q {
+                push(target, "width", b.q.to_string());
+            }
+        }
         if self.out != next.out {
             push(format!("volume@out{tag}"), "volume", format!("{}dB", next.out));
         }
@@ -247,11 +285,32 @@ mod tests {
     use super::*;
 
     fn band(kind: EqType, f: f64, g: f64, q: f64) -> EqBand {
-        EqBand { on: true, kind, f, g, q }
+        EqBand { kind, f, g, q, ..Default::default() }
     }
 
     fn parametric(bands: Vec<EqBand>) -> EqConfig {
         EqConfig { on: true, mode: EqMode::Parametric, bands, ..Default::default() }
+    }
+
+    #[test]
+    fn mute_and_solo_add_their_filters() {
+        let b = |f, mute, solo| EqBand { f, mute, solo, ..Default::default() };
+        let eq = EqConfig {
+            on: true,
+            mode: EqMode::Parametric,
+            bands: vec![b(100.0, true, false), b(1000.0, false, true), b(5000.0, false, true)],
+            ..Default::default()
+        };
+        let stages = eq.stages("").join(",");
+        assert!(stages.contains("bandreject@m0=f=100"), "{stages}");
+        assert!(stages.contains("bandpass@s1=f=1000") && !stages.contains("bandpass@s2"), "{stages}");
+        // A moved muted band retunes its notch; switching Mute off rebuilds.
+        let mut next = eq.clone();
+        next.bands[0].f = 120.0;
+        let commands = eq.live_diff(&next, "").unwrap();
+        assert!(commands.iter().any(|c| c.target == "bandreject@m0" && c.value == "120"));
+        next.bands[0].mute = false;
+        assert_eq!(eq.live_diff(&next, ""), None);
     }
 
     #[test]

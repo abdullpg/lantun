@@ -1,6 +1,6 @@
 // Self-check for `rack.ts`: `node --experimental-strip-types ui/src/lib/rack.check.ts`
 import type { EqPreset, Rack } from './api';
-import { KINDS, PARAMS, applyPreset, equalizerOf, nextId, numberOf, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
+import { compBands, joinBand, splitBand, KINDS, PARAMS, applyPreset, equalizerOf, nextId, numberOf, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
 import { curve as response, legacyToState } from './eq-curve.ts';
 
 function ok(cond: boolean, what: string) {
@@ -37,7 +37,11 @@ ok(loaded.modules.map((m) => m.kind).join() === 'bass,equalizer' && matchesPrese
 ok(applyPreset({ v: 2, modules: [bass] }, preset).modules[0].kind === 'equalizer', 'built-in adds an equalizer in front');
 const mine = { name: 'y', builtin: false, modules: [bass] } as unknown as EqPreset;
 ok(applyPreset(rack, mine).modules.length === 1 && matchesPreset(applyPreset(rack, mine), mine), 'user preset is the whole rack');
-ok(KINDS.every((k) => k === 'equalizer' || PARAMS[k].length > 0) && new Set(KINDS).size === KINDS.length, 'every kind has controls');
+ok(KINDS.every((k) => k === 'equalizer' || k === 'multiband' || PARAMS[k].length > 0) && new Set(KINDS).size === KINDS.length, 'every kind has controls');
+const three = compBands();
+const four = splitBand(three, 0);
+ok(four.length === 4 && four[0].upto < 150 && four[1].upto === 150, 'a split cuts the band in two');
+ok(joinBand(four, 3).at(-1)!.upto === 20000 && joinBand(joinBand(three, 0), 0).length === 2, 'the last band reaches the top, and two stay');
 const first = newModule('equalizer');
 const second = newModule('equalizer', nextId([first], 'equalizer'));
 ok(second.id === 'equalizer-2' && numberOf(second) === 2 && numberOf(first) === 1 && nextId([first, second], 'equalizer') === 'equalizer-3', 'ids');

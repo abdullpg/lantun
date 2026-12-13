@@ -2482,7 +2482,9 @@
 			"output": "Keluaran",
 			"knee": "Knee",
 			"solo": "Solo",
-			"mute": "Bisu"
+			"mute": "Bisu",
+			"upto": "Sampai",
+			"bands": "Band"
 		},
 		"input_gain": "Gain masukan",
 		"output_gain": "Gain keluaran",
@@ -2539,7 +2541,13 @@
 			"output": "Keluaran",
 			"clipped": "{name}: clip. Tekan untuk menghapus",
 			"no_clip": "{name}: tidak clip",
-			"reset_clip": "Hapus indikator clip"
+			"reset_clip": "Hapus indikator clip",
+			"momentary": "Momentary",
+			"shortterm": "Short-term",
+			"integrated": "Integrated",
+			"range": "Rentang",
+			"tp_left": "True peak L",
+			"tp_right": "True peak R"
 		},
 		"group_bands": "{n} band",
 		"group_user": "Preset Anda",
@@ -2566,7 +2574,8 @@
 		"show": {
 			"spectrum": "Spektrum",
 			"meters": "Meter level",
-			"graphs": "Grafik efek"
+			"graphs": "Grafik efek",
+			"levels": "Loudness"
 		},
 		"graph_response": "Respons frekuensi, 20 Hz sampai 20 kHz, ±24 dB",
 		"graph_transfer": "Level masuk (mendatar) terhadap level keluar (tegak), −80 sampai 0 dB",
@@ -2593,7 +2602,7 @@
 			"crossfeed": "Untuk headphone: mencampur sedikit tiap sisi ke sisi lain, seperti speaker di ruangan.",
 			"echo": "Mengulang suara setelah jeda singkat.",
 			"room": "Menempatkan suara di sebuah ruangan: pantulannya, lama gemanya, dan terangnya.",
-			"multiband": "Mengompres nada rendah, tengah, dan tinggi terpisah, sehingga kick tidak menekan vokal.",
+			"multiband": "Mengompres tiap band sendiri-sendiri, jadi tendangan drum tidak ikut mengecilkan vokal.",
 			"clipper": "Membulatkan puncak: lebih keras tanpa limiter yang memompa, dengan sedikit kasar.",
 			"multiclipper": "Memotong puncak nada rendah, tengah, dan tinggi terpisah, sehingga bass keras tidak mengotori vokal."
 		},
@@ -2623,7 +2632,16 @@
 		"more": "Lainnya",
 		"anim": "Animasi",
 		"anim_off": "Mati",
-		"anim_hint": "Bingkai per detik untuk spektrum, bar, dan meter. Makin sedikit makin ringan."
+		"anim_hint": "Bingkai per detik untuk spektrum, bar, dan meter. Makin sedikit makin ringan.",
+		"bypass": "Bypass",
+		"prev_band": "Band sebelumnya",
+		"next_band": "Band berikutnya",
+		"mute_hint": "Buang daerah band ini dari suara",
+		"solo_hint": "Dengarkan hanya daerah band ini",
+		"bypass_hint": "Lewati pengaturan band ini, untuk membandingkan",
+		"split_band": "Pecah band terpilih menjadi dua",
+		"upward": "Ke atas",
+		"upward_hint": "Naikkan yang di bawah ambang, bukan menurunkan yang di atasnya"
 	},
 	"backup": {
 		"export_title": "Ekspor cadangan",

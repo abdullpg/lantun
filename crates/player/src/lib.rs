@@ -30,7 +30,7 @@ mod room;
 pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
 pub use rack::{
     AutoGain, BassEnhancer, Clipper, Compressor, Crossfeed, Crystalizer, Deesser, Echo, Effect,
-    Exciter, Gate, Highpass, Limiter, Lowpass, Module, MultiClipper, Multiband, Rack, Room, Shelf,
+    Exciter, Gate, Highpass, Limiter, Lowpass, Module, MultiClipper, Multiband, Rack, CompBand, Room, Shelf,
     Stereo,
 };
 
@@ -262,6 +262,9 @@ struct Decks {
     preload_gen: AtomicU64,
     /// The generation the track currently loading on the idle deck was started under.
     preload_armed: AtomicU64,
+    /// The volume-normalisation gain of the track about to be preloaded, so its filters are built
+    /// once, before its fade, and not again while it is being heard.
+    next_gain: Mutex<Option<Option<f64>>>,
     /// Written only under the `pending` lock, so an `enqueue` racing the end of a fade cannot
     /// read "still fading", stash its URL, and have the ramp thread take `pending` a moment
     /// earlier: that leaves the URL stranded, loaded by nobody, while the app has already
@@ -287,6 +290,7 @@ struct Decks {
     /// Whether this libmpv accepts the `@viz` graph, probed once: no deck needs it probed again,
     /// and a refusal fails at once instead of starting another probe mpv on every switch-on.
     viz_ok: OnceLock<bool>,
+    loud_ok: OnceLock<bool>,
     tx: UnboundedSender<PlayerEvent>,
     /// Music videos waiting for (or attached to) the audio file they belong to. See `video.rs`.
     videos: Mutex<video::Videos>,
@@ -530,6 +534,7 @@ impl Player {
             preloaded: AtomicBool::new(false),
             preload_gen: AtomicU64::new(0),
             preload_armed: AtomicU64::new(0),
+            next_gain: Mutex::new(None),
             fading: AtomicBool::new(false),
             fade_gen: AtomicU64::new(0),
             pending: Mutex::new(None),
@@ -538,6 +543,7 @@ impl Player {
             cache_dir: cache_dir.to_owned(),
             afir_normalization: OnceLock::new(),
             viz_ok: OnceLock::new(),
+            loud_ok: OnceLock::new(),
             tx,
             videos: Mutex::new(video::Videos::default()),
             video_visible: AtomicBool::new(false),
@@ -776,6 +782,7 @@ impl Player {
         }
         set_headers(&mpv, headers)?;
         set_deck_gain(&self.decks, deck, gain_db)?;
+        skip_lead(&mpv);
         // Repeat-one is a deck property, and the deck taking over has to carry it too.
         set_deck_loop_file(&mpv, self.decks.loop_file.load(Ordering::Relaxed))?;
         mpv.set_property("pause", true)?;
@@ -1096,7 +1103,17 @@ impl Player {
     // round-trip (a few ms) and the filter chain reinits mid-stream. If that ever clicks audibly,
     // keep one labelled filter (`af=@gain:lavfi=[volume=0dB]`) and retune it with `af-command`.
     pub fn set_gain(&self, gain_db: Option<f64>) -> Result<(), Error> {
-        set_deck_gain(&self.decks, self.decks.active.load(Ordering::SeqCst), gain_db)
+        let deck = self.decks.active.load(Ordering::SeqCst);
+        // Rebuilding the graph is audible: not for the gain the deck already has.
+        if self.decks.af.lock().unwrap().gain[deck] == gain_db {
+            return Ok(());
+        }
+        set_deck_gain(&self.decks, deck, gain_db)
+    }
+
+    /// The gain of the track the next [`Self::enqueue`] is about.
+    pub fn set_next_gain(&self, gain_db: Option<f64>) {
+        *self.decks.next_gain.lock().unwrap() = Some(gain_db);
     }
 
     /// Tempo, 0.5–2.0. Rubber Band time-stretches without shifting pitch whenever speed != 1.
@@ -1221,6 +1238,32 @@ impl Player {
                 };
                 let db = v.str().and_then(|s| s.parse::<f64>().ok());
                 out[side * 4 + slot] = levels_from_db(&[db])[0];
+            }
+        }
+        Some(out)
+    }
+
+    /// `[momentary, short-term, integrated]` in LUFS, the loudness range in LU, and the left and
+    /// right true peak in dBTP; -90 for silence. `None` while the meters are off.
+    pub fn loudness(&self) -> Option<[f32; 6]> {
+        if !self.decks.af.lock().unwrap().meters {
+            return None;
+        }
+        let map = self.mpv().get_property::<MpvNode>("af-metadata/loud").ok()?.map()?;
+        let mut out = [VIZ_FLOOR_DB, VIZ_FLOOR_DB, VIZ_FLOOR_DB, 0.0, VIZ_FLOOR_DB, VIZ_FLOOR_DB];
+        for (k, v) in map {
+            let Some(v) = v.str().and_then(|s| s.parse::<f32>().ok()).filter(|v| v.is_finite()) else {
+                continue;
+            };
+            match k.as_ref() {
+                "lavfi.r128.M" => out[0] = v.clamp(VIZ_FLOOR_DB, 20.0),
+                "lavfi.r128.S" => out[1] = v.clamp(VIZ_FLOOR_DB, 20.0),
+                "lavfi.r128.I" => out[2] = v.clamp(VIZ_FLOOR_DB, 20.0),
+                "lavfi.r128.LRA" => out[3] = v.clamp(0.0, 90.0),
+                // Linear amplitude, unlike the loudness values.
+                "lavfi.r128.true_peaks_ch0" => out[4] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0),
+                "lavfi.r128.true_peaks_ch1" => out[5] = (20.0 * v.log10()).clamp(VIZ_FLOOR_DB, 20.0),
+                _ => {}
             }
         }
         Some(out)
@@ -1450,6 +1493,11 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     if af.meters {
         let rack = if chain.is_empty() { String::new() } else { format!("{chain},") };
         chain = format!("{},{rack}{}", meter_filter("min"), meter_filter("mout"));
+        // Loudness of what comes out. Probed once: a build without `ebur128` keeps the meters.
+        if *decks.loud_ok.get_or_init(|| validate_lavfi(&loudness_filter()).is_ok()) {
+            chain.push(',');
+            chain.push_str(&loudness_filter());
+        }
     }
     let gain = af_chain(af.gain[deck], 0, 1.0, None);
     if !gain.is_empty() {
@@ -1519,6 +1567,12 @@ fn meter_filter(label: &str) -> String {
     let graph = "aformat=sample_fmts=dblp:channel_layouts=stereo,astats=metadata=1:reset=1:\
                  measure_perchannel=Peak_level+RMS_level:measure_overall=none";
     format!("@{label}:lavfi=graph=%{}%{graph}", graph.len())
+}
+
+/// A pass-through that measures EBU R128 loudness and true peak (`af-metadata/loud`).
+fn loudness_filter() -> String {
+    let graph = "ebur128=metadata=1:peak=true:framelog=verbose";
+    format!("@loud:lavfi=graph=%{}%{graph}", graph.len())
 }
 
 /// Centre frequencies of the spectrum analyzer's bands: ISO 1/3 octave, 20 Hz to 20 kHz (the same
@@ -2089,10 +2143,26 @@ fn set_deck_loop_file(mpv: &Mpv, on: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// Drop the silence a track opens with, on a deck about to be faded in. A fade is timed by the
+/// files' lengths: a silent intro meeting a silent tail left seconds of nothing. The next rebuild
+/// of this deck's filters drops it again. `timestamp=copy` keeps the position true.
+///
+/// ponytail: the outgoing track's silent tail stays, so the new one still rises from nothing over
+/// about half a second. Starting the fade early on a quiet tail needs a level probe per deck.
+/// First in the chain: mpv refuses a lavfi filter behind one that changes the speed.
+fn skip_lead(mpv: &Mpv) {
+    let filter = "@lead:lavfi=[silenceremove=start_periods=1:start_threshold=-60dB:timestamp=copy]";
+    if let Err(e) = mpv.command("af", &["pre", filter]) {
+        tracing::warn!(error = %e, "the silent start of the next track stays");
+    }
+}
+
 /// Load `url` on the idle deck, paused and silent, ready for [`start_crossfade`] to bring it up.
 fn preload(decks: &Decks, mpv: &Arc<Mpv>, url: &str) -> Result<(), Error> {
     let mut af = decks.af.lock().unwrap();
-    af.gain[decks.idle_deck()] = af.gain[decks.active.load(Ordering::SeqCst)];
+    let playing = af.gain[decks.active.load(Ordering::SeqCst)];
+    let gain = decks.next_gain.lock().unwrap().take().unwrap_or(playing);
+    af.gain[decks.idle_deck()] = gain;
     let src = decks.active_mpv();
     for key in INHERITED {
         if let Ok(v) = src.get_property::<String>(key) {
@@ -2100,9 +2170,10 @@ fn preload(decks: &Decks, mpv: &Arc<Mpv>, url: &str) -> Result<(), Error> {
         }
     }
     // The copied `af` is behind the playing graph if the rack was retuned by `af-command`.
-    if af.rack.chain().is_some() {
+    if af.rack.chain().is_some() || gain != playing {
         let _ = apply_filters(decks, decks.idle_deck(), &af);
     }
+    skip_lead(mpv);
     mpv.set_property("pause", true)?;
     mpv.set_property("volume", 0.0)?;
     // A deck keeps `loop-file` from whatever it last carried, so repeat-one is set either way.
@@ -2578,6 +2649,41 @@ mod tests {
         (dir, p)
     }
 
+    /// A song with a silent intro must be heard as soon as its fade starts, not seconds later:
+    /// by then the outgoing one has ended and nothing sounds at all.
+    #[test]
+    fn a_preloaded_track_skips_its_silent_start() {
+        let (dir, p) = tone();
+        // 3 s of nothing, then 3 s of a tone, mono 16-bit at 8 kHz.
+        let (rate, secs) = (8000u32, 6u32);
+        let data: Vec<u8> = (0..rate * secs)
+            .flat_map(|i| {
+                (if i < 3 * rate { 0i16 } else { 8000 - 16000 * (i / 8 % 2) as i16 }).to_le_bytes()
+            })
+            .collect();
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + data.len() as u32).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        for v in [16, 0x0001_0001, rate, rate * 2, 0x0010_0002] {
+            wav.extend(u32::to_le_bytes(v));
+        }
+        wav.extend(b"data");
+        wav.extend((data.len() as u32).to_le_bytes());
+        wav.extend(data);
+        let path = dir.path().join("intro.wav");
+        std::fs::write(&path, wav).unwrap();
+
+        p.set_crossfade(Some(2.0));
+        p.enqueue(path.to_str().unwrap()).unwrap();
+        let next = p.idle_mpv().unwrap();
+        next.set_property("ao-null-untimed", false).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        next.set_property("pause", false).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        let at = next.get_property::<f64>("time-pos").unwrap();
+        assert!(at > 3.0, "still in the silent intro at {at:.2} s");
+    }
+
     /// RMS dBFS of the left channel, once what was buffered before the last change has gone.
     fn rms(p: &super::Player) -> f64 {
         std::thread::sleep(std::time::Duration::from_millis(500));
@@ -2592,7 +2698,7 @@ mod tests {
         super::EqConfig {
             on: true,
             mode: super::EqMode::Parametric,
-            bands: vec![super::EqBand { on: true, kind, f, g, q }],
+            bands: vec![super::EqBand { kind, f, g, q, ..Default::default() }],
             ..Default::default()
         }
     }
@@ -2669,10 +2775,13 @@ mod tests {
             Effect::Clipper(Default::default()),
             Effect::MultiClipper(Default::default()),
             // A soloed band and a muted one: the silenced branches must still build.
-            Effect::Multiband(super::Multiband {
-                low_solo: 1.0,
-                high_mute: 1.0,
-                ..Default::default()
+            Effect::Multiband({
+                let mut m = super::Multiband::default();
+                m.bands[0].solo = 1.0;
+                m.bands[2].mute = 1.0;
+                m.bands[1].upward = 1.0;
+                m.bands[1].mix = 0.5;
+                m
             }),
         ]
         .map(|effect| Module { id: String::new(), on: true, effect })

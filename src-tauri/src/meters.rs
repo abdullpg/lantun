@@ -27,12 +27,15 @@ struct Levels {
 struct Meters {
     input: Levels,
     output: Levels,
+    /// Of the output: momentary, short-term, integrated (LUFS), range (LU), true peak L and R (dBTP).
+    loudness: Option<[f32; 6]>,
 }
 
 impl From<&[f32]> for Meters {
     fn from(v: &[f32]) -> Self {
         let side = |i: usize| Levels { peak: [v[i], v[i + 1]], rms: [v[i + 2], v[i + 3]] };
-        Self { input: side(0), output: side(4) }
+        let loudness = v.get(8..14).and_then(|l| l.try_into().ok());
+        Self { input: side(0), output: side(4), loudness }
     }
 }
 
@@ -45,9 +48,13 @@ pub fn set(state: Arc<AppState>, on: bool) -> Result<(), String> {
     std::thread::Builder::new()
         .name("meters".into())
         .spawn(move || {
-            let mut pacer = Pacer::new(8);
+            let mut pacer = Pacer::new(14);
             while GEN.load(Ordering::SeqCst) == gen {
-                let reading = state.player.meter_levels().map(Vec::from);
+                let reading = state.player.meter_levels().map(|levels| {
+                    let mut all = levels.to_vec();
+                    all.extend(state.player.loudness().unwrap_or([player::VIZ_FLOOR_DB; 6]));
+                    all
+                });
                 if let Some(v) = pacer.step(Instant::now(), reading, state.player.is_paused()) {
                     let _ = state.app.emit("meters", Meters::from(v.as_slice()));
                 }
