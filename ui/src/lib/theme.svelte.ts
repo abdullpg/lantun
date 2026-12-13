@@ -43,12 +43,12 @@ export type ThemeId =
 type Theme = { id: ThemeId; label: string; color: string };
 
 export const THEMES: Theme[] = [
-	{ id: 'default', label: 'Default', color: 'oklch(0.514 0.222 16.935)' },
-	{ id: 'catppuccin', label: 'Catppuccin', color: 'oklch(0.5547 0.2503 297.0156)' },
-	{ id: 'tokyonight', label: 'Tokyo Night', color: 'oklch(0.3593 0.0513 273.1802)' },
-	{ id: 'caffeine', label: 'Caffeine', color: 'oklch(0.4341 0.0392 41.9938)' },
-	{ id: 'neon', label: 'Neon', color: 'oklch(0.6726 0.2904 341.4084)' },
-	{ id: 'breeze', label: 'Breeze', color: 'oklch(0.7227 0.1920 149.5793)' },
+	{ id: 'default', label: 'Lantun', color: 'oklch(0.66 0.115 172)' },
+	{ id: 'catppuccin', label: 'Senja', color: 'oklch(0.66 0.115 32)' },
+	{ id: 'tokyonight', label: 'Samudra', color: 'oklch(0.66 0.115 262)' },
+	{ id: 'caffeine', label: 'Kopi', color: 'oklch(0.66 0.092 68)' },
+	{ id: 'neon', label: 'Gemerlap', color: 'oklch(0.66 0.167 340)' },
+	{ id: 'breeze', label: 'Embun', color: 'oklch(0.66 0.115 228)' },
 	{ id: 'amoled', label: 'AMOLED', color: 'oklch(0 0 0)' },
 	{ id: 'mono', label: 'Mono', color: 'oklch(0.55 0 0)' },
 	{ id: 'material', label: 'Material You', color: 'oklch(0.4955 0.1305 293.7091)' }

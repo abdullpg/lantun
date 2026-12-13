@@ -311,6 +311,13 @@ Three loops, all `translate`/`scale` on one layer each, none measured on WebKitG
 
 The sidebar opens and closes by snapping its width once and animating `translate`/`opacity` only.
 
+## 2026-12-13, motion in 1.2.0
+
+Curves are Apple's sheet curve and a light spring (`--ease-spring`, a CSS `linear()`), set once in the
+motion tokens. Popups animate `scale` and `opacity` only; there is no `backdrop-filter`, which
+WebKitGTK re-runs on every repaint under it. A press scales a button to 0.96 (`@layer base`, so a
+control's own `scale` wins). Not measured separately on WebKitGTK.
+
 ## 2026-12-13, the Audio page stutter
 
 Measured in WebKitGTK 2.52.6 on Intel UHD 630, the page loaded with a stand-in backend feeding the

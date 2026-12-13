@@ -159,6 +159,8 @@ Adding a new language: Weblate creates the JSON file, then import it in
 - **The frontend never talks to YouTube.** Everything YouTube-shaped stays
   behind the Rust command boundary; the UI goes through Tauri commands and
   events only.
+- **The palette is one formula** (`ui/src/routes/layout.css`): a theme sets `--ph` (hue), `--hue`
+  (neutrals) and `--pc` (strength); add a theme with those three, not a token block.
 - **Colours come from theme tokens** (`--foreground`, `--muted-foreground`, and
   friends), never hardcoded hex or rgb. There are light and dark themes, and a
   hardcoded white is invisible in half of them.

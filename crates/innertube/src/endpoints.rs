@@ -692,7 +692,21 @@ impl InnerTube {
         client: &YouTubeClient,
         params: Option<&str>,
     ) -> Result<HomePage, Error> {
-        let value = self.browse(client, Some("FEmusic_home"), params).await?;
+        self.shelves(client, "FEmusic_home", params).await
+    }
+
+    /// YouTube Music's charts (`FEmusic_charts`): carousels like the home feed's.
+    pub async fn charts(&self, client: &YouTubeClient) -> Result<HomePage, Error> {
+        self.shelves(client, "FEmusic_charts", None).await
+    }
+
+    async fn shelves(
+        &self,
+        client: &YouTubeClient,
+        browse_id: &str,
+        params: Option<&str>,
+    ) -> Result<HomePage, Error> {
+        let value = self.browse(client, Some(browse_id), params).await?;
         let mut page = browse::parse_home(&value);
         for s in &mut page.sections {
             self.drop_video_cards(&mut s.items);

@@ -1762,6 +1762,7 @@ pub fn run() {
             commands::get_artist_appears_on,
             commands::get_browse_grid,
             commands::get_moods,
+            commands::get_charts,
             commands::get_mood_art,
             commands::play_playlist,
             commands::start_radio,

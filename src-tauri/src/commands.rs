@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use innertube::{
     ActionError, AlbumPage, BrowseItem, Comment, CommentAction, CommentReplies, CommentThread,
-    CommentWrite, CommentsPage, MoodSection, PlaylistPage, PlaylistSort, PlaylistSuggestions,
+    CommentWrite, CommentsPage, HomePage, MoodSection, PlaylistPage, PlaylistSort, PlaylistSuggestions,
     Provenance, Rating, SearchResults, SearchSuggestions, SongItem, VoteState,
 };
 use tauri::{Emitter, Manager, State};
@@ -2341,6 +2341,13 @@ pub async fn get_artist_appears_on(
 pub async fn get_moods(state: St<'_>) -> Result<Vec<MoodSection>, String> {
     let client = metadata_client(&state)?;
     state.it.moods(client).await.map_err(|e| e.to_string())
+}
+
+/// YouTube Music's charts, under the moods on the search page.
+#[tauri::command]
+pub async fn get_charts(state: St<'_>) -> Result<HomePage, String> {
+    let client = metadata_client(&state)?;
+    state.it.charts(client).await.map_err(|e| e.to_string())
 }
 
 /// A cover for each Moods & Genres tile, which YouTube draws as a coloured button with no art: the

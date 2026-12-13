@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.2.0',
+		date: '2026-12-13',
+		body: `- A new Lantun colour, **jade**, built on the colour wheel, and a matching app icon
+- The other themes use the same formula under new names: Senja, Samudra, Kopi, Gemerlap, Embun. Material You and Mono are unchanged; AMOLED stays black with a jade accent
+- Floating rounded panels on every theme, set in Google Sans
+- iOS-like motion: popups spring, the tab marker slides, buttons give a little when pressed. The Motion setting still applies
+- Stats are laid out as cards, and their numbers count up
+- YouTube Music's charts sit under the moods on the Search page`
+	},
+	{
 		version: '1.1.3',
 		date: '2026-12-13',
 		body: `- The Audio page no longer stutters while music plays or while you scroll, and the spectrum keeps moving during a scroll

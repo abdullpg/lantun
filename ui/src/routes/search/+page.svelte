@@ -278,6 +278,21 @@ import { slideMark } from '$lib/slidemark';
 			.catch(() => (moods = [])); // the tiles just don't show; recent searches still do
 	});
 
+	// The charts sit under the tiles. YouTube sends one short shelf signed out, more signed in.
+	const chartsKey = () => `charts:${currentLocale.id}`;
+	let charts = $state.raw(getCached<api.HomePage>(chartsKey())?.sections ?? null);
+	$effect(() => {
+		if (res || searching || charts) return;
+		const key = chartsKey();
+		api
+			.getCharts()
+			.then((page) => {
+				charts = page.sections;
+				putCached(key, page);
+			})
+			.catch(() => (charts = [])); // the page stands without them
+	});
+
 	// Which section is which, by position: the titles are in the user's language, and "For you"
 	// only exists signed in. YouTube ends on Moods & moments, then Genres; anything before is ours.
 	type MoodKind = 'for-you' | 'moods' | 'genres';
@@ -716,6 +731,9 @@ import { slideMark } from '$lib/slidemark';
 								{/each}
 							</div>
 						</section>
+					{/each}
+					{#each charts ?? [] as sec (sec.title)}
+						<Shelf title={sec.title} items={sec.items} />
 					{/each}
 					{#if !moods.length && !personal.searches.length}
 						<p class="text-sm text-muted-foreground">{t('common.search_prompt')}</p>

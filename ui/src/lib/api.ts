@@ -1141,6 +1141,7 @@ export interface MoodSection {
 }
 export const MOODS_CATEGORY_ID = 'FEmusic_moods_and_genres_category';
 export const getMoods = () => invoke<MoodSection[]>('get_moods');
+export const getCharts = () => invoke<HomePage>('get_charts');
 /** A cover per tile (the first playlist in its category), keyed by the tile's `params`. */
 export const getMoodArt = (params: string[]) =>
 	invoke<Record<string, string>>('get_mood_art', { params });

@@ -5,6 +5,9 @@
 </script>
 
 <script lang="ts">
+	import { Tween } from 'svelte/motion';
+	import { cubicOut } from 'svelte/easing';
+	import { motionMs } from '$lib/theme.svelte';
 	import { scrollReveal } from '$lib/scrollreveal';
 	// Listening stats (#396): how much, what and when, from the plays this device has counted. One
 	// local query per visit, range switch or new song (`listening_stats` in Rust); the only network
@@ -112,7 +115,17 @@
 	);
 	const delta = $derived(stats ? change(stats.secs, stats.prevSecs) : null);
 	const when = $derived(stats ? busiest(stats.hours) : null);
-	const total = $derived(bigDuration(stats?.secs ?? 0, tag));
+	// The big numbers count up to their values when a range arrives.
+	const grow = new Tween(1, { easing: cubicOut });
+	$effect(() => {
+		void stats;
+		untrack(() => {
+			void grow.set(0, { duration: 0 });
+			void grow.set(1, { duration: motionMs(800) });
+		});
+	});
+	const up = (n: number) => Math.round(n * grow.current);
+	const total = $derived(bigDuration(up(stats?.secs ?? 0), tag));
 	// The rows carry our play count where an album page's carry YouTube's.
 	const songs = $derived(
 		stats?.topSongs.map((s) => ({ ...s.song, play_count: num.format(s.plays) })) ?? []
@@ -189,7 +202,7 @@
 
 <!-- A count, set large and left on the page: no box, no icon. -->
 {#snippet tile(label: string, value: string, hint?: string)}
-	<div class="min-w-0">
+	<div class="min-w-0 rounded-3xl bg-card px-5 py-4">
 		<div class="font-heading text-3xl font-bold tabular-nums">{value}</div>
 		<div class="truncate text-sm text-muted-foreground">{label}</div>
 		{#if hint}<div class="truncate text-xs text-muted-foreground/70">{hint}</div>{/if}
@@ -294,7 +307,7 @@
 				<button
 					type="button"
 					onclick={() => (ui.recapOpen = true)}
-					class="relative flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-2xl bg-primary p-4 pr-5 text-left text-primary-foreground"
+					class="relative flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-3xl bg-primary p-4 pr-5 text-left text-primary-foreground"
 				>
 					<div
 						class="pointer-events-none absolute -right-8 -top-16 size-56 bg-[radial-gradient(currentColor_1.3px,transparent_1.5px)] bg-[length:14px_14px] opacity-15 [mask-image:radial-gradient(closest-side,#000,transparent)]"
@@ -331,7 +344,8 @@
 		{/if}
 
 		{#if stats?.firstAt}
-			<div class="content-in px-6 pt-6">
+			<div class="content-in grid gap-3 px-6 pt-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
+			<div class="flex flex-col justify-center rounded-3xl bg-secondary p-6 text-secondary-foreground">
 				<p class="font-heading text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl">
 					{#each total as part, i (i)}
 						<span>{part.n}</span><span
@@ -364,23 +378,24 @@
 					{/if}
 				</p>
 			</div>
-			<div class="content-in grid grid-cols-2 gap-x-6 gap-y-5 px-6 pt-8 sm:flex sm:flex-wrap sm:gap-x-14">
-				{@render tile(t('stats.plays'), num.format(stats.plays))}
+			<div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2">
+				{@render tile(t('stats.plays'), num.format(up(stats.plays)))}
 				{@render tile(
 					t('common.songs'),
-					num.format(stats.songs),
+					num.format(up(stats.songs)),
 					shown !== 'all' && stats.newSongs
 						? t('stats.new_songs', { count: num.format(stats.newSongs) })
 						: undefined
 				)}
-				{@render tile(t('common.artists'), num.format(stats.artists))}
+				{@render tile(t('common.artists'), num.format(up(stats.artists)))}
 				{@render tile(
 					t('stats.streak'),
-					num.format(stats.streak),
+					num.format(up(stats.streak)),
 					stats.bestStreak > stats.streak
 						? t('stats.best_streak', { count: num.format(stats.bestStreak) })
 						: undefined
 				)}
+			</div>
 			</div>
 		{:else if !stats && !error}
 			<div class="px-6 pt-6" aria-hidden="true">
@@ -407,8 +422,8 @@
 			<p class="max-w-sm text-xs text-muted-foreground/70">{t(onDevice)}</p>
 		</div>
 	{:else if stats}
-		<div use:scrollReveal class="content-in flex flex-col gap-12 px-6 pb-10 pt-12">
-			<section>
+		<div use:scrollReveal class="content-in flex flex-col gap-3 px-6 pb-10 pt-3">
+			<section class="rounded-3xl bg-card p-5">
 				<SectionHeading title={t('stats.activity')} />
 				<div class="mb-4 flex flex-wrap gap-x-10 gap-y-3">
 					{@render fact(
@@ -434,10 +449,10 @@
 			</section>
 
 			{#if stats.plays}
-				<div class="grid gap-12 xl:grid-cols-2">
+				<div class="grid gap-3 xl:grid-cols-2">
 					{#if stats.topArtists.length}
 						{@const top = stats.topArtists[0]}
-						<section class="min-w-0">
+						<section class="min-w-0 rounded-3xl bg-card p-5">
 							<SectionHeading title={t('stats.top_artists')} />
 							<button
 								class="flex w-full items-center gap-5 rounded-2xl bg-foreground/[0.04] p-4 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-foreground/[0.07]"
@@ -499,7 +514,7 @@
 							</ol>
 						</section>
 					{/if}
-					<section class="min-w-0">
+					<section class="min-w-0 rounded-3xl bg-card p-5">
 						<SectionHeading title={t('stats.top_songs')} />
 						{#each songs as song, i (song.video_id)}
 							<TrackRow
@@ -515,7 +530,7 @@
 				</div>
 
 				{#if stats.topAlbums.length}
-					<section>
+					<section class="rounded-3xl bg-card p-5">
 						<SectionHeading title={t('stats.top_albums')} />
 						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
 							{#each stats.topAlbums as al (al.id)}
@@ -533,7 +548,7 @@
 					</section>
 				{/if}
 
-				<section>
+				<section class="rounded-3xl bg-card p-5">
 					<SectionHeading title={t('stats.when')} />
 					<div class="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
 						<ListeningDayparts hours={stats.hours} />

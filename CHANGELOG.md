@@ -2,6 +2,16 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.2.0 (2026-12-13)
+
+- Warna baru Lantun: **jade**, disusun dari roda warna. Ikon aplikasi ikut berganti
+- Tema lain memakai rumus warna yang sama dan bernama baru: Senja, Samudra, Kopi, Gemerlap, Embun (setelan lama tetap terbaca). Material You dan Mono tidak berubah; AMOLED tetap hitam dengan aksen jade
+- Panel membulat melayang di semua tema, huruf Google Sans
+- Gerak ala iOS: popup dan dropdown memegas, penanda tab meluncur, tombol sedikit mengecil saat ditekan. Setelan Motion (tenang, mati) tetap berlaku
+- Halaman Statistik disusun ulang menjadi kartu; angkanya naik saat dibuka
+- Charts YouTube Music muncul di bawah mood dan genre pada halaman Search
+- Like komentar sudah tersedia sejak sebelumnya (perlu masuk akun)
+
 ## 1.1.3 (2026-12-13)
 
 - Halaman Audio tidak lagi patah-patah saat musik diputar atau saat digulir (diukur di WebKitGTK: dari 94% satu core dan 41 fps menjadi sekitar 15% dan 60 fps)

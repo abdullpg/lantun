@@ -37,6 +37,8 @@ Antarmuka Lantun 1.1.1 dirender di browser dengan **data contoh** (lagu, artis, 
 - Nama dan logo sendiri
 - Tampilan sendiri: sidebar ikon, beranda dengan sampul lagu yang sedang diputar, pencarian sebagai popup, Settings berkelompok
 - Bar judul bersih dengan satu menu
+- Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS
+- Charts YouTube Music di halaman Search
 - Tema Mono, sampul hidup, dan animasi yang mengikuti setelan Motion (bisa dimatikan)
 - Lagu baru langsung tampil saat Play dan Next
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
