@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { staggerOnce } from '$lib/scrollreveal';
-	// The effects rack (rack.ts, player/src/rack.rs). This page owns the state; every change goes to
+	// The effects rack (rack.ts, player/src/rack.rs). A kind may be in it more than once, so modules
+	// are told apart by id. This page owns the state; every change goes to
 	// the player at once (throttled), and Rust saves it when the changes stop.
 	import { onMount, tick } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -11,14 +12,20 @@
 		Delete02Icon,
 		FileExportIcon,
 		FileImportIcon,
+		MoreVerticalIcon,
+		HeadphonesIcon,
 		SolidLine01Icon,
+		ViewIcon,
 		SortByUp01Icon
 	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
 	import HeadphoneDialog from '$lib/components/audio/HeadphoneDialog.svelte';
 	import EqBands from '$lib/components/audio/EqBands.svelte';
+	import EqWave from '$lib/components/audio/EqWave.svelte';
 	import Meters from '$lib/components/audio/Meters.svelte';
+	import ModuleGraph from '$lib/components/audio/ModuleGraph.svelte';
 	import ModuleList from '$lib/components/audio/ModuleList.svelte';
+	import Knob from '$lib/components/audio/Knob.svelte';
 	import ParamField from '$lib/components/audio/ParamField.svelte';
 	import Visualizer from '$lib/components/audio/Visualizer.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -37,21 +44,29 @@
 		BALANCE,
 		MIN_BANDS,
 		PARAMS,
+		REBUILDS,
+		ROOM_PRESETS,
+		sections,
+		BANDS,
+		type BandName,
 		applyPreset,
 		calcFreqs,
-		flatEq,
+		equalizerOf,
+		isHeadphone,
+		newHeadphone,
 		flatten,
 		isGraphic,
 		matchesPreset,
 		move,
 		newModule,
+		nextId,
 		normalize,
+		numberOf,
 		presetId,
 		with31,
 		setBandCount,
 		setEqMode,
 		sortBands,
-		type EqModule,
 		type EqParams,
 		type Kind,
 		type Param
@@ -59,14 +74,35 @@
 	import { slideMark } from '$lib/slidemark';
 	import { np, toast } from '$lib/player.svelte';
 	import { view } from '$lib/video.svelte';
+	import { anim, RATES, setAnimRate } from '$lib/spectrum.svelte';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
 	let rack = $state<Rack | null>(null);
 	let presets = $state.raw<EqPreset[]>([]);
-	let picked = $state<Kind>('equalizer');
+	// The id of the module on screen.
+	let picked = $state('equalizer');
 	let band = $state(-1);
 	let eqView = $state<'sliders' | 'curve'>('sliders');
 	let error = $state<string | null>(null);
+
+	// What the page shows, the user's to choose.
+	const VIEW = 'limusic:audio-view';
+	const saved = (() => {
+		try {
+			return JSON.parse(localStorage.getItem(VIEW) ?? '{}') ?? {};
+		} catch {
+			return {};
+		}
+	})();
+	let panels = $state({ spectrum: saved.spectrum !== false, meters: saved.meters !== false, graphs: saved.graphs !== false });
+	function show(key: keyof typeof panels, on: boolean) {
+		panels[key] = on;
+		try {
+			localStorage.setItem(VIEW, JSON.stringify(panels));
+		} catch {
+			// A locked store only loses the choice for the next launch.
+		}
+	}
 
 	// The analyzer and the meters run only while the page can be seen.
 	let documentVisible = $state(document.visibilityState === 'visible');
@@ -86,12 +122,18 @@
 
 	const failed = (e: unknown) => toast.error(String(e));
 	const apply = () => api.setRack($state.snapshot(rack) as Rack);
-	const send = throttleLatest(() => {
+	const push = () => {
 		if (rack) apply().catch(failed);
-	}, 30);
+	};
+	const send = throttleLatest(push, 30);
+	// For the effects that rebuild the player's graph on every change: a drag must not stutter.
+	const sendSlow = throttleLatest(push, 300);
 
-	const module = $derived<RackModule | undefined>(rack?.modules.find((m) => m.kind === picked) ?? rack?.modules[0]);
-	const eqModule = $derived(rack?.modules.find((m): m is EqModule => m.kind === 'equalizer'));
+	const module = $derived<RackModule | undefined>(rack?.modules.find((m) => m.id === picked) ?? rack?.modules[0]);
+	// The equalizer the bands, gains, presets and files are about: the one on screen, else the first.
+	const eqModule = $derived(rack ? equalizerOf(rack.modules, module?.id) : undefined);
+	const title = (m: RackModule) =>
+		isHeadphone(m) ? t('audio.modules.headphone') : `${t(`audio.modules.${m.kind}`)}${numberOf(m) > 1 ? ` ${numberOf(m)}` : ''}`;
 
 	// Changing the sound switches a bypassed module on: otherwise it would seem dead under the first
 	// drag.
@@ -113,7 +155,7 @@
 		if (params[key] === v) return;
 		params[key] = v;
 		power(m, true);
-		send();
+		(REBUILDS.includes(m.kind) ? sendSlow : send)();
 	}
 
 	function editBand(i: number, patch: Partial<EqBand>) {
@@ -142,8 +184,12 @@
 	}
 
 	// ---- modules ----
-	function toggle(kind: Kind) {
-		const m = rack?.modules.find((x) => x.kind === kind);
+	function select(id: string) {
+		picked = id;
+		band = -1;
+	}
+	function toggle(id: string) {
+		const m = rack?.modules.find((x) => x.id === id);
 		if (!m) return;
 		power(m, !m.on);
 		send();
@@ -153,22 +199,60 @@
 		rack.modules = move(rack.modules, from, to);
 		send();
 	}
-	function removeModule(kind: Kind) {
+	function removeModule(id: string) {
 		if (!rack) return;
-		rack.modules = rack.modules.filter((m) => m.kind !== kind);
+		rack.modules = rack.modules.filter((m) => m.id !== id);
+		band = -1;
 		send();
 	}
 	function addModule(kind: Kind) {
-		if (!rack || rack.modules.some((m) => m.kind === kind)) return;
-		rack.modules.push(newModule(kind));
-		picked = kind;
+		if (!rack) return;
+		const added = newModule(kind, nextId(rack.modules, kind));
+		rack.modules.push(added);
+		select(added.id);
+		send();
+	}
+	function addHeadphone() {
+		if (!rack) return;
+		const added = newHeadphone(nextId(rack.modules, 'equalizer'));
+		rack.modules.push(added);
+		select(added.id);
+		send();
+	}
+	// The tone dials of the equalizer are the bass and treble effects, added on the first turn.
+	const toneOf = (kind: 'bass' | 'treble') => rack?.modules.find((m) => m.kind === kind);
+	const toneValue = (kind: 'bass' | 'treble') => {
+		const m = toneOf(kind);
+		return m?.on ? (m.params as unknown as Record<string, number>).gain : 0;
+	};
+	function editTone(kind: 'bass' | 'treble', gain: number) {
+		if (!rack) return;
+		if (!toneOf(kind)) {
+			if (!gain) return;
+			rack.modules.push(newModule(kind, nextId(rack.modules, kind)));
+		}
+		const m = toneOf(kind)!;
+		(m.params as unknown as Record<string, number>).gain = gain;
+		power(m, true);
+		send();
+	}
+	const roomPreset = $derived(
+		module?.kind === 'room'
+			? ROOM_PRESETS.find((p) => Object.entries(p.params).every(([k, v]) => (module.params as Record<string, number>)[k] === v))
+			: undefined
+	);
+	function pickRoom(name: string) {
+		const p = ROOM_PRESETS.find((x) => x.name === name);
+		if (!p || module?.kind !== 'room') return;
+		Object.assign(module.params, p.params);
+		power(module, true);
 		send();
 	}
 	function reset() {
 		const m = module;
 		if (!m) return;
 		band = -1;
-		m.params = newModule(m.kind).params;
+		m.params = isHeadphone(m) ? newHeadphone(m.id).params : newModule(m.kind).params;
 		if (m.kind === 'equalizer') m.params.on = m.on;
 		send();
 	}
@@ -180,7 +264,7 @@
 	const current = $derived.by(() => {
 		const r = rack;
 		if (!r) return undefined;
-		const all = presets.filter((p) => matchesPreset(r, p));
+		const all = presets.filter((p) => matchesPreset(r, p, eqModule?.id));
 		return all.find((p) => presetId(p) === lastPicked) ?? all[0];
 	});
 	const presetLabel = (p: EqPreset) => (p.builtin ? t(`audio.preset.${p.name.replace(/_31$/, '')}` as TranslationKey) : p.name);
@@ -201,7 +285,7 @@
 		if (!p || !rack) return;
 		lastPicked = id;
 		band = -1;
-		rack = applyPreset(rack, p);
+		rack = applyPreset(rack, p, eqModule?.id);
 		send();
 	}
 
@@ -221,8 +305,7 @@
 		try {
 			// The player's rack is what gets saved: make sure it has the last change.
 			await apply();
-			const eq = eqModule ? ($state.snapshot(eqModule.params) as EqParams) : { ...flatEq(), on: false };
-			await api.saveEqPreset(name.trim(), eq);
+			await api.saveEqPreset(name.trim());
 			lastPicked = `u:${name.trim()}`;
 			await reloadPresets();
 			saveOpen = false;
@@ -260,12 +343,12 @@
 
 	// ---- headphone profiles ----
 	let headphoneOpen = $state(false);
-	async function applyHeadphone(path: string) {
+	async function applyHeadphone(path: string, profile: string) {
 		// A drag still in the throttle goes first, so it cannot land on top of the profile.
 		await apply();
-		rack = normalize(await api.autoeqApply(path));
+		const id = eqModule?.id;
+		rack = normalize(await api.autoeqApply(path, profile, id));
 		band = -1;
-		picked = 'equalizer';
 	}
 	function saveHeadphone(profile: string) {
 		headphoneOpen = false;
@@ -277,28 +360,27 @@
 	async function importApo() {
 		try {
 			await apply();
-			const next = await api.importEqApo(t('audio.apo_filter'));
+			const id = eqModule?.id;
+			const next = await api.importEqApo(t('audio.apo_filter'), id);
 			if (!next) return;
 			band = -1;
 			rack = normalize(next);
-			picked = 'equalizer';
+			picked = id ?? 'equalizer';
 		} catch (e) {
 			failed(e);
 		}
 	}
-	let exportOpen = $state(false);
 	async function exportApo(graphic: boolean) {
-		exportOpen = false;
 		try {
 			await apply();
-			if (await api.exportEqApo(graphic, graphic ? 'GraphicEQ.txt' : 'ParametricEQ.txt', t('audio.apo_filter'))) toast.success(t('audio.exported'));
+			if (await api.exportEqApo(graphic, graphic ? 'GraphicEQ.txt' : 'ParametricEQ.txt', t('audio.apo_filter'), eqModule?.id)) toast.success(t('audio.exported'));
 		} catch (e) {
 			failed(e);
 		}
 	}
 
-	// The row of actions stays one line in a narrow window.
-	const SMALL = 'gap-1 px-1 text-xs @3xl:gap-1.5 @3xl:px-3 @3xl:text-sm';
+	let menuOpen = $state(false);
+	const TONE: Param = { key: 'gain', label: 'gain', unit: 'dB', min: -12, max: 12, step: 0.1, def: 0 };
 	const GAIN: Param = { key: 'gain', label: 'gain', unit: 'dB', min: -48, max: 48, step: 0.1, def: 0 };
 	const COUNT: Param = { key: 'bands', label: 'bands', unit: '', min: MIN_BANDS, max: EQ_LIMITS.maxBands, step: 1, def: 10 };
 	const seg = (on: boolean) =>
@@ -308,20 +390,77 @@
 <svelte:document onvisibilitychange={() => (documentVisible = document.visibilityState === 'visible')} />
 
 {#snippet gain(key: 'preamp' | 'out')}
-	<ParamField
+	<Knob
 		p={GAIN}
 		label={t(key === 'preamp' ? 'audio.input_gain' : 'audio.output_gain')}
 		value={eqModule?.params[key] ?? 0}
-		disabled={!eqModule}
 		onChange={(v) => editEq(() => ({ [key]: v }))}
 	/>
 {/snippet}
 
-{#snippet action(label: TranslationKey, icon: typeof Delete02Icon, run: () => void)}
-	<Button variant="ghost" size="sm" class={SMALL} onclick={run}>
-		<HugeiconsIcon {icon} class="h-4 w-4" />
+{#snippet knobs(m: RackModule, list: Param[])}
+	{@const values = m.params as unknown as Record<string, number>}
+	{#each list.filter((p) => !p.toggle) as p (`${m.id}.${p.key}`)}
+		<Knob {p} bar={p.bar} label={t(`audio.params.${p.label}` as TranslationKey)} value={values[p.key]} onChange={(v) => editParam(p.key, v)} />
+	{/each}
+{/snippet}
+
+{#snippet box(m: RackModule, group: { name: string; params: Param[] })}
+	<fieldset class="flex min-w-0 grow flex-col items-center rounded-xl border bg-card px-3 pb-3 {group.name ? 'pt-1' : 'pt-3'}">
+		{#if group.name}
+			<legend class="px-1 text-xs font-semibold">{t(`audio.sections.${group.name}` as TranslationKey)}</legend>
+		{/if}
+		<div class="flex flex-wrap items-start justify-center gap-2 pt-1">
+			{@render knobs(m, group.params)}
+		</div>
+	</fieldset>
+{/snippet}
+
+<!-- One band of a multiband effect: its Solo and Mute, its curve, its dials. -->
+{#snippet column(m: RackModule, name: BandName, list: Param[])}
+	{@const values = m.params as unknown as Record<string, number>}
+	{@const silent = BANDS.some((b) => values[`${b}_solo`]) ? !values[`${name}_solo`] : !!values[`${name}_mute`]}
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3" aria-label={t(`audio.sections.${name}`)}>
+		<div class="flex items-center gap-1">
+			<h3 class="mr-auto text-sm font-semibold">{t(`audio.sections.${name}`)}</h3>
+			{#each ['solo', 'mute'] as const as key (key)}
+				{@const on = !!values[`${name}_${key}`]}
+				<button
+					type="button"
+					class="h-7 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring {on
+						? 'border-primary bg-primary text-primary-foreground'
+						: 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}"
+					aria-pressed={on}
+					onclick={() => editParam(`${name}_${key}`, on ? 0 : 1)}
+				>
+					{t(`audio.params.${key}`)}
+				</button>
+			{/each}
+		</div>
+		<div class="flex flex-col gap-3 transition-opacity {silent ? 'opacity-40' : ''}">
+			{#if panels.graphs}
+				<ModuleGraph module={m} band={name} />
+			{/if}
+			<div class="flex flex-wrap items-start justify-center gap-2">
+				{@render knobs(m, list)}
+			</div>
+		</div>
+	</section>
+{/snippet}
+
+{#snippet item(label: TranslationKey, icon: typeof Delete02Icon, run: () => void, disabled = false)}
+	<button
+		type="button"
+		{disabled}
+		class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+		onclick={() => {
+			menuOpen = false;
+			run();
+		}}
+	>
+		<HugeiconsIcon {icon} class="h-4 w-4 shrink-0" />
 		{t(label)}
-	</Button>
+	</button>
 {/snippet}
 
 {#if error}
@@ -329,96 +468,163 @@
 {:else if !rack}
 	<div class="p-4"><Skeleton class="h-96 w-full rounded-2xl" /></div>
 {:else}
-	<div class="flex min-h-full flex-col">
-		<Visualizer {active} />
+	<!-- The page itself never scrolls: the spectrum and the chain stay put, the effect scrolls under them. -->
+	<div class="flex h-full flex-col overflow-hidden">
+		{#if panels.spectrum}
+			<Visualizer {active} />
+		{/if}
 
 		<div class="flex min-h-0 flex-1">
-			<aside class="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
-				<h1 class="px-1 font-heading text-lg font-bold tracking-tight">{t('audio.title')}</h1>
-				<div class="flex flex-col gap-2" data-keeps-focus>
-					<Select.Root type="single" value={current ? presetId(current) : ''} onValueChange={pick}>
-						<Select.Trigger class="w-full" aria-label={t('audio.preset_label')}>
-							<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each groups as g (g.label)}
-								<Select.Group>
-									<Select.GroupHeading>{g.label}</Select.GroupHeading>
-									{#each g.items as p (p.name)}
-										<Select.Item value={presetId(p)} label={presetLabel(p)} />
-									{/each}
-								</Select.Group>
-							{/each}
-						</Select.Content>
-					</Select.Root>
-					<div class="flex gap-2">
-						<Button variant="outline" size="sm" class="flex-1" onclick={openSave}>{t('audio.save_as')}</Button>
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							class="text-muted-foreground"
-							disabled={!current || current.builtin}
-							onclick={() => {
-								deleteName = current!.name;
-								deleteOpen = true;
-							}}
-							aria-label={t('audio.delete_preset')}
-							title={t('audio.delete_preset')}
+			<aside class="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
+				<div class="flex items-center justify-between gap-2" data-keeps-focus>
+					<h1 class="px-1 font-heading text-lg font-bold tracking-tight">{t('audio.title')}</h1>
+					<Popover.Root>
+						<Popover.Trigger
+							class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+							aria-label={t('audio.layout')}
+							title={t('audio.layout')}
 						>
-							<HugeiconsIcon icon={Delete02Icon} class="h-4 w-4" />
-						</Button>
-					</div>
-					<div class="flex justify-between">
-						{@render action('audio.import_presets', FileImportIcon, importPresets)}
-						{@render action('audio.export_presets', FileExportIcon, exportPresets)}
-					</div>
-					<Button variant="outline" size="sm" onclick={() => (headphoneOpen = true)}>{t('audio.autoeq.button')}</Button>
+							<HugeiconsIcon icon={ViewIcon} class="h-4 w-4" />
+						</Popover.Trigger>
+						<Popover.Content align="start" class="w-64 gap-2.5" data-keeps-focus>
+							{#each ['spectrum', 'meters', 'graphs'] as const as key (key)}
+								<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
+									{t(`audio.show.${key}`)}
+									<Switch size="sm" checked={panels[key]} onCheckedChange={(on) => show(key, on)} />
+								</label>
+							{/each}
+							<div class="flex items-center justify-between gap-2 border-t pt-2.5">
+								<span class="text-sm">{t('audio.anim')}</span>
+								<div class="flex rounded-lg border p-0.5" role="group" aria-label={t('audio.anim')}>
+									{#each RATES as rate (rate)}
+										<button
+											type="button"
+											class="cursor-pointer rounded-md px-2 py-0.5 text-xs font-medium tabular-nums {anim.rate === rate ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+											aria-pressed={anim.rate === rate}
+											onclick={() => setAnimRate(rate)}
+										>
+											{rate || t('audio.anim_off')}
+										</button>
+									{/each}
+								</div>
+							</div>
+							<p class="text-xs text-muted-foreground">{t('audio.anim_hint')}</p>
+						</Popover.Content>
+					</Popover.Root>
 				</div>
-				<div class="flex items-center justify-between gap-3 border-t pt-3">
-					<div class="min-w-0">
-						<p class="text-sm font-medium">{t('audio.loud')}</p>
-						<p class="text-xs text-muted-foreground">{t('audio.loud_hint')}</p>
-					</div>
+				<div>
+					<ModuleList
+						modules={rack.modules}
+						selected={module?.id ?? null}
+						onSelect={select}
+						onToggle={toggle}
+						onMove={reorder}
+						onRemove={removeModule}
+						onAdd={addModule}
+						onAddHeadphone={addHeadphone}
+					/>
+				</div>
+				<label class="mt-auto flex cursor-pointer items-center justify-between gap-3 border-t pt-3 text-sm font-medium" title={t('audio.loud_hint')}>
+					{t('audio.loud')}
 					<Switch
+						size="sm"
 						checked={rack.loud ?? false}
-						aria-label={t('audio.loud')}
 						onCheckedChange={(on) => {
 							if (!rack) return;
 							rack.loud = on;
 							apply();
 						}}
 					/>
-				</div>
-				<div class="border-t pt-3">
-					<ModuleList
-						modules={rack.modules}
-						selected={module?.kind ?? null}
-						onSelect={(kind) => (picked = kind)}
-						onToggle={toggle}
-						onMove={reorder}
-						onRemove={removeModule}
-						onAdd={addModule}
-					/>
-				</div>
+				</label>
 			</aside>
 
-			<section class="@container flex min-w-0 flex-1 flex-col">
-				<div class="shrink-0 border-b px-4 py-3" data-keeps-focus>
-					<Meters {active} {gain} />
-				</div>
+			<section class="@container flex min-w-0 flex-1 flex-col overflow-y-auto">
+				{#if panels.meters}
+					<div class="shrink-0 border-b px-4 py-3" data-keeps-focus>
+						<Meters {active} {gain} />
+					</div>
+				{/if}
 
 				{#if !module}
 					<p class="m-auto p-6 text-sm text-muted-foreground">{t('audio.no_modules')}</p>
 				{:else}
 					<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
 						<h2 class="mr-auto flex h-8 items-center gap-2 font-heading text-base font-semibold">
-							{t(`audio.modules.${module.kind}`)}
+							{title(module)}
+							<Switch checked={module.on} onCheckedChange={() => toggle(module.id)} aria-label={t('audio.effect_on', { name: title(module) })} />
 							{#if !module.on}
-								<span class="rounded-full border px-2 text-[11px] font-medium text-muted-foreground">{t('audio.bypassed')}</span>
+								<span class="text-xs font-medium text-muted-foreground">{t('audio.bypassed')}</span>
 							{/if}
 						</h2>
 						{#if module.kind === 'equalizer'}
-							{@const graphic = isGraphic(module.params.mode)}
+							{#if isHeadphone(module)}
+								<Button variant="outline" size="sm" class="max-w-72" onclick={() => (headphoneOpen = true)}>
+									<HugeiconsIcon icon={HeadphonesIcon} class="h-4 w-4 shrink-0" />
+									<span class="truncate">{module.params.headphone || t('audio.autoeq.choose')}</span>
+								</Button>
+							{:else}
+								<Select.Root type="single" value={current ? presetId(current) : ''} onValueChange={pick}>
+									<Select.Trigger size="sm" class="w-44" aria-label={t('audio.preset_label')}>
+										<span class="truncate">{current ? presetLabel(current) : t('audio.custom')}</span>
+									</Select.Trigger>
+									<Select.Content>
+										{#each groups as g (g.label)}
+											<Select.Group>
+												<Select.GroupHeading>{g.label}</Select.GroupHeading>
+												{#each g.items as p (p.name)}
+													<Select.Item value={presetId(p)} label={presetLabel(p)} />
+												{/each}
+											</Select.Group>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+								<Button variant="outline" size="sm" onclick={openSave}>{t('audio.save_as')}</Button>
+							{/if}
+							<Popover.Root bind:open={menuOpen}>
+								<Popover.Trigger
+									class="flex size-8 cursor-pointer items-center justify-center rounded-md border text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									aria-label={t('audio.more')}
+									title={t('audio.more')}
+								>
+									<HugeiconsIcon icon={MoreVerticalIcon} class="h-4 w-4" />
+								</Popover.Trigger>
+								<Popover.Content align="end" class="w-64 gap-0.5 p-1.5" data-keeps-focus>
+									{@render item('audio.flatten', SolidLine01Icon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}
+									{@render item('audio.calc_freqs', CalculateIcon, () => rebuild((eq) => ({ bands: calcFreqs(eq.bands) })))}
+									{@render item('audio.sort_bands', SortByUp01Icon, () => rebuild((eq) => ({ bands: sortBands(eq.bands) })))}
+									{@render item('audio.reset', ArrowReloadHorizontalIcon, reset)}
+									<hr class="my-1" />
+									{@render item('audio.import_apo', FileImportIcon, importApo)}
+									{@render item('audio.export_parametric', FileExportIcon, () => exportApo(false))}
+									{@render item('audio.export_graphic', FileExportIcon, () => exportApo(true))}
+									{#if !isHeadphone(module)}
+										<hr class="my-1" />
+										{@render item('audio.import_presets', FileImportIcon, importPresets)}
+										{@render item('audio.export_presets', FileExportIcon, exportPresets)}
+										{@render item(
+											'audio.delete_preset',
+											Delete02Icon,
+											() => {
+												deleteName = current!.name;
+												deleteOpen = true;
+											},
+											!current || current.builtin
+										)}
+									{/if}
+								</Popover.Content>
+							</Popover.Root>
+						{:else}
+							<Button variant="ghost" size="sm" onclick={reset}>
+								<HugeiconsIcon icon={ArrowReloadHorizontalIcon} class="h-4 w-4" />
+								{t('audio.reset')}
+							</Button>
+						{/if}
+					</div>
+
+					{#if module.kind === 'equalizer'}
+						{@const graphic = isGraphic(module.params.mode)}
+						<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
+							{#if !isHeadphone(module)}
 							<div class="flex flex-col gap-1">
 								<span class="text-xs font-medium text-muted-foreground">{t('audio.mode_label')}</span>
 								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
@@ -429,19 +635,13 @@
 									{/each}
 								</div>
 							</div>
+							{/if}
 							<ParamField
 								class="w-16"
 								p={COUNT}
 								label={t('audio.bands')}
 								value={module.params.bands.length}
 								onChange={(n) => rebuild((eq) => setBandCount(eq, n))}
-							/>
-							<ParamField
-								class="w-20"
-								p={BALANCE}
-								label={t('audio.params.balance')}
-								value={module.params.balance ?? 0}
-								onChange={(balance) => editEq(() => ({ balance }))}
 							/>
 							<div class="flex flex-col gap-1">
 								<span class="text-xs font-medium text-muted-foreground">{t('audio.view')}</span>
@@ -453,11 +653,11 @@
 									{/each}
 								</div>
 							</div>
-						{/if}
-					</div>
+						</div>
+					{/if}
 
-					{#key `${module.kind}:${eqView}`}
-				<div class="tab-in flex min-h-60 flex-1 flex-col px-4 py-3">
+					{#key `${module.id}:${eqView}:${module.kind === 'equalizer' && isGraphic(module.params.mode)}`}
+				<div class="tab-in flex flex-[1_0_auto] flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
 							{@const eq = { ...module.params, on: module.on }}
 							{#if eqView === 'sliders'}
@@ -465,49 +665,66 @@
 							{:else}
 								<EqGraph {eq} bind:selected={band} onEdit={editBand} onAdd={addBand} onRemove={removeBand} />
 							{/if}
+							<div class="mt-3 flex shrink-0 items-center gap-4" data-keeps-focus>
+								<div class="min-w-0 flex-1">
+									{#if eqView === 'sliders' && panels.graphs}
+										<EqWave {eq} />
+									{/if}
+								</div>
+								<Knob p={BALANCE} label={t('audio.params.balance')} value={module.params.balance ?? 0} onChange={(balance) => editEq(() => ({ balance }))} />
+								{#if !isHeadphone(module)}
+									<Knob p={TONE} label={t('audio.modules.bass')} value={toneValue('bass')} onChange={(v) => editTone('bass', v)} />
+									<Knob p={TONE} label={t('audio.modules.treble')} value={toneValue('treble')} onChange={(v) => editTone('treble', v)} />
+								{/if}
+							</div>
 						{:else}
-							{@const params = module.params as unknown as Record<string, number>}
-							<div class="flex-1 rounded-xl border bg-card" data-keeps-focus>
-								<div use:staggerOnce class="mx-auto flex max-w-3xl flex-col gap-5 p-6">
-									{#each PARAMS[module.kind] as p (`${module.kind}.${p.key}`)}
-										<ParamField slider {p} label={t(`audio.params.${p.label}` as TranslationKey)} value={params[p.key]} onChange={(v) => editParam(p.key, v)} />
-									{/each}
+							{@const groups = sections(PARAMS[module.kind])}
+							{@const banded = module.kind === 'multiband' || module.kind === 'multiclipper'}
+							<div class="flex-1 transition-opacity {module.on ? '' : 'opacity-60'}" data-keeps-focus>
+								<div use:staggerOnce class="mx-auto flex max-w-4xl flex-col gap-3">
+									<div class="flex flex-wrap items-center justify-between gap-3">
+										<p class="min-w-0 flex-1 text-sm text-muted-foreground">{t(`audio.hints.${module.kind}`)}</p>
+										{#if module.kind === 'room'}
+											<Select.Root type="single" value={roomPreset?.name ?? ''} onValueChange={pickRoom}>
+												<Select.Trigger size="sm" class="w-52" aria-label={t('audio.preset_label')}>
+													<span class="truncate">{roomPreset ? t(`audio.rooms.${roomPreset.name}` as TranslationKey) : t('audio.custom')}</span>
+												</Select.Trigger>
+												<Select.Content>
+													{#each ROOM_PRESETS as p (p.name)}
+														<Select.Item value={p.name} label={t(`audio.rooms.${p.name}` as TranslationKey)} />
+													{/each}
+												</Select.Content>
+											</Select.Root>
+										{/if}
+									</div>
+									{#if panels.graphs && !banded}
+										<ModuleGraph {module} />
+									{/if}
+									{#if banded}
+										{#each groups.filter((g) => g.name === 'crossover') as g (g.name)}
+											{@render box(module, g)}
+										{/each}
+										<div class="grid gap-3 @2xl:grid-cols-3">
+											{#each BANDS as name (name)}
+												{@render column(module, name, groups.find((g) => g.name === name)?.params ?? [])}
+											{/each}
+										</div>
+										{#if panels.graphs}
+											<p class="text-xs text-muted-foreground">{t('audio.graph_transfer')}</p>
+										{/if}
+									{:else}
+										<div class="flex flex-wrap items-stretch gap-3">
+											{#each groups as g (g.name)}
+												{@render box(module, g)}
+											{/each}
+										</div>
+									{/if}
 								</div>
 							</div>
 						{/if}
 					</div>
 				{/key}
 
-					<div class="flex shrink-0 flex-wrap items-center justify-end border-t px-2 py-2 @3xl:gap-1 @3xl:px-3" data-keeps-focus>
-						{#if module.kind === 'equalizer'}
-							{@render action('audio.flatten', SolidLine01Icon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}
-							{@render action('audio.calc_freqs', CalculateIcon, () => rebuild((eq) => ({ bands: calcFreqs(eq.bands) })))}
-							{@render action('audio.sort_bands', SortByUp01Icon, () => rebuild((eq) => ({ bands: sortBands(eq.bands) })))}
-							{@render action('audio.import_apo', FileImportIcon, importApo)}
-							<Popover.Root bind:open={exportOpen}>
-								<Popover.Trigger>
-									{#snippet child({ props })}
-										<Button {...props} variant="ghost" size="sm" class={SMALL}>
-											<HugeiconsIcon icon={FileExportIcon} class="h-4 w-4" />
-											{t('audio.export_apo')}
-										</Button>
-									{/snippet}
-								</Popover.Trigger>
-								<Popover.Content class="w-52 gap-0.5 p-1.5" side="top" data-keeps-focus>
-									{#each [false, true] as graphic (graphic)}
-										<button
-											type="button"
-											class="cursor-pointer rounded-lg px-2 py-1.5 text-left text-sm hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
-											onclick={() => exportApo(graphic)}
-										>
-											{t(graphic ? 'audio.export_graphic' : 'audio.export_parametric')}
-										</button>
-									{/each}
-								</Popover.Content>
-							</Popover.Root>
-						{/if}
-						{@render action('audio.reset', ArrowReloadHorizontalIcon, reset)}
-					</div>
 				{/if}
 			</section>
 		</div>

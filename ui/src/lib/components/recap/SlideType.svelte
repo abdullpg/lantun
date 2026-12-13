@@ -38,7 +38,7 @@
 	</div>
 	<div class={COL}>
 		{@render kicker(t('recap.type_kicker'), 2)}
-		<p class="rise mt-6 text-xs font-extrabold uppercase tracking-[0.18em] opacity-70" style="--d:3">
+		<p class="rise mt-6 text-sm font-extrabold opacity-70" style="--d:3">
 			{t('recap.type_means')}
 		</p>
 		<p class="rise mt-2 max-w-xl text-[clamp(1.25rem,4cqi,2rem)] font-extrabold leading-snug" style="--d:4">
@@ -50,7 +50,7 @@
 		>
 			{kindLine}
 		</p>
-		<p class="rise mt-10 text-xs font-extrabold uppercase tracking-[0.18em] opacity-70" style="--d:6">
+		<p class="rise mt-10 text-sm font-extrabold opacity-70" style="--d:6">
 			{t('recap.type_all')}
 		</p>
 		<ul class="mt-3 flex flex-wrap gap-2">

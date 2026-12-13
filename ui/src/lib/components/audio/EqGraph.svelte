@@ -3,13 +3,15 @@
 	// when a parameter changes or levels arrive (one coalesced frame, no loop of its own), and not at
 	// all while nobody can see it (see Visualizer.svelte). Fills the height it is given.
 	import { onMount, tick } from 'svelte';
-	import { subscribeSpectrum } from '$lib/spectrum.svelte';
+	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
 	import { view } from '$lib/video.svelte';
 	import { scrolling } from '$lib/scrolling';
 	import { np } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { EQ_LIMITS, ISO_31, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
+	import { bandColor, EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
 	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio-eq';
+	import { bandFreqs, follower } from '$lib/viz';
+	import { motionMs } from '$lib/theme.svelte';
 
 	let {
 		eq,
@@ -42,6 +44,7 @@
 	let pageVisible = $state(false);
 	let levels: number[] = [];
 	let peaks = noPeaks();
+	const follow = follower(() => viz, () => motionMs(1) === 0);
 	let frame = 0;
 	let ink: { fg: string; accent: string } | null = null;
 
@@ -72,13 +75,13 @@
 		for (const f of F_LINES) ctx.fillRect(Math.min(w - line, Math.round(freqToX(f, w))), 0, line, h);
 
 		if (levels.length) {
-			const bar = Math.min(8 * dpr, Math.max(2 * dpr, (w / ISO_31.length) * 0.3));
-			for (const [i, f] of ISO_31.entries()) {
+			const bar = Math.min(8 * dpr, Math.max(2 * dpr, (w / levels.length) * 0.3));
+			for (const [i, f] of bandFreqs(levels.length).entries()) {
 				const x = Math.round(freqToX(f, w) - bar / 2);
-				const bh = level01(levels[i]) * h;
+				const bh = levels[i] * h;
 				ctx.globalAlpha = 0.16;
 				ctx.fillRect(x, h - bh, bar, bh);
-				const peak = level01(peaks.db[i]);
+				const peak = level01(peaks.db[i], viz.floor);
 				if (peak > 0) {
 					ctx.globalAlpha = 0.45;
 					ctx.fillRect(x, Math.round((1 - peak) * h), bar, 2 * line);
@@ -109,8 +112,9 @@
 
 	const onLevels = (next: number[]) => {
 		if (!isSpectrum(next)) return;
-		levels = next;
-		peaks = stepPeaks(peaks, next, performance.now());
+		levels = follow(next);
+		// A change of detail changes what each index means.
+		peaks = stepPeaks(peaks.db.length === next.length ? peaks : noPeaks(), next, performance.now());
 		if (!scrolling()) redraw();
 	};
 
@@ -264,7 +268,7 @@
 					'graphic31'
 						? 'size-4'
 						: 'size-6'} {selected === i ? 'z-10' : ''}"
-					style="left:{freqToX(band.f, 100)}%; top:{dbToY(hasGain(band) ? band.g : 0, 100, RANGE)}%"
+					style="--primary:{bandColor(i)}; left:{freqToX(band.f, 100)}%; top:{dbToY(hasGain(band) ? band.g : 0, 100, RANGE)}%"
 					aria-label="{t('audio.band_n', { n: i + 1 })}: {fmtFreq(band.f)}, {fmtDb(band.g)}, Q {band.q.toFixed(2)}"
 					aria-pressed={selected === i}
 					onpointerdown={(e) => down(e, i)}

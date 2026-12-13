@@ -21,7 +21,25 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 		body: `- Home: the animated logo on the right is now the cover of what is playing; click it to open the player
 - Switching tabs no longer animates twice
 - A new Audio icon in the sidebar, and an icon for each effect on the Audio page
-- Audio page: a **Full boost** switch removes the safety limiter, so EQ and bass hit as hard as set (loud peaks may distort)`
+- Audio page: a **Full boost** switch removes the safety limiter, so EQ and bass hit as hard as set (loud peaks may distort)
+- Audio page: stack effects as you like, including several equalizers, each with its own bands
+- Ten new effects: high-pass, low-pass, noise gate, de-esser, exciter, bass enhancer, crystalizer, auto gain, crossfeed and echo
+- Effect graphs for filters and dynamics, and you choose what the page shows
+- Spectrum: a 120-band detail option, a hover readout, floor, fill and grid settings; it now draws only when something changes
+- On Linux with PipeWire the spectrum reads the app's own sound and runs an FFT: 120 bands by default, much lighter and finer in the bass
+- Effects are now rotary knobs grouped in boxes: drag, scroll, arrow keys or type; double-click for the default
+- New: a **room reverb** with 10 rooms to start from, a three-band compressor with knee, solo and mute, a soft clipper and a three-band clipper
+- Audio page: an on/off switch beside the effect name, one column per band, and effect names that are no longer cut off
+- Equalizer: Graphic and Parametric now look different, and live level bars sit behind the sliders
+- Theater and mini player have their own buttons in the title bar
+- Floating lyrics show the line before and after, at one steady text size
+- Stats page and Recap redesigned; the Recap card shows covers of downloaded songs and the Lantun name
+- Home: the chip row no longer blinks while scrolling
+- The equalizer is laid out like a hardware one: presets inside it, a column per band with dials, a wave of the sound under them, and balance, bass and treble dials
+- Headphone correction (AutoEQ) is its own effect, and its bands can be changed
+- Choose the Audio page\'s animation rate (30, 15 or off); the spectrum follows the sound sooner
+- Editing is lighter: sliders follow the pointer, the moving parts slow down while you drag, and the spectrum no longer scrolls away
+- The lyric sweep draws 30 times a second to save CPU; **Smooth animation** in Settings brings back every frame`
 	},
 	{
 		version: '1.1.0',

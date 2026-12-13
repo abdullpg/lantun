@@ -310,14 +310,15 @@ pub async fn set_rack(state: St<'_>, rack: player::Rack) -> Result<player::Rack,
     Ok((*state.player.rack()).clone())
 }
 
-/// Pick an Equalizer APO / AutoEq text file and make it the rack's equalizer; the other modules
-/// stay. `None` if the dialog was cancelled.
+/// Pick an Equalizer APO / AutoEq text file and make it the equalizer called `id` (else the
+/// first); the other modules stay. `None` if the dialog was cancelled.
 #[tauri::command]
 pub async fn import_eq_apo(
     app: tauri::AppHandle,
     window: tauri::Window,
     state: St<'_>,
     filter: String,
+    id: Option<String>,
 ) -> Result<Option<player::Rack>, String> {
     use std::io::Read;
     use tauri_plugin_dialog::DialogExt;
@@ -333,7 +334,7 @@ pub async fn import_eq_apo(
         .and_then(|f| f.take(player::APO_MAX_BYTES as u64 + 1).read_to_end(&mut text))
         .map_err(|e| e.to_string())?;
     let eq = player::parse_apo(&String::from_utf8_lossy(&text))?;
-    state.player.set_eq(eq).map_err(|e| e.to_string())?;
+    state.player.set_eq_at(id.as_deref(), eq).map_err(|e| e.to_string())?;
     save_eq_later(state.inner());
     Ok(Some((*state.player.rack()).clone()))
 }
@@ -348,10 +349,11 @@ pub async fn export_eq_apo(
     graphic: bool,
     name: String,
     filter: String,
+    id: Option<String>,
 ) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
 
-    let eq = state.player.eq();
+    let eq = state.player.rack().equalizer_at(id.as_deref());
     let text = if graphic { player::to_apo_graphic(&eq) } else { player::to_apo_parametric(&eq) };
     let dialog =
         app.dialog().file().set_parent(&window).add_filter(&filter, &["txt"]).set_file_name(&name);
@@ -375,11 +377,17 @@ pub async fn autoeq_index(
     crate::autoeq::index(&dir, refresh).await
 }
 
-/// Download one headphone's ParametricEQ and make it the rack's equalizer.
+/// Download one headphone's ParametricEQ and make it the equalizer called `id` (else the first).
 #[tauri::command]
-pub async fn autoeq_apply(state: St<'_>, path: String) -> Result<player::Rack, String> {
-    let eq = crate::autoeq::fetch_eq(&path).await?;
-    state.player.set_eq(eq).map_err(|e| e.to_string())?;
+pub async fn autoeq_apply(
+    state: St<'_>,
+    path: String,
+    name: String,
+    id: Option<String>,
+) -> Result<player::Rack, String> {
+    let mut eq = crate::autoeq::fetch_eq(&path).await?;
+    eq.headphone = Some(name);
+    state.player.set_eq_at(id.as_deref(), eq).map_err(|e| e.to_string())?;
     save_eq_later(state.inner());
     Ok((*state.player.rack()).clone())
 }
@@ -444,14 +452,9 @@ pub async fn list_eq_presets(state: St<'_>) -> Result<Vec<crate::eqstore::EqPres
 }
 
 #[tauri::command]
-pub async fn save_eq_preset(
-    state: St<'_>,
-    name: String,
-    eq: player::EqConfig,
-) -> Result<(), String> {
-    // The preset holds the whole rack, with this equalizer in it.
-    let rack = (*state.player.rack()).clone().with_eq(eq);
-    crate::eqstore::save_preset(&state.db, &name, rack)
+pub async fn save_eq_preset(state: St<'_>, name: String) -> Result<(), String> {
+    // The preset holds the whole rack as it is playing.
+    crate::eqstore::save_preset(&state.db, &name, (*state.player.rack()).clone())
 }
 
 #[tauri::command]
@@ -460,10 +463,16 @@ pub async fn delete_eq_preset(state: St<'_>, name: String) -> Result<(), String>
 }
 
 /// The spectrum analyzer on or off (`spectrum.rs`). The UI turns it on while a view shows it and
-/// off when the last one goes, so nothing is filtered or sent while nobody is looking.
+/// off when the last one goes, so nothing is filtered or sent while nobody is looking. The levels
+/// go to `feed` as raw bytes.
 #[tauri::command]
-pub async fn set_spectrum(state: St<'_>, on: bool) -> Result<(), String> {
-    crate::spectrum::set(state.inner().clone(), on)
+pub async fn set_spectrum(
+    state: St<'_>,
+    on: bool,
+    fine: bool,
+    feed: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+) -> Result<(), String> {
+    crate::spectrum::set(state.inner().clone(), on.then_some((feed, fine)))
 }
 
 /// Crossfade held off while the lyric editor is open or /review plays its song (#694). Session

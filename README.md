@@ -41,7 +41,8 @@ Antarmuka Lantun 1.1.1 dirender di browser dengan **data contoh** (lagu, artis, 
 - Lagu baru langsung tampil saat Play dan Next
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
 - Sakelar Boost penuh di halaman Audio untuk EQ dan bass tanpa limiter pengaman (bagian keras bisa pecah)
-- Halaman Audio dengan rak efek, equalizer, dan preset headphone (AutoEq)
+- Halaman Audio dengan rak efek bertumpuk (equalizer, reverb ruangan, kompresor dan clipper multiband, dan lainnya), spektrum FFT di Linux, dan preset headphone (AutoEq)
+- Lirik melayang tiga baris
 - Statistik dan Recap yang lebih lengkap
 
 Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).

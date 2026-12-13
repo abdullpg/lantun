@@ -5,6 +5,7 @@
 	import type { MeterLevels } from '$lib/api';
 	import { toast } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { anim, redrawGap } from '$lib/spectrum.svelte';
 
 	let { active, gain }: { active: boolean; gain: Snippet<['preamp' | 'out']> } = $props();
 
@@ -29,10 +30,15 @@
 	};
 
 	$effect(() => {
-		if (!active) return;
+		if (!active || !anim.rate) return;
+		let drawn = 0;
 		const unlisten = api.onMeters((m) => {
-			levels = m;
+			// A clip is noted even on a frame that is not drawn.
 			for (const { key } of SIDES) for (const ch of [0, 1]) if (m[key].peak[ch] >= -0.05) clipped[key][ch] = true;
+			const now = performance.now();
+			if (now - drawn < redrawGap()) return;
+			drawn = now;
+			levels = m;
 		});
 		turn(true);
 		return () => {
@@ -46,8 +52,8 @@
 <div class="grid gap-x-6 gap-y-3 @xl:grid-cols-2">
 	{#each SIDES as side (side.key)}
 		{@const name = t(`audio.meters.${side.key}`)}
-		<div class="flex items-end gap-2">
-			<div class="w-24 shrink-0">{@render gain(side.gain)}</div>
+		<div class="flex items-center gap-2">
+			<div class="shrink-0">{@render gain(side.gain)}</div>
 			<div class="min-w-0 flex-1" role="group" aria-label={name}>
 				{#each ['L', 'R'] as letter, ch (letter)}
 					{@const peak = levels[side.key].peak[ch]}
@@ -66,7 +72,8 @@
 							<span class="absolute inset-0 origin-left bg-primary/35" style="transform:scaleX({pct(peak) / 100})"></span>
 							<span class="absolute inset-0 origin-left bg-primary" style="transform:scaleX({pct(rms) / 100})"></span>
 							{#if peak > FLOOR}
-								<span class="absolute inset-y-0 w-0.5 -translate-x-full bg-foreground" style="left:{pct(peak)}%"></span>
+								<!-- Moved by transform: `left` would lay the row out again on every frame. -->
+								<span class="absolute inset-0" style="transform:translateX({pct(peak) - 100}%)"><span class="absolute inset-y-0 right-0 w-0.5 bg-foreground"></span></span>
 							{/if}
 						</div>
 						<span class="w-9 text-right">{text(peak)}</span>

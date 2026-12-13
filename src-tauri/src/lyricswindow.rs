@@ -13,8 +13,8 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "lyrics";
 
-/// Logical size it opens at. Resizable from there; the text follows the window's height.
-const SIZE: (f64, f64) = (640.0, 150.0);
+/// Logical size it opens at. Resizable from there; the text follows the window's size.
+const SIZE: (f64, f64) = (640.0, 180.0);
 const MIN: (f64, f64) = (240.0, 72.0);
 
 /// Open the window, or close it if it is up.

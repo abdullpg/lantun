@@ -42,7 +42,7 @@
 				class="rise rounded-2xl px-5 py-4 text-left"
 				style="background:var(--ink);color:var(--bg);rotate:{i ? 1 : -1}deg;--d:{5 + i}"
 			>
-				<p class="text-xs font-bold uppercase tracking-wider opacity-75">{row.label}</p>
+				<p class="text-xs font-bold opacity-75">{row.label}</p>
 				<p class="mt-1.5 line-clamp-3 text-lg font-extrabold leading-snug">{row.line}</p>
 			</div>
 		{/each}

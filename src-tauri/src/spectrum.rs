@@ -1,9 +1,9 @@
-//! The spectrum analyzer's feed: the player's band levels (`Player::band_levels`, measured by the
-//! `@viz` filter on the real audio) sent to the webview as the `spectrum` event, about 30 times a
-//! second, by one thread that exists only while something is showing it.
+//! The spectrum analyzer's feed: band levels, from an FFT of the player's PipeWire stream where
+//! there is one (`pwtap.rs`) and else from the player's `@viz` filters (`Player::band_levels`), sent to the webview over an IPC channel, at most about 30 times
+//! a second, by one thread that exists only while something is showing it.
 //!
-//! The event's payload is one number per `player::VIZ_BANDS` entry (31, low to high): RMS dBFS,
-//! `VIZ_FLOOR_DB` (-90) to 0, no tilt. Silence and pause read -90 everywhere.
+//! A message is raw bytes, one per band (`player::viz_bands`, 31 or 120, low to high): 0 is `VIZ_FLOOR_DB`
+//! (-90 dBFS RMS) and 255 is 0 dBFS, no tilt. Silence and pause send one all-zero frame, then nothing.
 //!
 //! The polling, the output-latency lead and the stale-frame drop follow the approach of
 //! ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`), GPL-3.0-or-later like
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tauri::Emitter;
+use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::state::AppState;
 
@@ -28,27 +28,110 @@ const TICK: Duration = Duration::from_millis(33);
 /// Bumped on every switch; a feed thread runs only while it still holds the current value.
 static GEN: AtomicU64 = AtomicU64::new(0);
 
-/// Turn the analyzer on or off: the player's filter, and the thread that feeds the event.
-pub fn set(state: Arc<AppState>, on: bool) -> Result<(), String> {
+/// dB as the byte the webview reads; the cast saturates.
+fn pack(bands: &[f32]) -> Vec<u8> {
+    let floor = player::VIZ_FLOOR_DB;
+    bands.iter().map(|db| ((db - floor) / -floor * 255.0).round() as u8).collect()
+}
+
+/// Turn the analyzer on (with where to send it, and whether at the fine resolution) or off
+/// (`None`): the player's filter, and the thread that feeds the channel.
+pub fn set(
+    state: Arc<AppState>,
+    feed: Option<(Channel<InvokeResponseBody>, bool)>,
+) -> Result<(), String> {
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    state.player.set_spectrum(on).map_err(|e| e.to_string())?;
-    if !on {
+    let fine = feed.as_ref().is_some_and(|f| f.1);
+    #[cfg(target_os = "linux")]
+    let tap = feed.is_some() && crate::pwtap::available();
+    #[cfg(not(target_os = "linux"))]
+    let tap = false;
+    state.player.set_spectrum_bands(feed.is_some() && !tap, fine).map_err(|e| e.to_string())?;
+    let Some((feed, _)) = feed else {
         return Ok(());
-    }
+    };
     std::thread::Builder::new()
         .name("spectrum".into())
         .spawn(move || {
-            let mut pacer = Pacer::new(player::VIZ_BANDS.len());
+            #[cfg(target_os = "linux")]
+            if tap {
+                if listen(&state, &feed, gen, fine) {
+                    return;
+                }
+                // `pw-record` would not run: measure inside mpv after all.
+                if let Err(e) = state.player.set_spectrum_bands(true, fine) {
+                    tracing::warn!("spectrum: {e}");
+                }
+            }
+            let mut pacer = Pacer::new(player::viz_bands(fine).len());
+            let mut sent = Vec::new();
             while GEN.load(Ordering::SeqCst) == gen {
-                let reading = state.player.band_levels();
-                if let Some(bands) = pacer.step(Instant::now(), reading, state.player.is_paused()) {
-                    let _ = state.app.emit("spectrum", bands);
+                let paused = state.player.is_paused();
+                let reading = if paused { None } else { state.player.band_levels() };
+                if let Some(bands) = pacer.step(Instant::now(), reading, paused) {
+                    // Levels that differ can still pack to the same bytes: nothing new to draw.
+                    let bytes = pack(&bands);
+                    if bytes != sent {
+                        sent.clone_from(&bytes);
+                        let _ = feed.send(InvokeResponseBody::Raw(bytes));
+                    }
                 }
                 std::thread::sleep(TICK);
             }
         })
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Feed from the PipeWire stream until switched off (`true`), or give up on it (`false`). What it
+/// hears is already on its way to the speakers, so no [`LEAD`].
+#[cfg(target_os = "linux")]
+fn listen(state: &AppState, feed: &Channel<InvokeResponseBody>, gen: u64, fine: bool) -> bool {
+    use crate::pwtap::{own_streams, Analyzer, Capture};
+    /// How often to look for the stream again: the other deck takes over at a track change. Looking
+    /// runs `pw-dump` and stalls the feed for a moment, so seldom while samples are arriving.
+    const LOOK: Duration = Duration::from_secs(1);
+    const LOOK_HEARD: Duration = Duration::from_secs(4);
+
+    let bands = player::viz_bands(fine);
+    let mut analyzer = Analyzer::new(&bands);
+    let mut capture: Option<Capture> = None;
+    let mut looked: Option<Instant> = None;
+    let mut sent = Vec::new();
+    while GEN.load(Ordering::SeqCst) == gen {
+        let paused = state.player.is_paused();
+        if let Some(c) = &capture {
+            if c.broken() {
+                return false;
+            }
+        }
+        let heard = capture.as_ref().is_some_and(|c| c.window(STALE).is_some());
+        let every = if heard { LOOK_HEARD } else { LOOK };
+        if !paused && looked.is_none_or(|at| at.elapsed() >= every) {
+            looked = Some(Instant::now());
+            let streams = own_streams();
+            let keep = capture.as_ref().is_some_and(|c| !c.ended() && streams.contains(&c.serial));
+            if !keep {
+                // The newest stream is the song coming in.
+                capture = match streams.into_iter().max().map(Capture::start) {
+                    Some(Ok(c)) => Some(c),
+                    Some(Err(_)) => return false,
+                    None => None,
+                };
+            }
+        }
+        let window = capture.as_ref().filter(|_| !paused).and_then(|c| c.window(STALE));
+        let bytes = match window {
+            Some(w) => pack(&analyzer.levels(&w)),
+            None => vec![0; bands.len()],
+        };
+        if bytes != sent {
+            sent.clone_from(&bytes);
+            let _ = feed.send(InvokeResponseBody::Raw(bytes));
+        }
+        std::thread::sleep(TICK);
+    }
+    true
 }
 
 /// Turns raw readings into what to send: delayed by [`LEAD`], silent when stale or paused, and
@@ -131,6 +214,11 @@ mod tests {
         assert!(q.step(t, Some(bands(-42.0)), false).is_none());
         assert!(q.step(t + LEAD, Some(bands(-42.0)), false).is_some());
         assert!(q.step(t + LEAD + Duration::from_millis(1), Some(bands(-42.0)), false).is_none());
+    }
+
+    #[test]
+    fn bytes_span_the_floor_to_full_scale() {
+        assert_eq!(super::pack(&[-200.0, -90.0, -45.0, 0.0, 3.0]), [0, 0, 128, 255, 255]);
     }
 
     #[test]

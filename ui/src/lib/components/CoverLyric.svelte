@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cubicOut, quintOut } from 'svelte/easing';
+	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as api from '$lib/api';
 	import { playback, ui } from '$lib/player.svelte';
@@ -13,6 +14,7 @@
 	import { prefs as lyricPrefs } from './LyricsView.svelte';
 	import { prefs as playerPrefs } from '$lib/player.svelte';
 	import { scrolling } from '$lib/scrolling';
+	import { frames } from '$lib/frames';
 	import { isGap } from '$lib/lyricgap';
 	import LyricGap from './LyricGap.svelte';
 
@@ -68,11 +70,9 @@
 			return;
 		}
 		const a = (anchor = reanchor(anchor, base, performance.now(), playback.speed));
-		let frame = requestAnimationFrame(function tick() {
+		return frames(() => {
 			if (!scrolling()) pos = clockAt(a, performance.now());
-			frame = requestAnimationFrame(tick);
 		});
-		return () => cancelAnimationFrame(frame);
 	});
 	const ms = $derived(pos * 1000 - (lyrics?.offset_ms ?? 0));
 
@@ -142,6 +142,16 @@
 			end_ms: (cursor += p.length * per)
 		}));
 	});
+	// The floating window shows the line before and after too. `at` is -1 through the intro.
+	const around = $derived(
+		lines ? [at - 1, at, at + 1].filter((i) => i < lines.length && (i >= 0 || i === at)) : []
+	);
+	/** Em between slot centres, a touch more when a translation sits under the sung line. */
+	const gap = $derived(translated ? 2.35 : 1.95);
+	const slotY = (i: number) => 0.45 + (i - at + 1) * gap;
+	const neighbour = (l: api.LyricLine) =>
+		(appearance.coverLyricRomanized && l.romanized?.trim()) || (isGap(l.text) ? '♪' : l.text.trim());
+
 	// A change of key is a new line rising in. Before the first line and in an instrumental break the
 	// slot holds the break's dots, so an intro doesn't read as a song without lyrics, or as lyrics
 	// still loading.
@@ -173,43 +183,75 @@
 	}
 </script>
 
-<!-- Open, the padding plus the two lines; closed, the padding alone, which with the title's own
-     margin is the gap the two had before this line existed. It glides between them, except under a
-     video: mpv's picture on Linux cannot follow a box that moves every frame (see `holeFor`). -->
-<div
-	class="overflow-hidden pt-3 font-heading leading-[1.35] {floating ? 'font-bold' : 'font-semibold'} {showVideo() || still.current
-		? ''
-		: 'transition-[height] duration-300 ease-out'}"
-	style="font-size:{floating
-		? '1em'
-		: 'clamp(0.9375rem, var(--side) * 0.032, 1.125rem)'};height:{!open ? '0.75rem' : floating ? 'auto' : `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`}"
->
-	<button
-		type="button"
-		onclick={onopen}
-		disabled={!lines}
-		class="grid w-full cursor-pointer disabled:cursor-default {floating ? 'text-center' : 'text-left'} {floating
+{#if floating}
+	{#if lines}
+		<!-- One type size for every line: a long one wraps, it never shrinks the text. Each line keeps
+		     its element from next to sung to past, so the three roll upwards. -->
+		<div class="relative w-full font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap}em">
+			{#each around as i (`${nowLyrics.id}:${i}`)}
+				<div
+					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {i ===
+					at
+						? 'z-10'
+						: 'opacity-60'}"
+					style="translate:0 calc({slotY(i)}em - 50%);scale:{i === at ? 1 : 0.62};transition-duration:{dur}ms"
+					in:fade={{ duration: dur }}
+					out:fade={{ duration: dur / 2 }}
+					dir="auto"
+				>
+					{#if i === at}
+						{@render sungLine()}
+					{:else}
+						<span class="line-clamp-1 text-muted-foreground">{neighbour(lines[i])}</span>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
+{:else}
+	<!-- Open, the padding plus the two lines; closed, the padding alone, which with the title's own
+	     margin is the gap the two had before this line existed. It glides between them, except under a
+	     video: mpv's picture on Linux cannot follow a box that moves every frame (see `holeFor`). -->
+	<div
+		class="overflow-hidden pt-3 font-heading leading-[1.35] font-semibold {showVideo() || still.current
 			? ''
-			: translated
+			: 'transition-[height] duration-300 ease-out'}"
+		style="font-size:clamp(0.9375rem, var(--side) * 0.032, 1.125rem);height:{!open
+			? '0.75rem'
+			: `calc(${translated ? 3.9 : 2.7}em + 0.75rem)`}"
+	>
+		<button
+			type="button"
+			onclick={onopen}
+			disabled={!lines}
+			class="grid w-full cursor-pointer text-left disabled:cursor-default {translated
 				? 'h-[3.9em]'
 				: 'h-[2.7em]'}"
-	>
-		<!-- The old line and the new share the one cell while they cross: the new one rises in from a
-		     third of the slot below as the old one rises away, the way the lyrics tab scrolls. Spans, not
-		     divs: a button holds phrasing content only. -->
-		{#key key}
-			<span
-				in:handoff={{ out: false }}
-				out:handoff={{ out: true }}
-				class="[grid-area:1/1] min-w-0 self-center"
-				dir="auto"
-			>
+		>
+			<!-- The old line and the new share the one cell while they cross: the new one rises in from a
+			     third of the slot below as the old one rises away, the way the lyrics tab scrolls. Spans,
+			     not divs: a button holds phrasing content only. -->
+			{#key key}
+				<span
+					in:handoff={{ out: false }}
+					out:handoff={{ out: true }}
+					class="[grid-area:1/1] min-w-0 self-center"
+					dir="auto"
+				>
+					{@render sungLine()}
+				</span>
+			{/key}
+		</button>
+	</div>
+{/if}
+
+{#snippet sungLine()}
 				{#if key && !text}
 					<span class="flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
 						<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
 					</span>
 				{:else if key}
-					<span class="{floating ? 'block' : translated ? 'line-clamp-1 text-start' : 'line-clamp-2 text-start'} [overflow-wrap:anywhere] {wholeLine
+					<span class="{floating ? 'line-clamp-2' : translated ? 'line-clamp-1 text-start' : 'line-clamp-2 text-start'} [overflow-wrap:anywhere] {wholeLine
 						? 'text-foreground'
 						: ''}">
 						{#if words.length}
@@ -233,15 +275,12 @@
 						{/if}
 					</span>
 					{#if translated && translationOf(line)}
-						<span class="{floating ? 'block' : 'line-clamp-1 text-start'} text-[0.8em] font-medium text-muted-foreground">
+						<span class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
 							{translationOf(line)}
 						</span>
 					{/if}
 				{/if}
-			</span>
-		{/key}
-	</button>
-</div>
+{/snippet}
 
 <!-- Theme tokens both, opaque: a translucent colour composites glyph by glyph. Unpainted (whole-line
      lyrics), the word is plain text and takes the line's own colour. -->

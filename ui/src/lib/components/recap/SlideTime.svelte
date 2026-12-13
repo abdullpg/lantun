@@ -43,7 +43,7 @@
 		class="rise rounded-2xl px-5 py-4 text-left shadow-[0_12px_30px_-10px_rgb(0_0_0/0.45)]"
 		style="background:var(--ink);color:var(--bg);rotate:{tilt}deg;--d:{d}"
 	>
-		<div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider opacity-75">
+		<div class="flex items-center gap-1.5 text-xs font-bold opacity-75">
 			<HugeiconsIcon {icon} class="size-3.5" />{label}
 		</div>
 		<div class="mt-1.5 text-2xl font-black tabular-nums">{value}</div>
@@ -58,7 +58,7 @@
 	<p class="odometer pop mt-4 text-[clamp(5rem,15vw,13rem)] font-bold tracking-tight" style="--d:1">
 		<RecapOdometer value={minutes} {tag} run={rolled || still} />
 	</p>
-	<p class="rise -mt-1 text-[clamp(1.75rem,3.5vw,3rem)] font-black uppercase tracking-tight" style="--d:2">
+	<p class="rise -mt-1 text-[clamp(1.75rem,3.5vw,3rem)] font-black tracking-tight" style="--d:2">
 		{unitWord('minute', minutes)}
 	</p>
 	<p class="rise mt-5 max-w-2xl text-xl font-semibold" style="--d:9">

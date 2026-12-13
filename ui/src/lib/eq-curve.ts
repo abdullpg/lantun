@@ -5,8 +5,11 @@
 export type EqType = 'peak' | 'lowshelf' | 'highshelf' | 'lowpass' | 'highpass' | 'bandpass' | 'notch';
 export type EqBand = { on: boolean; type: EqType; f: number; g: number; q: number };
 export type EqMode = 'graphic10' | 'graphic15' | 'graphic31' | 'parametric';
-export type EqState = { on: boolean; preamp: number; out: number; mode: EqMode; bands: EqBand[] };
+export type EqState = { on: boolean; preamp: number; out: number; mode: EqMode; bands: EqBand[]; headphone?: string };
 export type Coeffs = { b0: number; b1: number; b2: number; a1: number; a2: number };
+
+/** A colour a band, the same on its column and on its point of the curve. */
+export const bandColor = (i: number) => `oklch(0.66 0.17 ${(250 + i * 47) % 360})`;
 
 export const EQ_LIMITS = { maxBands: 32, fMin: 20, fMax: 20000, gMin: -24, gMax: 24, qMin: 0.1, qMax: 18 } as const;
 const TYPES: EqType[] = ['peak', 'lowshelf', 'highshelf', 'lowpass', 'highpass', 'bandpass', 'notch'];

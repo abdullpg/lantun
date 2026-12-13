@@ -6,10 +6,7 @@
 </script>
 
 {#snippet kicker(text: string, d = 0)}
-	<p
-		class="rise inline-flex rounded-full border-2 border-current px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.18em]"
-		style="--d:{d}"
-	>
+	<p class="rise text-base font-extrabold opacity-75" style="--d:{d}">
 		{text}
 	</p>
 {/snippet}

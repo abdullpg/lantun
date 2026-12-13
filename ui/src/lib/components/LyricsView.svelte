@@ -93,6 +93,7 @@
 	import { groups, turns, voices } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
+	import { frames } from '$lib/frames';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -489,11 +490,7 @@
 		}
 		// The song moves `speed` seconds a second.
 		const a = (anchor = reanchor(anchor, pos, performance.now(), playback.speed));
-		let frameId = requestAnimationFrame(function tick() {
-			interpolatedPosSecs = clockAt(a, performance.now());
-			frameId = requestAnimationFrame(tick);
-		});
-		return () => cancelAnimationFrame(frameId);
+		return frames(() => (interpolatedPosSecs = clockAt(a, performance.now())));
 	});
 
 	const posMs = $derived(interpolatedPosSecs * 1000 - offsetMs);

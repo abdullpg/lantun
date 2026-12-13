@@ -1,9 +1,10 @@
 // The Recap's share card: a 1080x1920 story image drawn on a canvas, saved or copied as a PNG.
 // Drawn by hand, not captured from the slides: none of the three webviews can screenshot its own
 // page, and a DOM-to-SVG copy taints the canvas on WebKit. Covers load with CORS (googleusercontent
-// and ytimg allow it, see `artroom.svelte.ts`); anything else is never drawn, so the canvas can't
-// taint and `toBlob` can't throw.
-// Limusic's own look, the same for everyone whatever their theme: lime field, ink and red. The
+// and ytimg allow it, see `artroom.svelte.ts`, and so does Tauri's asset protocol, which serves a
+// downloaded song's cover); anything else is never drawn, so the canvas can't taint and `toBlob`
+// can't throw.
+// Lantun's own look, the same for everyone whatever their theme: lime field, ink and red. The
 // image leaves the app, and a card people recognise in a feed is the point of it.
 import { MARK, MARK_WIDTH } from './components/LogoMark.svelte';
 import { flowChips } from './recap.ts';
@@ -165,7 +166,9 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 			document.fonts.load(f).catch(() => null)
 		)
 	);
-	const cover = d.song.cover?.startsWith('https:') ? await load(d.song.cover) : null;
+	// `asset:` on Linux and macOS, `http://asset.localhost` on Windows: covers of downloaded songs.
+	const src = d.song.cover;
+	const cover = src && /^(https:|asset:|http:\/\/asset\.localhost\/)/.test(src) ? await load(src) : null;
 
 	ctx.fillStyle = LIME;
 	ctx.fillRect(0, 0, W, H);
@@ -178,7 +181,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.font = font(900, 54);
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
-	ctx.fillText('Limusic', PAD + 92, 158);
+	ctx.fillText('Lantun', PAD + 92, 158);
 	pill(ctx, d.heading.toLocaleUpperCase(), { right: W - PAD }, 138, font(800, 30), null, INK);
 
 	// The song of the year as a polaroid taped to the card, tilted, with its #1 sticker.
@@ -279,7 +282,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.fillStyle = INK;
 	ctx.font = font(900, 36);
 	ctx.textAlign = 'left';
-	ctx.fillText('limusic.app', PAD, H - 62);
+	ctx.fillText('github.com/abdullpg/lantun', PAD, H - 62);
 	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(800, 30), RED, CREAM);
 
 	const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));

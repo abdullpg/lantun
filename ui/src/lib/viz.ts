@@ -1,11 +1,13 @@
 // The Audio page's analyzer as plain functions (no DOM, no Svelte): its settings, the smooth curve
-// through the 31 band levels, and the drawing.
+// through the band levels (31, or 120 at the fine detail), and the drawing.
 import { ISO_31 } from './eq-curve.ts';
 
 export const VIZ_STYLES = ['area', 'line', 'mirror', 'bars'] as const;
 export const VIZ_COLORS = ['accent', 'text', 'custom'] as const;
 export const VIZ_LOWS = [20, 50, 100, 200];
 export const VIZ_HIGHS = [5000, 10000, 16000, 20000];
+/** dBFS at the bottom of the picture. */
+export const VIZ_FLOORS = [-90, -72, -60];
 
 export type VizSettings = {
 	style: (typeof VIZ_STYLES)[number];
@@ -18,9 +20,14 @@ export type VizSettings = {
 	custom: string;
 	lo: number;
 	hi: number;
+	floor: number;
+	/** dB lines behind the picture. */
+	grid: boolean;
+	/** Opacity of the area under the line, and of the bars. */
+	fill: number;
 };
 
-export const VIZ_DEFAULT: VizSettings = { style: 'area', height: 120, smooth: 0.35, peaks: true, color: 'accent', custom: '#4f9cf9', lo: 20, hi: 20000 };
+export const VIZ_DEFAULT: VizSettings = { style: 'area', height: 120, smooth: 0.35, peaks: true, color: 'accent', custom: '#4f9cf9', lo: 20, hi: 20000, floor: -90, grid: true, fill: 0.28 };
 export const VIZ_HEIGHT = { min: 64, max: 240 };
 
 /** Saved settings, each field falling back on its own. */
@@ -41,8 +48,27 @@ export function readViz(json: string | null): VizSettings {
 		color: pick(VIZ_COLORS, s.color, VIZ_DEFAULT.color),
 		custom: /^#[0-9a-f]{6}$/i.test(s.custom ?? '') ? s.custom! : VIZ_DEFAULT.custom,
 		lo: pick(VIZ_LOWS, s.lo, VIZ_DEFAULT.lo),
-		hi: pick(VIZ_HIGHS, s.hi, VIZ_DEFAULT.hi)
+		hi: pick(VIZ_HIGHS, s.hi, VIZ_DEFAULT.hi),
+		floor: pick(VIZ_FLOORS, s.floor, VIZ_DEFAULT.floor),
+		grid: typeof s.grid === 'boolean' ? s.grid : VIZ_DEFAULT.grid,
+		fill: num(s.fill, 0, 1, VIZ_DEFAULT.fill)
 	};
+}
+
+/** The centres the feed's `n` levels belong to (`viz_bands` in crates/player/src/lib.rs). */
+export const bandFreqs = (n: number): number[] => (n === ISO_31.length ? ISO_31 : Array.from({ length: n }, (_, i) => 20 * 1000 ** (i / (n - 1))));
+
+/** Mean dB of the bands centred in `lo`..`hi`. */
+export function meanBetween(db: number[], lo: number, hi: number): number {
+	const inside = bandFreqs(db.length).flatMap((f, i) => (f >= lo && f <= hi ? [db[i]] : []));
+	return inside.length ? inside.reduce((a, b) => a + b, 0) / inside.length : -90;
+}
+
+/** Axis labels as EasyEffects spaces them: each one and a half times the last. */
+export function axisTicks(lo: number, hi: number): number[] {
+	const out: number[] = [];
+	for (let f = lo; f <= hi; f *= 1.5005) out.push(f);
+	return out;
 }
 
 /** Where `f` sits in `lo`..`hi`, 0..1 by ratio. */
@@ -53,7 +79,7 @@ export const posOf = (f: number, lo: number, hi: number) => Math.log(f / lo) / M
  * over log frequency: smooth, and never past the two bands it lies between.
  */
 export function resample(values: ArrayLike<number>, n: number, lo: number, hi: number): number[] {
-	const xs = ISO_31.map(Math.log);
+	const xs = bandFreqs(values.length).map(Math.log);
 	const k = xs.length;
 	const d = Array.from({ length: k - 1 }, (_, i) => ((values[i + 1] ?? 0) - (values[i] ?? 0)) / (xs[i + 1] - xs[i]));
 	const m = xs.map((_, i) => {
@@ -64,8 +90,14 @@ export function resample(values: ArrayLike<number>, n: number, lo: number, hi: n
 		return 2 / (1 / d[i - 1] + 1 / d[i]);
 	});
 	let i = 0;
+	// Where bands are denser than points, a point shows the loudest of its own, so no peak is lost.
+	const half = Math.log(hi / lo) / (n - 1) / 2;
+	let next = 0;
 	return Array.from({ length: n }, (_, j) => {
 		const x = Math.log(lo) + (Math.log(hi / lo) * j) / (n - 1);
+		let top = 0;
+		while (next < k && xs[next] < x - half) next++;
+		while (next < k && xs[next] < x + half) top = Math.max(top, values[next++] ?? 0);
 		while (i < k - 2 && x > xs[i + 1]) i++;
 		const h = xs[i + 1] - xs[i];
 		const t = Math.min(1, Math.max(0, (x - xs[i]) / h));
@@ -73,8 +105,39 @@ export function resample(values: ArrayLike<number>, n: number, lo: number, hi: n
 		const t3 = t2 * t;
 		const y =
 			(2 * t3 - 3 * t2 + 1) * (values[i] ?? 0) + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * (values[i + 1] ?? 0) + (t3 - t2) * h * m[i + 1];
-		return Math.min(1, Math.max(0, y));
+		return Math.min(1, Math.max(0, y, top));
 	});
+}
+
+/** The level of the signal between `lo` and `hi` Hz, dBFS: the power of the feed's bands in there
+ *  summed, or the nearest band's when the range is narrower than the feed. */
+export function bandLevel(db: number[], lo: number, hi: number): number {
+	const freqs = bandFreqs(db.length);
+	let power = 0;
+	for (let i = 0; i < freqs.length; i++) if (freqs[i] >= lo && freqs[i] < hi) power += 10 ** (db[i] / 10);
+	if (!power) {
+		const mid = Math.sqrt(lo * hi);
+		const near = freqs.reduce((best, f, i) => (Math.abs(Math.log(f / mid)) < Math.abs(Math.log(freqs[best] / mid)) ? i : best), 0);
+		return db[near] ?? -90;
+	}
+	return Math.min(0, Math.max(-90, 10 * Math.log10(power)));
+}
+
+/** One ballistics for every set of level bars, so they move as one: `follow(db)` returns heights
+ *  0..1 that rise fast and fall at the analyzer's smoothing. Silence is shown at once, since no
+ *  further frames follow it. */
+export function follower(settings: () => { floor: number; smooth: number }, still = () => false) {
+	let values: number[] = [];
+	let last = 0;
+	return (db: number[], now = performance.now()): number[] => {
+		const { floor, smooth } = settings();
+		const dt = last ? Math.min(100, now - last) : 33;
+		last = now;
+		const target = db.map((v) => Math.min(1, Math.max(0, 1 - v / floor)));
+		const jump = still() || values.length !== target.length || db.every((v) => v <= -90);
+		values = jump ? target : ease(values, target, dt, smooth).values;
+		return values;
+	};
 }
 
 /** The values after `dt` ms of chasing `target`; `moving` is false once they have arrived. */
@@ -100,13 +163,19 @@ type Ctx = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo' | 'c
 	lineJoin: CanvasLineJoin;
 };
 
-/** One frame on a cleared `w`×`h` canvas. `levels` and `peaks` are the 31 bands as heights 0..1;
+/** One frame on a cleared `w`×`h` canvas. `levels` and `peaks` are the bands as heights 0..1;
  *  `px` is one CSS pixel in canvas pixels. */
 export function drawViz(ctx: Ctx, w: number, h: number, levels: number[], peaks: number[] | null, s: VizSettings, color: string, px: number) {
 	ctx.fillStyle = color;
 	ctx.strokeStyle = color;
 	ctx.lineWidth = 1.5 * px;
 	ctx.lineJoin = 'round';
+	if (s.grid) {
+		ctx.globalAlpha = 0.14;
+		// Every 12 dB under full scale.
+		for (let db = -12; db > s.floor; db -= 12) ctx.fillRect(0, Math.round((db / s.floor) * h), w, px);
+		ctx.globalAlpha = 1;
+	}
 	const mirror = s.style === 'mirror';
 	const base = mirror ? h / 2 : h;
 	const room = (mirror ? h / 2 : h) - px;
@@ -123,7 +192,7 @@ export function drawViz(ctx: Ctx, w: number, h: number, levels: number[], peaks:
 				else if (v > 0) ctx.fillRect(x, h - v * room - px, bar, 1.5 * px);
 			});
 		};
-		draw(resample(levels, n, s.lo, s.hi), 0.75, false);
+		draw(resample(levels, n, s.lo, s.hi), Math.min(1, 0.45 + s.fill), false);
 		if (peaks) draw(resample(peaks, n, s.lo, s.hi), 0.9, true);
 		ctx.globalAlpha = 1;
 		return;
@@ -147,7 +216,7 @@ export function drawViz(ctx: Ctx, w: number, h: number, levels: number[], peaks:
 	const values = resample(levels, n, s.lo, s.hi);
 	const sides: (1 | -1)[] = mirror ? [1, -1] : [1];
 	if (s.style !== 'line') {
-		ctx.globalAlpha = 0.28;
+		ctx.globalAlpha = s.fill;
 		ctx.beginPath();
 		ctx.moveTo(0, base);
 		trace(values, 1, false);

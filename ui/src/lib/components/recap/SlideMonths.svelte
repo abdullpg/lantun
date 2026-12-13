@@ -19,7 +19,7 @@
 
 <div class="relative m-auto flex w-full max-w-5xl flex-col px-24 py-20">
 	<div>{@render kicker(t('recap.months_title'))}</div>
-	<p class="rise mt-6 text-xs font-extrabold uppercase tracking-[0.18em] opacity-70" style="--d:1">
+	<p class="rise mt-6 text-sm font-extrabold opacity-70" style="--d:1">
 		{t('recap.busiest_month')}
 	</p>
 	<h2 class="rise mt-1 {H2}" style="--d:1;font-size:clamp(3rem,9vw,7rem);color:var(--pop)">{name(top, 'long')}</h2>
@@ -38,7 +38,7 @@
 							: ''}"
 					></div>
 				</div>
-				<span class="mt-2 text-xs font-bold uppercase opacity-75" aria-hidden="true">{name(i, 'short')}</span>
+				<span class="mt-2 text-xs font-bold opacity-75" aria-hidden="true">{name(i, 'short')}</span>
 			</li>
 		{/each}
 	</ol>

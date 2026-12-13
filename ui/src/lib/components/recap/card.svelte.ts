@@ -77,7 +77,7 @@ export function createCard(year: number) {
 				if (how === 'copy') {
 					await api.copyRecapCard(card.png);
 					toast.success(t('recap.copied'));
-				} else if (await api.saveRecapCard(card.png, `limusic-recap-${year}.png`)) {
+				} else if (await api.saveRecapCard(card.png, `lantun-recap-${year}.png`)) {
 					toast.success(t('recap.saved'));
 				}
 			} catch (e) {

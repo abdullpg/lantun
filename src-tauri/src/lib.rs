@@ -49,6 +49,8 @@ mod orchestrator;
 mod playcache;
 mod potoken;
 mod preview;
+#[cfg(target_os = "linux")]
+mod pwtap;
 mod romanize;
 mod session;
 mod snapshot;
@@ -1174,7 +1176,7 @@ pub fn run() {
                                             let _ = meters::set(state.clone(), false);
                                         }
                                         if state.player.band_levels().is_some() {
-                                            let _ = spectrum::set(state, false);
+                                            let _ = spectrum::set(state, None);
                                         }
                                     });
                                 }

@@ -199,6 +199,23 @@
 			</button>
 		{/if}
 		<button
+			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+			onclick={() => (ui.theaterOpen = true)}
+			disabled={!playback.now}
+			title={t('player.theater_mode')}
+			aria-label={t('player.theater_mode')}
+		>
+			<HugeiconsIcon icon={CameraVideoIcon} class="h-4 w-4" />
+		</button>
+		<button
+			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+			onclick={openMiniPlayer}
+			title={t('a11y.toggle_mini')}
+			aria-label={t('a11y.toggle_mini')}
+		>
+			<HugeiconsIcon icon={MinimizeScreenIcon} class="h-4 w-4" />
+		</button>
+		<button
 			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground aria-expanded:text-foreground"
 			onclick={openMenu}
 			title={t('a11y.app_menu')}
@@ -279,14 +296,6 @@
 		<button role="menuitem" class={ROW} onclick={() => run(() => (ui.ltOpen = true))}>
 			<HugeiconsIcon icon={UserGroup02Icon} class="size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('nav.listen_together')}</span>
-		</button>
-		<button role="menuitem" class={ROW} onclick={() => run(() => (ui.theaterOpen = true))} disabled={!playback.now}>
-			<HugeiconsIcon icon={CameraVideoIcon} class="size-4 shrink-0" />
-			<span class="min-w-0 flex-1 truncate">{t('player.theater_mode')}</span>
-		</button>
-		<button role="menuitem" class={ROW} onclick={() => run(openMiniPlayer)}>
-			<HugeiconsIcon icon={MinimizeScreenIcon} class="size-4 shrink-0" />
-			<span class="min-w-0 flex-1 truncate">{t('a11y.toggle_mini')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(refreshView)}>
 			<HugeiconsIcon icon={Refresh03Icon} class="size-4 shrink-0" />

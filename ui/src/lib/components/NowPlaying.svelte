@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fade, fly, scale } from 'svelte/transition';
+	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -608,9 +608,15 @@
 						</div>
 
 						<!-- Not while the lyrics column is showing the same line beside it. -->
-						{#if appearance.coverLyric && !(tabbed && !folded && np.tab === 'lyrics')}<CoverLyric
-								onopen={openLyrics}
-							/>{/if}
+						{#if appearance.coverLyric && !(tabbed && !folded && np.tab === 'lyrics')}
+							<!-- Folds away and back, so the cover and title glide to their new places. Not
+							     under a video: mpv's picture on Linux cannot follow a moving box. -->
+							<div
+								transition:slide={{ duration: showVideo() ? 0 : motionMs(320), easing: cubicOut }}
+							>
+								<CoverLyric onopen={openLyrics} />
+							</div>
+						{/if}
 
 						<!-- What's playing. Title, then artists a step smaller and dimmer, close under
 						     it. The title scales with the picture, so it reads as part of it rather

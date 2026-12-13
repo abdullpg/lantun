@@ -174,6 +174,8 @@ export const appearance = $state({
 	/** How much the interface moves: all of it, a shorter and quieter version, or none. Drives the
 	 *  `--dur-*` tokens (layout.css) through `data-motion` on <html>, and `motionMs` for JS motion. */
 	motion: 'full' as 'full' | 'calm' | 'off',
+	/** The lyric sweep draws every display frame instead of 30 a second (`frames.ts`). */
+	smoothFrames: false,
 	/** Theater mode's heavier effects (aurora, bass bloom, breathing cover). Needs full motion. */
 	theaterEffects: true,
 	/** The player view's cover drifts slowly while music plays, like a looping canvas. Full motion only. */
@@ -698,7 +700,8 @@ export function initTheme(): void {
 			'livingCover',
 			'enhancedLyrics',
 			'lyricsWordByWord',
-			'lyricsWholeLine'
+			'lyricsWholeLine',
+			'smoothFrames'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
 		}

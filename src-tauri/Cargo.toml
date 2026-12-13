@@ -81,6 +81,8 @@ notify-rust = "4"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 csv = "1"
 strsim = "0.11"
+# The spectrum analyzer's FFT on Linux (pwtap.rs). Already in the tree behind karaoke.
+realfft = "3.5"
 # Kugou's word-timed KRC files are zlib streams. Already in the lockfile under zip.
 flate2 = "1"
 unicode-normalization = "0.1"

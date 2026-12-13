@@ -27,7 +27,7 @@
 			class="rise mt-8 rotate-[-1.5deg] rounded-2xl px-7 py-4 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.45)]"
 			style="background:var(--ink);color:var(--bg);--d:5"
 		>
-			<p class="text-xs font-bold uppercase tracking-wider opacity-75">{t('recap.biggest_day')}</p>
+			<p class="text-xs font-bold opacity-75">{t('recap.biggest_day')}</p>
 			<p class="mt-1 text-2xl font-black">{fmt({ weekday: 'long', month: 'long', day: 'numeric' }).format(big.date)}</p>
 			<p class="text-sm font-medium opacity-75">{listened(big.secs, tag())}</p>
 		</div>

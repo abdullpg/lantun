@@ -18,7 +18,7 @@
 <div class="relative m-auto flex w-full max-w-4xl flex-col px-24 py-20">
 	<div>{@render kicker(t('recap.weekdays_title'))}</div>
 	{#if w.busiest !== null}
-		<p class="rise mt-6 text-xs font-extrabold uppercase tracking-[0.18em] opacity-70" style="--d:1">
+		<p class="rise mt-6 text-sm font-extrabold opacity-70" style="--d:1">
 			{t('recap.busiest_weekday')}
 		</p>
 		<h2 class="rise mt-1 {H2}" style="--d:1;font-size:clamp(2.75rem,min(8vw,11vh),6rem);color:var(--pop)">

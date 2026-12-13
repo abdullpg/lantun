@@ -521,6 +521,11 @@
 					desc: t('settings.themes.motion_hint'),
 					control: motionSelect
 				})}
+				{@render row({
+					title: t('settings.themes.smooth_frames'),
+					desc: t('settings.themes.smooth_frames_hint'),
+					control: smoothFramesSwitch
+				})}
 					{@render row({
 					title: t('settings.themes.theater_effects'),
 					desc: t('settings.themes.theater_effects_hint'),
@@ -777,6 +782,10 @@
 		onCheckedChange={(on) => setAppearance({ theaterClock: on })}
 	/>{/snippet}
 
+{#snippet smoothFramesSwitch()}<Switch
+		checked={appearance.smoothFrames}
+		onCheckedChange={(on) => setAppearance({ smoothFrames: on })}
+	/>{/snippet}
 {#snippet motionSelect()}
 	<Segmented
 		label={t('settings.themes.motion')}

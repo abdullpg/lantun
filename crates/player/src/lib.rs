@@ -26,8 +26,13 @@ mod apo;
 pub use apo::{parse_apo, to_apo_graphic, to_apo_parametric, APO_MAX_BYTES};
 mod eq;
 mod rack;
+mod room;
 pub use eq::{EqBand, EqConfig, EqMode, EqType, LiveCommand, MAX_BANDS, OCTAVE_Q};
-pub use rack::{Compressor, Effect, Limiter, Module, Rack, Shelf, Stereo};
+pub use rack::{
+    AutoGain, BassEnhancer, Clipper, Compressor, Crossfeed, Crystalizer, Deesser, Echo, Effect,
+    Exciter, Gate, Highpass, Limiter, Lowpass, Module, MultiClipper, Multiband, Rack, Room, Shelf,
+    Stereo,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -146,6 +151,8 @@ struct AudioFilters {
     meters: bool,
     /// The spectrum analyzer's `@viz` filter sits last in the chain (see [`viz_filter`]).
     viz: bool,
+    /// The analyzer's [`VIZ_FINE`] bands instead of [`VIZ_BANDS`].
+    viz_fine: bool,
 }
 
 /// Centre frequencies of the 10 bands, the standard octave-spaced graphic-EQ layout (ISO,
@@ -508,6 +515,7 @@ impl Player {
                 retuned: [false; 2],
                 meters: false,
                 viz: false,
+                viz_fine: false,
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
             a: a.clone(),
@@ -1114,9 +1122,14 @@ impl Player {
         self.update_rack(|_| rack)
     }
 
-    /// Just the equalizer's module of the rack.
+    /// Just the first equalizer of the rack.
     pub fn set_eq(&self, eq: EqConfig) -> Result<(), Error> {
-        self.update_rack(|rack| rack.with_eq(eq))
+        self.set_eq_at(None, eq)
+    }
+
+    /// Just the equalizer called `id` ([`Rack::with_eq_at`]).
+    pub fn set_eq_at(&self, id: Option<&str>, eq: EqConfig) -> Result<(), Error> {
+        self.update_rack(|rack| rack.with_eq_at(id, eq))
     }
 
     fn update_rack(&self, change: impl FnOnce(Rack) -> Rack) -> Result<(), Error> {
@@ -1169,7 +1182,13 @@ impl Player {
     /// [`Self::set_equalizer`]: an mpv that refuses the graph keeps the chain it had, so the
     /// music plays on and the analyzer stays off.
     pub fn set_spectrum(&self, on: bool) -> Result<(), Error> {
-        self.update_taps(|af| af.viz = on)
+        self.set_spectrum_bands(on, false)
+    }
+
+    /// [`Self::set_spectrum`] at either resolution: [`viz_bands`] of `fine`. The fine one costs
+    /// several times the CPU of the coarse one, so it is the user's choice.
+    pub fn set_spectrum_bands(&self, on: bool, fine: bool) -> Result<(), Error> {
+        self.update_taps(|af| (af.viz, af.viz_fine) = (on, fine))
     }
 
     /// The level meters before and after the rack, on both decks (see [`Self::meter_levels`]).
@@ -1225,24 +1244,34 @@ impl Player {
         Ok(())
     }
 
-    /// The RMS level of each [`VIZ_BANDS`] band in dBFS ([`VIZ_FLOOR_DB`]..=0), from the last
+    /// The RMS level of each [`viz_bands`] band in dBFS ([`VIZ_FLOOR_DB`]..=0), from the last
     /// audio frame the active deck filtered. `None` while the analyzer is off. The values stay put while nothing plays
     /// (paused, between files): telling a fresh frame from an old one is the caller's job.
     pub fn band_levels(&self) -> Option<Vec<f32>> {
-        if !self.decks.af.lock().unwrap().viz {
-            return None;
-        }
-        let mut db = vec![None; VIZ_BANDS.len()];
-        if let Some(map) =
-            self.mpv().get_property::<MpvNode>("af-metadata/viz").ok().and_then(MpvNode::map)
-        {
+        let fine = {
+            let af = self.decks.af.lock().unwrap();
+            if !af.viz {
+                return None;
+            }
+            af.viz_fine
+        };
+        let bands = viz_bands(fine);
+        let mut db = vec![None; bands.len()];
+        for (part, label) in viz_labels(fine).iter().enumerate() {
+            let property = format!("af-metadata/{label}");
+            let Some(map) =
+                self.mpv().get_property::<MpvNode>(&property).ok().and_then(MpvNode::map)
+            else {
+                continue;
+            };
             for (k, v) in map {
                 // Channels 1 and 2 are the music itself; the bands follow from channel 3.
                 let band = k
                     .strip_prefix("lavfi.astats.")
                     .and_then(|k| k.strip_suffix(".RMS_level"))
                     .and_then(|n| n.parse::<usize>().ok())
-                    .and_then(|n| n.checked_sub(3));
+                    .and_then(|n| n.checked_sub(3))
+                    .map(|n| n + part * VIZ_PART);
                 if let (Some(i), Some(s)) = (band, v.str()) {
                     if let Some(slot) = db.get_mut(i) {
                         *slot = s.parse::<f64>().ok();
@@ -1253,7 +1282,7 @@ impl Player {
         // FFmpeg passes a biquad past Nyquist straight through, so on a low-rate source those
         // "bands" would read the whole signal.
         if let Ok(rate) = self.mpv().get_property::<i64>("audio-params/samplerate") {
-            for (slot, f) in db.iter_mut().zip(VIZ_BANDS) {
+            for (slot, f) in db.iter_mut().zip(bands) {
                 if f >= rate as f64 / 2.0 {
                     *slot = None;
                 }
@@ -1337,6 +1366,63 @@ impl Player {
     }
 }
 
+/// A file name inside a lavfi graph. Two parsers: amovie's option value, then lavfi's graph.
+/// Escape both, including Windows drive letters and cache directories containing apostrophes,
+/// spaces, or graph delimiters.
+fn graph_path(path: &std::path::Path) -> String {
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .chars()
+        .flat_map(|c| if "\\': ".contains(c) { vec!['\\', c] } else { vec![c] })
+        .flat_map(|c| if "\\'[],;".contains(c) { vec!['\\', c] } else { vec![c] })
+        .collect()
+}
+
+/// Release tags and git builds do not have consistently parseable version strings.
+/// Probe the actual `afir` option once without touching either playing deck.
+fn afir_normalization(decks: &Decks) -> Result<&'static str, Error> {
+    if let Some(option) = decks.afir_normalization.get() {
+        return Ok(option);
+    }
+    let option = choose_afir_normalization(|option| {
+        let graph = format!(
+            "[in]asplit[signal][ir];[ir]atrim=end_sample=1[impulse];\
+             [signal][impulse]afir={option}[out]"
+        );
+        validate_lavfi(&format!("lavfi=graph=%{}%{graph}", graph.len()))
+    })
+    .map_err(|e| Error::Reverb(e.to_string()))?;
+    let _ = decks.afir_normalization.set(option);
+    Ok(option)
+}
+
+/// The rack's filter. A room's response is computed and written first; responses no room uses any
+/// more are removed (mpv reads a file when the graph is built, never later).
+fn rack_filter(decks: &Decks, rack: &Rack) -> Result<Option<String>, Error> {
+    if rack.rooms().next().is_none() {
+        return Ok(rack.chain());
+    }
+    let error = |e: std::io::Error| Error::Reverb(e.to_string());
+    let dir = std::path::Path::new(&decks.cache_dir).join("effects");
+    std::fs::create_dir_all(&dir).map_err(error)?;
+    let rooms = rack::Rooms { dir: &dir, normalization: afir_normalization(decks)? };
+    let wanted: Vec<_> = rack.rooms().map(|r| rooms.file(r)).collect();
+    for (room, path) in rack.rooms().zip(&wanted) {
+        if !path.is_file() {
+            let temporary = path.with_extension("wav.tmp");
+            std::fs::write(&temporary, room::wav(&room::impulse(room))).map_err(error)?;
+            std::fs::rename(&temporary, path).map_err(error)?;
+        }
+    }
+    for entry in std::fs::read_dir(&dir).map_err(error)?.flatten() {
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with("room-") && !wanted.contains(&entry.path()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    Ok(rack.chain_with(Some(&rooms)))
+}
+
 fn reverb_path(decks: &Decks, preset: u8) -> std::path::PathBuf {
     // clear_caches removes audio files at the cache root; the embedded effect is not a stream.
     let name = REVERB_PRESETS[preset as usize - 1].0;
@@ -1360,7 +1446,7 @@ fn ensure_reverb_asset(decks: &Decks, preset: u8) -> Result<std::path::PathBuf, 
 fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Error> {
     let Some(mpv) = decks.mpv(deck) else { return Ok(()) };
     // Meters sit right around the rack; the track's gain and everything else follow.
-    let mut chain = af_chain(None, 0, 1.0, Some(&af.rack));
+    let mut chain = rack_filter(decks, &af.rack)?.unwrap_or_default();
     if af.meters {
         let rack = if chain.is_empty() { String::new() } else { format!("{chain},") };
         chain = format!("{},{rack}{}", meter_filter("min"), meter_filter("mout"));
@@ -1385,22 +1471,7 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
             chain.push_str(&format!("@reverb:lavfi=graph=%{}%{graph}:o=%9%threads=1", graph.len()));
         } else {
             let path = ensure_reverb_asset(decks, af.reverb.preset)?;
-            let normalization = if let Some(option) = decks.afir_normalization.get() {
-                *option
-            } else {
-                // Release tags and git builds do not have consistently parseable version strings.
-                // Probe the actual option once without touching either playing deck.
-                let option = choose_afir_normalization(|option| {
-                    let graph = format!(
-                        "[in]asplit[signal][ir];[ir]atrim=end_sample=1[impulse];\
-                         [signal][impulse]afir={option}[out]"
-                    );
-                    validate_lavfi(&format!("lavfi=graph=%{}%{graph}", graph.len()))
-                })
-                .map_err(|e| Error::Reverb(e.to_string()))?;
-                let _ = decks.afir_normalization.set(option);
-                option
-            };
+            let normalization = afir_normalization(decks)?;
             chain.push_str(&reverb_filter(&path, af.reverb, normalization, af.speed, af.semitones));
         }
     }
@@ -1419,8 +1490,9 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     if af.viz {
         // Last, so it measures what the effects made of the song. Probed once on its own: a cold
         // deck only stores the chain, and a graph refused at the next load would silence it.
-        let viz = viz_filter();
-        if !*decks.viz_ok.get_or_init(|| validate_lavfi(&viz).is_ok()) {
+        // The coarse graph is the probe for both: the same filters.
+        let viz = viz_chain(af.viz_fine);
+        if !*decks.viz_ok.get_or_init(|| validate_lavfi(&viz_chain(false)).is_ok()) {
             return Err(Error::Mpv(libmpv2::Error::Raw(libmpv2::mpv_error::Command)));
         }
         if !chain.is_empty() {
@@ -1456,13 +1528,45 @@ pub const VIZ_BANDS: [f64; 31] = [
     500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3150.0, 4000.0, 5000.0, 6300.0,
     8000.0, 10000.0, 12500.0, 16000.0, 20000.0,
 ];
-/// Each band's width in octaves.
-const VIZ_WIDTH: f64 = 1.0 / 3.0;
+/// Bands of the fine analyzer, 20 Hz to 20 kHz by ratio, about a twelfth of an octave apart.
+pub const VIZ_FINE: usize = 120;
+/// Bands one `@viz` filter measures at most: `amerge` takes 64 inputs, one of them the music.
+const VIZ_PART: usize = 60;
+
+/// The analyzer's centre frequencies (`bandFreqs` in ui/src/lib/viz.ts).
+pub fn viz_bands(fine: bool) -> Vec<f64> {
+    if !fine {
+        return VIZ_BANDS.to_vec();
+    }
+    (0..VIZ_FINE).map(|i| 20.0 * 1000f64.powf(i as f64 / (VIZ_FINE - 1) as f64)).collect()
+}
+
+/// The labels of the analyzer's filters, in band order.
+fn viz_labels(fine: bool) -> &'static [&'static str] {
+    if fine {
+        &["viz", "viz2"]
+    } else {
+        &["viz"]
+    }
+}
+
+fn viz_chain(fine: bool) -> String {
+    // Each band's width in octaves: a third; a little over the fine spacing, so that a tone between
+    // two centres is not lost.
+    let width = if fine { 0.1 } else { 1.0 / 3.0 };
+    let bands = viz_bands(fine);
+    let filters: Vec<_> = viz_labels(fine)
+        .iter()
+        .zip(bands.chunks(VIZ_PART))
+        .map(|(label, part)| viz_filter(label, part, width))
+        .collect();
+    filters.join(",")
+}
 /// What a silent band reads: the bottom of [`Player::band_levels`]' range, in dBFS.
 pub const VIZ_FLOOR_DB: f32 = -90.0;
 
-/// The `@viz` filter. The music passes through untouched while a mono copy is split into one
-/// band per [`VIZ_BANDS`] entry, two cascaded `bandpass` each (one 2-pole stage leaks so widely
+/// One `@viz` filter. The music passes through untouched while a mono copy is split into one
+/// band per `bands` entry, two cascaded `bandpass` each (one 2-pole stage leaks so widely
 /// that neighbouring bars move together); each band becomes an extra channel next to the stereo
 /// pair, `astats` writes every channel's RMS into the frame's metadata (read back as
 /// `af-metadata/viz`), and `pan` drops the extra channels again. Forcing stereo first downmixes a
@@ -1472,15 +1576,17 @@ pub const VIZ_FLOOR_DB: f32 = -90.0;
 ///
 /// Approach adapted from ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`),
 /// GPL-3.0-or-later like this project. Bands and widths here are this app's own.
-fn viz_filter() -> String {
-    let n = VIZ_BANDS.len();
+fn viz_filter(label: &str, bands: &[f64], width: f64) -> String {
+    let n = bands.len();
     let labels: String = (0..n).map(|i| format!("[b{i}]")).collect();
     let mut parts = vec![
         "aformat=sample_fmts=dblp:channel_layouts=stereo,asplit=2[m][x]".to_string(),
-        format!("[x]pan=mono|c0=0.5*c0+0.5*c1,asplit={n}{labels}"),
+        // Metadata from filters ahead would be copied into every band's frames: two analyzer
+        // filters in a row cost twice the CPU without the delete (measured, 86% of a core to 40%).
+        format!("[x]ametadata=mode=delete,pan=mono|c0=0.5*c0+0.5*c1,asplit={n}{labels}"),
     ];
-    for (i, f) in VIZ_BANDS.iter().enumerate() {
-        let bp = format!("{}=f={f}:t=o:w={VIZ_WIDTH:.4}", viz_bandpass());
+    for (i, f) in bands.iter().enumerate() {
+        let bp = format!("{}=f={f}:t=o:w={width:.4}", viz_bandpass());
         parts.push(format!("[b{i}]{bp},{bp}[o{i}]"));
     }
     let outs: String = (0..n).map(|i| format!("[o{i}]")).collect();
@@ -1491,7 +1597,7 @@ fn viz_filter() -> String {
         n + 1
     ));
     let graph = parts.join(";");
-    format!("@viz:lavfi=graph=%{}%{graph}", graph.len())
+    format!("@{label}:lavfi=graph=%{}%{graph}", graph.len())
 }
 
 fn viz_bandpass() -> &'static str {
@@ -1560,15 +1666,7 @@ fn reverb_filter(
     speed: f64,
     semitones: i32,
 ) -> String {
-    // Two parsers: amovie's option value, then lavfi's graph. Escape both, including Windows
-    // drive letters and cache directories containing apostrophes, spaces, or graph delimiters.
-    let filename: String = path
-        .to_string_lossy()
-        .replace('\\', "/")
-        .chars()
-        .flat_map(|c| if "\\': ".contains(c) { vec!['\\', c] } else { vec![c] })
-        .flat_map(|c| if "\\'[],;".contains(c) { vec!['\\', c] } else { vec![c] })
-        .collect();
+    let filename = graph_path(path);
     // afir's dry/wet options are input/output gain, NOT a dry/wet blend. Mix explicitly.
     // Keep the song at unity gain and add reflections at an independent wet level.
     // Changing presets, seeking, or skipping rebuilds the room and resets its tail.
@@ -2539,6 +2637,78 @@ mod tests {
         assert!(
             !af().contains("@rack") && !b.get_property::<String>("af").unwrap().contains("@rack")
         );
+    }
+
+    /// The linked FFmpeg accepts a graph with every effect (and two equalizers), and every command
+    /// of a retune.
+    #[test]
+    fn every_effect_builds_and_retunes() {
+        use super::{Effect, Module, Rack};
+        let (_dir, p) = tone();
+        let eq = || Effect::Equalizer(one_band(super::EqType::Peak, 1000.0, 3.0, 1.0));
+        let modules = [
+            eq(),
+            eq(),
+            Effect::Bass(Default::default()),
+            Effect::Treble(Default::default()),
+            Effect::Compressor(Default::default()),
+            Effect::Limiter(Default::default()),
+            Effect::Stereo(Default::default()),
+            Effect::Highpass(Default::default()),
+            Effect::Lowpass(Default::default()),
+            Effect::Gate(Default::default()),
+            Effect::Deesser(Default::default()),
+            Effect::Exciter(Default::default()),
+            Effect::BassEnhancer(Default::default()),
+            Effect::Crystalizer(Default::default()),
+            Effect::AutoGain(Default::default()),
+            Effect::Crossfeed(Default::default()),
+            Effect::Echo(Default::default()),
+            Effect::Room(Default::default()),
+            Effect::Multiband(Default::default()),
+            Effect::Clipper(Default::default()),
+            Effect::MultiClipper(Default::default()),
+            // A soloed band and a muted one: the silenced branches must still build.
+            Effect::Multiband(super::Multiband {
+                low_solo: 1.0,
+                high_mute: 1.0,
+                ..Default::default()
+            }),
+        ]
+        .map(|effect| Module { id: String::new(), on: true, effect })
+        .into();
+        let rack = Rack { v: 2, modules, loud: false }.sanitized();
+        let chain = rack.chain().unwrap();
+        eprintln!("{chain}");
+        super::validate_lavfi(&chain).unwrap();
+        p.set_rack(rack.clone()).unwrap();
+        let mut next = rack.clone();
+        for m in &mut next.modules {
+            match &mut m.effect {
+                Effect::Equalizer(e) => e.bands[0].g = -3.0,
+                Effect::Bass(s) | Effect::Treble(s) => s.gain = 2.0,
+                Effect::Compressor(c) => c.ratio = 3.0,
+                Effect::Limiter(l) => l.ceiling = -3.0,
+                Effect::Stereo(s) => s.width = 1.5,
+                Effect::Highpass(h) => h.freq = 80.0,
+                Effect::Lowpass(l) => l.freq = 9000.0,
+                Effect::Gate(g) => g.range = -12.0,
+                Effect::Exciter(e) => e.amount = 2.0,
+                Effect::BassEnhancer(b) => b.cutoff = 150.0,
+                Effect::Crystalizer(c) => c.intensity = 3.0,
+                Effect::AutoGain(a) => a.maxgain = 6.0,
+                Effect::Crossfeed(c) => c.strength = 0.6,
+                Effect::Deesser(_)
+                | Effect::Echo(_)
+                | Effect::Room(_)
+                | Effect::Multiband(_)
+                | Effect::Clipper(_)
+                | Effect::MultiClipper(_) => {}
+            }
+        }
+        let commands = rack.live_diff(&next).expect("tunable");
+        assert!(commands.len() >= 14, "{commands:?}");
+        super::send_rack_commands(p.mpv(), &commands).unwrap();
     }
 
     /// Every single-filter module takes `af-command`: the level moves as predicted while `af`
@@ -3623,6 +3793,30 @@ mod tests {
             };
             eprintln!("{hz} Hz at {rate}: {levels:?}");
         }
+
+        // The fine resolution: two filters, and a tone lands on its own band of the 120.
+        let fine = super::viz_bands(true);
+        assert_eq!((fine.len(), fine[0], fine[119].round()), (120, 20.0, 20000.0));
+        for hz in [63.0_f64, 8000.0] {
+            let url = format!("av://lavfi:sine=frequency={hz}:sample_rate=48000");
+            p.load(&url, &Default::default(), None, None, false).unwrap();
+            let _ = p.play();
+            p.set_spectrum_bands(true, true).unwrap();
+            let from_hz = |i: usize| (fine[i] / hz).log2().abs();
+            let want = (0..120).min_by(|a, b| from_hz(*a).total_cmp(&from_hz(*b))).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(8);
+            loop {
+                let l = p.band_levels().unwrap();
+                assert_eq!(l.len(), 120);
+                let peak = (0..120).max_by(|a, b| l[*a].total_cmp(&l[*b])).unwrap();
+                if peak.abs_diff(want) <= 1 && l[peak] > -40.0 {
+                    break;
+                }
+                assert!(Instant::now() < deadline, "{hz} Hz: band {peak}, want {want}: {l:?}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        p.set_spectrum(true).unwrap();
 
         // A low-rate source: the bands past its Nyquist read silent, not the whole signal.
         let url = "av://lavfi:sine=frequency=1000:sample_rate=22050";

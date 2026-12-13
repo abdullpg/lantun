@@ -1,6 +1,6 @@
 // Self-check for `rack.ts`: `node --experimental-strip-types ui/src/lib/rack.check.ts`
 import type { EqPreset, Rack } from './api';
-import { PARAMS, applyPreset, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
+import { KINDS, PARAMS, applyPreset, equalizerOf, nextId, numberOf, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
 import { curve as response, legacyToState } from './eq-curve.ts';
 
 function ok(cond: boolean, what: string) {
@@ -37,6 +37,15 @@ ok(loaded.modules.map((m) => m.kind).join() === 'bass,equalizer' && matchesPrese
 ok(applyPreset({ v: 2, modules: [bass] }, preset).modules[0].kind === 'equalizer', 'built-in adds an equalizer in front');
 const mine = { name: 'y', builtin: false, modules: [bass] } as unknown as EqPreset;
 ok(applyPreset(rack, mine).modules.length === 1 && matchesPreset(applyPreset(rack, mine), mine), 'user preset is the whole rack');
+ok(KINDS.every((k) => k === 'equalizer' || PARAMS[k].length > 0) && new Set(KINDS).size === KINDS.length, 'every kind has controls');
+const first = newModule('equalizer');
+const second = newModule('equalizer', nextId([first], 'equalizer'));
+ok(second.id === 'equalizer-2' && numberOf(second) === 2 && numberOf(first) === 1 && nextId([first, second], 'equalizer') === 'equalizer-3', 'ids');
+const two: Rack = normalize({ v: 2, modules: [first, second] });
+const onSecond = applyPreset(two, preset, 'equalizer-2');
+ok(onSecond.modules.map((m) => m.id).join() === 'equalizer,equalizer-2', 'preset keeps both');
+ok(equalizerOf(onSecond.modules)!.params.bands[0].g === 0 && equalizerOf(onSecond.modules, 'equalizer-2')!.params.bands[0].g === 6, 'preset lands on the picked one');
+ok(matchesPreset(onSecond, preset, 'equalizer-2') && !matchesPreset(onSecond, preset, 'equalizer'), 'match follows the picked one');
 console.log('ok');
 
 // The 31-band built-ins sound like the 10-band curve they come from.

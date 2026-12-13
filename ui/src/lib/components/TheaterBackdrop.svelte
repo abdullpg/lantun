@@ -6,6 +6,7 @@
 	import { fade } from 'svelte/transition';
 	import { motionMs } from '$lib/theme.svelte';
 	import { subscribeSpectrum, tapSpectrum } from '$lib/spectrum.svelte';
+	import { meanBetween } from '$lib/viz';
 
 	let {
 		wash,
@@ -49,7 +50,7 @@
 		let level = 0;
 		const stop = tapSpectrum((db) => {
 			// 50 to 160 Hz, -45..-12 dBFS.
-			const now = db.length ? db.slice(4, 10).reduce((a, b) => a + b, 0) / 6 : -90;
+			const now = meanBetween(db, 50, 160);
 			const v = Math.min(1, Math.max(0, (now + 45) / 33));
 			level += (v - level) * (v > level ? 0.5 : 0.15);
 			el.style.opacity = (level * (strong ? 0.7 : 0.22)).toFixed(3);

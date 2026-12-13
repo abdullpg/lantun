@@ -8,10 +8,21 @@ export type Kind = RackModule['kind'];
 export type EqParams = EqState & { balance: number };
 export type EqModule = RackModule & { kind: 'equalizer'; params: EqParams };
 
-export const KINDS: Kind[] = ['equalizer', 'bass', 'treble', 'compressor', 'limiter', 'stereo'];
+/** Every kind, grouped as the "add effect" menu shows them. */
+export const KIND_GROUPS: { key: 'tone' | 'dynamics' | 'space' | 'enhance'; kinds: Kind[] }[] = [
+	{ key: 'tone', kinds: ['equalizer', 'bass', 'treble', 'highpass', 'lowpass'] },
+	{ key: 'dynamics', kinds: ['compressor', 'multiband', 'limiter', 'clipper', 'multiclipper', 'gate', 'autogain', 'deesser'] },
+	{ key: 'space', kinds: ['room', 'echo', 'stereo', 'crossfeed'] },
+	{ key: 'enhance', kinds: ['bassenhancer', 'exciter', 'crystalizer'] }
+];
+export const KINDS: Kind[] = KIND_GROUPS.flatMap((g) => g.kinds);
+/** The same as `MAX_MODULES` in rack.rs. */
+export const MAX_MODULES = 24;
+/** Their filters take no live commands: every change rebuilds the graph, so send those less often. */
+export const REBUILDS: Kind[] = ['deesser', 'echo', 'room', 'multiband', 'clipper', 'multiclipper'];
 
 /** One numeric control. `scale` is shown = stored × scale; `log` spreads the slider by ratio. */
-export type Param = { key: string; label: string; unit: string; min: number; max: number; step: number; def: number; scale?: number; log?: boolean };
+export type Param = { key: string; label: string; unit: string; min: number; max: number; step: number; def: number; scale?: number; log?: boolean; section?: string; bar?: boolean; toggle?: boolean };
 
 const shelf = (freq: number, lo: number, hi: number): Param[] => [
 	{ key: 'gain', label: 'gain', unit: 'dB', min: -24, max: 24, step: 0.1, def: 0 },
@@ -19,7 +30,50 @@ const shelf = (freq: number, lo: number, hi: number): Param[] => [
 	{ key: 'q', label: 'q', unit: '', min: 0.1, max: 4, step: 0.01, def: Math.SQRT1_2 }
 ];
 
+const pass = (freq: number, lo: number, hi: number): Param[] => [
+	{ key: 'freq', label: 'frequency', unit: 'Hz', min: lo, max: hi, step: 1, def: freq, log: true },
+	{ key: 'q', label: 'q', unit: '', min: 0.1, max: 4, step: 0.001, def: 0.707 }
+];
+const percent = (key: string, label: string, def: number): Param => ({ key, label, unit: '%', min: 0, max: 1, step: 0.01, def, scale: 100 });
+
 export const BALANCE: Param = { key: 'balance', label: 'balance', unit: '%', min: -1, max: 1, step: 0.01, def: 0, scale: 100 };
+
+const level = (key: string, def: number): Param => ({ ...percent(key, key, def), section: 'levels', bar: true });
+const hertz = (key: string, label: string, section: string, def: number, min: number, max: number): Param => ({ key, label, unit: 'Hz', min, max, step: 1, def, section, log: min > 0 });
+
+export const BANDS = ['low', 'mid', 'high'] as const;
+export type BandName = (typeof BANDS)[number];
+
+/** A band's Solo and Mute, 0 or 1: the page draws them as buttons, not dials. */
+const switches = (name: BandName): Param[] =>
+	['solo', 'mute'].map((key) => ({ key: `${name}_${key}`, label: key, unit: '', min: 0, max: 1, step: 1, def: 0, section: name, toggle: true }));
+
+/** One compressor of the multiband, its keys prefixed with the band. */
+const band = (name: BandName, attack: number, release: number): Param[] => [
+	...(
+		
+		[
+			{ key: 'threshold', label: 'threshold', unit: 'dB', min: -60, max: 0, step: 0.1, def: -18 },
+			{ key: 'ratio', label: 'ratio', unit: ': 1', min: 1, max: 10, step: 0.1, def: 2 },
+			{ key: 'attack', label: 'attack', unit: 'ms', min: 0.01, max: 2000, step: 0.01, def: attack, log: true },
+			{ key: 'release', label: 'release', unit: 'ms', min: 0.01, max: 9000, step: 0.01, def: release, log: true },
+			{ key: 'knee', label: 'knee', unit: 'dB', min: 0, max: 18, step: 0.1, def: 9 },
+			{ key: 'gain', label: 'makeup', unit: 'dB', min: 0, max: 24, step: 0.1, def: 0 }
+		] satisfies Param[]
+	).map((p) => ({ ...p, key: `${name}_${p.key}`, section: name })),
+	...switches(name)
+];
+
+/** One clipper of the multiband clipper. */
+const clip = (name: BandName): Param[] => [
+	{ key: `${name}_threshold`, label: 'threshold', unit: 'dB', min: -24, max: 0, step: 0.1, def: -3, section: name },
+	{ key: `${name}_gain`, label: 'output', unit: 'dB', min: -12, max: 12, step: 0.1, def: 0, section: name },
+	...switches(name)
+];
+const crossover = (): Param[] => [
+	hertz('split_low', 'split_low', 'crossover', 150, 40, 800),
+	hertz('split_high', 'split_high', 'crossover', 2500, 1000, 12000)
+];
 
 export const PARAMS: Record<Exclude<Kind, 'equalizer'>, Param[]> = {
 	bass: shelf(100, 20, 500),
@@ -35,8 +89,103 @@ export const PARAMS: Record<Exclude<Kind, 'equalizer'>, Param[]> = {
 		{ key: 'ceiling', label: 'ceiling', unit: 'dB', min: -24, max: 0, step: 0.1, def: -1 },
 		{ key: 'release', label: 'release', unit: 'ms', min: 1, max: 8000, step: 1, def: 50, log: true }
 	],
-	stereo: [{ key: 'width', label: 'width', unit: '%', min: 0.015625, max: 3, step: 0.01, def: 1, scale: 100 }, BALANCE]
+	stereo: [{ key: 'width', label: 'width', unit: '%', min: 0.015625, max: 3, step: 0.01, def: 1, scale: 100 }, BALANCE],
+	highpass: pass(30, 10, 2000),
+	lowpass: pass(16000, 200, 20000),
+	gate: [
+		{ key: 'threshold', label: 'threshold', unit: 'dB', min: -80, max: 0, step: 0.1, def: -50 },
+		{ key: 'ratio', label: 'ratio', unit: ': 1', min: 1, max: 20, step: 0.1, def: 4 },
+		{ key: 'range', label: 'reduction', unit: 'dB', min: -60, max: 0, step: 0.1, def: -24 },
+		{ key: 'attack', label: 'attack', unit: 'ms', min: 0.01, max: 2000, step: 0.01, def: 5, log: true },
+		{ key: 'release', label: 'release', unit: 'ms', min: 0.01, max: 9000, step: 0.01, def: 150, log: true }
+	],
+	deesser: [
+		percent('intensity', 'intensity', 0.4),
+		percent('max', 'max_cut', 0.5),
+		percent('freq', 'sibilance', 0.5)
+	],
+	exciter: [
+		{ key: 'amount', label: 'amount', unit: '', min: 0, max: 10, step: 0.1, def: 1 },
+		{ key: 'drive', label: 'harmonics', unit: '', min: 0.1, max: 10, step: 0.1, def: 8.5 },
+		{ key: 'blend', label: 'blend', unit: '', min: -10, max: 10, step: 0.1, def: 0 },
+		{ key: 'freq', label: 'frequency', unit: 'Hz', min: 2000, max: 12000, step: 1, def: 7500, log: true }
+	],
+	bassenhancer: [
+		{ key: 'boost', label: 'boost', unit: '×', min: 1, max: 12, step: 0.1, def: 2 },
+		{ key: 'cutoff', label: 'cutoff', unit: 'Hz', min: 50, max: 900, step: 1, def: 100, log: true },
+		percent('mix', 'mix', 0.5)
+	],
+	crystalizer: [{ key: 'intensity', label: 'intensity', unit: '', min: 0, max: 10, step: 0.1, def: 2 }],
+	autogain: [
+		{ key: 'maxgain', label: 'max_gain', unit: 'dB', min: 0, max: 30, step: 0.1, def: 12 },
+		{ key: 'peak', label: 'peak', unit: 'dB', min: -12, max: 0, step: 0.1, def: -1 },
+		{ key: 'compress', label: 'compress', unit: '', min: 0, max: 30, step: 0.1, def: 0 }
+	],
+	crossfeed: [percent('strength', 'intensity', 0.3), percent('range', 'soundstage', 0.5)],
+	echo: [
+		{ key: 'delay', label: 'delay', unit: 'ms', min: 10, max: 1000, step: 1, def: 250 },
+		{ key: 'level', label: 'level', unit: '%', min: 0.01, max: 0.9, step: 0.01, def: 0.35, scale: 100 },
+		{ key: 'repeats', label: 'repeats', unit: '×', min: 1, max: 4, step: 1, def: 2 }
+	],
+	room: [
+		level('dry', 0.8),
+		level('early', 0.1),
+		level('send', 0.2),
+		level('late', 0.2),
+		{ key: 'size', label: 'size', unit: 'm', min: 4, max: 60, step: 1, def: 12, section: 'space' },
+		{ key: 'width', label: 'width', unit: '%', min: 0, max: 1.5, step: 0.01, def: 1, scale: 100, section: 'space' },
+		{ key: 'predelay', label: 'predelay', unit: 'ms', min: 0, max: 100, step: 1, def: 8, section: 'space' },
+		{ key: 'decay', label: 'decay', unit: 's', min: 0.1, max: 8, step: 0.1, def: 0.6, log: true, section: 'space' },
+		{ ...percent('diffuse', 'diffuse', 0.7), section: 'space' },
+		hertz('high_cut', 'high_cut', 'damping', 16000, 1000, 16000),
+		hertz('early_damp', 'early_damp', 'damping', 10000, 1000, 16000),
+		hertz('late_damp', 'late_damp', 'damping', 9400, 1000, 16000),
+		hertz('low_cut', 'low_cut', 'lows', 4, 0, 200),
+		{ ...percent('low_boost', 'low_boost', 0.5), section: 'lows' },
+		hertz('boost_freq', 'boost_freq', 'lows', 600, 100, 1500)
+	],
+	multiband: [
+		...crossover(),
+		...band('low', 20, 250),
+		...band('mid', 10, 150),
+		...band('high', 5, 100)
+	],
+	multiclipper: [...crossover(), ...BANDS.flatMap(clip)],
+	clipper: [
+		{ key: 'threshold', label: 'threshold', unit: 'dB', min: -24, max: 0, step: 0.1, def: -3 },
+		{ key: 'output', label: 'output', unit: 'dB', min: -12, max: 12, step: 0.1, def: 0 }
+	]
 };
+
+/** The parameters in the boxes the page draws them in, in order of first appearance. */
+export function sections(params: Param[]): { name: string; params: Param[] }[] {
+	const out: { name: string; params: Param[] }[] = [];
+	for (const p of params) {
+		const name = p.section ?? '';
+		const box = out.find((s) => s.name === name);
+		if (box) box.params.push(p);
+		else out.push({ name, params: [p] });
+	}
+	return out;
+}
+
+// Rooms to start from: [dry, early, send, late, size, width, predelay, decay, diffuse, highCut,
+// earlyDamp, lateDamp, lowCut, lowBoost, boostFreq].
+const ROOM_KEYS = ['dry', 'early', 'send', 'late', 'size', 'width', 'predelay', 'decay', 'diffuse', 'high_cut', 'early_damp', 'late_damp', 'low_cut', 'low_boost', 'boost_freq'];
+const room = (name: string, values: number[]) => ({ name, params: Object.fromEntries(ROOM_KEYS.map((k, i) => [k, values[i]])) });
+export const ROOM_PRESETS = [
+	room('small_clear', [0.8, 0.1, 0.2, 0.2, 8, 0.9, 4, 0.4, 0.7, 16000, 10000, 9400, 4, 0.5, 600]),
+	room('small_dark', [0.8, 0.1, 0.2, 0.2, 8, 0.9, 4, 0.5, 0.7, 9000, 6000, 4000, 4, 0.6, 500]),
+	// The values a new room reverb starts with.
+	room('medium_clear', [0.8, 0.1, 0.2, 0.2, 12, 1, 8, 0.6, 0.7, 16000, 10000, 9400, 4, 0.5, 600]),
+	room('medium_vocal', [0.8, 0.15, 0.2, 0.18, 14, 1, 20, 0.9, 0.8, 12000, 9000, 7000, 120, 0.2, 600]),
+	room('large_clear', [0.8, 0.1, 0.25, 0.22, 24, 1.2, 14, 1.4, 0.8, 16000, 10000, 8000, 20, 0.5, 600]),
+	room('large_dark', [0.8, 0.1, 0.25, 0.22, 24, 1.2, 14, 1.6, 0.8, 8000, 6000, 3500, 20, 0.7, 500]),
+	room('hall', [0.8, 0.12, 0.3, 0.25, 40, 1.3, 25, 2.8, 0.9, 12000, 9000, 6000, 30, 0.6, 500]),
+	room('cathedral', [0.75, 0.1, 0.35, 0.3, 60, 1.4, 45, 6, 1, 9000, 7000, 4500, 40, 0.6, 400]),
+	room('drum', [0.8, 0.25, 0.1, 0.15, 10, 1, 2, 0.5, 1, 14000, 12000, 8000, 60, 0.3, 400]),
+	room('slap', [0.85, 0.4, 0, 0.05, 30, 1, 90, 0.3, 0.1, 10000, 8000, 6000, 100, 0, 600])
+];
 
 export const clampTo = (p: Param, v: number) => (Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def);
 
@@ -54,17 +203,27 @@ export function fromPos(p: Param, pos: number): number {
 
 export const flatEq = (): EqParams => ({ on: true, preamp: 0, out: 0, balance: 0, mode: 'graphic10', bands: graphicBands('graphic10') });
 
-export function newModule(kind: Kind): RackModule {
+export function newModule(kind: Kind, id: string = kind): RackModule {
 	const params = kind === 'equalizer' ? flatEq() : Object.fromEntries(PARAMS[kind].map((p) => [p.key, p.def]));
-	return { id: kind, on: true, kind, params } as RackModule;
+	return { id, on: true, kind, params } as RackModule;
 }
+
+/** The first free of `kind`, `kind-2`, `kind-3`, … (`number` in rack.rs). */
+export function nextId(modules: RackModule[], kind: Kind): string {
+	let id: string = kind;
+	for (let n = 2; modules.some((m) => m.id === id); n++) id = `${kind}-${n}`;
+	return id;
+}
+
+/** 1 for `kind`, n for `kind-n`: what tells two of a kind apart on screen. */
+export const numberOf = (m: RackModule) => Number(m.id.slice(m.kind.length + 1)) || 1;
 
 /** An equalizer always carries its balance; the module's switch is the one that counts. */
 export const normalize = (rack: Rack): Rack => ({
 	v: 2,
 	loud: rack.loud ?? false,
 	modules: rack.modules.map((m) =>
-		m.kind === 'equalizer' ? { ...m, id: m.kind, params: { ...m.params, balance: m.params.balance ?? 0, on: m.on } } : { ...m, id: m.kind }
+		m.kind === 'equalizer' ? { ...m, params: { ...m.params, balance: m.params.balance ?? 0, on: m.on } } : m
 	)
 });
 
@@ -144,14 +303,28 @@ export function with31(presets: EqPreset[]): EqPreset[] {
 	return [...presets, ...wide];
 }
 
-/** A built-in preset is an equalizer curve: the user's other modules stay where they are. */
-export function applyPreset(rack: Rack, p: EqPreset): Rack {
+/** The equalizer called `id`, else the first one. */
+export const isHeadphone = (m: RackModule) => m.kind === 'equalizer' && m.params.headphone != null;
+
+/** The equalizer called `id`, else the first that is not a headphone correction. */
+export const equalizerOf = (modules: RackModule[], id?: string) =>
+	modules.find((m): m is EqModule => m.kind === 'equalizer' && m.id === id) ??
+	modules.find((m): m is EqModule => m.kind === 'equalizer' && !isHeadphone(m));
+
+/** An equalizer of its own for a headphone profile: no bands until one is picked or added. */
+export function newHeadphone(id: string): RackModule {
+	return { id, on: true, kind: 'equalizer', params: { ...flatEq(), mode: 'parametric', bands: [], headphone: '' } };
+}
+
+/** A built-in preset is an equalizer curve for the equalizer `id`: everything else stays. */
+export function applyPreset(rack: Rack, p: EqPreset, id?: string): Rack {
 	if (!p.builtin) return normalize({ v: 2, loud: rack.loud, modules: structuredClone(p.modules) });
 	const eq = p.modules.find((m) => m.kind === 'equalizer');
 	if (!eq) return rack;
 	const next = { ...structuredClone(eq), on: true };
-	const has = rack.modules.some((m) => m.kind === 'equalizer');
-	return normalize({ v: 2, loud: rack.loud, modules: has ? rack.modules.map((m) => (m.kind === 'equalizer' ? next : m)) : [next, ...rack.modules] });
+	const old = equalizerOf(rack.modules, id);
+	const modules = old ? rack.modules.map((m) => (m === old ? { ...next, id: old.id } : m)) : [next, ...rack.modules];
+	return normalize({ v: 2, loud: rack.loud, modules });
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
@@ -166,9 +339,9 @@ function sameModule(a: RackModule, b: RackModule): boolean {
 	return Object.entries(a.params as Record<string, number>).every(([k, v]) => near(v, y[k]));
 }
 
-export function matchesPreset(rack: Rack, p: EqPreset): boolean {
+export function matchesPreset(rack: Rack, p: EqPreset, id?: string): boolean {
 	if (p.builtin) {
-		const mine = rack.modules.find((m) => m.kind === 'equalizer');
+		const mine = equalizerOf(rack.modules, id);
 		const theirs = p.modules.find((m) => m.kind === 'equalizer');
 		return !!mine && !!theirs && sameModule(mine, { ...theirs, on: true });
 	}

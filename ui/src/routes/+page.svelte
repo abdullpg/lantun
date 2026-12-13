@@ -47,6 +47,7 @@
 	} from '$lib/personal';
 	import { getCached, putCached } from '$lib/pagecache';
 	import { slideMark } from '$lib/slidemark';
+	import { stickWatch } from '$lib/stickwatch';
 
 	const FORGOTTEN_KEY = 'home:forgotten';
 
@@ -91,14 +92,7 @@
 	// background of its own. Opaque at rest, it cut a hard band across the artwork right under the
 	// greeting. The sentinel is the line the bar leaves behind when it sticks.
 	let stuck = $state(false);
-	function stickWatch(node: HTMLElement) {
-		const io = new IntersectionObserver(
-			([e]) => (stuck = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0)),
-			{ root: node.closest('main') }
-		);
-		io.observe(node);
-		return () => io.disconnect();
-	}
+	const watchStick = stickWatch((v) => (stuck = v));
 
 	// "Forgotten favourites" is pulled out of the feed and rendered as a list above it (see the
 	// markup) — the shelf's cards say nothing about a song, and this one is meant to be read.
@@ -391,12 +385,16 @@
 	     back on lives here, so this row is the one part of the page that can't be hidden.
 	     Opaque when pinned rather than blurred: a backdrop-filter repainting on every scroll frame
 	     is the one thing WebKitGTK reliably chokes on. Under it, a short fade instead of a rule. -->
-	<div class="h-px" {@attach stickWatch}></div>
-	<div
-		class="sticky top-0 z-20 flex items-start gap-2 px-6 py-2.5 transition-colors duration-200 {stuck
-			? 'bg-background'
-			: ''}"
-	>
+	<div class="h-px" {@attach watchStick}></div>
+	<!-- will-change: its own layer for good. WebKitGTK otherwise promotes and drops it as it crosses
+	     the composited artwork and rising cards, and the row blinks. -->
+	<div class="sticky top-0 z-20 flex items-start gap-2 px-6 py-2.5 will-change-transform">
+		<!-- Background and the fade under it, one box, so they arrive together. -->
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 -bottom-5 -z-10 bg-[linear-gradient(to_bottom,var(--background)_calc(100%-1.25rem),transparent)] transition-opacity duration-100 {stuck
+				? 'opacity-100'
+				: 'opacity-0'}"
+		></div>
 		<!-- Leads the row, ahead of the chips, and never scrolls away with them: the only way into
 		     arranging home. An icon beside the chips (the tooltip names it); labelled once the chips
 		     are switched off, when it is alone in the row and a bare glyph would say nothing.
@@ -439,11 +437,6 @@
 				</div>
 			{/if}
 		</div>
-		{#if stuck}
-			<div
-				class="pointer-events-none absolute inset-x-0 top-full h-5 bg-gradient-to-b from-background to-transparent"
-			></div>
-		{/if}
 	</div>
 	<div class="px-6 pb-8 pt-4">
 		{#snippet shelfSkeletons(n: number)}

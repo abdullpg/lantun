@@ -57,7 +57,7 @@
 		{#if songGrid}
 			{@const cols = `repeat(${songGrid.weeks.length},minmax(0,1fr))`}
 			<div class="rise mt-8" style="--d:7">
-				<p class="text-xs font-extrabold uppercase tracking-[0.18em] opacity-75">{t('recap.song_grid')}</p>
+				<p class="text-sm font-extrabold opacity-75">{t('recap.song_grid')}</p>
 				<!-- 22px a week at most, so a short history doesn't blow up into big squares. -->
 				<div class="mt-3 max-w-full" style="width:{songGrid.weeks.length * 22}px" aria-hidden="true">
 					<div class="grid gap-x-[3px] text-[11px] font-bold opacity-75" style="grid-template-columns:{cols}">
@@ -87,7 +87,7 @@
 				</p>
 			</div>
 		{/if}
-		<p class="rise mt-8 text-xs font-extrabold uppercase tracking-[0.18em] opacity-75" style="--d:8">
+		<p class="rise mt-8 text-sm font-extrabold opacity-75" style="--d:8">
 			{t('recap.runners_up')}
 		</p>
 		<ol class="mt-3 flex flex-col gap-2.5">

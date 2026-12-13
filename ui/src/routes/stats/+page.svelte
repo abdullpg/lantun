@@ -11,24 +11,19 @@
 	// is the top artists' photos, through the same cache as the artist pages.
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ArrowDownRight01Icon,
 		ArrowRight01Icon,
 		ArrowUpRight01Icon,
 		Chart02Icon,
-		Clock01Icon,
 		Delete02Icon,
-		FireIcon,
-		MusicNote01Icon,
-		PlayCircleIcon,
-		UserIcon,
-		UserMultipleIcon,
-		UserStar01Icon,
-		Vynil03Icon
+		UserIcon
 	} from '@hugeicons/core-free-icons';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import * as Tabs from '$lib/components/ui/tabs';
+	import { slideMark } from '$lib/slidemark';
+	import { stickWatch } from '$lib/stickwatch';
+	import { twoTone } from '$lib/twotone';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SectionHeading from '$lib/components/SectionHeading.svelte';
@@ -68,6 +63,9 @@
 	const STROKE = 2;
 
 	let range = $state<Range>(lastRange);
+	let stuck = $state(false); // the range row is pinned, and wants a background
+	const watchStick = stickWatch((v) => (stuck = v));
+	const title = $derived(twoTone(t('stats.title')));
 	let stats = $state.raw<ListeningStats | null>(null);
 	// The range `stats` answers. The tabs move on the click, the numbers when the answer lands, and
 	// everything drawn from `stats` reads this one so the two never mix.
@@ -189,16 +187,12 @@
 	}
 </script>
 
-{#snippet tile(icon: IconSvgElement, label: string, value: string, hint?: string)}
-	<div class="rounded-2xl bg-foreground/[0.04] p-4">
-		<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-			<HugeiconsIcon strokeWidth={STROKE} {icon} class="h-4 w-4 shrink-0 text-primary/70" />
-			<span class="truncate">{label}</span>
-		</div>
-		<div class="mt-1.5 flex min-w-0 items-baseline gap-2">
-			<span class="font-heading text-2xl font-bold tabular-nums">{value}</span>
-			{#if hint}<span class="truncate text-xs text-muted-foreground">{hint}</span>{/if}
-		</div>
+<!-- A count, set large and left on the page: no box, no icon. -->
+{#snippet tile(label: string, value: string, hint?: string)}
+	<div class="min-w-0">
+		<div class="font-heading text-3xl font-bold tabular-nums">{value}</div>
+		<div class="truncate text-sm text-muted-foreground">{label}</div>
+		{#if hint}<div class="truncate text-xs text-muted-foreground/70">{hint}</div>{/if}
 	</div>
 {/snippet}
 
@@ -262,19 +256,38 @@
 			></div>
 		</div>
 
-		<div class="flex flex-wrap items-center justify-between gap-4 px-6 pt-10">
-			<h1 class="font-heading text-2xl font-bold tracking-tight">{t('stats.title')}</h1>
-			{#if stats?.firstAt}
-				<Tabs.Root value={range} onValueChange={(v) => (range = v as Range)}>
-					<Tabs.List>
-						{#each RANGES as r (r)}
-							<Tabs.Trigger value={r} class="px-3">{t(`stats.ranges.${r}`)}</Tabs.Trigger>
-						{/each}
-					</Tabs.List>
-				</Tabs.Root>
-			{/if}
-		</div>
+		<h1 class="px-6 pt-12 pb-3 font-heading text-[clamp(2rem,4.5vw,3.25rem)] leading-tight font-bold tracking-tight">
+			{title[0]}{#if title[1]}{' '}<span class="text-primary">{title[1]}</span>{/if}
+		</h1>
+	</header>
 
+	{#if stats?.firstAt}
+		<!-- The same row as home's chips: pinned, so the range can be switched from anywhere. -->
+		<div class="h-px" {@attach watchStick}></div>
+		<div class="sticky top-0 z-20 px-6 py-2.5 will-change-transform">
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 -bottom-5 -z-10 bg-[linear-gradient(to_bottom,var(--background)_calc(100%-1.25rem),transparent)] transition-opacity duration-100 {stuck
+					? 'opacity-100'
+					: 'opacity-0'}"
+			></div>
+			<div use:slideMark class="[--mark-bg:var(--primary)] rail flex gap-2 overflow-x-auto">
+				{#each RANGES as r (r)}
+					<button
+						type="button"
+						onclick={() => (range = r)}
+						aria-pressed={range === r}
+						class="shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors {range === r
+							? 'text-primary-foreground'
+							: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'}"
+					>
+						{t(`stats.ranges.${r}`)}
+					</button>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	<div>
 		{#if showRecap}
 			<!-- The theme's own primary and its foreground: they are set together, so the words stay readable. -->
 			<div class="content-in px-6 pt-6">
@@ -351,19 +364,17 @@
 					{/if}
 				</p>
 			</div>
-			<div class="content-in grid grid-cols-2 gap-3 px-6 pt-8 lg:grid-cols-4">
-				{@render tile(PlayCircleIcon, t('stats.plays'), num.format(stats.plays))}
+			<div class="content-in grid grid-cols-2 gap-x-6 gap-y-5 px-6 pt-8 sm:flex sm:flex-wrap sm:gap-x-14">
+				{@render tile(t('stats.plays'), num.format(stats.plays))}
 				{@render tile(
-					MusicNote01Icon,
 					t('common.songs'),
 					num.format(stats.songs),
 					shown !== 'all' && stats.newSongs
 						? t('stats.new_songs', { count: num.format(stats.newSongs) })
 						: undefined
 				)}
-				{@render tile(UserMultipleIcon, t('common.artists'), num.format(stats.artists))}
+				{@render tile(t('common.artists'), num.format(stats.artists))}
 				{@render tile(
-					FireIcon,
 					t('stats.streak'),
 					num.format(stats.streak),
 					stats.bestStreak > stats.streak
@@ -375,13 +386,13 @@
 			<div class="px-6 pt-6" aria-hidden="true">
 				<Skeleton class="h-16 w-72 rounded-lg" />
 				<Skeleton class="mt-4 h-4 w-56 rounded" />
-				<div class="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-					{#each Array(4) as _, i (i)}<Skeleton class="h-[5.25rem] rounded-2xl" />{/each}
+				<div class="mt-8 flex gap-14">
+					{#each Array(4) as _, i (i)}<Skeleton class="h-14 w-20 rounded-lg" />{/each}
 				</div>
 				<Skeleton class="mt-12 h-56 w-full rounded-2xl" />
 			</div>
 		{/if}
-	</header>
+	</div>
 
 	{#if error && !stats}
 		<div class="px-6 pt-6"><ErrorState message={error} onRetry={() => load(range)} /></div>

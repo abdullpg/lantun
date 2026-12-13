@@ -23,6 +23,9 @@ export const WEB_PREF_KEYS = [
 	'new_playlist_where', // components/NewPlaylistDialog.svelte
 	'playlist_suggestions_hidden', // components/PlaylistSuggestions.svelte
 	'limusic:effect-presets', // effect-presets.ts
+	'limusic:audio-viz', // components/audio/Visualizer.svelte
+	'limusic:audio-view', // routes/audio/+page.svelte
+	'limusic:spectrum-fine', // spectrum.svelte.ts
 	'lt_name', // components/ListenTogether.svelte
 	'lyrics_editor_speed', // routes/lyrics-editor/+page.svelte
 	'lyrics_editor_tap_offset' // routes/lyrics-editor/+page.svelte

@@ -168,6 +168,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		null,
 		[
 			['settings.themes.motion', 'settings.themes.motion_hint'],
+			['settings.themes.smooth_frames', 'settings.themes.smooth_frames_hint'],
 			['settings.themes.theater_effects', 'settings.themes.theater_effects_hint'],
 			['settings.themes.living_cover', 'settings.themes.living_cover_hint']
 		]

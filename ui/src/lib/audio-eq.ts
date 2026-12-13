@@ -33,9 +33,9 @@ export function fitBands(source: EqBand[], targets: EqBand[]): EqBand[] {
 
 export const FLOOR_DBFS = -90;
 /** Analyzer level (dBFS, -90..0) as a height 0..1. */
-export const level01 = (db: number) => (Number.isFinite(db) ? Math.min(1, Math.max(0, 1 - db / FLOOR_DBFS)) : 0);
-/** The analyzer sends one level per ISO_31 centre; anything else is not drawn. */
-export const isSpectrum = (levels: number[]) => levels.length === ISO_31.length;
+export const level01 = (db: number, floor = FLOOR_DBFS) => (Number.isFinite(db) ? Math.min(1, Math.max(0, 1 - db / floor)) : 0);
+/** The analyzer sends 31 or 120 levels (`bandFreqs` in viz.ts); anything else is not drawn. */
+export const isSpectrum = (levels: number[]) => levels.length === ISO_31.length || levels.length === 120;
 
 export type Peaks = { db: number[]; since: number[]; at: number };
 export const noPeaks = (): Peaks => ({ db: [], since: [], at: 0 });

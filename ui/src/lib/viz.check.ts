@@ -1,6 +1,6 @@
 // Self-check for `viz.ts`: `node --experimental-strip-types ui/src/lib/viz.check.ts`
 import { ISO_31 } from './eq-curve.ts';
-import { VIZ_DEFAULT, VIZ_STYLES, drawViz, ease, posOf, readViz, resample } from './viz.ts';
+import { bandLevel, follower, VIZ_DEFAULT, VIZ_STYLES, bandFreqs, drawViz, ease, meanBetween, posOf, readViz, resample } from './viz.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -40,4 +40,21 @@ for (const style of VIZ_STYLES) {
 	ok(marks > 0 && points.every(([x, y]) => x >= 0 && x <= 600 && y >= -1 && y <= 101), `${style} stays inside`);
 	ok(ctx.globalAlpha === 1 || style !== 'bars', 'alpha restored');
 }
+// 120 bands: the ends are the range's, and a lone loud band survives a picture with fewer points.
+const fine = bandFreqs(120);
+ok(fine.length === 120 && fine[0] === 20 && Math.abs(fine[119] - 20000) < 1e-6 && bandFreqs(31)[17] === 1000, 'band centres');
+const spike = fine.map((_, i) => (i === 100 ? 0.9 : 0.1));
+ok(Math.max(...resample(spike, 37, 20, 20000)) === 0.9, 'a peak is not lost between points');
+ok(meanBetween(fine.map((f) => (f >= 50 && f <= 160 ? -10 : -80)), 50, 160) === -10, 'bass mean by frequency');
+// The EQ's bars: two equal bands sum to 3 dB more, and they fall slower than they rise.
+const flat = Array.from({ length: 31 }, () => -30);
+ok(Math.abs(bandLevel(flat, 900, 1300) - -26.99) < 0.1, 'band power sums');
+ok(bandLevel(flat, 1001, 1002) === -30, 'a narrow range reads the nearest band');
+const follow = follower(() => ({ floor: -60, smooth: 0.5 }));
+ok(follow([-60], 0)[0] === 0, 'starts at the target');
+const up = follow([0], 33)[0];
+const down = up - follow([-60], 66)[0];
+ok(up > down && down > 0, 'rises faster than it falls');
+ok(follow([-90], 99)[0] === 0, 'silence at once');
+
 console.log('ok');

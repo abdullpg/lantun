@@ -310,3 +310,18 @@ Three loops, all `translate`/`scale` on one layer each, none measured on WebKitG
   times with it on before making it anyone's default.
 
 The sidebar opens and closes by snapping its width once and animating `translate`/`opacity` only.
+
+## 2026-12-13, sweep rate and the FFT spectrum
+
+- **Lyric sweep at 30 a second** (`lib/frames.ts`), every display frame with Settings > Motion >
+  Smooth animation. Sampled on an installed build before the change (5 s, WebKitGTK 2.52.6, screen
+  not recorded): web main thread 40% of a core, two Skia GPU workers 18%. The saving has not been
+  measured yet.
+- **Spectrum on Linux** (`src-tauri/src/pwtap.rs`): `pw-record` on the app's own PipeWire stream and
+  a 4096-point FFT in Rust (8192 was visibly late), 30 times a second, sent as one byte a band over an IPC channel; nothing
+  while paused, silent or unwatched. It replaces the per-band filters in mpv, which cost about 10%
+  of a core for 31 bands and 40% for 120 (ffmpeg CLI). Windows, macOS and Linux without PipeWire
+  still use the filters. CPU of the FFT path has not been measured in the app.
+- **EQ slider bars** move by `transform` set straight on the element, no re-render.
+- **Audio page rate** (30, 15, off; `anim` in `spectrum.svelte.ts`) drops frames before they are drawn.
+  Off also stops the analyzer. Not measured in the app yet.

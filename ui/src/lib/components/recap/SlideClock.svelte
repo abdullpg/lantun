@@ -59,7 +59,7 @@
 				{/each}
 			</ul>
 			<div class="rise flex min-w-0 flex-col gap-2" style="--d:5">
-				<p class="text-xs font-extrabold uppercase tracking-[0.18em] opacity-70">{t('recap.peak_hour')}</p>
+				<p class="text-sm font-extrabold opacity-70">{t('recap.peak_hour')}</p>
 				<p class="text-lg font-semibold leading-snug opacity-85">
 					{t(`recap.share_line.${who.part}`, { percent: percent(who.share) })}
 				</p>
@@ -76,7 +76,7 @@
 	</div>
 	{#if r.data.partSongs.length}
 		<div class={COL}>
-			<p class="rise text-xs font-extrabold uppercase tracking-[0.18em] opacity-70" style="--d:3">
+			<p class="rise text-sm font-extrabold opacity-70" style="--d:3">
 				{t(`recap.part_songs.${who.part}`)}
 			</p>
 			<ol class="mt-5 flex flex-col gap-4">

@@ -106,12 +106,12 @@
 	});
 	let index = $state(0);
 	const slide = $derived(slides[index]);
-	// Where the next slide's colour wipes in from: the side you moved toward.
-	let from = '100% 50%';
+	// The side the next slide comes in from: the one you moved toward.
+	let forward = true;
 	function go(i: number) {
 		const to = Math.max(0, Math.min(slides.length - 1, i));
 		if (to === index) return;
-		from = to > index ? '100% 50%' : '0% 50%';
+		forward = to > index;
 		index = to;
 	}
 
@@ -129,16 +129,19 @@
 		e.preventDefault();
 	}
 
-	/** The next slide's colour opens over the last one as a circle from the side it came from. */
+	/** A page push: the next slide's colour sweeps in from the side it came from, and the last one
+	 *  gives way a little underneath until it is covered. */
 	const wipe = (_: Element) => ({
-		duration: motionMs(700),
+		duration: motionMs(620),
 		easing: cubicInOut,
-		css: (t: number) => `clip-path: circle(${(t * 150).toFixed(2)}% at ${from})`
+		css: (_t: number, u: number) =>
+			`clip-path: inset(0 ${forward ? 0 : u * 100}% 0 ${forward ? u * 100 : 0}%)`
 	});
-	/** The last slide stays put underneath until the wipe has covered it. */
 	const hold = (_: Element) => ({
-		duration: motionMs(700),
-		css: () => 'z-index: 0; pointer-events: none'
+		duration: motionMs(620),
+		easing: cubicInOut,
+		css: (_t: number, u: number) =>
+			`z-index: 0; pointer-events: none; translate: ${(forward ? -12 : 12) * u}% 0`
 	});
 
 	// --- Colour ---------------------------------------------------------------------------------
@@ -446,10 +449,15 @@
 	.recap :global(.shake) {
 		animation: recap-shake calc(var(--dur-enter) * 0.875) ease-in-out; /* 420 ms */
 	}
+	/* Out from behind its own baseline. Both ends are spelled out: inset() cannot interpolate to
+	   `none`. The negative end leaves room for shadows. */
 	@keyframes -global-recap-rise {
 		from {
-			opacity: 0;
-			translate: 0 1.5rem;
+			clip-path: inset(0 -20% 100% -20%);
+			translate: 0 1.75rem;
+		}
+		to {
+			clip-path: inset(-50% -20% -50% -20%);
 		}
 	}
 	@keyframes -global-recap-pop {
@@ -479,8 +487,8 @@
 	@keyframes -global-recap-spin-in {
 		from {
 			opacity: 0;
-			scale: 0.3;
-			rotate: -200deg;
+			scale: 0.82;
+			rotate: -9deg;
 		}
 	}
 	@keyframes -global-recap-grow-x {

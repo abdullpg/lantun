@@ -1,13 +1,13 @@
 <script lang="ts">
 	// The whole UI of the floating lyrics window (Rust `lyricswindow.rs`): the line being sung, with
 	// its translation, over whatever is on screen. The root layout picks this instead of the app
-	// chrome when the window label is `lyrics`. The line is the one under the now-playing cover
-	// (CoverLyric, `nowlyrics`), so it fetches, translates and sweeps the same way.
+	// chrome when the window label is `lyrics`. It is CoverLyric's `floating` form: the sung line between
+	// the one before and after (`nowlyrics`), so it fetches, translates and sweeps the same way.
 	//
 	// The window is transparent, so the text carries its own outline (white on a dark rim) to read
 	// on any background, whatever the app's theme. It is never empty: with no line to show it says
 	// why, so there is always something to grab, and the close button shows on hover. Every part
-	// of it drags the window; the edges resize it, and the text follows the window's height.
+	// of it drags the window; the edges resize it, and the text follows the window's size.
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon } from '@hugeicons/core-free-icons';
@@ -38,42 +38,6 @@
 					: t('floating_lyrics.none')
 	);
 
-	// The text is as big as the window allows (`base`), then shrunk until the line and its
-	// translation fit the height, down to a readable floor; below that the window scrolls, with no
-	// bar. Re-run on resize and whenever the line's DOM changes (not on the sweep: styles only).
-	const FLOOR = 12;
-	let box = $state<HTMLElement>();
-	let inner = $state<HTMLElement>();
-	let queued = 0;
-	function fit() {
-		if (!box || !inner) return;
-		const base = Math.max(14, Math.min(box.clientHeight * 0.24, box.clientWidth * 0.065, 80));
-		let px = base;
-		inner.style.fontSize = `${px}px`;
-		// ponytail: step-down loop, a few reflows per line change; a binary search if it ever shows
-		while (px > FLOOR && inner.offsetHeight > box.clientHeight) {
-			px = Math.max(FLOOR, px * 0.9);
-			inner.style.fontSize = `${px}px`;
-		}
-	}
-	const refit = () => {
-		cancelAnimationFrame(queued);
-		queued = requestAnimationFrame(fit);
-	};
-	$effect(() => {
-		if (!box || !inner) return;
-		const ro = new ResizeObserver(refit);
-		ro.observe(box);
-		const mo = new MutationObserver(refit);
-		mo.observe(inner, { childList: true, subtree: true, characterData: true });
-		refit();
-		return () => {
-			ro.disconnect();
-			mo.disconnect();
-			cancelAnimationFrame(queued);
-		};
-	});
-
 	const win = getCurrentWindow();
 	function drag(e: MouseEvent) {
 		if (e.button !== 0 || (e.target as Element).closest('[data-window-control]')) return;
@@ -88,21 +52,18 @@
      drop-shadow because the sung words are background-clipped text, which text-shadow and
      text-stroke don't follow. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- The type size follows the window only, never the length of the line being sung. -->
 <div
-	bind:this={box}
-	class="group relative flex h-screen select-none flex-col overflow-y-auto overflow-x-hidden rounded-xl px-5 transition-colors [scrollbar-width:none] hover:bg-black/35 [&::-webkit-scrollbar]:hidden"
-	style="--foreground:oklch(from var(--primary) 0.76 0.23 h);--background:#fff;--muted-foreground:#fff"
+	class="group relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-xl px-5 transition-colors hover:bg-black/35"
+	style="--foreground:oklch(from var(--primary) 0.76 0.23 h);--background:#fff;--muted-foreground:#fff;font-size:clamp(14px, min(15vh, 5vw), 56px)"
 	onmousedown={drag}
 >
-	<!-- my-auto, not justify-center: a line taller than the window would lose its top to the centring. -->
 	<div
-		bind:this={inner}
-		class="my-auto min-w-0 pb-3 text-center [&_button]:cursor-default"
+		class="min-w-0 text-center [&_button]:cursor-default"
 		style="filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.9))"
 	>
 		<CoverLyric floating />
 		{#if view !== 'lines'}
-			<!-- Not while loading: the slot above can still hold room for the last song's line. -->
 			{#if playback.now && view !== 'loading'}
 				<p class="truncate font-heading font-bold text-foreground">{playback.now.title}</p>
 			{/if}

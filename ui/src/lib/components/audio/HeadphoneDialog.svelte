@@ -13,7 +13,7 @@
 		open = $bindable(),
 		onApply,
 		onSave
-	}: { open: boolean; onApply: (path: string) => Promise<void>; onSave: (name: string) => void } = $props();
+	}: { open: boolean; onApply: (path: string, name: string) => Promise<void>; onSave: (name: string) => void } = $props();
 
 	const SHOWN = 50;
 	let list = $state.raw<{ entries: api.AutoEqEntry[]; fetchedAt: number } | null>(null);
@@ -50,7 +50,7 @@
 		busy = true;
 		error = '';
 		try {
-			await onApply(entry.path);
+			await onApply(entry.path, entry.name);
 			applied = entry.name;
 		} catch (e) {
 			failed(e);
