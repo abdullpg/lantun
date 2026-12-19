@@ -61,6 +61,7 @@
 	import { win } from '$lib/win.svelte';
 	import { lt } from '$lib/lt.svelte';
 	import AppearanceSettings from '$lib/components/AppearanceSettings.svelte';
+	import OfflineReady from '$lib/components/OfflineReady.svelte';
 	import AutomaticBackupSettings from '$lib/components/AutomaticBackupSettings.svelte';
 	import Changelog from '$lib/components/Changelog.svelte';
 	import DiscordSettings from '$lib/components/DiscordSettings.svelte';
@@ -1489,6 +1490,9 @@
 									desc: t('settings.data.offline_mode_hint'),
 									control: offlineSwitch
 								})}
+							</div>
+							<div data-settings-card class="mt-3 {CARD}">
+								<OfflineReady offline={offlineOn} />
 							</div>
 							<div data-settings-card class="mt-3 {CARD}">
 								<div class="flex flex-wrap items-center gap-3 px-4 py-3">

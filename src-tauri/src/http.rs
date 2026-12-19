@@ -170,8 +170,14 @@ pub fn note_late_answer() {
 
 fn tell(up: bool) {
     if let Some(app) = WATCHER.get() {
-        use tauri::Emitter;
+        use tauri::{Emitter, Manager};
         let _ = app.emit("network", up);
+        // Back online: fetch the lyrics the kept songs are still missing.
+        if up {
+            if let Some(state) = app.try_state::<std::sync::Arc<crate::state::AppState>>() {
+                crate::lyrics::keep_offline(state.inner());
+            }
+        }
     }
 }
 

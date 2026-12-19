@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '1.3.0',
+		date: '2026-12-19',
+		body: `- **Offline:** lyrics for downloads are saved automatically, an **Offline ready** panel sits under Settings > Data, and the app gives up quickly when the network is down
+- Animated **player backdrops** (Aurora, Orbs, Blobs, Pulse, Mesh, Cover, Auto) with strength, speed and size controls, switchable from theater mode
+- **Lyric line effects**: Focus, Pop, Wave, Glitch, Glow, Neon
+- Window close, minimize and mini player animations, sections that ease in as you scroll, one scrollbar style
+- Fixed: switches without a knob, track rows shrinking when clicked, ghosting while scrolling on some Linux systems
+- From Limusic 1.6.0-rc.4: a starving stream reloads from a fresh link, synced plays count once, a crash when dragging a Ctrl+A selection, oversized windows, and new translations`
+	},
+	{
 		version: '1.2.1',
 		date: '2026-12-13',
 		body: `- The Audio page has a **Simple** view: presets, bass, treble and balance. Faders are one colour, the picked band's gain can be typed, the spectrum is smaller and can be hidden, and a clipped meter says CLIP

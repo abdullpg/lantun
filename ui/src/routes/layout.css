@@ -74,6 +74,9 @@
 	--destructive: oklch(0.56 0.21 27);
 	--border: oklch(0.89 0.014 var(--hue));
 	--input: var(--border);
+	/* Switch and outline-button edges, in every theme (Material sets its own). Undefined, an off
+	   switch drew a text-coloured rim and no thumb. */
+	--outline: var(--muted-foreground);
 	--ring: var(--primary);
 	--chart-1: var(--primary);
 	--chart-2: oklch(0.64 calc(0.14 * var(--pc)) calc(var(--ph) + 210));
@@ -1422,22 +1425,30 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
    styling switches WebKit to CSS-painted scrollbars, which live in the normal
    stacking order. Every Tauri target is WebKit/Chromium, so this covers all
    platforms. */
+/* One bar for both directions: a slim pill floating clear of the edge (the transparent border is
+   the gap), fuller under the pointer, the accent while dragged. */
 ::-webkit-scrollbar {
-	width: 8px;
-	height: 8px;
+	width: 12px;
+	height: 12px;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
 	background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-	background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+	min-height: 40px;
+	min-width: 40px;
+	border: 4px solid transparent;
 	border-radius: 999px;
+	background: color-mix(in srgb, var(--muted-foreground) 35%, transparent) content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-	background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+	border-width: 2px;
+	background-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
 }
-::-webkit-scrollbar-corner {
-	background: transparent;
+::-webkit-scrollbar-thumb:active {
+	border-width: 2px;
+	background-color: var(--primary);
 }
 
 /* A shelf's sideways scrollbar. The arrows and the edge fades already say "this row continues", so
@@ -1445,7 +1456,10 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
    it was the heaviest line on home (#319). Still there for dragging, and the row still scrolls with
    a trackpad or shift+wheel when it is invisible. */
 .rail::-webkit-scrollbar {
-	height: 4px;
+	height: 8px;
+}
+.rail::-webkit-scrollbar-thumb {
+	border-width: 2px;
 }
 .rail::-webkit-scrollbar-thumb {
 	background: transparent;
@@ -1808,13 +1822,73 @@ img[data-broken] {
 	animation-timing-function: var(--ease-in);
 }
 
-/* A press gives way a little and springs back. In `base`, so a control's own `scale` wins. */
+/* A press gives way a little and springs back. In `base`, so a control's own `scale` wins. Not
+   `[role='button']`: those are whole track rows and cards, where 4% of a full-width row is a visible
+   jump away from the pointer. */
 @layer base {
-	:where(button, [role='button'], [role='tab'], a[data-slot='button']) {
+	:where(button, [role='tab'], a[data-slot='button']) {
 		transition: scale var(--dur-base) var(--ease-spring);
 	}
-	:where(button, [role='button'], [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
+	:where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
 		scale: 0.96;
 		transition-duration: 60ms;
+	}
+}
+
+/* Line effects for the sung line (Settings > Player view), from Next Liner's lyric styles, our own.
+   `.lyric-line.on` is the line being sung. The shadows are filters on that one line only: they
+   repaint with the word sweep, so they are choices, never the default. */
+:root[data-lyric-fx='focus'] .lyric-line:not(.on) {
+	filter: blur(2.5px);
+}
+:root[data-lyric-fx='focus'] .lyric-line:not(.on):hover {
+	filter: none;
+}
+:root[data-lyric-fx='glow'] .lyric-line.on {
+	filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 55%, transparent))
+		drop-shadow(0 0 16px color-mix(in srgb, currentColor 35%, transparent));
+}
+:root[data-lyric-fx='neon'] .lyric-line.on {
+	filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px var(--primary));
+}
+:root[data-motion='full'][data-lyric-fx='pop'] .lyric-line.on {
+	animation: lfx-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+:root[data-motion='full'][data-lyric-fx='wave'] .lyric-line.on {
+	animation: lfx-wave 2.4s ease-in-out infinite;
+}
+:root[data-motion='full'][data-lyric-fx='glitch'] .lyric-line.on {
+	animation: lfx-glitch 0.45s steps(2, end) backwards;
+}
+/* No end frame: each lands on the line's own scale. */
+@keyframes lfx-pop {
+	0% {
+		scale: 0.92;
+	}
+	55% {
+		scale: 1.07;
+	}
+}
+@keyframes lfx-wave {
+	50% {
+		translate: 0 -3px;
+	}
+}
+@keyframes lfx-glitch {
+	0% {
+		translate: 0 0;
+		filter: drop-shadow(3px 0 0 rgb(255 0 80 / 0.85)) drop-shadow(-3px 0 0 rgb(0 230 255 / 0.85));
+	}
+	20% {
+		translate: -3px 1px;
+		filter: drop-shadow(-3px 0 0 rgb(255 0 80 / 0.8)) drop-shadow(3px 0 0 rgb(0 230 255 / 0.8));
+	}
+	40% {
+		translate: 2px -1px;
+		filter: drop-shadow(2px 0 0 rgb(255 0 80 / 0.6)) drop-shadow(-2px 0 0 rgb(0 230 255 / 0.6));
+	}
+	60% {
+		translate: -1px 0;
+		filter: drop-shadow(1px 0 0 rgb(255 0 80 / 0.35)) drop-shadow(-1px 0 0 rgb(0 230 255 / 0.35));
 	}
 }

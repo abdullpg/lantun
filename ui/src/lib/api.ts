@@ -704,6 +704,15 @@ export type StorageUsage = Record<
 	number
 >;
 export const storageUsage = () => invoke<StorageUsage>('storage_usage');
+export interface OfflineStatus {
+	songs: number;
+	lyrics: number;
+	no_lyrics: number;
+	covers: number;
+	running: boolean;
+}
+export const offlineReady = () => invoke<OfflineStatus>('offline_ready');
+export const prepareOffline = () => invoke<void>('prepare_offline');
 /** Set the app icon to a PNG the user picked, or restore the bundled one with `null` (#173). */
 export const setAppIcon = (path: string | null) => invoke<void>('set_app_icon', { path });
 /** Path to the custom app icon, granted to the asset protocol. `null` when the bundled one is in use. */

@@ -181,7 +181,15 @@ fn tune_webview(win: &tauri::WebviewWindow, media: bool) {
             // view open with a song playing, 2.52.1: `Document::considerSpeculationRules` in 31%
             // of the web main thread's samples, and 19% of a core with it on against 16% off. Read
             // live, so it needs no restart.
-            features_off(&settings, &[b"SpeculationRulesPrefetch"]);
+            //
+            // Damage propagation (on by default in 2.52) repaints only what WebKit believes
+            // changed. Scrolling and moving layers left ghosts of the old frame behind, so whole
+            // frames are presented instead.
+            // ponytail: costs some GPU work per frame; try it back on with a newer WebKitGTK.
+            features_off(
+                &settings,
+                &[b"SpeculationRulesPrefetch", b"PropagateDamagingInformation"],
+            );
         }
         heal_lost_release(&webview);
     });
@@ -1718,6 +1726,8 @@ pub fn run() {
             commands::list_downloads,
             commands::is_downloaded,
             commands::storage_usage,
+            commands::offline_ready,
+            commands::prepare_offline,
             commands::set_app_icon,
             commands::app_icon_path,
             commands::get_account,

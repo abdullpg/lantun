@@ -5,7 +5,7 @@
 	// count, so every artist carries it. It has been a flower of floating avatars, then a poster for
 	// #1 beside rows whose backgrounds filled in proportion to their plays; those fills read as five
 	// boxes of different widths (#319). Now it is six posters in rank order, the same frame the feed
-	// uses for an artist (PortraitCard), with the rank and the count set on the photograph: the order
+	// uses for an artist (PortraitCard), with the count set on the photograph: the order
 	// carries the ranking, the count carries the "yours".
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -104,7 +104,6 @@
 	});
 
 	const open = (a: Familiar) => goto(`/artist/${encodeURIComponent(a.browseId)}`);
-	const rank = (i: number) => String(i + 1).padStart(2, '0');
 
 	async function toggleSub(a: Familiar) {
 		if (subBusy) return;
@@ -170,7 +169,7 @@
 					<Skeleton class="aspect-square w-full rounded-2xl" />
 				{/each}
 			{:else}
-				{#each artists as a, i (a.channelId)}
+				{#each artists as a (a.channelId)}
 					<div class="group relative aspect-square w-full" data-ctx>
 						<div
 							class="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-muted"
@@ -195,9 +194,6 @@
 								class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"
 							></div>
 							<div class="pointer-events-none absolute inset-x-0 bottom-0 p-3.5">
-								<div class="font-heading text-xs font-semibold text-primary">
-									{rank(i)}
-								</div>
 								<div
 									class="mt-0.5 line-clamp-2 font-heading text-base font-bold leading-tight text-white"
 								>

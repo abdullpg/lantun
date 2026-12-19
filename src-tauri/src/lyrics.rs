@@ -43,7 +43,8 @@
 //! (#722).
 //! Everything is best-effort: a lyrics failure is never a user error.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -539,8 +540,10 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
     // video twins or asking any provider; those checks can otherwise perform metadata requests
     // even when the requested lyrics are already stored locally.
     if state.db.get_setting("offline_mode").as_deref() == Some("true") {
-        let cached = state.db.get_lyrics(&video_id, now, MISS_TTL_SECS).flatten()?;
-        return serde_json::from_str::<Lyrics>(&cached).ok().map(decode_cached);
+        // `cached_row` reads the queue and the database only: a music video finds its song's row.
+        let (_, l, segments) = cached_row(state, &video_id).await?;
+        let l = if segments.is_empty() { l } else { onto_video(l, &segments) };
+        return Some(unsync_flat(decode_cached(l)));
     }
 
     let twin = song_of_video(state, &req).await;
@@ -556,6 +559,10 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
             return cached.map(decode_cached).map(unsync_flat);
         }
     }
+    // Known to be down: one quick probe instead of waiting every provider out. Nothing is cached.
+    if crate::http::network_down() && !crate::http::network_reachable().await {
+        return None;
+    }
     let (lyrics, cache) = match twin {
         Some((song, segments)) => on_video(state, &req, song, &segments).await,
         None => fetch(state, req).await,
@@ -567,6 +574,63 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
         state.db.put_lyrics(&video_id, json.as_deref(), at);
     }
     lyrics
+}
+
+/// Songs in a row that got no answer before a pass gives up: the network is down.
+const GIVE_UP_AFTER: u32 = 5;
+
+static KEEPING: AtomicBool = AtomicBool::new(false);
+
+/// Whether a `keep_offline` pass is running.
+pub fn keeping() -> bool {
+    KEEPING.load(Ordering::SeqCst)
+}
+
+/// Stores the lyrics of every song kept on disk (downloads and the long-term cache), one at a time
+/// in the background, so they are there with no network. Safe to call at any time: a second call
+/// while a pass runs does nothing, and the running one picks up songs kept since it started.
+pub fn keep_offline(state: &Arc<AppState>) {
+    let offline = |s: &AppState| s.db.get_setting("offline_mode").as_deref() == Some("true");
+    if offline(state) || KEEPING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut tried = HashSet::new();
+        let mut unanswered = 0;
+        while !offline(&state) && unanswered < GIVE_UP_AFTER {
+            let wanted = state.db.missing_offline_lyrics(now_secs(), MISS_TTL_SECS);
+            let Some(w) = wanted.into_iter().find(|w| !tried.contains(&w.video_id)) else { break };
+            tried.insert(w.video_id.clone());
+            let req = LyricsRequest {
+                video_id: w.video_id.clone(),
+                duration: w
+                    .duration_secs
+                    .map(|s| s as f64)
+                    .or_else(|| duration_str_secs(w.clock.as_deref()?)),
+                title: w.title,
+                artists: w.artists,
+                album: w.album,
+                searched: false,
+            };
+            let song =
+                crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
+            let found = cached_or_fetched(&state, req).await.is_some();
+            // No row written: every provider errored.
+            let stored = state.db.get_lyrics_row(&w.video_id, now_secs(), MISS_TTL_SECS).is_some();
+            unanswered = if stored || found { 0 } else { unanswered + 1 };
+            if found {
+                if state.db.get_setting("lyrics_translate").as_deref() == Some("true") {
+                    let _ =
+                        crate::translate::translate_cached_lyrics(&state, &w.video_id, Some(song))
+                            .await;
+                }
+                let _ = state.app.emit("lyrics-updated", &w.video_id);
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        KEEPING.store(false, Ordering::SeqCst);
+    });
 }
 
 /// How long an untimed lyric stands before the sources are asked again for a timed one.
@@ -978,6 +1042,10 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
     let next = resolve(state, &mut req).await;
     if let Err(e) = &next {
         tracing::debug!(error = %e, "lyrics: next() failed");
+        // Not yet noted as down: ask now, and stop here if it is.
+        if !crate::http::network_reachable().await {
+            return (None, Cache::No);
+        }
     }
     let (req, next) = (&req, &next);
     let cacheable =

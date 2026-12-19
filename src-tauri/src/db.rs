@@ -9,8 +9,32 @@ use rusqlite::{Connection, OptionalExtension};
 /// Clearing the lyrics cache spares songs whose source was picked by hand in the lyrics footer (or
 /// their timing nudged): those are the user's choices, not a cache.
 // ponytail: the pin lives in the lyrics JSON rather than a column, it is read nowhere else.
-const CLEAR_LYRICS: &str =
-    "DELETE FROM lyrics_cache WHERE lyrics IS NULL OR json_extract(lyrics, '$.pinned') IS NOT 1";
+/// Spares a hand-picked source, and the lyrics of songs kept on disk: those must be there offline.
+const CLEAR_LYRICS: &str = "DELETE FROM lyrics_cache WHERE lyrics IS NULL
+    OR (json_extract(lyrics, '$.pinned') IS NOT 1 AND video_id NOT IN
+        (SELECT video_id FROM downloads UNION SELECT video_id FROM audio_cache))";
+
+/// A song playable with no network whose lyrics are not stored.
+pub struct WantedLyrics {
+    pub video_id: String,
+    pub title: String,
+    pub artists: String,
+    pub album: Option<String>,
+    /// A download's length. The long-term cache only has `clock` ("3:05").
+    pub duration_secs: Option<i64>,
+    pub clock: Option<String>,
+}
+
+/// What of the kept songs is ready with no network (Settings ▸ Data & storage).
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize)]
+pub struct OfflineReady {
+    /// Songs with audio on this machine.
+    pub songs: usize,
+    pub lyrics: usize,
+    /// Asked for, and no source had any.
+    pub no_lyrics: usize,
+    pub covers: usize,
+}
 
 pub struct Db(Mutex<Connection>);
 
@@ -1190,6 +1214,66 @@ impl Db {
         self.strings(
             "SELECT video_id FROM downloads WHERE state = 'done' UNION SELECT video_id FROM audio_cache",
         )
+    }
+
+    /// The kept songs ([`Db::playable_ids`]) with no lyrics row, or a "no lyrics" one older than
+    /// `miss_ttl`. Shuffled, so songs that never get an answer can't hold the rest back.
+    pub fn missing_offline_lyrics(&self, now: i64, miss_ttl: i64) -> Vec<WantedLyrics> {
+        let conn = self.0.lock().unwrap();
+        let sql = "SELECT p.video_id,
+                       COALESCE(d.title, json_extract(m.song_json, '$.title')),
+                       COALESCE(d.artists, json_extract(m.song_json, '$.artists'), ''),
+                       json_extract(m.song_json, '$.album'),
+                       NULLIF(d.duration_secs, 0),
+                       json_extract(m.song_json, '$.duration')
+                   FROM (SELECT video_id FROM downloads WHERE state = 'done'
+                         UNION SELECT video_id FROM audio_cache) p
+                   LEFT JOIN downloads d USING (video_id)
+                   LEFT JOIN (SELECT video_id, song_json FROM song_meta
+                       UNION ALL SELECT video_id, song_json FROM listen_songs
+                       WHERE video_id NOT IN (SELECT video_id FROM song_meta)) m USING (video_id)
+                   LEFT JOIN lyrics_cache l USING (video_id)
+                   WHERE (l.video_id IS NULL OR (l.lyrics IS NULL AND ?1 - l.fetched_at > ?2))
+                       AND COALESCE(json_extract(m.song_json, '$.is_episode'), 0) = 0
+                   ORDER BY RANDOM()";
+        let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+        stmt.query_map([now, miss_ttl], |r| {
+            Ok(WantedLyrics {
+                video_id: r.get(0)?,
+                title: r.get(1)?,
+                artists: r.get(2)?,
+                album: r.get(3)?,
+                duration_secs: r.get(4)?,
+                clock: r.get(5)?,
+            })
+        })
+        // A cache row with no title anywhere fails `r.get(1)` and is left out.
+        .map(|rows| rows.flatten().collect())
+        .unwrap_or_default()
+    }
+
+    pub fn offline_ready(&self) -> OfflineReady {
+        let covers = self.local_covers();
+        let ids = self.playable_ids();
+        let mut ready = OfflineReady {
+            songs: ids.len(),
+            covers: ids.iter().filter(|id| covers.contains_key(*id)).count(),
+            ..Default::default()
+        };
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) =
+            conn.prepare("SELECT lyrics IS NOT NULL FROM lyrics_cache WHERE video_id = ?1")
+        else {
+            return ready;
+        };
+        for id in &ids {
+            match stmt.query_row([id], |r| r.get::<_, bool>(0)) {
+                Ok(true) => ready.lyrics += 1,
+                Ok(false) => ready.no_lyrics += 1,
+                Err(_) => {}
+            }
+        }
+        ready
     }
 
     /// The covers saved beside kept audio, by videoId: a download's wins over the cache's. A
@@ -2846,6 +2930,59 @@ mod tests {
         d.clear_lyrics_cache();
         assert!(d.get_lyrics("gone", 1, 60).is_none());
         assert!(d.get_lyrics("kept", 1, 60).is_some());
+    }
+
+    #[test]
+    fn songs_kept_on_disk_keep_their_lyrics_and_are_asked_for_when_missing() {
+        let d = db();
+        d.enqueue_download("down", "T", "A", None, 200, 1);
+        d.set_download_done("down", "/d/down.webm", 10);
+        d.enqueue_download("queued", "T", "A", None, 200, 1);
+        d.put_audio_cache("long", "/c/long.m4a", 10, 1);
+        d.put_song_meta(
+            "long",
+            r#"{"video_id":"long","title":"L","artists":"B","album":"C","duration":"3:05"}"#,
+        );
+        // Cached before `song_meta` existed: its title comes from the listening history.
+        d.put_audio_cache("old", "/c/old.m4a", 10, 1);
+        d.0.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO listen_songs VALUES('old', '{\"title\":\"O\",\"artists\":\"Z\"}')",
+                [],
+            )
+            .unwrap();
+        let mut want = d.missing_offline_lyrics(1_000, 60);
+        want.sort_by(|a, b| a.video_id.cmp(&b.video_id));
+        let got: Vec<_> = want
+            .iter()
+            .map(|w| (w.video_id.as_str(), w.title.as_str(), w.duration_secs, w.clock.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("down", "T", Some(200), None),
+                ("long", "L", None, Some("3:05")),
+                ("old", "O", None, None)
+            ]
+        );
+
+        d.put_lyrics("down", Some(&lyr("Hold on", 0)), 1);
+        d.put_lyrics("long", None, 990);
+        d.put_lyrics("old", None, 990);
+        assert!(d.missing_offline_lyrics(1_000, 60).is_empty());
+        // An old "no lyrics" verdict is asked again.
+        assert_eq!(d.missing_offline_lyrics(2_000, 60).len(), 2);
+
+        let ready = d.offline_ready();
+        assert_eq!((ready.songs, ready.lyrics, ready.no_lyrics, ready.covers), (3, 1, 2, 0));
+
+        d.put_lyrics("long", Some(&lyr("Stay", 0)), 1);
+        d.put_lyrics("streamed", Some(&lyr("Bye", 0)), 1);
+        d.clear_lyrics_cache();
+        assert!(d.get_lyrics("down", 1, 60).is_some());
+        assert!(d.get_lyrics("long", 1, 60).is_some());
+        assert!(d.get_lyrics("streamed", 1, 60).is_none());
     }
 
     #[test]

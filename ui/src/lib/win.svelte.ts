@@ -1,6 +1,7 @@
 // Shared window-frame state: the resize borders hide when maximized, and the root container drops
 // its rounded corners. `chrome` says whether the compositor is drawing the frame instead of us.
 // One listener, initialized once by the root layout.
+import { enterWindow } from './winfx';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getSettings, onUiVisible } from '$lib/api';
 import { setUiVisible } from '$lib/theme.svelte';
@@ -70,7 +71,7 @@ export function initWin(): () => void {
 		.catch(() => {})
 		.finally(() =>
 			invoke<boolean>('show_main')
-				.then(setVisible)
+				.then((v) => (setVisible(v), v && enterWindow()))
 				.catch((e) => console.error('window show failed', e))
 		);
 	const sync = () =>

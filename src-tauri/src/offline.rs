@@ -134,6 +134,7 @@ pub fn start(state: Arc<AppState>) {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
             crate::playcache::resume(&state);
+            crate::lyrics::keep_offline(&state);
             tokio::time::sleep(EVERY).await;
             sync(state.clone());
         }

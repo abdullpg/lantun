@@ -102,6 +102,8 @@
 	const GAIN: Param = { key: 'g', label: 'gain', unit: 'dB', min: L.gMin, max: L.gMax, step: 0.1, def: 0 };
 	const SCALE = [24, 12, 0, -12, -24];
 	const hasGain = (b: EqBand) => b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf';
+	// `|| 0` turns -0 into 0, so a band never reads "-0.0".
+	const db1 = (g: number) => (Math.round(g * 10) / 10 || 0).toFixed(1);
 	const short = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
 	// What a frequency sounds like, for the tooltip.
 	const REGIONS = [[60, 'sub'], [250, 'bass'], [500, 'low_mid'], [2000, 'mid'], [4000, 'high_mid'], [6000, 'presence'], [Infinity, 'air']] as const;
@@ -167,7 +169,7 @@
 						min={L.gMin}
 						max={L.gMax}
 						step="0.1"
-						value={b.g.toFixed(1)}
+						value={db1(b.g)}
 						aria-label="{fmtFreq(b.f)}, {t('audio.params.gain')} (dB)"
 						onchange={(e) => {
 							const el = e.currentTarget;
@@ -177,7 +179,7 @@
 					/>
 				{:else}
 					<span class="h-4 text-xs font-medium leading-4 tabular-nums {b.g && hasGain(b) ? 'text-foreground' : 'text-muted-foreground'}">
-						{hasGain(b) ? `${b.g > 0 ? '+' : ''}${b.g.toFixed(1)}` : '–'}
+						{hasGain(b) ? `${+db1(b.g) > 0 ? '+' : ''}${db1(b.g)}` : '–'}
 					</span>
 				{/if}
 				<span class="h-4 text-[10px] font-bold leading-4 text-primary">

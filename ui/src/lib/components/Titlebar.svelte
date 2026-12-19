@@ -30,6 +30,7 @@
 	import DiscordIcon from './DiscordIcon.svelte';
 	import { appIcon } from '$lib/appicon.svelte';
 	import * as api from '$lib/api';
+	import { leaveWindow } from '$lib/winfx';
 	import { net, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { zoom } from '$lib/zoom.svelte';
@@ -209,7 +210,7 @@
 		</button>
 		<button
 			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={openMiniPlayer}
+			onclick={() => leaveWindow(openMiniPlayer)}
 			title={t('a11y.toggle_mini')}
 			aria-label={t('a11y.toggle_mini')}
 		>
@@ -238,7 +239,7 @@
 				<button
 					class="flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
 					data-window-control
-					onclick={() => w.minimize()}
+					onclick={() => leaveWindow(() => w.minimize())}
 					aria-label={t('common.minimize')}
 				>
 					<HugeiconsIcon icon={MinusSignIcon} class="h-4 w-4" />
@@ -265,7 +266,7 @@
 			<button
 				class="flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
 				data-window-control
-				onclick={() => w.close()}
+				onclick={() => leaveWindow(() => w.close())}
 				aria-label={t('common.close')}
 			>
 				<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />

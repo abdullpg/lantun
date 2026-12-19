@@ -40,6 +40,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Cancel01Icon,
+		PaintBoardIcon,
 		FavouriteIcon,
 		FullScreenIcon,
 		GoBackward15SecIcon,
@@ -86,7 +87,7 @@
 		view as windowView
 	} from '$lib/video.svelte';
 	import { artRoom } from '$lib/artroom.svelte';
-	import { appearance, motionMs, setAppearance } from '$lib/theme.svelte';
+	import { BACKDROPS, appearance, motionMs, setAppearance } from '$lib/theme.svelte';
 	import { isMissingThumb, thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from './LiveBadge.svelte';
@@ -101,6 +102,7 @@
 	import TheaterClock from './TheaterClock.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
 	import TheaterBackdrop from './TheaterBackdrop.svelte';
+	import BackdropStyle from './BackdropStyle.svelte';
 
 	const close = () => (ui.theaterOpen = false);
 
@@ -118,6 +120,7 @@
 	const wiped = () => appearance.motion === 'full' && motionMs(1) > 0 && !showVideo();
 	let disc: HTMLElement;
 	let ring: HTMLElement;
+	let spark: HTMLElement;
 	let running: Animation[] = [];
 	function play(el: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
 		running.push(el.animate(frames, options));
@@ -148,7 +151,7 @@
 	const depart = (_: Element) =>
 		wiped()
 			? // Gone in the first half, so the disc is what closes.
-				{ duration: 380, css: (t: number) => `opacity:${Math.max(0, t * 2 - 1)}` }
+				{ duration: 440, css: (t: number) => `opacity:${Math.max(0, t * 2 - 1)}` }
 			: { duration: motionMs(150), css: (t: number) => `opacity:${t}` };
 
 	let entering = true;
@@ -189,9 +192,17 @@
 		}
 		if (wiped()) {
 			stepApp(false, 560);
+			play(
+				spark,
+				[
+					{ transform: 'scale(0.2)', opacity: 0.9 },
+					{ transform: 'scale(2.2)', opacity: 0 }
+				],
+				{ duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+			);
 			play(disc, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
-				duration: 600,
-				easing: 'cubic-bezier(0.55, 0.05, 0.2, 1)',
+				duration: 640,
+				easing: 'cubic-bezier(0.3, 0.1, 0.1, 1)',
 				fill: 'forwards'
 			});
 			// A thin ring runs just ahead of the disc, once.
@@ -284,7 +295,7 @@
 			})
 		);
 	}
-	const OVERSHOOT = 'cubic-bezier(0.34, 1.2, 0.64, 1)';
+	const OVERSHOOT = 'cubic-bezier(0.34, 1.35, 0.64, 1)';
 	const SETTLE = 'cubic-bezier(0.2, 0, 0, 1)';
 	const still = { translate: '0 0', scale: 1 };
 	const titleSize = () => {
@@ -680,9 +691,9 @@
 		if (holding) setHole(null);
 		stopRunning();
 		if (!wiped()) return;
-		stepApp(true, 380);
+		stepApp(true, 440);
 		play(disc, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], {
-			duration: 380,
+			duration: 440,
 			easing: 'cubic-bezier(0.6, 0, 0.4, 1)',
 			fill: 'forwards'
 		});
@@ -741,6 +752,13 @@
 		2}px;transform:scale(0);border-color:{room.tint}"
 ></div>
 
+<div
+	bind:this={spark}
+	aria-hidden="true"
+	class="pointer-events-none fixed z-[41] size-60 rounded-full opacity-0"
+	style="left:{ox - 120}px;top:{oy - 120}px;background:radial-gradient(closest-side, {room.tint}, transparent)"
+></div>
+
 <section
 	bind:this={view}
 	in:arrive
@@ -765,6 +783,13 @@
 		<!-- === Backdrop: the cover's wash and light, drifting (TheaterBackdrop, no live filter), and
 		     over it the still vignette and floor. Behind the artwork-background setting, so the wash is
 		     still a one-click ablation. -->
+		{#if appearance.backdrop !== 'auto'}
+			<BackdropStyle
+				kind={appearance.backdrop}
+				aurora={room.aurora}
+				live={windowView.visible && pageVisible && !playback.paused}
+			/>
+		{:else}
 		<TheaterBackdrop
 			wash={appearance.artworkBackground ? room.wash : null}
 			washVars={room.washVars}
@@ -776,6 +801,7 @@
 			visible={windowView.visible && pageVisible}
 			aurora={room.aurora}
 		/>
+		{/if}
 		<!-- The vignette, centred on the picture, and the floor under the dock: the two things that
 		        keep text legible over whatever the cover happened to be. -->
 		<div
@@ -814,6 +840,17 @@
 				{/if}
 			{/if}
 		</div>
+		<!-- Each click the next background, round to off and back. -->
+		<button
+			type="button"
+			onclick={() =>
+				setAppearance({ backdrop: BACKDROPS[(BACKDROPS.indexOf(appearance.backdrop) + 1) % BACKDROPS.length] })}
+			class="ml-auto mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			title={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
+			aria-label={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
+		>
+			<HugeiconsIcon icon={PaintBoardIcon} class="h-5 w-5" />
+		</button>
 		<button
 			type="button"
 			onclick={close}
@@ -1467,7 +1504,7 @@
 	   title 2, queue 4, header and clock 5, dock 6 (the cover and lyrics are timed in the script,
 	   between them). The tokens make "calm" shorter and "off" instant. */
 	[data-stage='in'] [data-in] {
-		animation: rise var(--dur-enter) var(--ease-out) backwards;
+		animation: rise var(--dur-enter) var(--ease-spring) backwards;
 		animation-delay: calc(var(--dur-slow) * 0.7 + var(--i, 0) * var(--step) * 1.75);
 	}
 	/* F1: each piece of chrome leaves its own way (header up, clock and queue right, dock down), one
@@ -1478,13 +1515,15 @@
 		opacity: 0;
 		visibility: hidden;
 		translate: var(--cx, 0) var(--cy, 0);
+		scale: 0.96;
 	}
 	[data-fx] .chrome {
 		--d: calc(var(--kb, 0) * var(--step) * 1.75);
 		--t: calc(var(--dur-enter) * 0.9);
 		transition:
 			opacity var(--t) var(--ease-out) var(--d),
-			translate var(--t) var(--ease-out) var(--d),
+			translate var(--t) var(--ease-spring) var(--d),
+			scale var(--t) var(--ease-spring) var(--d),
 			visibility 0s linear var(--d);
 	}
 	[data-fx][data-bare] .chrome {
@@ -1493,6 +1532,7 @@
 		transition:
 			opacity var(--t) var(--ease-in) var(--d),
 			translate var(--t) var(--ease-in) var(--d),
+			scale var(--t) var(--ease-in) var(--d),
 			visibility 0s linear calc(var(--t) + var(--d));
 	}
 	/* Theater effects: the cover breathes, and the artist line follows the title in. */
@@ -1520,6 +1560,7 @@
 		from {
 			opacity: 0;
 			translate: 0 var(--y, 0);
+			scale: 0.97;
 		}
 	}
 </style>

@@ -13,6 +13,7 @@
 // and survives switching presets. Anything the user hasn't touched stays null and the preset shows
 // through — the customization is a set of overrides, not a rival theme to maintain.
 
+import { SCENE_IDS } from './scenes';
 import { setWebPref } from './webprefs';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { logUi } from './errlog';
@@ -130,6 +131,14 @@ export const LYRICS_DEFAULTS = {
 export const appearance = $state({
 	/** Blur the playing track's artwork behind the now-playing view. */
 	artworkBackground: true,
+	/** What is behind the player view and theater mode. 'auto' is the cover's wash. */
+	backdrop: 'auto' as Backdrop,
+	/** The moving backgrounds' strength, pace and shape size, 0..100 (`scenes.ts`). */
+	/** How the sung line shows itself (layout.css, `data-lyric-fx`). */
+	lyricFx: 'none' as LyricFx,
+	sceneIntensity: 70,
+	sceneSpeed: 45,
+	sceneSize: 55,
 	/** Blur the cover behind a playlist's header. Sharp, a square cover stretched to the page's
 	 *  width is often too small for it and shows its pixels (#461). */
 	blurPlaylistHeader: false,
@@ -191,6 +200,10 @@ export const appearance = $state({
 	lyricsWholeLine: false
 });
 
+export const BACKDROPS = ['auto', ...SCENE_IDS, 'cover', 'off'] as const;
+export type Backdrop = (typeof BACKDROPS)[number];
+export const LYRIC_FX = ['none', 'focus', 'pop', 'wave', 'glitch', 'glow', 'neon'] as const;
+export type LyricFx = (typeof LYRIC_FX)[number];
 export type LyricsAnim = 'bounce' | 'float' | 'wave' | 'pop' | 'slide' | 'none';
 export type LyricsStyle = 'liner' | 'feather' | 'accent' | 'crisp' | 'word';
 export const LYRICS_ANIMS: LyricsAnim[] = ['bounce', 'float', 'wave', 'pop', 'slide', 'none'];
@@ -199,13 +212,14 @@ export const LYRICS_STYLES: LyricsStyle[] = ['liner', 'feather', 'accent', 'cris
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
 	setWebPref(APPEARANCE_KEY, JSON.stringify(appearance));
-	if (patch.motion) applyMotion();
+	if (patch.motion || patch.lyricFx) applyMotion();
 }
 
 const MOTION_LEVELS = ['full', 'calm', 'off'];
 /** `data-motion` on <html>: the CSS tokens read it. */
 export function applyMotion(): void {
 	document.documentElement.dataset.motion = appearance.motion;
+	document.documentElement.dataset.lyricFx = appearance.lyricFx;
 }
 /** A duration for motion done in JS (Svelte transitions, WAAPI): scaled by the setting, 0 when the
  *  setting is off or the OS asks for reduced motion. The CSS tokens do the same for CSS motion. */
@@ -709,6 +723,11 @@ export function initTheme(): void {
 		if (saved?.theaterClockSide === 'left' || saved?.theaterClockSide === 'right')
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
+		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
+		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
+		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
+			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
+		}
 		if (['auto', '12', '24'].includes(saved?.theaterClockFormat))
 			appearance.theaterClockFormat = saved.theaterClockFormat;
 		if (LYRICS_ANIMS.includes(saved?.lyricsAnim)) appearance.lyricsAnim = saved.lyricsAnim;

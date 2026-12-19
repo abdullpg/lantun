@@ -6,7 +6,7 @@ Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic)
 
 ![Beranda](assets/docs/lantun-home.png)
 
-> Semua tangkapan layar di halaman ini adalah antarmuka Lantun 1.2.1 yang dirender di browser dengan **data contoh**: lagu, artis, sampul, dan angka meternya rekaan. Di aplikasi terpasang, isinya dari YouTube Music. Antarmuka juga tersedia dalam bahasa Indonesia.
+> Semua tangkapan layar di halaman ini adalah antarmuka Lantun 1.2.1 (tampilan 1.3.0 bisa sedikit berbeda) yang dirender di browser dengan **data contoh**: lagu, artis, sampul, dan angka meternya rekaan. Di aplikasi terpasang, isinya dari YouTube Music. Antarmuka juga tersedia dalam bahasa Indonesia.
 
 **Isi:** [Unduh](#unduh) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
 
@@ -100,7 +100,8 @@ Dari Limusic:
 
 - Memutar langsung dari YouTube Music lewat libmpv, gapless, dengan normalisasi volume
 - Lirik sinkron dari beberapa sumber, terjemahan, lirik mengambang, dan karaoke di komputer sendiri
-- Unduhan dan mode offline
+- Unduhan dan mode offline, lengkap dengan lirik tersimpan dan panel Siap offline
+- Latar pemutar bergerak dan efek baris lirik
 - Login dengan beberapa akun, playlist, riwayat
 - Mini player, Listen Together, Last.fm, ListenBrainz, Discord Rich Presence
 

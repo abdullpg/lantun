@@ -158,6 +158,8 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.empty_click_player', 'settings.themes.empty_click_player_hint'],
 			['settings.themes.tabbed_player', 'settings.themes.tabbed_player_hint'],
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
+			['settings.themes.backdrop', 'settings.themes.backdrop_hint'],
+			['settings.themes.lyric_fx', 'settings.themes.lyric_fx_hint'],
 			['settings.themes.theater_clock', 'settings.themes.theater_clock_hint'],
 			['settings.themes.theater_clock_side', undefined, 'settings.themes.theater_clock'],
 			['settings.themes.theater_clock_format', undefined, 'settings.themes.theater_clock']
@@ -387,6 +389,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.data.other', 'settings.data.other_hint'],
 			['settings.data.long_cache_limit', 'settings.data.long_cache_limit_hint'],
 			['settings.data.offline_mode', 'settings.data.offline_mode_hint'],
+			['settings.data.offline_ready', 'settings.data.offline_ready_hint'],
 			['settings.data.backup_export', 'settings.data.backup_export_hint'],
 			['settings.data.backup_restore', 'settings.data.backup_restore_hint'],
 			['settings.data.auto_backup', 'settings.data.auto_backup_hint']

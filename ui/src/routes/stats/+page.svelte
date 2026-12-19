@@ -26,7 +26,6 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { slideMark } from '$lib/slidemark';
 	import { stickWatch } from '$lib/stickwatch';
-	import { twoTone } from '$lib/twotone';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SectionHeading from '$lib/components/SectionHeading.svelte';
@@ -68,7 +67,6 @@
 	let range = $state<Range>(lastRange);
 	let stuck = $state(false); // the range row is pinned, and wants a background
 	const watchStick = stickWatch((v) => (stuck = v));
-	const title = $derived(twoTone(t('stats.title')));
 	let stats = $state.raw<ListeningStats | null>(null);
 	// The range `stats` answers. The tabs move on the click, the numbers when the answer lands, and
 	// everything drawn from `stats` reads this one so the two never mix.
@@ -270,7 +268,7 @@
 		</div>
 
 		<h1 class="px-6 pt-12 pb-3 font-heading text-[clamp(2rem,4.5vw,3.25rem)] leading-tight font-bold tracking-tight">
-			{title[0]}{#if title[1]}{' '}<span class="text-primary">{title[1]}</span>{/if}
+			{t('stats.title')}
 		</h1>
 	</header>
 

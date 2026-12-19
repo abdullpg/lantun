@@ -54,6 +54,7 @@
 	import LyricsView from './LyricsView.svelte';
 	import TrackMenu from './TrackMenu.svelte';
 	import CommentsView from './CommentsView.svelte';
+	import BackdropStyle from './BackdropStyle.svelte';
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
 	import Deferred from './Deferred.svelte';
@@ -538,7 +539,14 @@
 		     without, 1/0/1% for the original layout's live blur.
 		     Not while a video plays. The video fills the view on its own, and on Linux everything
 		     around mpv's picture is painted by +layout, so a layer here would cover the picture. -->
-		{#if appearance.artworkBackground && !showVideo()}
+		{#if appearance.backdrop !== 'auto' && !showVideo()}
+			{#if !ui.theaterOpen}
+				<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
+				<div
+					class="pointer-events-none absolute inset-0 bg-[radial-gradient(100%_95%_at_35%_42%,transparent_25%,var(--background)_100%)]"
+				></div>
+			{/if}
+		{:else if appearance.artworkBackground && !showVideo()}
 			{#if room.wash}
 				{#key room.wash}
 					<!-- Stretched to the view rather than cropped to it: at this blur nobody can see

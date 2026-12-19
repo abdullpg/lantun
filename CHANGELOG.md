@@ -2,6 +2,15 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 1.3.0 (2026-12-19)
+
+- **Offline:** lirik lagu unduhan disimpan otomatis, panel **Siap offline** di Pengaturan > Data, dan app tidak lagi menunggu lama saat jaringan mati
+- **Latar pemutar** bergerak: Aurora, Orbs, Blobs, Pulse, Mesh, Cover, atau Otomatis, dengan pengatur kekuatan, kecepatan, dan ukuran. Bisa diganti langsung dari mode theater
+- **Efek baris lirik**: Focus, Pop, Wave, Glitch, Glow, Neon
+- Animasi saat jendela ditutup, diperkecil, atau masuk mini player; bagian halaman muncul halus saat digulir; scrollbar seragam
+- Perbaikan: sakelar yang tidak berbulatan, baris lagu yang mengecil saat diklik, dan bayangan sisa saat menggulir di sebagian Linux
+- Dari Limusic 1.6.0-rc.4: stream yang tersendat dimuat ulang dari link baru, statistik sinkron tidak terhitung ganda, crash saat menyeret pilihan Ctrl+A, jendela yang lebih besar dari layar, dan terjemahan baru
+
 ## 1.2.1 (2026-12-13)
 
 Rilis pertama sejak 1.1.0: versi ini juga membawa 1.1.1 sampai 1.2.0 (halaman Audio baru, multiband 2–8 band, warna jade, gerak ala iOS, Stats berkartu, Charts). Rinciannya di [CHANGELOG.md](https://github.com/abdullpg/lantun/blob/main/CHANGELOG.md).

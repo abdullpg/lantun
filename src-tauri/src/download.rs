@@ -89,6 +89,7 @@ pub fn enqueue(
                 }
                 state.db.delete_audio_cache(video_id);
                 let _ = state.app.emit("downloads-changed", ());
+                crate::lyrics::keep_offline(state);
                 return;
             }
         }
@@ -254,6 +255,7 @@ async fn run_one(state: &Arc<AppState>, row: DownloadRow) {
     match result {
         Ok((path, bytes)) => {
             state.db.set_download_done(&video_id, &path, bytes as i64);
+            crate::lyrics::keep_offline(state);
             // Best-effort and separate from the audio's own success: a thumbnail that fails to
             // fetch leaves the row with the remote URL it was queued under, same as before this
             // existed — never why a download is marked failed.

@@ -1274,6 +1274,26 @@ fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
     u
 }
 
+#[derive(serde::Serialize)]
+pub struct OfflineStatus {
+    #[serde(flatten)]
+    ready: crate::db::OfflineReady,
+    /// Lyrics are being fetched right now.
+    running: bool,
+}
+
+#[tauri::command]
+pub async fn offline_ready(state: St<'_>) -> Result<OfflineStatus, String> {
+    Ok(OfflineStatus { ready: state.db.offline_ready(), running: crate::lyrics::keeping() })
+}
+
+/// "Prepare now": fetch whatever lyrics the kept songs are missing.
+#[tauri::command]
+pub async fn prepare_offline(state: St<'_>) -> Result<(), String> {
+    crate::lyrics::keep_offline(state.inner());
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn storage_usage(app: tauri::AppHandle) -> Result<StorageUsage, String> {
     tauri::async_runtime::spawn_blocking(move || {

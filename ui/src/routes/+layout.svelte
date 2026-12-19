@@ -52,6 +52,7 @@
 	import BackupDialog from '$lib/components/BackupDialog.svelte';
 	import KaraokeSetupDialog from '$lib/components/KaraokeSetupDialog.svelte';
 	import { handleImportDrop, initImport } from '$lib/import.svelte';
+	import { revealSections } from '$lib/reveal';
 	import MiniPlayer from '$lib/components/MiniPlayer.svelte';
 	import { miniReady } from '$lib/api';
 	import FloatingLyrics from '$lib/components/FloatingLyrics.svelte';
@@ -377,6 +378,7 @@
 			     the feed, so aiming at the top edge scrolls this container while the drag is in flight. -->
 			<main
 				data-app-main
+				{@attach revealSections}
 				class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden {video.hole ? 'invisible' : ''}"
 				bind:this={scroller}
 				{@attach dragScroll}

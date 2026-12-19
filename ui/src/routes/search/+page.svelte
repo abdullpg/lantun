@@ -54,7 +54,6 @@
 	import { asSong } from '$lib/browse';
 	import { thumb } from '$lib/thumb';
 import { slideMark } from '$lib/slidemark';
-	import { twoTone } from '$lib/twotone';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };
@@ -474,10 +473,9 @@ import { slideMark } from '$lib/slidemark';
      you were when you return from a result. isolate: the wash below sits at -z-10 inside it. -->
 <div class="relative isolate" bind:this={root}>
 	{#if !res && !searching && !error && !offline}
-		{@const tone = twoTone(t('search.headline'))}
-		<div class="mx-auto w-full max-w-[1400px] px-6">
+				<div class="mx-auto w-full max-w-[1400px] px-6">
 			<h1 class="enter pt-10 pb-1 font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
-				{tone[0]} <span class="text-primary">{tone[1]}</span>
+				{t('search.headline')}
 			</h1>
 		</div>
 	{:else}

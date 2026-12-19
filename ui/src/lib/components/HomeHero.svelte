@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The top of home: the cover of what is playing beside the greeting, one Play button and that
-	// track's title. One compact row, so the first section starts high on the page.
+	// The top of home: the cover of what is playing beside the greeting, one Play button (plus the
+	// title of what it would start, while nothing is loaded). One compact row, so the first section starts high on the page.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
@@ -90,14 +90,14 @@
 		></div>
 	</div>
 
-	<div class="flex items-center gap-5 px-6 pt-8 pb-4">
+	<div class="flex items-center gap-4 px-6 pt-5 pb-3">
 		<!-- Next to the title it belongs to: on its own at the far end it read as a profile photo. -->
 		{#if playback.now?.thumbnail && !artFailed}
 			<button
 				onclick={() => (np.open = true)}
 				aria-label={t('player.open_player')}
 				title={playback.now.title}
-				class="enter size-28 shrink-0 cursor-pointer overflow-hidden rounded-2xl"
+				class="enter size-20 shrink-0 cursor-pointer overflow-hidden rounded-2xl"
 				style="--i:0"
 			>
 				<img
@@ -139,9 +139,12 @@
 				>
 					<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 				</button>
-				<span class="ml-1 min-w-0 truncate text-sm text-muted-foreground" title={playback.now?.title ?? fallback?.title}>
-					{playback.now?.title ?? fallback?.title ?? ''}
-				</span>
+				<!-- Only before anything is loaded: after that the player bar already names the track. -->
+				{#if !playback.now && fallback}
+					<span class="ml-1 min-w-0 truncate text-sm text-muted-foreground" title={fallback.title}>
+						{fallback.title}
+					</span>
+				{/if}
 			</div>
 		</div>
 	</div>

@@ -45,6 +45,8 @@
 		FONTS,
 		theme,
 		appearance,
+		BACKDROPS,
+		LYRIC_FX,
 		setAppearance,
 		custom,
 		effective,
@@ -261,6 +263,8 @@
 		isCustomFont = { fontSans: false, fontHeading: false };
 		fontName = { fontSans: '', fontHeading: '' };
 	}
+	import { SCENE_IDS } from '$lib/scenes';
+	const SCENE_SLIDERS = ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const;
 </script>
 
 <!-- Same row as the Discord tab: the description runs the full width under the title and control,
@@ -495,6 +499,16 @@
 					title: t('settings.themes.artwork_background'),
 					desc: t('settings.themes.artwork_background_hint'),
 					control: artworkBgSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.backdrop'),
+					desc: t('settings.themes.backdrop_hint'),
+					below: backdropPicker
+				})}
+				{@render row({
+					title: t('settings.themes.lyric_fx'),
+					desc: t('settings.themes.lyric_fx_hint'),
+					below: lyricFxPicker
 				})}
 				{@render row({
 					title: t('settings.themes.theater_clock'),
@@ -844,6 +858,56 @@
 		checked={appearance.tabbedPlayer}
 		onCheckedChange={(on) => setAppearance({ tabbedPlayer: on })}
 	/>{/snippet}
+{#snippet backdropPicker()}
+	<div class="flex flex-wrap gap-1.5">
+		{#each BACKDROPS as id (id)}
+			<button
+				type="button"
+				onclick={() => setAppearance({ backdrop: id })}
+				aria-pressed={appearance.backdrop === id}
+				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.backdrop ===
+				id
+					? 'bg-primary text-primary-foreground'
+					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+			>
+				{t(`settings.themes.backdrop_${id}`)}
+			</button>
+		{/each}
+	</div>
+	{#if (SCENE_IDS as readonly string[]).includes(appearance.backdrop)}
+		<div class="mt-3 grid max-w-sm gap-2">
+			{#each SCENE_SLIDERS as key (key)}
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t(`settings.themes.${key}`)}</span>
+					<input
+						type="range"
+						class="range min-w-0 flex-1"
+						min="0"
+						max="100"
+						value={appearance[key]}
+						oninput={(e) => setAppearance({ [key]: +e.currentTarget.value })}
+					/>
+				</label>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+{#snippet lyricFxPicker()}
+	<div class="flex flex-wrap gap-1.5">
+		{#each LYRIC_FX as id (id)}
+			<button
+				type="button"
+				onclick={() => setAppearance({ lyricFx: id })}
+				aria-pressed={appearance.lyricFx === id}
+				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.lyricFx === id
+					? 'bg-primary text-primary-foreground'
+					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+			>
+				{t(`settings.themes.lyric_fx_${id}`)}
+			</button>
+		{/each}
+	</div>
+{/snippet}
 {#snippet artworkBgSwitch()}<Switch
 		checked={appearance.artworkBackground}
 		onCheckedChange={(on) => setAppearance({ artworkBackground: on })}
