@@ -34,3 +34,6 @@ scripts/triage.py
 
 # Salinan repo yang pernah rusak, hanya lokal
 .git.corrupted-*/
+
+# Runtime fallback key for stored accounts (account_crypto.rs) — written to the working dir in dev, never committed.
+.account_key

@@ -25,7 +25,8 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 - Theater: the clock no longer sits on the lyrics source pill, the backdrop keeps to one colour family instead of green and magenta patches, and F1 no longer draws a ring of bars round the cover
 - The stage cover is a little smaller so the lyrics get about four lines instead of two; artist and album have a line each in the player view
 - Better icons: picture-in-picture for the mini player, a presentation screen for theater
-- Fixed: Audio on a narrow window keeps more room for the equalizer, and the time-of-day legend in Stats is no longer cut off`
+- Fixed: Audio on a narrow window keeps more room for the equalizer, and the time-of-day legend in Stats is no longer cut off
+- From Limusic 1.6.0-rc.5: lyric editor drafts are now one file per song and an unreadable draft is never written over, a backup no longer carries the device link (a second computer restored from it used to pose as the first), and updated translations`
 	},
 	{
 		version: '2.0.0-beta.1',

@@ -501,7 +501,8 @@
 		"clear_title": "Hapus riwayat mendengar?",
 		"clear_desc": "Hal ini menghapus setiap putaran yang dihitung pada perangkat ini, sehingga statistik Anda dimulai dari awal dan On Repeat dikosongkan. Riwayat YouTube Music Anda tidak disentuh.",
 		"clear_confirm": "Hapus riwayat",
-		"cleared": "Riwayat mendengar telah dihapus"
+		"cleared": "Riwayat mendengar telah dihapus",
+		"on_linked": "Dihitung dari yang kamu putar di Limusic, di komputer ini dan di perangkat tertaut mana pun yang berbagi riwayat denganmu. Data ini tetap tersimpan di perangkatmu."
 	},
 	"recap": {
 		"banner_title": "Recap {year} kamu sudah hadir",
@@ -825,7 +826,14 @@
 			"more": "Lainnya",
 			"unlink": "Putuskan",
 			"unlink_title": "Putuskan {name}?",
-			"unlink_desc": "Perangkat itu tidak lagi dapat mengendalikan komputer ini. Anda dapat menghubungkannya lagi dengan kode baru."
+			"unlink_desc": "Perangkat itu tidak lagi dapat mengendalikan komputer ini. Anda dapat menghubungkannya lagi dengan kode baru.",
+			"share": "Bagikan riwayat dan penelusuran",
+			"share_hint": "Berfungsi saat diaktifkan di kedua perangkat. Riwayat putar dan pencarian terbarumu akan tersinkornisasi dua arah selama kedua aplikasi terbuka.",
+			"share_off_there": "Tidak aktif di {name}. Aktifkan di perangkat tersebut juga.",
+			"share_title": "Bagikan dengan {name}?",
+			"share_message": "Riwayat mendengarkan dan pencarian terbarumu akan dibagikan antara komputer ini dan {name} ketika kedua aplikasi terbuka, sehingga statistik menghitung keduanya. Hanya setujui untuk perangkatmu sendiri. Kamu bisa merubah ini nanti di Perangkat.",
+			"share_not_now": "Nanti saja",
+			"share_yes": "Bagikan"
 		},
 		"sections": {
 			"language": "Bahasa",

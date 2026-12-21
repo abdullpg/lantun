@@ -16,6 +16,12 @@ Penyempurnaan Panggung: hierarki Statistik, gerak tab, kedalaman lirik, dan popu
 - Ikon yang lebih pas: Picture-in-Picture untuk pemutar mini, layar presentasi untuk teater; penanda geser juga di kontrol segmen Pengaturan
 - Audio di jendela sempit memberi ruang lebih bagi equalizer
 
+**Dari Limusic 1.6.0-rc.5 (dan perbaikan di `dev` sesudahnya)**
+- **Draf editor lirik** kini satu berkas per lagu (`lyric-drafts/<id>.json` di folder data): draf yang tak terbaca tidak pernah ditimpa, draf lama di penyimpanan web dipindah otomatis, dan hitungan draf di Pengaturan ikut
+- **Cadangan tidak lagi membawa tautan perangkat** (#1010): komputer kedua yang dipulihkan dari berkas tidak lagi menyamar jadi yang pertama
+- Terjemahan diperbarui (Mandarin, Jerman, Portugis Brasil, Indonesia, Italia, Prancis, Turki)
+- **Tidak diambil:** alur "Coba Limusic baru" (mengunduh dan memasang aplikasi upstream, dan bisa mengalihkan peluncuran lewat profil yang sama). Lantun aplikasi sendiri; alasan dan cara menggabung berikutnya ada di `docs/UPSTREAM-SYNC.md`
+
 **Performa**
 - Pengukuran di GPU asli (KWin headless, Wayland, `/dev/dri`) dan di render perangkat lunak dicatat di `docs/UI-PERF-COMPLAINTS.md`: piringan berputar gratis di GPU (618 vs 624 tick), lagu yang diputar memakai ±41% satu core, dan sisanya terbagi lirik ±20%, bar gelombang ±7,5%, lainnya ±15%. Cara mengulang pengukuran ada di `docs/UI-PERFORMANCE.md`
 
