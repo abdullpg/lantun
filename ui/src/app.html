@@ -12,6 +12,99 @@
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<!-- The loading screen: plain HTML, so it is up with the first paint. It asks for the window
+		     itself (the app only shows it once mounted) and leaves when the app calls `dismissSplash`
+		     (win.svelte.ts). Only transform and opacity move: those stay smooth while the app's
+		     script keeps the main thread busy. -->
+		<style>
+			#splash {
+				position: fixed;
+				inset: 0;
+				z-index: 9999;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				gap: 2.5rem;
+				border-radius: 12px;
+				background: #0b0c0f;
+				color: #eef2f1;
+				transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+			}
+			#splash svg {
+				width: 4.5rem;
+				height: 4.5rem;
+				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+				transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+			}
+			#splash .line {
+				width: 7rem;
+				height: 2px;
+				overflow: hidden;
+				border-radius: 2px;
+				background: rgb(255 255 255 / 0.1);
+			}
+			#splash .line::after {
+				content: '';
+				display: block;
+				width: 40%;
+				height: 100%;
+				border-radius: inherit;
+				background: #7fe0c6;
+				animation: splash-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+			}
+			#splash.done {
+				pointer-events: none;
+				opacity: 0;
+			}
+			#splash.done svg {
+				transform: scale(1.08);
+			}
+			@keyframes splash-in {
+				from {
+					opacity: 0;
+					transform: translateY(6px);
+				}
+			}
+			@keyframes splash-run {
+				from {
+					transform: translateX(-100%);
+				}
+				to {
+					transform: translateX(250%);
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				#splash,
+				#splash * {
+					animation: none !important;
+					transition: none !important;
+				}
+			}
+		</style>
+		<div id="splash" role="status" aria-label="Lantun">
+			<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M32.7 80.7A70 70 0 0 1 167.3 80.7M167.3 119.3A70 70 0 0 1 32.7 119.3M24 100C40 100 46 100 54 90C62 78 66 62 78 62C96 62 98 138 116 138C130 138 134 84 148 84C158 84 162 100 176 100" />
+			</svg>
+			<div class="line" aria-hidden="true"></div>
+		</div>
+		<script>
+			(() => {
+				const el = document.getElementById('splash');
+				const tauri = window.__TAURI_INTERNALS__;
+				// The mini player is this same page in a small window: no loading screen there.
+				if (tauri && tauri.metadata.currentWindow.label !== 'main') return el.remove();
+				// Called once the app is mounted and the backend has answered, so nothing here holds
+				// it back: the way out plays over an app that already takes clicks.
+				window.dismissSplash = () => {
+					window.dismissSplash = undefined;
+					el.classList.add('done');
+					setTimeout(() => el.remove(), 600);
+				};
+				// Never stuck over the app.
+				setTimeout(() => window.dismissSplash && window.dismissSplash(), 20000);
+				setTimeout(() => tauri && tauri.invoke('show_splash').catch(() => {}), 60);
+			})();
+		</script>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

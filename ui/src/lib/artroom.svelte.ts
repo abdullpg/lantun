@@ -103,8 +103,8 @@ export function artRoom(on: () => boolean = () => true) {
 	// Falls back to the theme's own accent hue, so a greyscale cover (or a cover that hasn't been
 	// read yet) still gets a lit room rather than a flat one.
 	const hue = $derived(accent ? (hexToHsv(accent)?.h ?? null) : null);
-	// Three blobs off one hue: the near-complement keeps it from reading as a single flat tint, and
-	// staggered sizes/positions are what make it look lit rather than gradient-filled.
+	// Three blobs off one hue, a few degrees apart, never the complement: a hue 55-60 degrees away turned
+	// an orange cover into green and magenta patches. Lightness and position make it look lit.
 	const mesh = $derived.by(() => {
 		if (hue === null) {
 			// No cover hue: the theme's own --primary, as three tints of one colour.
@@ -119,8 +119,8 @@ export function artRoom(on: () => boolean = () => true) {
 		const a = (deg: number) => (h + deg + 360) % 360;
 		return [
 			`radial-gradient(70% 60% at 12% 18%, hsl(${a(0)} 72% 48% / 0.34), transparent 68%)`,
-			`radial-gradient(60% 55% at 88% 82%, hsl(${a(38)} 70% 45% / 0.28), transparent 68%)`,
-			`radial-gradient(55% 50% at 72% 8%, hsl(${a(-46)} 65% 52% / 0.2), transparent 70%)`
+			`radial-gradient(60% 55% at 88% 82%, hsl(${a(14)} 66% 42% / 0.28), transparent 68%)`,
+			`radial-gradient(55% 50% at 72% 8%, hsl(${a(-16)} 60% 50% / 0.2), transparent 70%)`
 		].join(',');
 	});
 	// The light the cover sits in. A radial gradient, deliberately: this is the shape a big soft
@@ -137,8 +137,8 @@ export function artRoom(on: () => boolean = () => true) {
 			? [44, 34, 26].map((pct) => `color-mix(in oklab, var(--primary) ${pct}%, transparent)`)
 			: [
 					`hsl(${hue} 85% 55% / 0.42)`,
-					`hsl(${(hue + 55) % 360} 80% 52% / 0.34)`,
-					`hsl(${(hue + 300) % 360} 75% 58% / 0.3)`
+					`hsl(${(hue + 16) % 360} 74% 48% / 0.34)`,
+					`hsl(${(hue + 344) % 360} 70% 56% / 0.3)`
 				]
 	);
 

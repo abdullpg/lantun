@@ -16,6 +16,30 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.0.0-beta.2',
+		date: '2026-12-21',
+		body: `- **Stats you can arrange:** a Customize button on the range bar lets you move sections up or down and hide the ones you don't want. The total and the activity chart now flow together instead of sitting in separate cards
+- **Tabs move like a drop of water:** the marker stretches towards the new tab, settles, and tabs light up under the pointer and when pressed. Mood chips on Home and Search keep the plain slide, which is lighter while the feed changes
+- **Lyrics have depth:** lines farther from the one being sung get a little smaller and softer, in three steps
+- **Menus, popups and dialogs are plain sheets** with a lit top edge instead of blurred glass, so nothing re-blurs while you scroll; tooltips match
+- Theater: the clock no longer sits on the lyrics source pill, the backdrop keeps to one colour family instead of green and magenta patches, and F1 no longer draws a ring of bars round the cover
+- The stage cover is a little smaller so the lyrics get about four lines instead of two; artist and album have a line each in the player view
+- Better icons: picture-in-picture for the mini player, a presentation screen for theater
+- Fixed: Audio on a narrow window keeps more room for the equalizer, and the time-of-day legend in Stats is no longer cut off`
+	},
+	{
+		version: '2.0.0-beta.1',
+		date: '2026-12-21',
+		body: `- **A new look, Panggung:** the player stays on the left (sleeve, record, lyrics, queue, comments, controls), pages sit on the right, and on narrow windows the player moves to the bottom
+- One glass **top bar** replaces the sidebar; every page takes its colour from the playing cover
+- Popups, menus and dialogs in one frosted style; Home, Stats, Library, Audio, Search, album, artist and playlist pages rearranged
+- An **EQ panel** straight from the player, with a curve you can drag
+- Theater mode rearranged, with a small spinning record beside lyrics or the queue
+- **Recap** redrawn, full screen, with a download button and a matching share image
+- **New logo** and a loading screen instead of an empty window
+- Fixed: lyrics scrolling again by themselves`
+	},
+	{
 		version: '1.3.0',
 		date: '2026-12-19',
 		body: `- **Offline:** lyrics for downloads are saved automatically, an **Offline ready** panel sits under Settings > Data, and the app gives up quickly when the network is down

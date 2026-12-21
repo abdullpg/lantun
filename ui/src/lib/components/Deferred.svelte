@@ -5,13 +5,15 @@
 	import { untrack } from 'svelte';
 	import { motionMs } from '$lib/theme.svelte';
 
-	let { children, class: className = '' }: { children: Snippet; class?: string } = $props();
+	/** `delay`: how long to hold back, for content that would otherwise build in the middle of an
+	 *  animation around it. */
+	let { children, class: className = '', delay = 120 }: { children: Snippet; class?: string; delay?: number } = $props();
 	let ready = $state(false);
 	$effect(() => {
 		let frame = 0;
 		const timer = setTimeout(
 			() => (frame = requestAnimationFrame(() => (ready = true))),
-			untrack(() => motionMs(120))
+			untrack(() => motionMs(delay))
 		);
 		return () => {
 			clearTimeout(timer);

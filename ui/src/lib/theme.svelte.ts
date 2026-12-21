@@ -68,13 +68,14 @@ const LEGACY_ACCENTS: Record<string, string | null> = {
 
 /** Font stacks bundled with the app (imported in layout.css). "System" needs no download. */
 export const FONTS: { label: string; value: string }[] = [
-	{ label: 'Oxanium', value: "'Oxanium Variable', sans-serif" },
-	{ label: 'IBM Plex Sans', value: "'IBM Plex Sans Variable', sans-serif" },
-	{ label: 'Bricolage Grotesque', value: "'Bricolage Grotesque', sans-serif" },
-	{ label: 'Montserrat', value: "'Montserrat Variable', sans-serif" },
-	{ label: 'Outfit', value: "'Outfit Variable', sans-serif" },
-	{ label: 'DM Sans', value: "'DM Sans Variable', sans-serif" },
 	{ label: 'Google Sans', value: "'Google Sans Variable', sans-serif" },
+	{ label: 'Plus Jakarta Sans', value: "'Plus Jakarta Sans Variable', sans-serif" },
+	{ label: 'Manrope', value: "'Manrope Variable', sans-serif" },
+	// Handwriting: for a personal feel, not for long reading. Caveat is the lightest of the three,
+	// Patrick Hand the plainest, Kalam the roundest (and the only one with a real bold).
+	{ label: 'Caveat', value: "'Caveat Variable', cursive" },
+	{ label: 'Patrick Hand', value: "'Patrick Hand', cursive" },
+	{ label: 'Kalam', value: "'Kalam', cursive" },
 	{ label: 'System', value: 'ui-sans-serif, system-ui, sans-serif' }
 ];
 
@@ -131,11 +132,19 @@ export const LYRICS_DEFAULTS = {
 export const appearance = $state({
 	/** Blur the playing track's artwork behind the now-playing view. */
 	artworkBackground: true,
+	/** Popups carry the cover's light at their top left, like the stage does (layout.css). */
+	popupLight: true,
+	/** The stage's glass surfaces have a lit top edge and a soft shadow. Off, they are flat. */
+	glass: true,
+	/** A vinyl record peeking out from behind the stage's cover. */
+	vinyl: true,
 	/** What is behind the player view and theater mode. 'auto' is the cover's wash. */
 	backdrop: 'auto' as Backdrop,
 	/** The moving backgrounds' strength, pace and shape size, 0..100 (`scenes.ts`). */
 	/** How the sung line shows itself (layout.css, `data-lyric-fx`). */
 	lyricFx: 'none' as LyricFx,
+	/** The lyrics' own font stack; '' follows the theme's heading font. */
+	lyricFont: '',
 	sceneIntensity: 70,
 	sceneSpeed: 45,
 	sceneSize: 55,
@@ -145,11 +154,6 @@ export const appearance = $state({
 	/** The "Now playing" pill a list floats over its rows while the playing one is off screen, in
 	 *  the queue and on a playlist (#366). Off for whoever finds it in the way. */
 	nowPlayingPill: true,
-	/** The original now-playing view, before the redesign (title and album under the picture, a
-	 *  lit backdrop, a full-height queue/lyrics column) became the default. A new key rather than
-	 *  `stagePlayer` flipped: that one was saved as `false` for everyone, so a new default would
-	 *  never have reached them. */
-	classicPlayer: false,
 	/** The new layout's lyric line under the cover. Off, the title sits where it did before the
 	 *  line existed, and the song's lyrics are only fetched when a lyrics view asks. */
 	coverLyric: true,
@@ -159,17 +163,10 @@ export const appearance = $state({
 	coverLyricRomanized: false,
 	/** The new layout's album and release year after the artists (#664). */
 	playerAlbum: true,
-	/**
-	 * The now-playing view carries queue and lyrics itself, as tabs, and the player bar's two
-	 * buttons switch between them while it's open. Off, those buttons only ever open the floating
-	 * side panels, which then sit over the now-playing view like they sit over a page (#62).
-	 */
-	tabbedPlayer: true,
 	/** Starting playback opens the now-playing view. Off, it plays and leaves you where you are (#64). */
-	openPlayerOnPlay: true,
-	/** A click on empty player-bar space toggles the now-playing view, and one around the artwork
-	 *  closes it (#302). Off, only the buttons and shortcuts do, for whoever trips it by accident. */
-	emptyClickTogglesPlayer: true,
+	openPlayerOnPlay: false,
+	/** Set once a saved setup has moved to the stage's defaults (see the load below). */
+	stageDefaults: true,
 	/** Take the accent colour from the playing track's cover, crossfading on each change. */
 	artworkAccent: false,
 	/** Theater mode's second and third columns (#297). Sticky, like every view toggle. */
@@ -178,8 +175,8 @@ export const appearance = $state({
 	/** Derive the whole palette from Matugen. Off by default. */
 	matugen: false,
 	/** Theater mode: a small clock in a top corner, for a screen that hides the system clock. */
-	theaterClock: false,
-	theaterClockSide: 'right' as 'left' | 'right',
+	theaterClock: true,
+	theaterClockSide: 'left' as 'left' | 'right',
 	/** How much the interface moves: all of it, a shorter and quieter version, or none. Drives the
 	 *  `--dur-*` tokens (layout.css) through `data-motion` on <html>, and `motionMs` for JS motion. */
 	motion: 'full' as 'full' | 'calm' | 'off',
@@ -212,7 +209,7 @@ export const LYRICS_STYLES: LyricsStyle[] = ['liner', 'feather', 'accent', 'cris
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
 	setWebPref(APPEARANCE_KEY, JSON.stringify(appearance));
-	if (patch.motion || patch.lyricFx) applyMotion();
+	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.glass !== undefined || patch.popupLight !== undefined) applyMotion();
 }
 
 const MOTION_LEVELS = ['full', 'calm', 'off'];
@@ -220,6 +217,16 @@ const MOTION_LEVELS = ['full', 'calm', 'off'];
 export function applyMotion(): void {
 	document.documentElement.dataset.motion = appearance.motion;
 	document.documentElement.dataset.lyricFx = appearance.lyricFx;
+	const root = document.documentElement;
+	if (appearance.lyricFont) {
+		root.style.setProperty('--font-lyrics', appearance.lyricFont);
+		root.dataset.lyricFont = '';
+	} else {
+		root.style.removeProperty('--font-lyrics');
+		delete root.dataset.lyricFont;
+	}
+	document.documentElement.dataset.glass = appearance.glass ? 'on' : 'off';
+	document.documentElement.dataset.popupLight = appearance.popupLight ? 'on' : 'off';
 }
 /** A duration for motion done in JS (Svelte transitions, WAAPI): scaled by the setting, 0 when the
  *  setting is off or the OS asks for reduced motion. The CSS tokens do the same for CSS motion. */
@@ -696,19 +703,20 @@ export function initTheme(): void {
 		const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}');
 		for (const k of [
 			'artworkBackground',
+			'popupLight',
 			'blurPlaylistHeader',
 			'nowPlayingPill',
-			'classicPlayer',
 			'coverLyric',
 			'coverLyricRomanized',
 			'playerAlbum',
-			'tabbedPlayer',
 			'openPlayerOnPlay',
-			'emptyClickTogglesPlayer',
 			'artworkAccent',
 			'theaterLyrics',
 			'theaterQueue',
 			'matugen',
+			'glass',
+			'vinyl',
+			'stageDefaults',
 			'theaterClock',
 			'theaterEffects',
 			'livingCover',
@@ -725,6 +733,7 @@ export function initTheme(): void {
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
+		if (typeof saved?.lyricFont === 'string') appearance.lyricFont = saved.lyricFont;
 		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
 			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
 		}
@@ -737,6 +746,12 @@ export function initTheme(): void {
 		}
 		if (typeof saved?.lyricsGlow === 'number') {
 			appearance.lyricsGlow = Math.min(100, Math.max(0, saved.lyricsGlow));
+		}
+		// Once: the stage shows what is playing, so a setup saved before it no longer jumps to the
+		// player view on play. Settings can turn that back on.
+		if (saved && !saved.stageDefaults) {
+			appearance.openPlayerOnPlay = false;
+			appearance.stageDefaults = true;
 		}
 		// Once: a setup saved before Liner's fill existed moves to it. Settings can move back.
 		if (saved && !saved.linerLyrics) {

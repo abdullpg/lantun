@@ -5,7 +5,7 @@
 		base: "rounded-4xl p-[3px] group-data-horizontal/tabs:h-9 group-data-vertical/tabs:rounded-2xl data-[variant=line]:rounded-none group/tabs-list text-muted-foreground inline-flex w-fit items-center justify-center group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col",
 		variants: {
 			variant: {
-				default: "cn-tabs-list-variant-default bg-muted [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--input)_30%,transparent)] dark:[--mark-shadow:inset_0_0_0_1px_var(--input)]",
+				default: "cn-tabs-list-variant-default !rounded-[10px] !p-0.5 gap-0.5 bg-[rgb(118_118_128/0.2)] [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)] [&_[data-slot=tabs-trigger]]:!rounded-lg",
 				line: "cn-tabs-list-variant-line gap-1 bg-transparent [--mark-bg:var(--primary)]",
 			},
 		},

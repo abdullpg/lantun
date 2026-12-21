@@ -90,7 +90,7 @@
 		</PieChart>
 	</Chart.Container>
 
-	<div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-2">
+	<div class="mt-4 grid grid-cols-1 gap-y-2">
 		{#each DAYPARTS as p (p.key)}
 			<div class="flex min-w-0 items-center gap-2 text-xs" title="{at(p.from)}–{at(p.to)}">
 				<span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" style="background:{config[p.key].color}"></span>

@@ -6,7 +6,6 @@
 import {
 	backToBack,
 	biggestDay,
-	burst,
 	byHour,
 	byMonth,
 	byWeekday,
@@ -74,9 +73,6 @@ eq([backToBack(3600, null), backToBack(3600, 'live')], [0, 0], 'no length, no co
 
 eq([previewAt('3:00'), previewAt('1:00'), previewAt(null)], [60, 15, 0], 'a third in, 45 s left');
 
-const star = burst(4, 0.5);
-eq(star.split(',').length, 8, 'two corners per spike');
-eq(star.startsWith('polygon(50.00% 0.00%'), true, 'the first spike points up');
 
 // The song grid: Sunday-first columns, blanks outside the range, a month named where it starts.
 const grid = heatWeeks(

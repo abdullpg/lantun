@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlayerExtras from './player/PlayerExtras.svelte';
 	// The ⋯ options menu shared by TrackRow (inline trigger) and MediaCard (overlay trigger).
 	// Right-clicking anywhere in the surrounding `[data-ctx]` element opens the same menu at the
 	// pointer (see `ctxHost`), which is what a track row's whole surface is for.
@@ -73,6 +74,7 @@
 		playlistId,
 		queueIndex,
 		linksOnly = false,
+		extras = false,
 		inLibraryList = false
 	}: {
 		song: SongItem;
@@ -97,6 +99,8 @@
 		/** Player-bar variant: ⋮ trigger, and only artist/album/shortcuts (queue and like already
 		    have their own buttons there). */
 		linksOnly?: boolean;
+		/** The stage's one ⋯: the player's own rows (tempo, timer, floating lyrics) follow the track's. */
+		extras?: boolean;
 		/**
 		 * The row is being shown *in* Library ▸ Songs, where "Save to library" makes no sense: the
 		 * only direction is out, and that is the host's `onRemove` (it owns the list the row has to
@@ -267,11 +271,16 @@
 	></button>
 	<div
 		data-menu
-		class="pointer-events-auto fixed z-[70] min-w-44 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		class="pointer-events-auto fixed z-[70] {extras ? 'max-h-[85vh] overflow-y-auto' : ''} min-w-44 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach toBody}
 		{@attach fitMenu(anchor)}
 	>
+		<!-- Whose menu this is: it opens at the pointer, away from the row's own words. -->
+		<div class="menu-head -mx-1 mb-1 flex max-w-64 items-baseline gap-1.5 px-3 pt-1 pb-2 text-[0.8125rem]">
+			<span class="min-w-0 truncate font-semibold">{song.title}</span>
+			<span class="max-w-[45%] shrink-0 truncate text-muted-foreground">{song.artists}</span>
+		</div>
 		{#if !linksOnly}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
@@ -285,6 +294,7 @@
 			>
 				<HugeiconsIcon icon={ArrowDownWideNarrowIcon} class="h-4 w-4" /> {t('player.add_to_queue')}
 			</button>
+			<div class="mx-1 my-1 h-px bg-border"></div>
 		{/if}
 		{#if !isLocal}
 			<button
@@ -410,6 +420,7 @@
 			{isPick ? t('home.remove_shortcut') : t('home.add_shortcut')}
 		</button>
 		{#if !isLocal}
+			<div class="mx-1 my-1 h-px bg-border"></div>
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) =>
@@ -477,6 +488,10 @@
 				<HugeiconsIcon icon={PlayListRemoveIcon} class="h-4 w-4" />
 				{t('player.remove_from_this_playlist')}
 			</button>
+		{/if}
+	{#if extras}
+			<div class="mx-1 my-1 h-px bg-border"></div>
+			<PlayerExtras close={() => (menuOpen = false)} />
 		{/if}
 	</div>
 {/if}

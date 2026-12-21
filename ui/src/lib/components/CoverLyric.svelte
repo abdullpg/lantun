@@ -187,7 +187,7 @@
 	{#if lines}
 		<!-- One type size for every line: a long one wraps, it never shrinks the text. Each line keeps
 		     its element from next to sung to past, so the three roll upwards. -->
-		<div class="relative w-full font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap}em">
+		<div class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap}em">
 			{#each around as i (`${nowLyrics.id}:${i}`)}
 				<div
 					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {i ===
@@ -213,7 +213,7 @@
 	     margin is the gap the two had before this line existed. It glides between them, except under a
 	     video: mpv's picture on Linux cannot follow a box that moves every frame (see `holeFor`). -->
 	<div
-		class="overflow-hidden pt-3 font-heading leading-[1.35] font-semibold {showVideo() || still.current
+		class="overflow-hidden pt-3 lyric-font font-heading leading-[1.35] font-semibold {showVideo() || still.current
 			? ''
 			: 'transition-[height] duration-300 ease-out'}"
 		style="font-size:clamp(0.9375rem, var(--side) * 0.032, 1.125rem);height:{!open

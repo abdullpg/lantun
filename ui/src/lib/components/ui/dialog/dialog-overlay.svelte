@@ -24,7 +24,7 @@
 	class={cn(
 		"data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 duration-200 fixed isolate",
 		stacked
-			? ["z-50 bg-black/60 inset-x-0 bottom-0", ui.theaterOpen ? "top-0" : "top-9", windowCorners() && "rounded-b-[12px]"]
+			? ["z-50 bg-black/60 inset-x-0 bottom-0", ui.theaterOpen ? "top-0" : "top-(--capsule-h)", windowCorners() && "rounded-b-[12px]"]
 			: ["z-[49] bg-black/80 inset-0", windowCorners()],
 		className
 	)}

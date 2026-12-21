@@ -34,7 +34,7 @@
 </script>
 
 <div
-	class="flex items-center gap-2 rounded-full border bg-background/80 py-1.5 pl-3 pr-2 shadow-sm backdrop-blur focus-within:border-accent"
+	class="flex items-center gap-2 rounded-full border bg-background/90 py-1.5 pl-3 pr-2 shadow-sm focus-within:border-accent"
 >
 	<HugeiconsIcon
 		icon={SearchList01Icon}

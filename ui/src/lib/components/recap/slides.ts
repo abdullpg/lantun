@@ -1,9 +1,8 @@
 // The story, in order. A new slide is one component and one entry here (the contract is at the head
 // of Recap.svelte).
-import { byMonth, decadeOf, longestRun, persona } from '$lib/recap';
+import { byMonth, decadeOf, longestRun } from '$lib/recap';
 import { busiest } from '$lib/stats';
 import { byArtist } from './derive';
-import { PAL, SKY } from './palette';
 import SlideAlbum from './SlideAlbum.svelte';
 import SlideArtist from './SlideArtist.svelte';
 import SlideClock from './SlideClock.svelte';
@@ -30,44 +29,38 @@ export const SLIDES: SlideDef[] = [
 		id: 'intro',
 		component: SlideIntro,
 		show: () => true,
-		pal: PAL.intro,
 		sound: (s) => s.firstSong?.song ?? s.topSongs[1]?.song
 	},
 	{
 		id: 'first',
 		component: SlideFirst,
 		show: (s) => s.firstSong,
-		pal: PAL.first,
 		sound: (s) => s.firstSong?.song ?? s.topSongs[1]?.song
 	},
-	{ id: 'time', component: SlideTime, show: () => true, pal: PAL.time },
+	{ id: 'time', component: SlideTime, show: () => true },
 	{
 		id: 'months',
 		component: SlideMonths,
 		show: (s) => byMonth(s.days).minutes.filter(Boolean).length >= 2,
-		pal: PAL.months
 	},
-	{ id: 'streak', component: SlideStreak, show: (s) => longestRun(s.days) >= 3, pal: PAL.streak },
-	{ id: 'guess', component: SlideGuess, show: (s) => s.topSongs.length >= 3, pal: PAL.guess },
+	{ id: 'streak', component: SlideStreak, show: (s) => longestRun(s.days) >= 3 },
+	{ id: 'guess', component: SlideGuess, show: (s) => s.topSongs.length >= 3 },
 	{
 		id: 'song',
 		component: SlideSong,
 		show: (s) => s.topSongs.length,
-		pal: PAL.song,
 		sound: (s) => s.topSongs[0]?.song
 	},
 	{
 		id: 'repeat',
 		component: SlideRepeat,
 		show: (_, data) => (data.repeat?.plays ?? 0) >= 5,
-		pal: PAL.repeat,
 		sound: (s, r) => s.topSongs.find((x) => x.song.video_id === r.data.repeat?.id)?.song
 	},
 	{
 		id: 'artist',
 		component: SlideArtist,
 		show: (s) => s.topArtists.length,
-		pal: PAL.artist,
 		sound: (s) => {
 			const a = s.topArtists[0];
 			return a && s.topSongs.find((x) => byArtist(x.song, a))?.song;
@@ -77,14 +70,12 @@ export const SLIDES: SlideDef[] = [
 		id: 'album',
 		component: SlideAlbum,
 		show: (s) => s.topAlbums.length,
-		pal: PAL.album,
 		sound: (s) => s.topSongs.find((x) => x.song.album_id === s.topAlbums[0]?.id)?.song
 	},
 	{
 		id: 'discovery',
 		component: SlideDiscovery,
 		show: (s) => s.newArtists.length,
-		pal: PAL.discovery,
 		sound: (s) => {
 			const a = s.newArtists[0];
 			return a && s.topSongs.find((x) => byArtist(x.song, { ...a, thumbnail: null }))?.song;
@@ -94,27 +85,24 @@ export const SLIDES: SlideDef[] = [
 		id: 'decade',
 		component: SlideDecade,
 		show: (s) => (decadeOf(s.topSongs)?.share ?? 0) >= 0.3,
-		pal: PAL.decade,
 		sound: (s) => {
 			const d = decadeOf(s.topSongs)?.decade;
 			return s.topSongs.find((x) => Math.floor(Number(x.song.year) / 10) * 10 === d)?.song;
 		}
 	},
-	{ id: 'weekdays', component: SlideWeekdays, show: (s) => s.days.length >= 14, pal: PAL.weekdays },
+	{ id: 'weekdays', component: SlideWeekdays, show: (s) => s.days.length >= 14 },
 	{
 		id: 'clock',
 		component: SlideClock,
 		show: (s) => busiest(s.hours),
-		pal: (s) => SKY[persona(s.hours)?.part ?? 'night'],
 		sound: (_, r) => r.data.partSongs[0]?.song
 	},
-	{ id: 'type', component: SlideType, show: (s) => s.songs, pal: PAL.type },
-	{ id: 'yoy', component: SlideYoy, show: (_, data) => data.yoy, pal: PAL.yoy },
+	{ id: 'type', component: SlideType, show: (s) => s.songs },
+	{ id: 'yoy', component: SlideYoy, show: (_, data) => data.yoy },
 	{
 		id: 'outro',
 		component: SlideOutro,
 		show: () => true,
-		pal: PAL.outro,
 		sound: (s) => s.topSongs[0]?.song
 	}
 ];

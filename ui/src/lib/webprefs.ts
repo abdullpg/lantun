@@ -13,6 +13,8 @@ export const WEB_PREF_KEYS = [
 	'zoom', // zoom.svelte.ts
 	'limusic_locale', // i18n.svelte.ts
 	'limusic:personal', // player.svelte.ts: pinned playlists and saved items
+	'stage_prefs', // stage.svelte.ts
+	'stats_layout', // routes/stats/+page.svelte
 	'sidebar_collapsed', // player.svelte.ts
 	'sidebar_width', // player.svelte.ts
 	'track_columns', // components/TrackColumns.svelte

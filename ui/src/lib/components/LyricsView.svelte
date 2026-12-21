@@ -108,12 +108,36 @@
 		expanded = false,
 		compact = false,
 		missing = $bindable(false),
-		preview
-	}: { expanded?: boolean; compact?: boolean; missing?: boolean; preview?: api.Lyrics } = $props();
+		preview,
+		footerHost = null
+	}: {
+		expanded?: boolean;
+		compact?: boolean;
+		missing?: boolean;
+		preview?: api.Lyrics;
+		/** Where to seat the source footer instead of under the lyrics: theater's top strip holds it
+		 *  as an island. Moved, not copied, so its picker and switches keep their state. */
+		footerHost?: HTMLElement | null;
+	} = $props();
+
+	const seat = (host: HTMLElement) => (node: HTMLElement) => void host.appendChild(node);
 
 	let lyrics = $state<api.Lyrics | null>(null);
 	let loading = $state(true);
 	let scroller: HTMLElement | undefined = $state();
+
+	// New words rise into place: a track change, or lyrics arriving a moment after it.
+	// Once a song. The other lyric views (the stage behind the player, the line under the cover) hand
+	// the same words back as a new object, and replaying on that looked like the view jumping.
+	let risen: string | undefined;
+	$effect(() => {
+		const ms = motionMs(600);
+		if (lyrics && ms && risen !== requested && (risen = requested) !== undefined)
+			scroller?.animate([{ opacity: 0, translate: '0 28px' }, { opacity: 1, translate: '0 0' }], {
+				duration: ms,
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+			});
+	});
 
 	const canRomanize = $derived(!!lyrics?.lines.some((l) => l.romanized));
 	const showRomanized = $derived(canRomanize && prefs.romanized);
@@ -300,7 +324,7 @@
 	function onUserScroll() {
 		browsing = true;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 5000);
+		browsingTimer = setTimeout(stopBrowsing, 2000);
 		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
@@ -310,7 +334,7 @@
 	function onScroll() {
 		if (!browsing) return;
 		clearTimeout(browsingTimer);
-		browsingTimer = setTimeout(stopBrowsing, 5000);
+		browsingTimer = setTimeout(stopBrowsing, 2000);
 	}
 	// Passive, which an `onwheel` attribute is not in Svelte: a wheel listener that may cancel the
 	// scroll makes the engine wait for the main thread before every wheel scroll over the lyrics,
@@ -513,7 +537,8 @@
 		// Only the scrollbar: a click on the blank beside a line is not a scroll.
 		if (e.target === e.currentTarget && e.offsetX >= e.currentTarget.clientWidth) onUserScroll();
 	}}
-	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[&_[data-line]]:!transition-none' : ''} {compact
+	data-lyrics-scroll
+	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
 		? 'px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 		: expanded
 			? 'px-10 py-6'
@@ -565,6 +590,11 @@
 				{@const romWords =
 					showRomanized && line.romanized ? getLineWords(line, i, line.romanized) : []}
 				{@const v = voice?.[i]}
+				<!-- Depth, three steps out from the sung line: each a little smaller and softer than the last. Scale is
+				     free (transform, already transitioned); the blur is a few tenths of a pixel, static, and only
+				     changes when the cue does. -->
+				{@const dd = Math.abs(i - activeIndex)}
+				{@const depth = dd <= 1 ? 'motion-safe:scale-[0.96]' : dd === 2 ? 'motion-safe:scale-[0.94]' : 'motion-safe:scale-[0.92]'}
 				<!-- Dimming is `opacity` on the line, never a translucent text colour. A colour with
 				     alpha is composited glyph by glyph, so wherever two glyphs overlap the coverage
 				     adds up and the overlap comes out brighter than the rest of the line: very
@@ -584,17 +614,18 @@
 					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] lyric-line hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
-						{!isActive && Math.abs(i - activeIndex) <= 5
-							? 'blur-[0.03em] hover:blur-none'
+						{!isActive ? depth : ''}
+						{!isActive && dd <= 5
+							? `${dd === 1 ? 'blur-[0.02em]' : dd === 2 ? 'blur-[0.04em]' : 'blur-[0.06em]'} hover:blur-none`
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
 						? 'on text-foreground motion-safe:scale-[1.03]'
 						: isPast
-							? 'text-muted-foreground opacity-45 motion-safe:scale-[0.96] dark:opacity-35'
+							? 'text-muted-foreground opacity-45 dark:opacity-35'
 							: i === activeIndex + 1
-								? 'text-muted-foreground opacity-85 motion-safe:scale-[0.96] dark:opacity-60'
-								: 'text-muted-foreground opacity-70 motion-safe:scale-[0.96] dark:opacity-45'}"
+								? 'text-muted-foreground opacity-85 dark:opacity-55'
+								: 'text-muted-foreground opacity-70 dark:opacity-45'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
@@ -700,7 +731,11 @@
 	{/if}
 </div>
 {#if track && !loading && !compact && !preview}
-	<div class="mt-3 flex items-center gap-1 border-t border-border/60 px-4 pt-2 pb-1.5 text-xs text-muted-foreground">
+	<div
+		data-lyrics-footer
+		{@attach footerHost ? seat(footerHost) : undefined}
+		class="flex items-center gap-1 text-xs text-muted-foreground {footerHost ? '' : 'mt-3 border-t border-border/60 px-4 pt-2 pb-1.5'}"
+	>
 		<!-- The source is the switch (#23): a popover with every provider's answer for this song. -->
 		<div class="flex min-w-0 flex-1">
 			<LyricsSourcePicker {lyrics} {track} bind:open={pickerOpen} onchange={onPicked} />

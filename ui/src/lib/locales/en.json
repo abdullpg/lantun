@@ -266,6 +266,9 @@
 		"no_channels": "YouTube did not return any selectable channels."
 	},
 	"player": {
+		"effects": "Effects",
+		"show_stage": "Show the player panel",
+		"hide_stage": "Hide the player panel",
 		"link_playing_on": "Playing on {name}",
 		"link_paused_on": "Paused on {name}",
 		"link_continue_here": "Continue here",
@@ -436,6 +439,11 @@
 		"signed_out": "Sign in to see your YouTube Music listening history."
 	},
 	"stats": {
+		"customize": "Customize page",
+		"move_up": "Move up",
+		"move_down": "Move down",
+		"reset_layout": "Restore default order",
+		"your_hours": "Your hours",
 		"title": "Listening stats",
 		"ranges": {
 			"week": "7 days",
@@ -593,6 +601,7 @@
 		"copy_image": "Copy image",
 		"saved": "Recap image saved",
 		"copied": "Recap image copied",
+		"card_failed": "Could not make the Recap image",
 		"save_playlist": "Save top songs as a playlist",
 		"play_top": "Play your top songs",
 		"playlist_name": "My top songs of {year}",
@@ -647,6 +656,7 @@
 		"appears_on": "Appears on"
 	},
 	"library": {
+		"pinned": "Pinned",
 		"title": "Library",
 		"songs_tab": "Songs",
 		"playlists_tab": "Playlists",
@@ -924,10 +934,19 @@
 			"player_album_hint": "Shows the song's album and release year after the artists. Clicking the album opens it. New layout only.",
 			"artwork_background": "Artwork background",
 			"artwork_background_hint": "Tint the player view with the playing track's cover, blurred. Off leaves it plain.",
+			"glass": "Glass surfaces",
+			"glass_hint": "A lit edge and soft shadow on the player stage and the top bar. Off makes them flat.",
+			"vinyl": "Vinyl record",
+			"vinyl_hint": "A record peeking out from behind the cover on the player stage.",
 			"backdrop": "Background style",
 			"backdrop_hint": "Behind the player view and theater mode. Scenes move with the music, with Motion set to Full.",
 			"lyric_fx": "Line effect",
 			"lyric_fx_hint": "An effect on the line being sung.",
+			"popup_light": "Popup light",
+			"popup_light_hint": "Menus and dialogs catch the playing cover's light at their top left, like the player.",
+			"lyric_font": "Lyrics font",
+			"lyric_font_hint": "The font of every lyric: synced lines, the cover line and theater mode.",
+			"lyric_font_theme": "Same as theme",
 			"lyric_fx_none": "None",
 			"lyric_fx_focus": "Focus",
 			"lyric_fx_pop": "Pop",
@@ -970,8 +989,8 @@
 			"lyrics_anim_strength_hint": "How far words move during their singing animation.",
 			"lyrics_glow": "Glow intensity",
 			"lyrics_glow_hint": "Soft glow strength on sung words.",
-			"blur_playlist_header": "Blur playlist headers",
-			"blur_playlist_header_hint": "Show a playlist's cover blurred behind its header. Smooths out covers that look pixelated stretched to the full width.",
+			"blur_playlist_header": "Cover backdrop on playlists and albums",
+			"blur_playlist_header_hint": "A blurred cover behind the header, in place of the playing song’s light",
 			"now_playing_pill": "Now playing button",
 			"now_playing_pill_hint": "Show a button to jump back to the playing song when it's scrolled out of view, in a playlist or the queue.",
 			"theater_clock": "Theater mode clock",
@@ -2464,6 +2483,7 @@
 		"unresponsive": "Limusic's window stopped responding and was reloaded. Your music kept playing."
 	},
 	"audio": {
+		"all_settings": "All audio settings",
 		"loud": "Full boost",
 		"loud_hint": "Stronger EQ and bass. Loud peaks may distort.",
 		"nav": "Audio",

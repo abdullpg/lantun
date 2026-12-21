@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlayPauseIcon from './PlayPauseIcon.svelte';
 	// The whole UI of the mini-player window (Rust `mini.rs`). It is the same SPA as the main
 	// window — the root layout picks this instead of the app chrome when the window label is
 	// `mini` — so it reads the same `playback` store and calls the same commands. Nothing here is
@@ -14,8 +15,6 @@
 	import {
 		PreviousIcon,
 		NextIcon,
-		PlayIcon,
-		PauseIcon,
 		RepeatIcon,
 		RepeatOne01Icon,
 		FavouriteIcon,
@@ -200,6 +199,7 @@
 		<HugeiconsIcon icon={PreviousIcon} strokeWidth={2} class="h-5 w-5" />
 	</button>
 	<button
+		data-lacquer
 		class="{playBtn} {playSize}"
 		onclick={() => api.togglePause()}
 		disabled={!!pendingPlay.videoId}
@@ -210,7 +210,7 @@
 			<LimusicLoader class="h-4 w-4 text-primary-foreground" />
 		{:else}
 			<!-- HugeiconsIcon freezes `icon` at mount: swap through altIcon/showAlt. -->
-			<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="h-5 w-5" />
+			<PlayPauseIcon paused={playback.paused} class="h-5 w-5" />
 		{/if}
 	</button>
 	<button class={skipBtn} onclick={() => api.nextTrack()} aria-label={t('a11y.next')} title={hint(t('a11y.next'), `${MOD}F`)}>
@@ -394,9 +394,9 @@
 		{/if}
 	{:else}
 		<div class="flex min-h-0 flex-1">
-			<div class="flex min-w-0 flex-1 items-center gap-4 ps-5 pe-3 pt-2">
+			<div class="flex min-w-0 flex-1 items-start gap-4 ps-5 pe-3 pt-3 pb-1">
 				{@render coverButton('size-24', 'rounded-xl')}
-				<div class="enter flex h-24 min-w-0 flex-1 flex-col justify-between" style="--i:1">
+				<div class="enter flex min-h-24 self-stretch min-w-0 flex-1 flex-col justify-between" style="--i:1">
 					{#key now?.videoId}<div class="enter min-w-0" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
 						<Marquee
 							text={now?.title ?? t('player.not_playing')}
@@ -497,13 +497,14 @@
 			{:else}
 				<span class="min-w-[4ch] text-right">{fmtClock(shownPosition)}</span>
 				<div
-					class="m3-seek relative flex min-w-0 flex-1 items-center"
+					class="m3-seek wavy relative flex min-w-0 flex-1 items-center"
 					style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
 					role="presentation"
 					onpointermove={onSeekHover}
 					onpointerleave={() => (hoverAt = null)}
 				>
 					<M3SeekWave
+						always
 						pct={shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
 						paused={playback.paused}
 						duration={shownDuration}

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { motionMs, theme } from '$lib/theme.svelte';
-	import { scrolling } from '$lib/scrolling';
 	import { FRAME } from '$lib/ballistics';
 	import { view } from '$lib/video.svelte';
 
@@ -13,7 +12,8 @@
 		thumbWidth = 4,
 		thumbHeight = 18,
 		maxAmp = 2.8,
-		wavelength = 20
+		wavelength = 20,
+		always = false
 	}: {
 		pct: number;
 		paused: boolean;
@@ -24,7 +24,11 @@
 		thumbHeight?: number;
 		maxAmp?: number;
 		wavelength?: number;
+		/** Draw the wave in any theme, not only Material. */
+		always?: boolean;
 	} = $props();
+
+	const on = $derived(always || theme.id === 'material');
 
 	let svgEl: SVGSVGElement | undefined = $state();
 	let pathEl: SVGPathElement | undefined = $state();
@@ -95,7 +99,7 @@
 	}
 
 	$effect(() => {
-		if (theme.id !== 'material') return;
+		if (!on) return;
 		const nextPct = pct;
 		curPlaying = !paused;
 		curDuration = duration;
@@ -113,7 +117,7 @@
 	// screen alternated 2 and 3 frames apart, which read as judder.)
 	$effect(() => {
 		// Read first so the effect depends on it: nothing runs for a window hidden to the tray.
-		if (!view.visible || theme.id !== 'material' || !svgEl || !pathEl) return;
+		if (!view.visible || !on || !svgEl || !pathEl) return;
 		const svg = svgEl;
 		let raf = 0;
 		let lastT = 0;
@@ -151,7 +155,7 @@
 			if (waveAmp > 0) {
 				wavePhase = (wavePhase + (dt / 1100) * Math.PI * 2) % (Math.PI * 2);
 			}
-			if (curDragging || !scrolling()) render(); // the wave stands still while something scrolls
+			render(); // keeps moving while the page scrolls: a frozen wave read as the player hanging
 			if (moving()) raf = requestAnimationFrame(tick);
 			else lastT = 0;
 		};
@@ -187,7 +191,7 @@
 	});
 </script>
 
-{#if theme.id === 'material'}
+{#if on}
 	<svg
 		bind:this={svgEl}
 		class="m3-seek-svg pointer-events-none absolute inset-0 h-full w-full overflow-visible"

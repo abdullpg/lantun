@@ -408,16 +408,12 @@ export const videoReady: Record<string, true> = $state({});
 const videoUrls = new Map<string, Promise<string | null>>();
 
 /** The picture ladder YouTube publishes, snapped up so the box is never upscaled, capped at 720
- *  because that is already more than the player view's box gets on a 1080p screen. What the window
- *  keeps from the box's height, at the default root font size, mirrors NowPlaying.svelte's two
- *  layouts. Original: `176` is `11rem`, the chrome above and below the box (the `--vid` calc).
- *  New layout: `368` is the titlebar and the player bar (~110), the view's top row and padding
- *  (80), and the lyric line and title block under the picture (11rem, `VIDEO_SIDE`). If any of
- *  those changes height, this does. */
+ *  because that is already more than the player view's box gets on a 1080p screen. `368` is what
+ *  the window keeps from the box's height at the default root font size: the capsule and the dock,
+ *  the view's padding, and the title block under the picture (`VIDEO_SIDE` in NowPlaying.svelte).
+ *  If any of those changes height, this does. */
 export function wantedVideoHeight() {
-	const px = appearance.classicPlayer
-		? (window.innerHeight - 176) * 0.85
-		: window.innerHeight - 368;
+	const px = window.innerHeight - 368;
 	return [360, 480, 720].find((h) => h >= px) ?? 720;
 }
 

@@ -151,18 +151,19 @@
 				</span>
 			</button>
 		{:else}
-			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-2">
-				{#each picks as item (item.id)}
+			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2 {picks.length > 2 ? 'xl:grid-cols-[1.5fr_1fr_1fr]' : ''}">
+				{#each picks as item, i (item.id)}
+					{@const big = i === 0 && picks.length > 2}
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}
 					<!-- group/pick, not `group`: nested unnamed groups would fire each other's hovers. -->
-					<div class="group/pick relative" data-ctx data-pick={item.id} animate:flip={{ duration: 200 }}>
+					<div class="group/pick relative {big ? 'xl:row-span-2' : ''}" data-ctx data-pick={item.id} animate:flip={{ duration: 200 }}>
 						<!-- Where the drop lands: a bar down the leading edge of the tile it goes in front of. -->
 						{#if before === item.id}
 							<div class="absolute -left-1 bottom-0 top-0 z-20 w-0.5 rounded-full bg-primary"></div>
 						{/if}
 						<div
-							class="flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.06] bg-foreground/5 text-left transition-colors hover:bg-foreground/10"
+							class="flex {big ? 'h-18 gap-3 p-2 xl:h-full xl:min-h-36 xl:gap-4 xl:p-3' : 'h-18 gap-3 p-2'} cursor-pointer items-center overflow-hidden rounded-2xl border border-foreground/[0.06] bg-foreground/5 text-left transition-colors hover:bg-foreground/10"
 							data-pick-tile
 							role="button"
 							tabindex="0"
@@ -183,8 +184,8 @@
 							     no reserved gutter, and it puts the action where the eye already is. -->
 							<div
 								class="relative shrink-0 overflow-hidden bg-muted {round
-									? 'my-2 ml-2 h-12 w-12 rounded-full'
-									: 'h-16 w-16'}"
+									? 'rounded-full'
+									: 'rounded-xl'} size-14 {big ? 'xl:size-28' : ''}"
 							>
 								{#if item.thumbnail && !failed[item.thumbnail] && !onRepeat}
 									<img
@@ -228,7 +229,7 @@
 							</div>
 							<!-- pr-14 keeps the title clear of the ⋯ and remove buttons in the corner. -->
 							<div class="min-w-0 flex-1 pr-14">
-								<div class="line-clamp-2 text-sm leading-tight font-medium">{item.title}</div>
+								<div class="line-clamp-2 leading-tight font-medium text-sm {big ? 'xl:font-heading xl:text-lg' : ''}">{item.title}</div>
 								{#if item.subtitle}
 									<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
 								{/if}

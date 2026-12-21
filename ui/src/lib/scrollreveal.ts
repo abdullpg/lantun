@@ -28,7 +28,7 @@ function observer(): IntersectionObserver {
 			// Spent: nothing replays it when the element is moved or shown again.
 			setTimeout(() => (el.dataset.reveal = 'done'), 1600);
 		}
-	}));
+	}, { rootMargin: '0px 0px 160px 0px' }));
 }
 
 export function scrollReveal(node: HTMLElement) {

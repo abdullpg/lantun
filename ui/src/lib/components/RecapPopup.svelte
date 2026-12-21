@@ -2,7 +2,6 @@
 	Home's one-time nudge toward the year's Recap, for people who never open the stats page. It
 	shows once per Recap year, when that year has a play in it: marked seen the moment it appears,
 	or when the Recap is opened from anywhere, so every later launch leaves it to the stats banner.
-	The Recap's own lime and ink, as on that banner, so no theme can hide the words.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -45,7 +44,7 @@
 	<section
 		transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
 		aria-label={t('recap.banner_title', { year: year ?? '' })}
-		class="fixed right-6 z-10 w-80 rounded-2xl bg-[#B8F53A] p-4 text-[#0D0B14] shadow-lg {playback.now
+		class="fixed right-6 z-10 w-80 rounded-2xl border border-white/10 bg-popover p-4 text-popover-foreground shadow-lg {playback.now
 			? 'bottom-24'
 			: 'bottom-6'}"
 	>
@@ -53,7 +52,7 @@
 			type="button"
 			onclick={() => (open = false)}
 			aria-label={t('a11y.close')}
-			class="absolute right-2 top-2 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-[#0D0B14]/10"
+			class="absolute right-2 top-2 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-foreground/10"
 		>
 			<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
 		</button>
@@ -62,26 +61,26 @@
 				<div class="relative h-12 shrink-0" style="width:{48 + (covers.length - 1) * 12}px" aria-hidden="true">
 					{#each covers as src, i (src)}
 						<div
-							class="absolute top-0 size-12 bg-white p-1 pb-2 shadow-md"
-							style="left:{i * 12}px;rotate:{[-8, 2, 10][i]}deg;z-index:{3 - i}"
+							class="absolute top-0 size-12 overflow-hidden rounded-lg shadow-md"
+							style="left:{i * 12}px;z-index:{3 - i}"
 						>
-							<img src={thumb(src, 120)} alt="" draggable="false" class="aspect-square w-full object-cover" />
+							<img src={thumb(src, 120)} alt="" draggable="false" class="size-full object-cover" />
 						</div>
 					{/each}
 				</div>
 			{/if}
-			<div class="text-lg font-black leading-tight tracking-tight">
+			<div class="text-lg font-semibold leading-tight">
 				{t('recap.banner_title', { year: year ?? '' })}
 			</div>
 		</div>
-		<p class="mt-3 text-sm font-medium opacity-75">{t('recap.banner_body')}</p>
+		<p class="mt-3 text-sm text-muted-foreground">{t('recap.banner_body')}</p>
 		<button
 			type="button"
 			onclick={() => {
 				open = false;
 				ui.recapOpen = true;
 			}}
-			class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0D0B14] px-4 py-2 text-sm font-bold text-[#B8F53A]"
+			class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background"
 		>
 			{t('recap.open')}
 			<HugeiconsIcon icon={ArrowRight01Icon} class="size-4" />

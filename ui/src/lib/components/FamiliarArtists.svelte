@@ -4,8 +4,7 @@
 	// What makes this section worth a slot is the one number no YouTube shelf has, your own play
 	// count, so every artist carries it. It has been a flower of floating avatars, then a poster for
 	// #1 beside rows whose backgrounds filled in proportion to their plays; those fills read as five
-	// boxes of different widths (#319). Now it is six posters in rank order, the same frame the feed
-	// uses for an artist (PortraitCard), with the count set on the photograph: the order
+	// boxes of different widths (#319). Now it is six tall posters, numbered in rank order, with the count set on the photograph: the order
 	// carries the ranking, the count carries the "yours".
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -125,7 +124,7 @@
 
 {#snippet subButton(a: Familiar)}
 	<button
-		class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/40 backdrop-blur-sm transition-colors hover:bg-black/60 {subs[
+		class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 transition-colors hover:bg-black/75 {subs[
 			a.channelId
 		]
 			? 'text-primary'
@@ -166,11 +165,11 @@
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 			{#if loading}
 				{#each Array(Math.min(ids.length, COUNT)) as _, i (i)}
-					<Skeleton class="aspect-square w-full rounded-2xl" />
+					<Skeleton class="aspect-[3/4] w-full rounded-2xl" />
 				{/each}
 			{:else}
-				{#each artists as a (a.channelId)}
-					<div class="group relative aspect-square w-full" data-ctx>
+				{#each artists as a, i (a.channelId)}
+					<div class="group relative aspect-[3/4] w-full" data-ctx>
 						<div
 							class="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-muted"
 							role="button"
@@ -186,14 +185,18 @@
 							title={a.name ?? t('common.artist_singular')}
 						>
 							<div
-								class="h-full w-full"
+								class="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.06]"
 							>
 								{@render avatar(a, 'h-10 w-10')}
 							</div>
 							<div
 								class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"
 							></div>
+							<div
+								class="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-transparent transition-shadow duration-200 group-hover:ring-primary/60"
+							></div>
 							<div class="pointer-events-none absolute inset-x-0 bottom-0 p-3.5">
+								<div class="text-xs font-semibold tabular-nums text-white/65">{String(i + 1).padStart(2, '0')}</div>
 								<div
 									class="mt-0.5 line-clamp-2 font-heading text-base font-bold leading-tight text-white"
 								>
@@ -215,7 +218,7 @@
 								showPin={false}
 								vertical
 								iconClass="h-5 w-5"
-								triggerClass="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white/70 backdrop-blur-sm transition hover:bg-black/60 hover:text-white"
+								triggerClass="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/70 transition hover:bg-black/60 hover:text-white"
 							/>
 						</div>
 					</div>

@@ -134,16 +134,6 @@ export function previewAt(duration: string | null | undefined): number {
 	return Math.max(0, Math.min(Math.round(len / 3), len - 45));
 }
 
-/** A starburst as a CSS `clip-path`: `points` spikes, the inner corners at `inner` of the radius. */
-export function burst(points = 14, inner = 0.8): string {
-	const corners = Array.from({ length: points * 2 }, (_, i) => {
-		const r = (i % 2 ? inner : 1) * 50;
-		const a = (i / (points * 2)) * 2 * Math.PI - Math.PI / 2;
-		return `${(50 + Math.cos(a) * r).toFixed(2)}% ${(50 + Math.sin(a) * r).toFixed(2)}%`;
-	});
-	return `polygon(${corners.join(',')})`;
-}
-
 /** The index of the largest value; the earliest on a tie, `null` when nothing is above 0. */
 const peakOf = (xs: number[]): number | null => {
 	let top = -1;

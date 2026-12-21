@@ -1,9 +1,11 @@
 <script module lang="ts">
-	// Lantun's mark: an L whose foot carries on as a wave. One stroked path in a 200x200 viewport,
-	// drawn by hand (`assets/favicon.svg` is the same path on its tile).
-	export const MARK =
-		'M43 25V144.4Q43 166 64.6 166C86 166 98 158 108 145C118 134 126 129 135.4 129C150 129 160 135 168.4 147';
-	export const MARK_WIDTH = 26;
+	// Lantun's mark: a record with a sound wave running through it. Stroked paths in a 200x200
+	// viewport (`assets/favicon.svg` is the same wave on its icon tile).
+	export const WAVE =
+		'M24 100C40 100 46 100 54 90C62 78 66 62 78 62C96 62 98 138 116 138C130 138 134 84 148 84C158 84 162 100 176 100';
+	// The record's rim, open where the wave crosses it.
+	export const MARK = `M32.7 80.7A70 70 0 0 1 167.3 80.7M167.3 119.3A70 70 0 0 1 32.7 119.3${WAVE}`;
+	export const MARK_WIDTH = 15;
 </script>
 
 <script lang="ts">

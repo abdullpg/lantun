@@ -9,9 +9,9 @@
 </script>
 
 <div
-	class="relative overflow-hidden bg-black/20 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.5)] {round
+	class="relative overflow-hidden bg-white/5 shadow-[0_30px_60px_-10px_rgb(0_0_0/0.55)] {round
 		? 'rounded-full'
-		: 'rounded-2xl'} {cls}"
+		: 'rounded-[1.25rem]'} {cls}"
 >
 	{#if src && !r.data.isFailed(src)}
 		<!-- The small copy underneath shows while the big one loads (the slides' other images
@@ -28,4 +28,13 @@
 	{:else}
 		<LogoMark class="absolute left-[28%] top-[28%] size-[44%] opacity-40" />
 	{/if}
+	<span class="gloss pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden="true"></span>
 </div>
+
+<style>
+	/* The light on glass, painted once. */
+	.gloss {
+		background: linear-gradient(128deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.03) 34%, transparent 46%);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+	}
+</style>

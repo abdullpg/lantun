@@ -20,7 +20,7 @@
 	//   playlists -> a cover with the stack behind it showing
 	//   anything else, or a mixed shelf -> the plain card, unchanged
 	//
-	// The rail, its arrows, the edge fades and the content-visibility budget are shared by all of
+	// The rail, its arrows and the content-visibility budget are shared by all of
 	// them; only the slot changes.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -281,35 +281,22 @@
 				{/each}
 			{/if}
 		</div>
-		<!-- Fades, not just arrows: a card sliced by the edge should read as "the row continues", which
-		     is also what makes the arrow legible sitting on top of artwork. Both are pointer-transparent
-		     so they never eat a click meant for the card underneath. -->
 		<!-- Always mounted and shown by `visibility`, not inserted when the rail can scroll: an
 		     insert dirties layout from the document root, and it used to happen under the pointer,
 		     the first time each shelf was hovered or scrolled past. -->
-		<div
-			class="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-background to-transparent {canLeft
-				? ''
-				: 'invisible'}"
-		></div>
 		<button
 			aria-label={t('a11y.scroll_left')}
 			onclick={() => page(-1)}
-			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground transition-colors hover:bg-muted {canLeft
+			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-colors hover:bg-muted {canLeft
 				? ''
 				: 'invisible'}"
 		>
 			<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
 		</button>
-		<div
-			class="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent {canRight
-				? ''
-				: 'invisible'}"
-		></div>
 		<button
 			aria-label={t('a11y.scroll_right')}
 			onclick={() => page(1)}
-			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-foreground transition-colors hover:bg-muted {canRight
+			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-colors hover:bg-muted {canRight
 				? ''
 				: 'invisible'}"
 		>

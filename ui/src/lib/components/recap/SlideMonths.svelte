@@ -5,7 +5,7 @@
 	import { listened } from '$lib/stats';
 	import { kicker } from './parts.svelte';
 	import { fmt, tag } from './format';
-	import { H2 } from './ui';
+	import { CENTER, H2 } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -17,28 +17,24 @@
 	const time = (i: number) => listened(m.minutes[i] * 60, tag());
 </script>
 
-<div class="relative m-auto flex w-full max-w-5xl flex-col px-24 py-20">
-	<div>{@render kicker(t('recap.months_title'))}</div>
-	<p class="rise mt-6 text-sm font-extrabold opacity-70" style="--d:1">
-		{t('recap.busiest_month')}
-	</p>
-	<h2 class="rise mt-1 {H2}" style="--d:1;font-size:clamp(3rem,9vw,7rem);color:var(--pop)">{name(top, 'long')}</h2>
-	<p class="rise mt-2 text-xl font-semibold" style="--d:2">
+<div class={CENTER}>
+	{@render kicker(t('recap.months_title'))}
+	<p class="rise mt-4 text-sm opacity-65" style="--d:1">{t('recap.busiest_month')}</p>
+	<h2 class="rise {H2}" style="--d:1;font-size:clamp(2.75rem,min(8vw,11vh),6rem)">{name(top, 'long')}</h2>
+	<p class="rise mt-2 text-lg opacity-70" style="--d:2">
 		{t('recap.busiest_month_fact', { month: name(top, 'long'), time: time(top) })}
 	</p>
-	<ol class="mt-10 flex h-[min(32vh,18rem)] gap-[clamp(0.5rem,1.6vw,1.25rem)]">
+	<ol class="plate mt-8 flex h-[min(34vh,19rem)] w-full max-w-3xl gap-[clamp(0.5rem,1.4vw,1.125rem)] rounded-3xl px-8 pb-4 pt-6">
 		{#each m.minutes as minutes, i (i)}
 			<li class="flex min-w-0 flex-1 flex-col items-center">
 				<span class="sr-only">{name(i, 'long')}: {time(i)}</span>
 				<div class="flex w-full flex-1 items-end justify-center" aria-hidden="true">
 					<div
-						class="grow-y w-full max-w-8 rounded-t-md {i === top ? '' : 'bg-current/35'}"
-						style="height:{minutes ? Math.max(2, (minutes / max) * 100) : 0}%;--d:{3 + i / 2};{i === top
-							? 'background:var(--pop)'
-							: ''}"
+						class="grow-y w-full rounded-lg {i === top ? 'bg-(--pop)' : 'bg-white/22'}"
+						style="height:{minutes ? Math.max(2, (minutes / max) * 100) : 0}%;--d:{3 + i / 2}"
 					></div>
 				</div>
-				<span class="mt-2 text-xs font-bold opacity-75" aria-hidden="true">{name(i, 'short')}</span>
+				<span class="mt-2 text-xs opacity-65" aria-hidden="true">{name(i, 'short')}</span>
 			</li>
 		{/each}
 	</ol>

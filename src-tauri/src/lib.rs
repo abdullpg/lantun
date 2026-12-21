@@ -1744,6 +1744,7 @@ pub fn run() {
             commands::set_mini_compact,
             commands::toggle_lyrics_window,
             commands::show_main,
+            commands::show_splash,
             commands::karaoke_model_status,
             commands::karaoke_model_download,
             commands::karaoke_model_cancel,

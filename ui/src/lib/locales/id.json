@@ -266,6 +266,9 @@
 		"no_channels": "YouTube tidak mengembalikan saluran yang dapat dipilih."
 	},
 	"player": {
+		"effects": "Efek",
+		"show_stage": "Tampilkan panel pemutar",
+		"hide_stage": "Sembunyikan panel pemutar",
 		"link_playing_on": "Diputar di {name}",
 		"link_paused_on": "Dijeda di {name}",
 		"link_continue_here": "Lanjutkan di sini",
@@ -436,6 +439,11 @@
 		"signed_out": "Masuk untuk melihat riwayat mendengarkan YouTube Music Anda."
 	},
 	"stats": {
+		"customize": "Sesuaikan halaman",
+		"move_up": "Naikkan",
+		"move_down": "Turunkan",
+		"reset_layout": "Pulihkan urutan bawaan",
+		"your_hours": "Jam dengarmu",
 		"title": "Statistik dengarkan",
 		"ranges": {
 			"week": "7 hari",
@@ -590,6 +598,7 @@
 		"outro_body": "Bagikan kartumu, atau simpan lagu teratas sebagai daftar putar.",
 		"save_image": "Simpan gambar",
 		"copy_image": "Salin gambar",
+		"card_failed": "Gambar Recap tidak bisa dibuat",
 		"saved": "Gambar Recap disimpan",
 		"copied": "Gambar Recap disalin",
 		"save_playlist": "Simpan lagu teratas sebagai daftar putar",
@@ -646,6 +655,7 @@
 		"appears_on": "Tampil di"
 	},
 	"library": {
+		"pinned": "Tersemat",
 		"title": "Koleksi",
 		"songs_tab": "Lagu",
 		"playlists_tab": "Daftar Putar",
@@ -916,10 +926,19 @@
 			"player_album_hint": "Menampilkan album dan tahun rilis setelah nama artis. Klik album untuk membukanya. Hanya tata letak baru.",
 			"artwork_background": "Latar belakang sampul",
 			"artwork_background_hint": "Beri warna pada tampilan pemutar dengan sampul trek yang sedang diputar (diburamkan). Mati: membiarkannya polos.",
+			"glass": "Efek kaca",
+			"glass_hint": "Tepi berkilap dan bayangan halus di panggung pemutar dan bilah atas. Mati: permukaan rata.",
+			"vinyl": "Piringan hitam",
+			"vinyl_hint": "Piringan yang mengintip di balik sampul pada panggung pemutar.",
 			"backdrop": "Gaya latar",
 			"backdrop_hint": "Di belakang tampilan pemutar dan mode teater. Adegan bergerak mengikuti musik saat Gerak disetel Penuh.",
 			"lyric_fx": "Efek baris lirik",
 			"lyric_fx_hint": "Efek pada baris yang sedang dinyanyikan.",
+			"popup_light": "Cahaya popup",
+			"popup_light_hint": "Menu dan dialog menerima cahaya sampul lagu di pojok kiri atas, seperti pemutar.",
+			"lyric_font": "Font lirik",
+			"lyric_font_hint": "Font semua lirik: baris tersinkron, baris di sampul, dan mode teater.",
+			"lyric_font_theme": "Ikut tema",
 			"lyric_fx_none": "Tanpa",
 			"lyric_fx_focus": "Fokus",
 			"lyric_fx_pop": "Letup",
@@ -962,8 +981,8 @@
 			"lyrics_anim_strength_hint": "Sejauh mana kata bergerak selama animasi dinyanyikan.",
 			"lyrics_glow": "Intensitas cahaya",
 			"lyrics_glow_hint": "Kekuatan cahaya lembut pada kata yang dinyanyikan.",
-			"blur_playlist_header": "Buramkan header daftar putar",
-			"blur_playlist_header_hint": "Tampilkan sampul daftar putar yang buram di belakang header-nya. Membuat halus sampul yang terlihat piksel dan diregang ke lebar penuh.",
+			"blur_playlist_header": "Latar sampul di daftar putar dan album",
+			"blur_playlist_header_hint": "Sampul buram di belakang judul, menggantikan cahaya lagu yang diputar",
 			"now_playing_pill": "Tombol putar sekarang",
 			"now_playing_pill_hint": "Tampilkan tombol untuk kembali ke lagu yang sedang diputar saat lagu tersebut tidak lagi terlihat karena digulir ke luar layar, baik di daftar putar maupun antrian.",
 			"theater_clock": "Jam mode teater",
@@ -2390,6 +2409,7 @@
 		"unresponsive": "Jendela Limusic berhenti merespons dan dimuat ulang. Musikmu tetap diputar."
 	},
 	"audio": {
+		"all_settings": "Semua pengaturan audio",
 		"loud": "Boost penuh",
 		"loud_hint": "EQ dan bass lebih kuat. Bagian keras bisa pecah.",
 		"nav": "Audio",

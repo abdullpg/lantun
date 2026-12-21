@@ -1,11 +1,11 @@
 <script lang="ts">
 	// The song played the most times in one day.
 	import { t } from '$lib/i18n.svelte';
-	import Cover from './Cover.svelte';
-	import { kicker, sticker } from './parts.svelte';
+	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { fmt, num } from './format';
-	import { COL, H2, fit } from './ui';
+	import Sleeve from './Sleeve.svelte';
+	import { COL, H2, SPLIT } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -17,17 +17,15 @@
 	const fact = $derived(t('recap.repeat_fact', { n: num(rep.plays) }));
 </script>
 
-<div class="relative m-auto grid w-full max-w-7xl items-center gap-16 px-24 py-20 md:grid-cols-[auto_minmax(0,1fr)]">
-	<div class="pop relative mx-auto" style="--d:2">
-		<Cover src={song.thumbnail} cls="size-[min(44vh,28rem,34vw)] rotate-[3deg]" />
-		{@render sticker(`${num(rep.plays)}×`, '-right-[12%] -top-[10%] size-[min(16vh,9rem)] rotate-[10deg] text-3xl', 6)}
-	</div>
+<div class={SPLIT}>
+	<div class="pop flex justify-center [--s:min(44vh,27rem,32vw)]" style="--d:2"><Sleeve src={song.thumbnail} /></div>
 	<div class={COL}>
 		{@render kicker(t('recap.repeat_title'), 1)}
-		<h2 class="rise mt-5 {H2}" style="--d:3;{fit(fact)}">{fact}</h2>
-		<p class="rise mt-5 line-clamp-3 text-2xl font-extrabold leading-snug" style="--d:4">
-			{t('recap.repeat_song', { song: song.title, date })}
+		<p class="slap mt-2 origin-left text-[min(20vh,10rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums text-(--pop)" style="--d:6">
+			{num(rep.plays)}×
 		</p>
-		<p class="rise mt-2 truncate text-xl font-semibold opacity-80" style="--d:5">{song.artists}</p>
+		<h2 class="rise mt-3 {H2}" style="--d:3;font-size:clamp(1.5rem,7cqi,2.5rem)">{fact}</h2>
+		<p class="rise mt-4 line-clamp-3 text-xl" style="--d:4">{t('recap.repeat_song', { song: song.title, date })}</p>
+		<p class="rise mt-2 truncate text-lg opacity-65" style="--d:5">{song.artists}</p>
 	</div>
 </div>

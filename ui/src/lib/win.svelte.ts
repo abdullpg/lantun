@@ -73,6 +73,8 @@ export function initWin(): () => void {
 			invoke<boolean>('show_main')
 				.then((v) => (setVisible(v), v && enterWindow()))
 				.catch((e) => console.error('window show failed', e))
+				// The loading screen (app.html) opens onto the app.
+				.finally(() => (window as { dismissSplash?: () => void }).dismissSplash?.())
 		);
 	const sync = () =>
 		w

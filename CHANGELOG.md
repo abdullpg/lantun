@@ -2,6 +2,53 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.0.0-beta.2 (2026-12-21)
+
+Penyempurnaan Panggung: hierarki Statistik, gerak tab, kedalaman lirik, dan popup yang lebih ringan. Mesin pemutar tidak berubah.
+
+**Tampilan**
+- **Statistik bisa diatur:** tombol **Sesuaikan halaman** di bar rentang untuk menaikkan, menurunkan, dan menyembunyikan bagian (disimpan di perangkat). Total waktu dan grafik aktivitas menyatu tanpa kartu pembatas; legenda donat waktu hari tidak lagi terpotong
+- **Penanda tab ditarik:** meregang ke tab tujuan lalu mengendap, sedikit gepeng di tengah. Tab punya keadaan hover dan tekan sendiri. Chip suasana di Beranda dan Cari tetap meluncur biasa karena pilihannya ikut memuat ulang feed
+- **Kedalaman lirik** tiga tingkat: makin jauh dari baris yang dinyanyikan, makin kecil dan lembut
+- **Menu, popup, dan dialog tanpa `backdrop-filter`:** lembar hampir opak dengan tepi atas menyala dan tanpa noda hijau dari sampul; bar rentang yang menempel juga. Tooltip komponen disamakan, tanpa panah
+- **Teater:** jam tidak lagi menabrak pil sumber lirik; latar satu keluarga warna (tidak lagi bercak hijau dan magenta dari sampul oranye); F1 tidak lagi menggambar cincin batang di sekeliling sampul
+- Sampul Panggung sedikit mengecil, lirik dapat sekitar empat baris (dulu dua); artis dan album satu baris sendiri di tampilan Diperbesar sehingga nama artis tidak terpotong
+- Ikon yang lebih pas: Picture-in-Picture untuk pemutar mini, layar presentasi untuk teater; penanda geser juga di kontrol segmen Pengaturan
+- Audio di jendela sempit memberi ruang lebih bagi equalizer
+
+**Performa**
+- Pengukuran di GPU asli (KWin headless, Wayland, `/dev/dri`) dan di render perangkat lunak dicatat di `docs/UI-PERF-COMPLAINTS.md`: piringan berputar gratis di GPU (618 vs 624 tick), lagu yang diputar memakai ±41% satu core, dan sisanya terbagi lirik ±20%, bar gelombang ±7,5%, lainnya ±15%. Cara mengulang pengukuran ada di `docs/UI-PERFORMANCE.md`
+
+## 2.0.0-beta.1 (2026-12-21)
+
+Beta pertama Lantun 2: tampilan dirombak total ("Panggung"). Mesin pemutar, pustaka, setelan, dan login tidak berubah.
+
+**Tampilan**
+- **Panggung:** player tetap di sisi kiri (sampul, piringan yang berputar, lirik, antrean, komentar, dan seluruh kendali), halaman di sisi kanan. Di jendela sempit player pindah ke bawah. Ada animasi saat player dibesarkan dan diperkecil
+- **Bar atas** satu kapsul kaca berisi navigasi, pencarian, dan menu; sidebar lama hilang
+- **Warna mengikuti sampul** yang sedang diputar, di semua halaman
+- Semua popup, menu, dan dialog memakai kaca buram yang sama; penanda hover meluncur
+- Bilah filter yang menempel saat digulir berbentuk kapsul kaca, sama seperti bar atas
+- Beranda, Statistik, Koleksi, Audio, Cari, album, artis, dan daftar putar disusun ulang
+
+**Audio**
+- Tombol equalizer di player membuka **panel EQ** dengan kurva yang bisa langsung diubah
+- Mode theater disusun ulang: tanpa lirik bersampul besar, dengan lirik atau antrean sampul mengecil bersama piringannya
+
+**Recap**
+- Semua slide memakai desain baru, layar penuh, dengan cahaya dari sampul lagu yang terdengar
+- Tombol **unduh** di bar atas Recap; gambar yang diunduh ikut desain baru
+
+**Identitas dan awal buka**
+- **Logo baru:** piringan hitam dengan gelombang suara, di aplikasi, ikon sistem, dan installer
+- **Layar loading** saat aplikasi dibuka, pengganti jendela kosong
+
+**Perbaikan**
+- Lirik tidak lagi bergulir ulang sendiri
+- Latar sampul halaman daftar putar dan album kini pilihan (Settings > Appearance), bawaan mati
+
+**Sebagai beta:** baru dicoba di Linux dengan data contoh dan build pengembangan. Installer 2.0.0-beta.1 belum dibuat atau dicoba.
+
 ## 1.3.0 (2026-12-19)
 
 - **Offline:** lirik lagu unduhan disimpan otomatis, panel **Siap offline** di Pengaturan > Data, dan app tidak lagi menunggu lama saat jaringan mati

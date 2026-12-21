@@ -21,6 +21,8 @@
 		SortByUp01Icon
 	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
+	import { rackEdited } from '$lib/components/player/EqPopover.svelte';
+	import { untrack } from 'svelte';
 	import HeadphoneDialog from '$lib/components/audio/HeadphoneDialog.svelte';
 	import EqBands from '$lib/components/audio/EqBands.svelte';
 	import Meters from '$lib/components/audio/Meters.svelte';
@@ -145,6 +147,9 @@
 		}
 	}
 	onMount(() => void load());
+	$effect(() => {
+		if (rackEdited.n) untrack(() => void load());
+	});
 
 	const failed = (e: unknown) => toast.error(String(e));
 	const apply = () => api.setRack($state.snapshot(rack) as Rack);
@@ -528,7 +533,7 @@
 		{/if}
 
 		<div class="flex min-h-0 flex-1">
-			<aside class="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
+			<aside class="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3 max-[860px]:w-52">
 				<div class="flex items-center justify-between gap-2" data-keeps-focus>
 					<h1 class="px-1 font-heading text-lg font-bold tracking-tight">{t('audio.title')}</h1>
 					<Popover.Root>
@@ -595,17 +600,12 @@
 			</aside>
 
 			<section class="scroll-layers @container flex min-w-0 flex-1 flex-col overflow-y-auto">
-				{#if panels.meters}
-					<div class="shrink-0 border-b px-4 py-3" data-keeps-focus>
-						<Meters {active} {gain} detail={panels.levels} />
-					</div>
-				{/if}
 
 				{#if !module}
 					<p class="m-auto p-6 text-sm text-muted-foreground">{t('audio.no_modules')}</p>
 				{:else}
 					<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
-						<h2 class="mr-auto flex h-8 items-center gap-2 font-heading text-base font-semibold">
+						<h2 class="mr-auto flex h-10 items-center gap-3 font-heading text-[1.75rem] leading-tight font-semibold tracking-tight">
 							{title(module)}
 							<Switch checked={module.on} onCheckedChange={() => toggle(module.id)} aria-label={t('audio.effect_on', { name: title(module) })} />
 							{#if !module.on}
@@ -799,6 +799,11 @@
 					</div>
 				{/key}
 
+				{/if}
+				{#if panels.meters}
+					<div class="mt-auto shrink-0 border-t px-4 py-3" data-keeps-focus>
+						<Meters {active} {gain} detail={panels.levels} />
+					</div>
 				{/if}
 			</section>
 		</div>

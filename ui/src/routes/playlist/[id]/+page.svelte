@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DetailCover from '$lib/components/DetailCover.svelte';
 	import { setWebPref } from '$lib/webprefs';
 	import { untrack, tick } from 'svelte';
 	import { page } from '$app/state';
@@ -1242,36 +1243,37 @@
 			{@attach sc.attach}
 			{@attach (node) => dragScroll(node, PLAYLIST_ROW_MIME)}
 		>
-			<div class="relative flex min-h-[38vh] shrink-0 items-end gap-6 overflow-hidden p-6">
-				<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
-				<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
-					{#if backdrop}
-						<img
-							src={backdrop}
-							alt=""
-							class="absolute inset-0 h-full w-full object-cover object-center"
-							class:scale-110={appearance.blurPlaylistHeader}
-							style:filter={appearance.blurPlaylistHeader ? 'blur(24px)' : undefined}
-						/>
-					{/if}
-					<!-- Fade the cover into the page so the text stays readable: solid at the bottom and on the
-					     left (behind the title), the image itself visible toward the top-right. -->
-					<div
-						class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-background/20"
-					></div>
-					<div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent"></div>
-				</div>
-				{#if isOnRepeat}
-					<div
-						class="relative flex h-40 w-40 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-lg"
-					>
-						<HugeiconsIcon icon={ListRestartIcon} class="h-20 w-20" />
+			<div class="relative flex shrink-0 items-end gap-6 overflow-hidden p-6 {appearance.blurPlaylistHeader ? 'min-h-[38vh] max-lg:pt-20' : 'pt-14'}">
+				<!-- Off by default: the playing song's light is the page's wash. -->
+				{#if appearance.blurPlaylistHeader}
+					<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
+					<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
+						{#if backdrop}
+							<img
+								src={backdrop}
+								alt=""
+								class="absolute inset-0 h-full w-full object-cover object-center"
+								class:scale-110={appearance.blurPlaylistHeader}
+								style:filter={appearance.blurPlaylistHeader ? 'blur(24px)' : undefined}
+							/>
+						{/if}
+						<!-- Fade the cover into the page so the text stays readable: solid at the bottom and on the
+						     left (behind the title), the image itself visible toward the top-right. -->
+						<div
+							class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-background/20"
+						></div>
+						<div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent"></div>
 					</div>
-				{:else if art}
-					<img src={art} alt="" class="relative h-40 w-40 rounded-xl object-cover shadow-lg" />
-				{:else}
-					<div class="relative h-40 w-40 rounded-xl bg-muted"></div>
 				{/if}
+				<DetailCover src={isOnRepeat ? null : art}>
+					{#snippet fallback()}
+						{#if isOnRepeat}
+							<div class="flex size-full items-center justify-center bg-primary/10 text-primary">
+								<HugeiconsIcon icon={ListRestartIcon} class="h-20 w-20" />
+							</div>
+						{/if}
+					{/snippet}
+				</DetailCover>
 				<div class="relative min-w-0 flex-1">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
 						{t('common.playlist_singular')}
@@ -1303,7 +1305,7 @@
 							</button>
 						{/if}
 					</div>
-					<h1 class="mt-1 font-heading text-4xl font-bold tracking-tight drop-shadow-lg">
+					<h1 class="mt-1 font-heading text-[clamp(2rem,4vw,3rem)] leading-tight font-semibold tracking-tight">
 						{pl.title ?? t('common.playlist_singular')}
 					</h1>
 					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}

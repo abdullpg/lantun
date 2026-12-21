@@ -1,11 +1,15 @@
 <script lang="ts">
-	// Custom titlebar. The window runs undecorated by default (tauri.conf `decorations: false`);
-	// with a system frame (`win.chrome`, issue #65) this bar stays as a toolbar and only drops its
-	// own window buttons, since everything else on it is app navigation, not window management.
-	// Everything on the bar is a drag region except the buttons; double-click maximizes (Tauri's
-	// drag region itself). The bar stays bare: back and forward on the left, one "more" menu and the
-	// window buttons on the right. Listen Together shows its own button only while a room is on.
+	import { slideMark } from '$lib/slidemark';
+	// The top capsule: the window's title bar and the app's navigation in one. The window runs
+	// undecorated by default (tauri.conf `decorations: false`); with a system frame (`win.chrome`,
+	// issue #65) it stays as the toolbar and only drops its own window buttons. Every empty part of
+	// it is a drag region (Tauri does not pass the attribute down to children, so the groups carry
+	// it too); double-click maximizes.
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import AccountMenu from './AccountMenu.svelte';
+	import { imp } from '$lib/import.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -17,13 +21,20 @@
 		SquareIcon,
 		CopyIcon,
 		Cancel01Icon,
-		MinimizeScreenIcon,
-		CameraVideoIcon,
+		PictureInPicture01Icon,
+		Presentation01Icon,
 		HotspotOfflineIcon,
 		UserGroup02Icon,
 		Link04Icon,
 		Settings02Icon,
-		MoreHorizontalIcon
+		Settings01Icon,
+		MoreHorizontalIcon,
+		Home01Icon,
+		Search01Icon,
+		LibraryIcon,
+		Chart02Icon,
+		AudioWave01Icon,
+		SpotifyIcon
 	} from '@hugeicons/core-free-icons';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import LastFmIcon from './LastFmIcon.svelte';
@@ -39,6 +50,55 @@
 	import { t } from '$lib/i18n.svelte';
 	import { connectLastfm, disconnectLastfm, lastfm, watchLastfm } from '$lib/lastfm.svelte';
 	import { watchListenBrainz } from '$lib/listenbrainz.svelte';
+
+	const nav = $derived([
+		{ href: '/', label: t('nav.home'), icon: Home01Icon },
+		{ href: '/library', label: t('nav.library'), icon: LibraryIcon },
+		{ href: '/stats', label: t('nav.stats'), icon: Chart02Icon },
+		{ href: '/audio', label: t('audio.nav'), icon: AudioWave01Icon }
+	]);
+	const isActive = (href: string) =>
+		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+
+	// Elsewhere the search field opens the palette; on the search page it goes to that page's own.
+	async function openSearch() {
+		if (!isActive('/search')) return void (ui.paletteOpen = true);
+		// Run navigation hooks to dismiss the player before focusing the search field.
+		await goto(page.url, { keepFocus: true, replaceState: true });
+		const input = document.querySelector<HTMLInputElement>('#search-form input');
+		input?.focus();
+		input?.select();
+	}
+
+	// A Spotify import working in the background (#375).
+	const importing = $derived.by(() => {
+		const s = imp.snapshot;
+		if (!s) return null;
+		if (s.update) return t('import.pill_updating');
+		switch (s.phase) {
+			case 'matching':
+				return t('import.pill_matching', {
+					percent: s.total ? Math.round((s.done / s.total) * 100) : 0
+				});
+			case 'review':
+				return t('import.pill_review');
+			case 'creating':
+				return t('import.pill_creating');
+			case 'done':
+				return t('import.pill_done');
+			default:
+				return t('import.pill_failed');
+		}
+	});
+	// An update has no dialog to go back to, so its pill goes to the playlist instead.
+	function openImporting() {
+		const id = imp.snapshot?.update;
+		if (id) goto(`/playlist/${encodeURIComponent(id)}`);
+		else imp.open = true;
+	}
+
+	const ICON =
+		'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25 aria-expanded:text-foreground';
 
 	const ROW =
 		'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-accent/10 disabled:pointer-events-none disabled:opacity-40';
@@ -142,138 +202,101 @@
 
 <header
 	data-tauri-drag-region
-	class="pointer-events-auto relative {ui.theaterOpen ? 'z-0' : 'z-50'} flex h-9 shrink-0 select-none items-center justify-between border-b border-border/60 bg-background"
+	class="pointer-events-auto relative {ui.theaterOpen ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-4 pt-4 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
 >
 	<!-- macOS overlay style floats the traffic lights over the top-left of the webview, so the row
-	     starts clear of them. `trafficLightPosition` in tauri.macos.conf.json centres them in this
-	     36px bar and insets them 14px (#189); they end near 68px, so 70px plus the logo's margin
-	     leaves about as much space after them as before them. That 70px is an on-screen
-	     measurement: the lights are native and do not zoom with the webview, so it is divided by
-	     the zoom level to stay 70px on screen at every level (#778). Its `y` is not a top margin:
-	     tao sizes the titlebar to the 16px button plus `y` and the buttons keep their offset from
-	     its bottom, so their centre lands at y + 2 (y: 10 moved them up 2px on a real Mac). -->
-	<div class="flex h-full items-center" style="padding-left:{overlayInset}px">
+	     starts clear of them. That 70px is an on-screen measurement: the lights are native and do not
+	     zoom with the webview, so it is divided by the zoom level (#778). -->
+	<div
+		data-tauri-drag-region
+		class="glass flex h-full items-center gap-1 rounded-full pr-3"
+		style="padding-left:calc(0.5rem + {overlayInset}px)"
+	>
 		<!-- pointer-events-none: the logo is decoration; clicks on it should drag the window. -->
-		<img src={appIcon.src} alt="" class="pointer-events-none ml-3 mr-1 h-4 w-4" />
-		<!-- Bigger and heavier than the icons on the right: these are navigation, and at their
-		     weight the arrow read as decoration and got missed. -->
-		<button
-			class="flex h-full w-9 items-center justify-center text-foreground/80 transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={() => history.back()}
-			disabled={depth === 0}
-			title={t('common.back')}
-			aria-label={t('common.back')}
-		>
-			<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2.5} class="h-5 w-5" />
+		<img src={appIcon.src} alt="" class="pointer-events-none mx-1 hidden size-5 shrink-0 min-[720px]:block" />
+		<button class={ICON} onclick={() => history.back()} disabled={depth === 0} title={t('common.back')} aria-label={t('common.back')}>
+			<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2.2} class="size-4" />
 		</button>
-		<button
-			class="flex h-full w-9 items-center justify-center text-foreground/80 transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={() => history.forward()}
-			disabled={depth === deepest}
-			title={t('common.forward')}
-			aria-label={t('common.forward')}
-		>
-			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.5} class="h-5 w-5" />
+		<button class={ICON} onclick={() => history.forward()} disabled={depth === deepest} title={t('common.forward')} aria-label={t('common.forward')}>
+			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} class="size-4" />
 		</button>
+
+		<nav use:slideMark data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
+			{#each nav as n (n.href)}
+				<a
+					href={n.href}
+					title={n.label}
+					aria-label={n.label}
+					aria-current={isActive(n.href) ? 'page' : undefined}
+					class="flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium transition-colors min-[960px]:px-3.5 {isActive(n.href)
+						? 'text-foreground'
+						: 'text-muted-foreground hover:text-foreground'}"
+				>
+					<HugeiconsIcon icon={n.icon} class="size-4 shrink-0 min-[960px]:hidden" />
+					<span class="hidden min-[960px]:inline">{n.label}</span>
+				</a>
+			{/each}
+		</nav>
+
+		<div data-tauri-drag-region class="flex min-w-0 flex-1 justify-center px-1">
+			<button
+				onclick={openSearch}
+				title={t('nav.search')}
+				aria-label={t('nav.search')}
+				class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			>
+				<HugeiconsIcon icon={Search01Icon} class="size-4 shrink-0" />
+				<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
+				<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">Ctrl K</kbd>
+			</button>
+		</div>
+
 		<!-- No network: the pages are their saved copies (snapshot.rs). A note, not an error; it goes
 		     away by itself, and the page refetches, once YouTube answers again. -->
 		{#if !net.online}
-			<span
-				class="ml-1 inline-flex h-5 items-center rounded-full bg-muted px-2 text-[0.6875rem] font-semibold text-muted-foreground"
-				title={t('errors.offline_copy_hint')}
-			>
+			<span class="inline-flex h-6 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-semibold text-muted-foreground" title={t('errors.offline_copy_hint')}>
 				{t('errors.offline_copy')}
 			</span>
 		{/if}
-	</div>
-
-	<div class="flex h-full items-center">
-		<!-- The drag region lives on <header> only, so these children are ordinary buttons. -->
-		{#if lt.role !== 'none'}
-			<button
-				class="flex h-full w-9 items-center justify-center text-primary transition-colors hover:bg-accent/10"
-				onclick={() => (ui.ltOpen = true)}
-				title={t('nav.listen_together')}
-				aria-label={t('nav.listen_together')}
-			>
-				<HugeiconsIcon icon={UserGroup02Icon} class="h-4 w-4" />
+		{#if importing}
+			<button onclick={openImporting} title={importing} aria-label={importing} class="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-primary/10 px-2.5 text-xs font-medium text-primary">
+				<HugeiconsIcon icon={SpotifyIcon} class="size-4 shrink-0" />
+				<span class="hidden max-w-40 truncate min-[1280px]:inline">{importing}</span>
 			</button>
 		{/if}
-		<button
-			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={() => (ui.theaterOpen = true)}
-			disabled={!playback.now}
-			title={t('player.theater_mode')}
-			aria-label={t('player.theater_mode')}
-		>
-			<HugeiconsIcon icon={CameraVideoIcon} class="h-4 w-4" />
+		<button class="{ICON} {lt.role !== 'none' ? 'text-primary' : ''}" onclick={() => (ui.ltOpen = true)} title={t('nav.listen_together')} aria-label={t('nav.listen_together')}>
+			<HugeiconsIcon icon={UserGroup02Icon} class="size-4" />
 		</button>
-		<button
-			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={() => leaveWindow(openMiniPlayer)}
-			title={t('a11y.toggle_mini')}
-			aria-label={t('a11y.toggle_mini')}
-		>
-			<HugeiconsIcon icon={MinimizeScreenIcon} class="h-4 w-4" />
-		</button>
-		<button
-			class="flex h-full w-9 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground aria-expanded:text-foreground"
-			onclick={openMenu}
-			title={t('a11y.app_menu')}
-			aria-label={t('a11y.app_menu')}
-			aria-haspopup="menu"
-			aria-expanded={menuOpen}
-		>
+		<button class={ICON} onclick={openMenu} title={t('a11y.app_menu')} aria-label={t('a11y.app_menu')} aria-haspopup="menu" aria-expanded={menuOpen}>
 			{#if connecting}
 				<LimusicLoader class="size-4" />
 			{:else}
-				<HugeiconsIcon icon={MoreHorizontalIcon} class="h-4 w-4" />
+				<HugeiconsIcon icon={MoreHorizontalIcon} class="size-4" />
 			{/if}
 		</button>
+		<button class={ICON} onclick={() => (ui.settingsOpen = true)} title={t('nav.settings')} aria-label={t('nav.settings')}>
+			<HugeiconsIcon icon={Settings01Icon} class="size-4" />
+		</button>
+		<AccountMenu />
 
 		{#if win.chrome === 'off'}
-			<div class="mx-1.5 h-4 w-px bg-border"></div>
-
+			<div class="mx-1 h-4 w-px shrink-0 bg-border"></div>
 			<!-- Minimize and maximize follow the desktop's button layout (#481). -->
 			{#if win.minimize}
-				<button
-					class="flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-					data-window-control
-					onclick={() => leaveWindow(() => w.minimize())}
-					aria-label={t('common.minimize')}
-				>
-					<HugeiconsIcon icon={MinusSignIcon} class="h-4 w-4" />
+				<button class={ICON} data-window-control onclick={() => leaveWindow(() => w.minimize())} aria-label={t('common.minimize')}>
+					<HugeiconsIcon icon={MinusSignIcon} class="size-4" />
 				</button>
 			{/if}
 			{#if win.maximize}
-				<button
-					class="flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-					data-window-control
-					onclick={() => w.toggleMaximize()}
-					aria-label={win.maximized ? t('common.restore') : t('common.maximize')}
-				>
-					<!-- Maximized: the restore glyph, two overlapping squares with the front one low-left.
-					     That is CopyIcon turned half a turn. altIcon/showAlt, since `icon` is frozen at
+				<button class={ICON} data-window-control onclick={() => w.toggleMaximize()} aria-label={win.maximized ? t('common.restore') : t('common.maximize')}>
+					<!-- Maximized: CopyIcon turned half a turn. altIcon/showAlt, since `icon` is frozen at
 					     mount (#428). -->
-					<HugeiconsIcon
-						icon={SquareIcon}
-						altIcon={CopyIcon}
-						showAlt={win.maximized}
-						class="h-3.5 w-3.5 {win.maximized ? 'rotate-180' : ''}"
-					/>
+					<HugeiconsIcon icon={SquareIcon} altIcon={CopyIcon} showAlt={win.maximized} class="size-3.5 {win.maximized ? 'rotate-180' : ''}" />
 				</button>
 			{/if}
-			<button
-				class="flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
-				data-window-control
-				onclick={() => leaveWindow(() => w.close())}
-				aria-label={t('common.close')}
-			>
-				<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+			<button class="{ICON} hover:bg-destructive/15 hover:text-destructive" data-window-control onclick={() => leaveWindow(() => w.close())} aria-label={t('common.close')}>
+				<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
 			</button>
-		{:else}
-			<!-- The system frame owns closing; leave a little air before its own buttons. -->
-			<div class="w-2"></div>
 		{/if}
 	</div>
 </header>
@@ -294,9 +317,13 @@
 			<HugeiconsIcon icon={Link04Icon} class="size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('dialogs.link.title')}</span>
 		</button>
-		<button role="menuitem" class={ROW} onclick={() => run(() => (ui.ltOpen = true))}>
-			<HugeiconsIcon icon={UserGroup02Icon} class="size-4 shrink-0" />
-			<span class="min-w-0 flex-1 truncate">{t('nav.listen_together')}</span>
+		<button role="menuitem" class={ROW} disabled={!playback.now} onclick={() => run(() => (ui.theaterOpen = true))}>
+			<HugeiconsIcon icon={Presentation01Icon} class="size-4 shrink-0" />
+			<span class="min-w-0 flex-1 truncate">{t('player.theater_mode')}</span>
+		</button>
+		<button role="menuitem" class={ROW} onclick={() => run(() => leaveWindow(openMiniPlayer))}>
+			<HugeiconsIcon icon={PictureInPicture01Icon} class="size-4 shrink-0" />
+			<span class="min-w-0 flex-1 truncate">{t('a11y.toggle_mini')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(refreshView)}>
 			<HugeiconsIcon icon={Refresh03Icon} class="size-4 shrink-0" />

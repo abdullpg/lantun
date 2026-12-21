@@ -62,7 +62,7 @@
 	     reasoning as HomeHero), and a failed size just leaves the plain card. -->
 	{#if item.thumbnail && washOk}
 		<!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
-		<div class="art-wash pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+		<div data-card-wash class="art-wash pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
 			<img
 				src={thumb(item.thumbnail, 96)}
 				alt=""

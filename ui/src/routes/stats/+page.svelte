@@ -19,7 +19,10 @@
 		ArrowDownRight01Icon,
 		ArrowRight01Icon,
 		ArrowUpRight01Icon,
+		ArrowDown01Icon,
+		ArrowUp01Icon,
 		Chart02Icon,
+		ViewIcon,
 		Delete02Icon,
 		UserIcon
 	} from '@hugeicons/core-free-icons';
@@ -54,6 +57,19 @@
 	} from '$lib/stats';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { link } from '$lib/link.svelte';
+	import * as Popover from '$lib/components/ui/popover';
+	import { Switch } from '$lib/components/ui/switch';
+	import { setWebPref } from '$lib/webprefs';
+	import {
+		defaultLayout,
+		isDefault,
+		move,
+		parseLayout,
+		toggle,
+		visible,
+		type StatsLayout,
+		type StatsSection
+	} from '$lib/statslayout';
 
 	// Plays from a linked device that shares history count here too, so the line says where.
 	const onDevice = $derived(
@@ -65,6 +81,17 @@
 	const STROKE = 2;
 
 	let range = $state<Range>(lastRange);
+
+	// Which sections this page shows, and in what order: the reader's own (a web preference).
+	let layout = $state<StatsLayout>(parseLayout(typeof localStorage === 'undefined' ? null : localStorage.getItem('stats_layout')));
+	const shownSections = $derived(visible(layout));
+	const SECTION_TITLE = { activity: 'stats.activity', artists: 'stats.top_artists', albums: 'stats.top_albums', when: 'stats.when' } as const;
+	const sectionLabel = (k: StatsSection) =>
+		k === 'hours' ? `${t('stats.your_hours')} · ${t('stats.top_songs')}` : t(SECTION_TITLE[k]);
+	function arrange(next: StatsLayout) {
+		layout = next;
+		setWebPref('stats_layout', JSON.stringify(next));
+	}
 	let stuck = $state(false); // the range row is pinned, and wants a background
 	const watchStick = stickWatch((v) => (stuck = v));
 	let stats = $state.raw<ListeningStats | null>(null);
@@ -129,7 +156,6 @@
 		stats?.topSongs.map((s) => ({ ...s.song, play_count: num.format(s.plays) })) ?? []
 	);
 	const nowId = $derived(playback.now?.videoId);
-	const cover = $derived(stats?.topSongs[0]?.song.thumbnail ?? stats?.topArtists[0]?.thumbnail);
 
 	// December and January: the year's Recap, once there's a play in it. Its covers are this range's
 	// top songs, which is decoration enough without a second query.
@@ -138,9 +164,6 @@
 	const recap = $derived(stats ? recapYear() : null);
 	const showRecap = $derived(
 		recap !== null && stats?.firstAt != null && stats.firstAt < yearWindow(recap)[1]
-	);
-	const recapCovers = $derived(
-		[...new Set(stats?.topSongs.map((s) => s.song.thumbnail).filter(Boolean))].slice(0, 3)
 	);
 
 	const summary = $derived(
@@ -151,12 +174,6 @@
 			: t(`stats.listened.${shown}`)
 	);
 
-	// A decorative backdrop degrades to nothing rather than a broken-image glyph (HomeHero).
-	let artFailed = $state(false);
-	$effect(() => {
-		cover; // re-arm when the artwork changes
-		artFailed = false;
-	});
 
 	// Artist photos only live on their pages. Eight at most, asked once each per visit.
 	let photos = $state<Record<string, string>>({});
@@ -200,8 +217,8 @@
 
 <!-- A count, set large and left on the page: no box, no icon. -->
 {#snippet tile(label: string, value: string, hint?: string)}
-	<div class="min-w-0 rounded-3xl bg-card px-5 py-4">
-		<div class="font-heading text-3xl font-bold tabular-nums">{value}</div>
+	<div class="min-w-0 border-l border-foreground/10 px-6">
+		<div class="font-heading text-[2rem] leading-tight font-semibold tabular-nums">{value}</div>
 		<div class="truncate text-sm text-muted-foreground">{label}</div>
 		{#if hint}<div class="truncate text-xs text-muted-foreground/70">{hint}</div>{/if}
 	</div>
@@ -238,36 +255,7 @@
 <!-- isolate: the header's artwork sits at -z-10 and must stay inside this page (see HomeHero). -->
 <div class="relative isolate">
 	<header class="relative">
-		<div
-			class="art-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] overflow-hidden"
-			aria-hidden="true"
-		>
-			<!-- Clipped short of the canvas edge, under the opaque end of the fade (see HomeHero). -->
-			<div class="absolute inset-x-0 top-0 bottom-16 overflow-hidden">
-				{#if cover && !artFailed}
-					<!-- 96px: blur-2xl throws away every detail bigger than a few pixels anyway. -->
-					<img
-						src={thumb(cover, 96)}
-						alt=""
-						class="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
-						onerror={() => (artFailed = true)}
-					/>
-				{:else}
-					<div
-						class="absolute inset-0 opacity-[0.2]"
-						style="background:radial-gradient(90% 75% at 10% 0%, var(--primary) 0%, transparent 70%)"
-					></div>
-				{/if}
-			</div>
-			<div
-				class="absolute inset-0 bg-gradient-to-b from-background/25 via-background/70 to-background to-85%"
-			></div>
-			<div
-				class="absolute inset-0 bg-gradient-to-r from-background/60 via-background/15 to-transparent"
-			></div>
-		</div>
-
-		<h1 class="px-6 pt-12 pb-3 font-heading text-[clamp(2rem,4.5vw,3.25rem)] leading-tight font-bold tracking-tight">
+		<h1 class="page-title px-6 pt-6 pb-1">
 			{t('stats.title')}
 		</h1>
 	</header>
@@ -275,75 +263,66 @@
 	{#if stats?.firstAt}
 		<!-- The same row as home's chips: pinned, so the range can be switched from anywhere. -->
 		<div class="h-px" {@attach watchStick}></div>
-		<div class="sticky top-0 z-20 px-6 py-2.5 will-change-transform">
+		<div class="sticky top-0 z-20 px-6 py-2.5 will-change-transform lg:-mt-[3.25rem]">
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 -bottom-5 -z-10 bg-[linear-gradient(to_bottom,var(--background)_calc(100%-1.25rem),transparent)] transition-opacity duration-100 {stuck
+				class="float-bar pointer-events-none absolute inset-x-3 top-0 bottom-1 -z-10 transition-opacity duration-100 {stuck
 					? 'opacity-100'
 					: 'opacity-0'}"
 			></div>
-			<div use:slideMark class="[--mark-bg:var(--primary)] rail flex gap-2 overflow-x-auto">
+			<div class="ml-auto flex w-fit max-w-full items-center gap-3">
+			<div use:slideMark class="rail flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
 				{#each RANGES as r (r)}
 					<button
 						type="button"
 						onclick={() => (range = r)}
 						aria-pressed={range === r}
-						class="shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors {range === r
-							? 'text-primary-foreground'
-							: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'}"
+						class="h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-sm font-medium transition-colors {range === r
+							? 'text-foreground'
+							: 'text-foreground/70 hover:text-foreground'}"
 					>
 						{t(`stats.ranges.${r}`)}
 					</button>
 				{/each}
 			</div>
+			{#if showRecap}
+				<Button class="h-9 shrink-0 cursor-pointer rounded-full bg-foreground px-4 font-semibold text-background hover:bg-foreground/90" onclick={() => (ui.recapOpen = true)}>
+					{t('recap.open')} {recap}
+				</Button>
+			{/if}
+			<Popover.Root>
+				<Popover.Trigger
+					class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[rgb(118_118_128/0.2)] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+					aria-label={t('stats.customize')}
+					title={t('stats.customize')}
+				>
+					<HugeiconsIcon strokeWidth={STROKE} icon={ViewIcon} class="size-4" />
+				</Popover.Trigger>
+				<Popover.Content align="end" class="w-72 gap-1">
+					{#each layout.order as key, i (key)}
+						<div class="flex items-center gap-1.5">
+							<span class="min-w-0 flex-1 truncate text-sm {layout.hidden.includes(key) ? 'text-muted-foreground' : ''}">{sectionLabel(key)}</span>
+							<button type="button" class="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30" disabled={i === 0} onclick={() => arrange(move(layout, key, -1))} aria-label={t('stats.move_up')}>
+								<HugeiconsIcon strokeWidth={STROKE} icon={ArrowUp01Icon} class="size-4" />
+							</button>
+							<button type="button" class="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30" disabled={i === layout.order.length - 1} onclick={() => arrange(move(layout, key, 1))} aria-label={t('stats.move_down')}>
+								<HugeiconsIcon strokeWidth={STROKE} icon={ArrowDown01Icon} class="size-4" />
+							</button>
+							<Switch size="sm" checked={!layout.hidden.includes(key)} onCheckedChange={() => arrange(toggle(layout, key))} aria-label={sectionLabel(key)} />
+						</div>
+					{/each}
+					{#if !isDefault(layout)}
+						<Button variant="ghost" size="sm" class="mt-1 justify-start text-muted-foreground" onclick={() => arrange(defaultLayout())}>{t('stats.reset_layout')}</Button>
+					{/if}
+				</Popover.Content>
+			</Popover.Root>
+			</div>
 		</div>
 	{/if}
 
 	<div>
-		{#if showRecap}
-			<!-- The theme's own primary and its foreground: they are set together, so the words stay readable. -->
-			<div class="content-in px-6 pt-6">
-				<button
-					type="button"
-					onclick={() => (ui.recapOpen = true)}
-					class="relative flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-3xl bg-primary p-4 pr-5 text-left text-primary-foreground"
-				>
-					<div
-						class="pointer-events-none absolute -right-8 -top-16 size-56 bg-[radial-gradient(currentColor_1.3px,transparent_1.5px)] bg-[length:14px_14px] opacity-15 [mask-image:radial-gradient(closest-side,#000,transparent)]"
-						aria-hidden="true"
-					></div>
-					<div class="relative h-14 w-[5.5rem] shrink-0" aria-hidden="true">
-						{#each recapCovers as src, i (src)}
-							<div
-								class="absolute top-0 size-14 bg-white p-1 pb-2.5 shadow-md"
-								style="left:{i * 16}px;rotate:{[-8, 2, 10][i]}deg;z-index:{3 - i}"
-							>
-								<img src={thumb(src, 120)} alt="" draggable="false" class="aspect-square w-full object-cover" />
-							</div>
-						{:else}
-							<div class="grid size-14 place-items-center rounded-lg bg-primary-foreground text-primary">
-								<HugeiconsIcon strokeWidth={STROKE} icon={Chart02Icon} class="size-6" />
-							</div>
-						{/each}
-					</div>
-					<div class="relative min-w-0 flex-1">
-						<div class="font-['Montserrat_Variable'] text-xl font-black tracking-tight">
-							{t('recap.banner_title', { year: recap ?? '' })}
-						</div>
-						<div class="truncate text-sm font-medium opacity-75">{t('recap.banner_body')}</div>
-					</div>
-					<span
-						class="relative inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-foreground px-4 py-2 text-sm font-bold text-primary"
-					>
-						{t('recap.open')}
-						<HugeiconsIcon strokeWidth={STROKE} icon={ArrowRight01Icon} class="size-4" />
-					</span>
-				</button>
-			</div>
-		{/if}
-
 		{#if stats?.firstAt}
-			<div class="content-in grid gap-3 px-6 pt-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
-			<div class="flex flex-col justify-center rounded-3xl bg-secondary p-6 text-secondary-foreground">
+			<div class="content-in flex flex-wrap items-end justify-between gap-6 px-6 pt-4">
+			<div>
 				<p class="font-heading text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl">
 					{#each total as part, i (i)}
 						<span>{part.n}</span><span
@@ -376,7 +355,7 @@
 					{/if}
 				</p>
 			</div>
-			<div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2">
+			<div class="flex flex-wrap gap-y-4">
 				{@render tile(t('stats.plays'), num.format(up(stats.plays)))}
 				{@render tile(
 					t('common.songs'),
@@ -421,7 +400,9 @@
 		</div>
 	{:else if stats}
 		<div use:scrollReveal class="content-in flex flex-col gap-3 px-6 pb-10 pt-3">
-			<section class="rounded-3xl bg-card p-5">
+			{#each shownSections as key (key)}
+				{#if key === 'activity'}
+			<section class="px-1 pt-3">
 				<SectionHeading title={t('stats.activity')} />
 				<div class="mb-4 flex flex-wrap gap-x-10 gap-y-3">
 					{@render fact(
@@ -446,11 +427,33 @@
 				{/if}
 			</section>
 
-			{#if stats.plays}
-				<div class="grid gap-3 xl:grid-cols-2">
+				{:else if stats.plays}
+					{#if key === 'hours'}
+				<div class="grid gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
+					<section class="min-w-0 rounded-2xl bg-card p-5">
+						<SectionHeading title={t('stats.your_hours')} />
+						<ListeningHours hours={stats.hours} part="clock" />
+					</section>
+					<section class="min-w-0 rounded-2xl bg-card p-5">
+						<SectionHeading title={t('stats.top_songs')} />
+						{#each songs as song, i (song.video_id)}
+							<TrackRow
+								{song}
+								index={i}
+								showPlayCount
+								active={song.video_id === nowId}
+								onplay={() => play(i)}
+								onAdd={() => openAddToPlaylist(song)}
+							/>
+						{/each}
+					</section>
+				</div>
+
+					{:else if key === 'artists'}
+				<div class="grid gap-3">
 					{#if stats.topArtists.length}
 						{@const top = stats.topArtists[0]}
-						<section class="min-w-0 rounded-3xl bg-card p-5">
+						<section class="min-w-0 rounded-2xl bg-card p-5">
 							<SectionHeading title={t('stats.top_artists')} />
 							<button
 								class="flex w-full items-center gap-5 rounded-2xl bg-foreground/[0.04] p-4 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-foreground/[0.07]"
@@ -512,23 +515,11 @@
 							</ol>
 						</section>
 					{/if}
-					<section class="min-w-0 rounded-3xl bg-card p-5">
-						<SectionHeading title={t('stats.top_songs')} />
-						{#each songs as song, i (song.video_id)}
-							<TrackRow
-								{song}
-								index={i}
-								showPlayCount
-								active={song.video_id === nowId}
-								onplay={() => play(i)}
-								onAdd={() => openAddToPlaylist(song)}
-							/>
-						{/each}
-					</section>
 				</div>
 
+					{:else if key === 'albums'}
 				{#if stats.topAlbums.length}
-					<section class="rounded-3xl bg-card p-5">
+					<section class="rounded-2xl bg-card p-5">
 						<SectionHeading title={t('stats.top_albums')} />
 						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
 							{#each stats.topAlbums as al (al.id)}
@@ -546,7 +537,8 @@
 					</section>
 				{/if}
 
-				<section class="rounded-3xl bg-card p-5">
+					{:else if key === 'when'}
+				<section class="rounded-2xl bg-card p-5">
 					<SectionHeading title={t('stats.when')} />
 					<div class="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
 						<ListeningDayparts hours={stats.hours} />
@@ -563,11 +555,13 @@
 									)}
 								</div>
 							{/if}
-							<ListeningHours hours={stats.hours} />
+							<ListeningHours hours={stats.hours} part="grid" />
 						</div>
 					</div>
 				</section>
-			{/if}
+					{/if}
+				{/if}
+			{/each}
 
 			<footer class="flex flex-wrap items-center justify-between gap-3 pt-4">
 				<p class="text-xs text-muted-foreground">{t(onDevice)}</p>

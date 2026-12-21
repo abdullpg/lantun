@@ -7,9 +7,9 @@
 	import { motionMs } from '$lib/theme.svelte';
 	import { backToBack, biggestDay, longestRun } from '$lib/recap';
 	import { listened } from '$lib/stats';
-	import { halftone } from './parts.svelte';
 	import { getRecap } from './context';
 	import { fmt, long, num, tag as localeTag, unitWord } from './format';
+	import { CENTER, LEAD } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -38,35 +38,30 @@
 	});
 </script>
 
-{#snippet fact(icon: IconSvgElement, label: string, value: string, detail: string | undefined, d: number, tilt: number)}
-	<div
-		class="rise rounded-2xl px-5 py-4 text-left shadow-[0_12px_30px_-10px_rgb(0_0_0/0.45)]"
-		style="background:var(--ink);color:var(--bg);rotate:{tilt}deg;--d:{d}"
-	>
-		<div class="flex items-center gap-1.5 text-xs font-bold opacity-75">
-			<HugeiconsIcon {icon} class="size-3.5" />{label}
+{#snippet fact(icon: IconSvgElement, label: string, value: string, detail: string | undefined, d: number)}
+	<div class="rise plate rounded-3xl px-6 py-5 text-left" style="--d:{d}">
+		<div class="flex items-center gap-2 text-sm opacity-65">
+			<HugeiconsIcon {icon} class="size-4 text-(--pop)" />{label}
 		</div>
-		<div class="mt-1.5 text-2xl font-black tabular-nums">{value}</div>
-		{#if detail}<div class="mt-0.5 text-sm font-medium opacity-75">{detail}</div>{/if}
+		<div class="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
+		{#if detail}<div class="mt-1 text-sm opacity-65">{detail}</div>{/if}
 	</div>
 {/snippet}
 
-{@render halftone('-left-[8%] -top-[15%] size-[55vmin]')}
-{@render halftone('-bottom-[25%] -right-[5%] size-[65vmin]')}
-<div class="relative m-auto flex w-full max-w-5xl flex-col items-center px-24 py-20 text-center">
-	<p class="rise text-[clamp(1.25rem,2.4vw,2rem)] font-extrabold" style="--d:0">{t('recap.time_lead')}</p>
-	<p class="odometer pop mt-4 text-[clamp(5rem,15vw,13rem)] font-bold tracking-tight" style="--d:1">
-		<RecapOdometer value={minutes} {tag} run={rolled || still} />
+<div class={CENTER}>
+	<p class="rise {LEAD}" style="--d:0">{t('recap.time_lead')}</p>
+	<p class="pop mt-2 flex items-baseline justify-center gap-4" style="--d:1">
+		<span class="odometer text-[clamp(4.5rem,13vw,12.5rem)] font-semibold tracking-[-0.04em]">
+			<RecapOdometer value={minutes} {tag} run={rolled || still} />
+		</span>
+		<span class="text-[clamp(1.25rem,2.6vw,2.5rem)] font-medium opacity-70">{unitWord('minute', minutes)}</span>
 	</p>
-	<p class="rise -mt-1 text-[clamp(1.75rem,3.5vw,3rem)] font-black tracking-tight" style="--d:2">
-		{unitWord('minute', minutes)}
-	</p>
-	<p class="rise mt-5 max-w-2xl text-xl font-semibold" style="--d:9">
+	<p class="rise mt-3 max-w-2xl text-lg opacity-70" style="--d:9">
 		{repeats >= 2 && topSong
 			? t('recap.time_repeat', { song: topSong.song.title, count: num(repeats) })
 			: t('recap.time_hours', { hours: long('hour', Math.round(minutes / 60)) })}
 	</p>
-	<div class="mt-12 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
+	<div class="mt-8 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
 		{@render fact(
 			Calendar03Icon,
 			t('recap.active_days'),
@@ -74,18 +69,16 @@
 			days.length >= dayCount
 				? t('recap.every_day')
 				: t('recap.active_days_of', { count: num(dayCount) }),
-			10,
-			-2
+			10
 		)}
-		{@render fact(FireIcon, t('recap.longest_streak'), long('day', streak), undefined, 11, 1.5)}
+		{@render fact(FireIcon, t('recap.longest_streak'), long('day', streak), undefined, 11)}
 		{#if big}
 			{@render fact(
 				MusicNote01Icon,
 				t('recap.biggest_day'),
 				fmt({ month: 'long', day: 'numeric' }).format(big.date),
 				`${listened(big.secs, tag)}. ${t('recap.biggest_day_hint')}`,
-				12,
-				-1
+				12
 			)}
 		{/if}
 	</div>

@@ -218,7 +218,7 @@
 			<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
 		</Button>
 		<div class="min-w-0 flex-1">
-			<h1 class="truncate font-heading text-2xl leading-tight font-bold tracking-tight">{t('team.title')}</h1>
+			<h1 class="page-title truncate">{t('team.title')}</h1>
 			<p class="truncate text-sm text-muted-foreground">{isAdmin ? t('team.subtitle') : t('team.subtitle_lead')}</p>
 		</div>
 	</header>

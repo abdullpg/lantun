@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Account control at the foot of the sidebar.
+	// Account control in the top capsule.
 	// Multi-account: below the active account the menu lists the *other* saved Google accounts, one
 	// click each to switch to, plus Add account (Google's AddSession flow) and per-account removal.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -22,8 +22,6 @@
 	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
 
-	// The rail's width: a bare avatar there, avatar and name when the sidebar is widened.
-	let { collapsed }: { collapsed: boolean } = $props();
 	let menuOpen = $state(false);
 	let anchor = $state(NO_ANCHOR);
 	let accounts = $state<api.SavedAccount[]>([]);
@@ -49,7 +47,7 @@
 	 * is refetched on every open so it can't go stale while the menu was closed.
 	 */
 	async function openMenu(e: MouseEvent) {
-		anchor = anchorMenu(e);
+		anchor = anchorMenu(e, { align: 'right' });
 		menuOpen = !menuOpen;
 		if (menuOpen) await loadAccounts();
 	}
@@ -136,9 +134,7 @@
 	title={auth.account?.signedIn ? (auth.account.name ?? t('nav.account')) : t('nav.sign_in')}
 	aria-label={auth.account?.signedIn ? (auth.account.name ?? t('nav.account')) : t('nav.sign_in')}
 	aria-expanded={menuOpen}
-	class="flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-3 rounded-xl px-2 text-sm transition-colors hover:bg-sidebar-accent/50 aria-expanded:bg-sidebar-accent {collapsed
-		? ''
-		: 'lg:justify-start'}"
+	class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10"
 >
 	{#if auth.account?.signedIn && auth.account.thumbnail && !avatarFailed}
 		<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
@@ -154,9 +150,6 @@
 	{:else}
 		<HugeiconsIcon icon={UserCircleIcon} class="h-6 w-6 shrink-0 text-muted-foreground" />
 	{/if}
-	<span class="hidden min-w-0 truncate font-medium {collapsed ? '' : 'lg:block'}">
-		{auth.account?.signedIn ? (auth.account.name ?? t('nav.account')) : t('nav.sign_in')}
-	</span>
 </button>
 
 {#if menuOpen}

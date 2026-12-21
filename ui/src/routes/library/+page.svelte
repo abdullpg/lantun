@@ -30,9 +30,13 @@
 	import LibrarySongs from '$lib/components/LibrarySongs.svelte';
 	import LocalMusic from '$lib/components/LocalMusic.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
+	import PlaylistMenu from '$lib/components/PlaylistMenu.svelte';
+	import LogoMark from '$lib/components/LogoMark.svelte';
+	import { thumb } from '$lib/thumb';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import Deferred from '$lib/components/Deferred.svelte';
+	import Shelf from '$lib/components/Shelf.svelte';
 	import type { BrowseItem } from '$lib/api';
 	import {
 		auth,
@@ -45,7 +49,7 @@
 		openNewPlaylist,
 		syncSavedToYouTube
 	} from '$lib/player.svelte';
-	import { mergeSaved, unsynced } from '$lib/personal';
+	import { mergeSaved, orderLibrary, unsynced } from '$lib/personal';
 	import { reveal } from '$lib/reveal.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { openImport } from '$lib/import.svelte';
@@ -73,6 +77,15 @@
 	const artists = $derived(mergeSaved(personal, library.artists, 'artist'));
 	const subscriptions = $derived(mergeSaved(personal, library.subscriptions, 'artist'));
 	const all = $derived([...playlists, ...albums, ...artists]);
+	const shelves = $derived([
+		{ tab: 'playlists', title: t('library.playlists_tab'), items: playlists },
+		{ tab: 'albums', title: t('library.albums_tab'), items: albums },
+		{ tab: 'artists', title: t('library.artists_tab'), items: artists }
+	]);
+	// What was pinned in the old sidebar, in pin order.
+	const pinned = $derived(orderLibrary(all, personal).filter((i) => personal.pins.includes(i.id)));
+	const pinHref = (item: BrowseItem) =>
+		`/${item.kind === 'album' || item.kind === 'artist' ? item.kind : 'playlist'}/${encodeURIComponent(item.id)}`;
 	// One per tab rather than one shared instance reset on switch: an `$effect` reset lands
 	// after the render it is meant to govern, so switching tabs would build the new tab's grid
 	// against the old tab's count and immediately tear the excess back down. A tab keeping its
@@ -157,9 +170,17 @@
 	{/if}
 {/snippet}
 
-<div class="p-6">
-	<div class="mb-6 flex items-center justify-between">
-		<h1 class="font-heading text-2xl font-bold">{t('library.title')}</h1>
+<div class="p-6" data-library>
+	<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+		<div class="min-w-0">
+			<h1 class="page-title">{t('library.title')}</h1>
+			{#if all.length}
+				<!-- The shelf names with their counts: nothing new to translate. -->
+				<p class="mt-1.5 text-sm text-muted-foreground">
+					{#each shelves.filter((x) => x.items.length) as x, i (x.tab)}{i ? ' · ' : ''}{x.items.length} {x.title}{/each}
+				</p>
+			{/if}
+		</div>
 		<div class="flex items-center gap-2">
 			<!-- Only with something to push: saves made before signing in, which live on this
 			     machine until this button puts them on the account. -->
@@ -206,8 +227,7 @@
 			{/if}
 			<Button
 				variant="outline"
-				size="sm"
-				class="gap-2"
+				class="h-10 gap-2 px-4"
 				title={t('import.button_tooltip')}
 				onclick={() => openImport()}
 			>
@@ -215,40 +235,69 @@
 				<ExperimentalBadge />
 			</Button>
 			<!-- Signed out too: a playlist can live on this machine with no account (#251). -->
-			<Button variant="outline" size="sm" class="gap-2" onclick={() => openNewPlaylist()}>
+			<Button class="h-10 gap-2 px-4 font-semibold" onclick={() => openNewPlaylist()}>
 				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" /> {t('nav.new_playlist')}
 			</Button>
 		</div>
 	</div>
 
 
+	{#if pinned.length}
+		<p class="mb-3 text-xs font-semibold tracking-wide text-muted-foreground">{t('library.pinned')}</p>
+		<div class="mb-5 flex flex-wrap gap-2">
+			{#each pinned as item (item.kind + item.id)}
+				<div class="group/pin relative" data-ctx>
+					<a href={pinHref(item)} title={item.title} class="glass lib-pin flex w-56 items-center gap-3 rounded-2xl p-2.5 pr-9">
+						<span class="flex size-12 shrink-0 items-center justify-center overflow-hidden bg-muted shadow-md {item.kind === 'artist' ? 'rounded-full' : 'rounded-xl'}">
+							{#if item.thumbnail}
+								<img src={thumb(item.thumbnail, 96)} alt="" class="size-full object-cover" />
+							{:else}
+								<LogoMark class="size-3/4 text-muted-foreground/30" />
+							{/if}
+						</span>
+						<span class="min-w-0">
+							<span class="block truncate text-sm font-medium">{item.title}</span>
+							{#if item.subtitle}<span class="block truncate text-xs text-muted-foreground">{item.subtitle}</span>{/if}
+						</span>
+					</a>
+					<div class="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-hover/pin:opacity-100 focus-within:opacity-100">
+						<PlaylistMenu {item} />
+					</div>
+				</div>
+			{/each}
+		</div>
+	{/if}
+
 	<!-- The tabs always render: Local music needs neither an account nor a connection. -->
 	<Tabs.Root bind:value={tab}>
-		<Tabs.List class="mb-4">
+		<Tabs.List class="rail lib-tabs mb-6 max-w-full !justify-start overflow-x-auto">
 			<Tabs.Trigger value="all">
-				<HugeiconsIcon icon={SquareStackIcon} class="h-4 w-4" /> {t('common.all')}
+				 {t('common.all')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="playlists">
-				<HugeiconsIcon icon={Playlist02Icon} class="h-4 w-4" /> {t('library.playlists_tab')}
+				 {t('library.playlists_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="albums">
-				<HugeiconsIcon icon={MusicNoteSquare02Icon} class="h-4 w-4" /> {t('library.albums_tab')}
+				 {t('library.albums_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="artists">
-				<HugeiconsIcon icon={UserSharingIcon} class="h-4 w-4" /> {t('library.artists_tab')}
+				 {t('library.artists_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="songs">
-				<HugeiconsIcon icon={MusicNote01Icon} class="h-4 w-4" /> {t('library.songs_tab')}
+				 {t('library.songs_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="uploads">
-				<HugeiconsIcon icon={CloudUploadIcon} class="h-4 w-4" /> {t('library.uploads_tab')}
+				 {t('library.uploads_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="local">
-				<HugeiconsIcon icon={DriveIcon} class="h-4 w-4" /> {t('library.local_tab')}
+				 {t('library.local_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="downloads">
-				<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" /> {t('library.downloads_tab')}
+				 {t('library.downloads_tab')}
 			</Tabs.Trigger>
+			<a href="/history" data-slot="tabs-trigger" class="inline-flex h-full items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap hover:text-foreground">
+				{t('history.title')}
+			</a>
 		</Tabs.List>
 		<!-- Every branch below is gated on `tab`, because bits-ui never unmounts an inactive panel: it
 		     renders every one and hides the inactive ones. Left alone, opening Library builds each card twice
@@ -345,7 +394,18 @@
 			<ErrorState message={error} onRetry={load} />
 		{:else}
 			<Tabs.Content value="all">
-				{#if tab === 'all'}
+				{#if tab === 'all' && all.length}
+					<!-- One shelf per kind, so an artist's round portrait is not mixed in with square covers.
+					     Shelf picks the form (stacked playlist, plain album card, portrait) and mounts only
+					     what the rail shows; "See all" is the kind's own tab. -->
+					<div class="flex flex-col gap-8">
+						{#each shelves as s (s.tab)}
+							{#if s.items.length}
+								<Shelf title={s.title} items={s.items.slice(0, 30)} onMore={() => (tab = s.tab)} />
+							{/if}
+						{/each}
+					</div>
+				{:else if tab === 'all'}
 					{@render grid(
 						all,
 						signedOut ? t('library.empty_signed_out') : t('library.empty'),

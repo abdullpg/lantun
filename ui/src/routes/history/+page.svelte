@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { markStuck } from '$lib/stuck';
 	// YouTube Music's play history (`FEmusic_history`), in its own day buckets.
 	//
 	// Deliberately not YouTube Music's flat table: the day is the thing you actually navigate by, so
@@ -64,11 +65,6 @@
 
 	// A rewritten thumbnail size Google's CDN doesn't serve 404s, and a decorative backdrop has to
 	// degrade to nothing rather than a broken-image glyph (same guard as HomeHero).
-	let artFailed = $state(false);
-	$effect(() => {
-		covers[0]; // re-arm when the artwork changes
-		artFailed = false;
-	});
 
 	onMount(() => {
 		const cached = getCached<HistoryGroup[]>(KEY);
@@ -122,21 +118,6 @@
 	{:else}
 		<!-- The same rounded band the Library ▸ Songs tab wears, tinted by the last thing played. -->
 		<div class="relative mb-6 overflow-hidden rounded-2xl border">
-			<!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
-			<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
-				{#if covers[0] && !artFailed}
-					<!-- 96px: blur-2xl throws away every detail bigger than a few pixels anyway (HomeHero). -->
-					<img
-						src={thumb(covers[0], 96)}
-						alt=""
-						class="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
-						onerror={() => (artFailed = true)}
-					/>
-				{/if}
-				<div
-					class="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/40"
-				></div>
-			</div>
 			<div class="relative flex flex-wrap items-center gap-4 p-4">
 				{#if covers.length}
 					<!-- An overlapping strip rather than a single cover: history has no artwork of its own,
@@ -159,7 +140,7 @@
 					</div>
 				{/if}
 				<div class="min-w-0 flex-1">
-					<h1 class="font-heading text-2xl font-bold tracking-tight">{t('history.title')}</h1>
+					<h1 class="page-title">{t('history.title')}</h1>
 					<p class="mt-0.5 text-sm text-muted-foreground">
 						{filtering
 							? t('history.matching', { count: matchCount.toLocaleString() })
@@ -191,7 +172,8 @@
 					<!-- Sticky per bucket, so the day you are reading stays named while you scroll it. The
 					     blur is what keeps the rows legible as they pass underneath. -->
 					<h2
-						class="sticky top-0 z-10 mb-1 flex items-baseline gap-3 bg-background/85 py-2 backdrop-blur"
+						{@attach markStuck}
+						class="sticky top-0 z-10 mb-1 flex items-baseline gap-3 px-2 py-2"
 					>
 						<span class="font-heading text-lg font-bold tracking-tight">{group.title}</span>
 						<span class="h-px flex-1 bg-border"></span>

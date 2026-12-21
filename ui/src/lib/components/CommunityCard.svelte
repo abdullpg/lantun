@@ -1,18 +1,19 @@
 <script lang="ts">
-	// A "From the community" playlist card: cover, title, a peek at the first three tracks, and
-	// play / add-to-playlist. Wider than a MediaCard, so the shelf stretches these instead of
-	// packing more of them per row (see Shelf's `community` prop).
+	// A "From the community" playlist card: cover, title, one line of facts, one small play button.
+	// The tracks live behind the card (open it, or the ⋯ menu): three rows and two buttons in a boxed
+	// card made it twice as tall as its neighbours and read as a widget, not part of the feed. Wider
+	// than a MediaCard, so the shelf stretches these instead of packing more of them per row (see
+	// Shelf's `community` prop).
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { PlayIcon, PlayListAddIcon } from '@hugeicons/core-free-icons';
+	import { PlayIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as api from '$lib/api';
 	import type { BrowseItem, PlaylistPage } from '$lib/api';
 	import { thumb } from '$lib/thumb';
 	import { getCached, putCached } from '$lib/pagecache';
-	import { openAddManyToPlaylist, playFrom, toast, touchPick } from '$lib/player.svelte';
+	import { playFrom, toast, touchPick } from '$lib/player.svelte';
 	import ItemMenu from './ItemMenu.svelte';
 	import { t } from '$lib/i18n.svelte';
 
@@ -82,7 +83,6 @@
 		};
 	});
 
-	const tracks = $derived(pl?.items.slice(0, 3) ?? []);
 	// Distinct covers only: playlists of art tracks repeat one album's artwork, and a mosaic of four
 	// identical tiles looks broken. Under four, a single track cover still beats a letter avatar.
 	const covers = $derived([
@@ -115,7 +115,7 @@
 <div
 	bind:this={root}
 	data-ctx
-	class="group relative flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-foreground/[0.06] bg-foreground/5 p-2.5 transition-colors hover:bg-foreground/10"
+	class="group relative flex h-full min-w-0 flex-col gap-2 rounded-2xl p-2.5 transition-colors hover:bg-foreground/[0.06]"
 >
 	<ItemMenu
 		{item}
@@ -163,81 +163,24 @@
 			{/if}
 		</div>
 		<div class="mt-2 truncate text-center text-sm font-medium">{item.title}</div>
-		{#if item.subtitle}
-			<div class="truncate text-center text-xs text-muted-foreground">{item.subtitle}</div>
-		{/if}
-		{#if stats}
-			<div class="truncate text-center text-[0.6875rem] text-muted-foreground">{stats}</div>
+		<!-- One line: the playlist's own facts once they are in, the creator and views until then. -->
+		{#if stats || item.subtitle}
+			<div class="truncate text-center text-xs text-muted-foreground">{stats || item.subtitle}</div>
 		{/if}
 	</div>
 
-	<div class="flex min-w-0 flex-col gap-1">
-		{#if tracks.length}
-			{#each tracks as t, i (t.video_id + ':' + i)}
-				<button
-					class="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-accent/10"
-					onclick={() => playFrom(item, pl!.items, i, item.id, undefined, pl!.continuation)}
-					title={t.artists ? `${t.title} — ${t.artists}` : t.title}
-				>
-					{#if t.thumbnail}
-						<img
-							src={thumb(t.thumbnail, 100)}
-							alt=""
-							class="h-9 w-9 shrink-0 rounded-md bg-muted object-cover"
-							loading="lazy"
-						/>
-					{:else}
-						<div class="h-9 w-9 shrink-0 rounded-md bg-muted"></div>
-					{/if}
-					<!-- flex-1, not a bare min-w-0: with flex-basis left at auto the wrapper asks for its
-					     content's width and a long title pushes the row wide instead of ellipsing. The
-					     skeleton rows below always had this; the real ones did not. -->
-					<span class="min-w-0 flex-1">
-						<span class="block truncate text-xs font-medium">{t.title}</span>
-						<span class="block truncate text-[0.6875rem] text-muted-foreground">{t.artists}</span>
-					</span>
-				</button>
-			{/each}
-		{:else}
-			<!-- Three placeholder rows: the card keeps its height when the tracks land.
-			     `still` until the card has been scrolled to: the shelf holds 20 of these and only
-			     the first few are ever on screen, so an unconditional pulse left ~180 infinite
-			     animations running off-screen for the whole session, which is most of the app's
-			     idle CPU. A card that has not started fetching is not loading, so it does not
-			     animate. -->
-			{@const still = loading ? '' : 'animate-none'}
-			{#each Array(3) as _, i (i)}
-				<div class="flex items-center gap-2.5 p-1.5">
-					<Skeleton class="h-9 w-9 shrink-0 rounded-md {still}" />
-					<div class="min-w-0 flex-1">
-						<Skeleton class="mb-1 h-3 w-3/5 rounded {still}" />
-						<Skeleton class="h-2.5 w-2/5 rounded {still}" />
-					</div>
-				</div>
-			{/each}
-		{/if}
-	</div>
-
-	<div class="mt-auto flex items-center justify-center gap-3 pt-1">
+	<div class="mt-auto flex items-center justify-center pt-1">
 		<button
 			aria-label={t('a11y.play')}
 			disabled={busy}
-			class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:brightness-110"
+			class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-foreground transition-colors hover:bg-foreground/10 hover:text-primary"
 			onclick={() => act((p) => playFrom(item, p.items, null, item.id, undefined, p.continuation))}
 		>
 			{#if busy}
-				<LimusicLoader class="size-5 text-primary-foreground" />
+				<LimusicLoader class="size-5" />
 			{:else}
 				<HugeiconsIcon icon={PlayIcon} class="h-3.5 w-3.5" />
 			{/if}
-		</button>
-		<button
-			aria-label={t('player.add_to_playlist')}
-			disabled={busy}
-			class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-foreground transition-colors hover:bg-accent/10"
-			onclick={() => act((p) => openAddManyToPlaylist(p.items))}
-		>
-			<HugeiconsIcon icon={PlayListAddIcon} class="h-3.5 w-3.5" />
 		</button>
 	</div>
 </div>

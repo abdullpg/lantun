@@ -1,34 +1,10 @@
 <script module lang="ts">
-	// The pieces several slides share: `{@render kicker(...)}`, `sticker`, `halftone`.
-	import { BURST } from './palette';
+	// The line that opens most slides: `{@render kicker(...)}`.
+	import { LEAD } from './ui';
 
-	export { halftone, kicker, sticker };
+	export { kicker };
 </script>
 
 {#snippet kicker(text: string, d = 0)}
-	<p class="rise text-base font-extrabold opacity-75" style="--d:{d}">
-		{text}
-	</p>
+	<p class="rise {LEAD}" style="--d:{d}">{text}</p>
 {/snippet}
-
-{#snippet sticker(text: string, cls: string, d = 5)}
-	<div
-		class="slap absolute z-10 grid place-items-center {cls}"
-		style="clip-path:{BURST};background:var(--pop);color:var(--pop-ink);--d:{d}"
-	>
-		<span class="px-[18%] text-center font-black leading-[1.05]">{text}</span>
-	</div>
-{/snippet}
-
-{#snippet halftone(cls: string)}
-	<div class="halftone pointer-events-none absolute {cls}" aria-hidden="true"></div>
-{/snippet}
-
-<style>
-	.halftone {
-		background-image: radial-gradient(var(--ink) 1.4px, transparent 1.6px);
-		background-size: 16px 16px;
-		opacity: 0.16;
-		mask-image: radial-gradient(closest-side, #000, transparent);
-	}
-</style>

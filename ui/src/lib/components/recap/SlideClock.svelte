@@ -7,7 +7,7 @@
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { fmt, hourName, percent, plays, tag } from './format';
-	import { COL, H2 } from './ui';
+	import { COL, H2, SPLIT } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -25,17 +25,11 @@
 	const ARCS = Array.from({ length: 24 }, (_, h) => `M${at(h * 15 + 1.5)}A42 42 0 0 1 ${at(h * 15 + 13.5)}`);
 </script>
 
-<div
-	class="relative m-auto grid w-full max-w-7xl items-center gap-16 px-24 py-20 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
->
+<div class={SPLIT}>
 	<div class={COL}>
 		{@render kicker(t('stats.when'))}
-		<h2 class="rise mt-5 {H2}" style="--d:1;font-size:clamp(3rem,15cqi,8rem)">
-			{t(`stats.persona.${who.part}`)}
-		</h2>
-		<p class="rise mt-3 text-[clamp(1.25rem,4.5cqi,2rem)] font-extrabold leading-snug" style="--d:2">
-			{t(`recap.persona_line.${who.part}`)}
-		</p>
+		<h2 class="rise mt-2 {H2}" style="--d:1;font-size:clamp(2.5rem,13cqi,5.5rem)">{t(`stats.persona.${who.part}`)}</h2>
+		<p class="rise mt-2 text-xl opacity-70" style="--d:2">{t(`recap.persona_line.${who.part}`)}</p>
 		<!-- The day as a ring, midnight at the top: the peak hour thick, and named in the middle. -->
 		<div class="mt-8 flex items-center gap-6">
 			<div class="pop relative size-[min(28vh,15rem,46cqi)] shrink-0" style="--d:4">
@@ -44,13 +38,13 @@
 						<path
 							{d}
 							stroke={h === peak ? 'var(--pop)' : 'currentColor'}
-							stroke-width={h === peak ? 15 : 8}
-							opacity={h === peak ? 1 : 0.18 + 0.62 * (clock[h] / clock[peak])}
+							stroke-width={h === peak ? 13 : 7}
+							opacity={h === peak ? 1 : 0.14 + 0.5 * (clock[h] / clock[peak])}
 						/>
 					{/each}
 				</svg>
 				<div class="absolute inset-0 grid place-items-center">
-					<span class="odometer text-[clamp(1.25rem,5cqi,2.25rem)] font-bold tracking-tight">{hourName(peak)}</span>
+					<span class="odometer text-[clamp(1.25rem,5cqi,2rem)] font-semibold tracking-tight">{hourName(peak)}</span>
 				</div>
 			</div>
 			<ul class="sr-only" aria-label={t('recap.hours_title')}>
@@ -59,16 +53,12 @@
 				{/each}
 			</ul>
 			<div class="rise flex min-w-0 flex-col gap-2" style="--d:5">
-				<p class="text-sm font-extrabold opacity-70">{t('recap.peak_hour')}</p>
-				<p class="text-lg font-semibold leading-snug opacity-85">
-					{t(`recap.share_line.${who.part}`, { percent: percent(who.share) })}
-				</p>
+				<p class="text-sm opacity-65">{t('recap.peak_hour')}</p>
+				<p class="leading-snug">{t(`recap.share_line.${who.part}`, { percent: percent(who.share) })}</p>
 				<!-- With two weeks of days the week has a slide of its own. -->
 				{#if weekday && stats.days.length < 14}
-					<p class="text-lg font-semibold leading-snug opacity-85">
-						{t('recap.weekday_line', {
-							day: fmt({ weekday: 'long' }).format(new Date(2026, 0, 4 + weekday.day))
-						})}
+					<p class="leading-snug">
+						{t('recap.weekday_line', { day: fmt({ weekday: 'long' }).format(new Date(2026, 0, 4 + weekday.day)) })}
 					</p>
 				{/if}
 			</div>
@@ -76,23 +66,21 @@
 	</div>
 	{#if r.data.partSongs.length}
 		<div class={COL}>
-			<p class="rise text-sm font-extrabold opacity-70" style="--d:3">
-				{t(`recap.part_songs.${who.part}`)}
-			</p>
-			<ol class="mt-5 flex flex-col gap-4">
+			<p class="rise text-sm opacity-65" style="--d:3">{t(`recap.part_songs.${who.part}`)}</p>
+			<ol class="rise plate mt-4 divide-y divide-white/8 rounded-3xl px-5 py-2" style="--d:4">
 				{#each r.data.partSongs as s, i (s.song.video_id)}
-					<li class="slide-in flex items-center gap-4" style="--d:{5 + i}">
+					<li class="slide-in flex items-center gap-4 py-3" style="--d:{5 + i}">
 						<img
 							src={thumb(s.song.thumbnail, 200)}
 							alt=""
 							draggable="false"
-							class="size-[clamp(3.5rem,10vh,6rem)] shrink-0 rounded-xl object-cover shadow-[0_12px_30px_-10px_rgb(0_0_0/0.6)]"
+							class="size-[clamp(3rem,8vh,4.5rem)] shrink-0 rounded-xl object-cover"
 						/>
 						<div class="min-w-0 flex-1">
-							<div class="truncate text-xl font-extrabold">{s.song.title}</div>
-							<div class="truncate font-medium opacity-75">{s.song.artists}</div>
+							<div class="truncate text-lg font-semibold">{s.song.title}</div>
+							<div class="truncate text-sm opacity-65">{s.song.artists}</div>
 						</div>
-						<span class="shrink-0 text-sm font-bold tabular-nums opacity-75">{plays(s.plays)}</span>
+						<span class="shrink-0 text-sm tabular-nums opacity-65">{plays(s.plays)}</span>
 					</li>
 				{/each}
 			</ol>

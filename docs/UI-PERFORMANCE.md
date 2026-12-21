@@ -355,3 +355,44 @@ on this page.
 - **EQ slider bars** move by `transform` set straight on the element, no re-render.
 - **Audio page rate** (30, 15, off; `anim` in `spectrum.svelte.ts`) drops frames before they are drawn.
   Off also stops the analyzer. Not measured in the app yet.
+
+## Measure animation on the GPU, not on a virtual display
+
+A virtual X display with `LIBGL_ALWAYS_SOFTWARE=1` repaints on the CPU what the real compositor only
+composites, so it prices a turning record or a drifting layer far too high (a rotate that measured 44%
+of the page was free on the GPU, `UI-PERF-COMPLAINTS.md`, 2026-12-21). Use it to look at the app and
+click through it, not to count CPU.
+
+To count CPU with the real GPU, without touching the desktop: a headless KWin in a private session
+bus, Lantun on native Wayland, the song started over MPRIS, the processes read from `/proc`.
+
+```sh
+# session.sh, started as the headless KWin's session application
+export GDK_BACKEND=wayland XDG_DATA_HOME=... XDG_CONFIG_HOME=... XDG_CACHE_HOME=...   # a scratch profile
+unset LIBGL_ALWAYS_SOFTWARE WEBKIT_DISABLE_DMABUF_RENDERER DISPLAY
+target/debug/limusic-app &  APP=$!                       # vite dev must be up (devUrl)
+sleep 30
+total() { t=0; for p in $APP $(pgrep -P $APP); do t=$((t+$(awk '{print $14+$15}' /proc/$p/stat))); done; echo $t; }
+a=$(total); sleep 15; b=$(total); echo "paused: $((b-a)) ticks / 15 s"
+playerctl play; sleep 8
+a=$(total); sleep 15; b=$(total); echo "playing: $((b-a)) ticks / 15 s"   # 1500 ticks = one core
+ls -l /proc/$APP/fd | grep -c /dev/dri                   # nonzero: the client is on the GPU
+kill $APP
+
+# the host, in a shell of its own:
+dbus-run-session -- kwin_wayland --virtual --width 1440 --height 900 --socket gpu-test --exit-with-session ./session.sh
+```
+
+Count the UI process as well as the web one (every child of the app), start from a scratch profile with
+the in-app volume at zero so the run is silent, and compare variants on the same track and the same
+stretch of it. Noise between runs of one variant was about 1%; between tracks, far more.
+
+Rules learned from the same runs:
+
+- **No `backdrop-filter` anywhere** (menus, popups, dialogs, pinned bars). Glass is a near-opaque fill, a
+  hairline and a lit top edge. The Panggung spec says so; the code now agrees.
+- **A finite animation beats an endless one** wherever the endless one is decoration. An endless one
+  on a composited layer (the record) is fine on a GPU; an endless one that repaints is not.
+- **A tab marker that is pulled (`slidemark.ts`) is for small groups.** A group whose pick also swaps a
+  page (`pull: false`) keeps the plain slide.
+

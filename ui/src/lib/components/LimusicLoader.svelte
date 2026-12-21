@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { cn } from '$lib/utils';
-	import { MARK } from './LogoMark.svelte';
+	import { WAVE } from './LogoMark.svelte';
 
 	// The loader, from the logo: an arc that turns, growing and shrinking, round the mark, which
 	// traces itself, then fades and starts again. One colour,
@@ -19,8 +19,8 @@
 	class={cn('size-12 shrink-0 text-primary', className)}
 >
 	<circle class="rind" cx="100" cy="100" r="80" />
-	<!-- The mark sits in the ring at about half its size, centred on its own middle. -->
-	<path class="note" d={MARK} pathLength="1" transform="translate(100 100) scale(.56) translate(-105.5 -95.5)" />
+	<!-- The mark's wave sits in the turning ring. -->
+	<path class="note" d={WAVE} pathLength="1" transform="translate(100 100) scale(.66) translate(-100 -100)" />
 </svg>
 
 <style>

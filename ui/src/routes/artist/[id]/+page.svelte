@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ArtistCarousel } from '$lib/api';
 	import { scrollReveal } from '$lib/scrollreveal';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -180,21 +181,28 @@
 	}
 </script>
 
+{#snippet shelf(section: ArtistCarousel)}
+	<Shelf
+		title={section.title}
+		items={section.items}
+		onMore={section.moreBrowseId ? () => showMore(section) : undefined}
+	/>
+{/snippet}
+
 {#if loading}
 	<div class="flex h-full items-center justify-center"><LimusicLoader /></div>
 {:else if error}
 	<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if artist}
 	<!-- Hero -->
-	<div class="content-in relative flex min-h-[45vh] flex-col justify-end overflow-hidden">
+	<div class="content-in relative mx-6 flex min-h-[17.5rem] flex-col justify-end overflow-hidden rounded-[1.25rem] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
 		{#if artist.thumbnail}
 			<img src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
 		{/if}
-		<div
-			class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-background/10"
-		></div>
+		<!-- Card colour under the name, the picture clear on the right. -->
+		<div class="absolute inset-0 bg-gradient-to-r from-card via-card/70 to-transparent"></div>
 		<div class="relative max-w-3xl p-8">
-			<h1 class="font-heading text-5xl font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
+			<h1 class="font-heading text-[clamp(2.5rem,6vw,4rem)] leading-tight font-semibold tracking-tight">{artist.name}</h1>
 			{#if artist.subscribers || artist.monthlyListeners}
 				<p class="mt-2 text-sm text-muted-foreground">
 					{#if artist.subscribers}{artist.subscribers}{/if}
@@ -272,7 +280,9 @@
 		</div>
 	</div>
 
-	<div use:scrollReveal class="content-in flex flex-col gap-8 p-6">
+	<div use:scrollReveal class="content-in @container flex flex-col gap-8 p-6">
+		<!-- Wide enough, the top songs share their row with the first two shelves. -->
+		<div class="grid items-start gap-8 {artist.topSongs.length && artist.sections.length ? '@5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}">
 		{#if artist.topSongs.length}
 			<section>
 				<!-- Same header shape as Shelf: title and "See all" both navigate. -->
@@ -299,6 +309,7 @@
 				{#each artist.topSongs as song, i (song.video_id + i)}
 					<TrackRow
 						{song}
+						index={i}
 						showPlayCount
 						active={song.video_id === nowId}
 						onplay={() => playFrom(asItem(), artist!.topSongs, i)}
@@ -308,12 +319,15 @@
 			</section>
 		{/if}
 
-		{#each artist.sections as section, i (i + ':' + section.title)}
-			<Shelf
-				title={section.title}
-				items={section.items}
-				onMore={section.moreBrowseId ? () => showMore(section) : undefined}
-			/>
+		<div class="flex min-w-0 flex-col gap-8">
+			{#each artist.sections.slice(0, 2) as section, i (i + ':' + section.title)}
+				{@render shelf(section)}
+			{/each}
+		</div>
+		</div>
+
+		{#each artist.sections.slice(2) as section, i (i + ':' + section.title)}
+			{@render shelf(section)}
 		{/each}
 
 		{#if appearsOn.length}

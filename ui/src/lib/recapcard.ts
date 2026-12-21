@@ -4,8 +4,8 @@
 // and ytimg allow it, see `artroom.svelte.ts`, and so does Tauri's asset protocol, which serves a
 // downloaded song's cover); anything else is never drawn, so the canvas can't taint and `toBlob`
 // can't throw.
-// Lantun's own look, the same for everyone whatever their theme: lime field, ink and red. The
-// image leaves the app, and a card people recognise in a feed is the point of it.
+// The Recap's own stage, the same for everyone whatever their theme: dark, lit by the song's cover,
+// the app's glass and type. The image leaves the app.
 import { MARK, MARK_WIDTH } from './components/LogoMark.svelte';
 import { flowChips } from './recap.ts';
 
@@ -35,12 +35,11 @@ export interface Card {
 const W = 1080;
 const H = 1920;
 const PAD = 88;
-const LIME = '#B8F53A';
-const INK = '#0D0B14';
-const RED = '#F21B3F';
-const CREAM = '#FFF6EA';
-const DISPLAY = "'Montserrat Variable', ui-sans-serif, sans-serif";
-const DIGITS = "'Oxanium Variable', 'Montserrat Variable', ui-sans-serif, sans-serif";
+const BG = '#0b0c0f';
+const INK = '#eef2f1';
+const DIM = 'rgba(238,242,241,0.65)';
+const TEAL = '#7fe0c6';
+const FONT = "'Google Sans Variable', ui-sans-serif, sans-serif";
 
 const load = (src: string) =>
 	new Promise<HTMLImageElement | null>((done) => {
@@ -86,41 +85,51 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.restore();
 }
 
-/** A field of dots that shrink away from (`cx`, `cy`), the slides' halftone. */
-function halftone(ctx: CanvasRenderingContext2D, cx: number, cy: number, reach: number) {
-	ctx.fillStyle = 'rgba(13,11,20,0.13)';
-	for (let y = 14; y < H; y += 30) {
-		for (let x = 14; x < W; x += 30) {
-			const r = 5.5 * (1 - Math.hypot(x - cx, y - cy) / reach);
-			if (r < 0.6) continue;
-			ctx.beginPath();
-			ctx.arc(x, y, r, 0, Math.PI * 2);
-			ctx.fill();
-		}
+/** The cover's colours over the whole card: a few pixels of it, doubled back up (CoverLight's way). */
+function light(ctx: CanvasRenderingContext2D, cover: HTMLImageElement | null) {
+	ctx.fillStyle = BG;
+	ctx.fillRect(0, 0, W, H);
+	if (!cover) return;
+	let from: CanvasImageSource = cover;
+	for (let n = 6; n <= 192; n *= 2) {
+		const step = document.createElement('canvas');
+		step.width = step.height = n;
+		step.getContext('2d')?.drawImage(from, 0, 0, n, n);
+		from = step;
 	}
+	ctx.globalAlpha = 0.5;
+	ctx.drawImage(from, 0, 0, W, H);
+	ctx.globalAlpha = 1;
+	const veil = ctx.createLinearGradient(0, 0, 0, H);
+	veil.addColorStop(0, 'rgba(11,12,15,0.25)');
+	veil.addColorStop(1, 'rgba(11,12,15,0.82)');
+	ctx.fillStyle = veil;
+	ctx.fillRect(0, 0, W, H);
 }
 
-/** A starburst sticker centred on (`x`, `y`). */
-function sticker(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tilt: number, text: string, font: string) {
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.rotate(tilt);
-	ctx.beginPath();
-	const spikes = 14;
-	for (let i = 0; i < spikes * 2; i++) {
-		const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
-		const d = i % 2 ? r * 0.8 : r;
-		ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-	}
-	ctx.closePath();
-	ctx.fillStyle = RED;
+/** The app's glass: a faint fill and a hairline. */
+function plate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+	rounded(ctx, x, y, w, h, r);
+	ctx.fillStyle = 'rgba(255,255,255,0.07)';
 	ctx.fill();
-	ctx.fillStyle = CREAM;
-	ctx.font = font;
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
-	ctx.fillText(text, 0, 4);
-	ctx.restore();
+	ctx.lineWidth = 2;
+	ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+	ctx.stroke();
+}
+
+/** The record peeking out of the sleeve. */
+function record(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+	for (let d = r; d > 0; d -= 5) {
+		ctx.beginPath();
+		ctx.arc(x, y, d, 0, Math.PI * 2);
+		ctx.fillStyle = Math.round((r - d) / 5) % 2 ? '#1b1d23' : '#0e0f13';
+		ctx.fill();
+	}
+	ctx.beginPath();
+	ctx.arc(x, y, r, 0, Math.PI * 2);
+	ctx.lineWidth = 2;
+	ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+	ctx.stroke();
 }
 
 /** A pill of `text`, right-aligned at `right` or centred on `cx`, filled or outlined. */
@@ -159,90 +168,77 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	canvas.height = H;
 	const ctx = canvas.getContext('2d');
 	if (!ctx) throw new Error('no canvas');
-	const font = (weight: number, px: number, family = DISPLAY) => `${weight} ${px}px ${family}`;
+	const font = (weight: number, px: number) => `${weight} ${px}px ${FONT}`;
 	// A weight the page hasn't drawn yet is only fetched on demand, and the canvas won't wait.
-	await Promise.all(
-		[...[600, 700, 800, 900].map((w) => font(w, 40)), font(800, 40, DIGITS)].map((f) =>
-			document.fonts.load(f).catch(() => null)
-		)
-	);
+	await Promise.all([400, 500, 600].map((w) => document.fonts.load(font(w, 40)).catch(() => null)));
 	// `asset:` on Linux and macOS, `http://asset.localhost` on Windows: covers of downloaded songs.
 	const src = d.song.cover;
 	const cover = src && /^(https:|asset:|http:\/\/asset\.localhost\/)/.test(src) ? await load(src) : null;
 
-	ctx.fillStyle = LIME;
-	ctx.fillRect(0, 0, W, H);
-	halftone(ctx, W, 0, 820);
-	halftone(ctx, 0, H, 720);
+	light(ctx, cover);
 
 	// Header: the mark and the name, the year's title in a pill.
-	logo(ctx, PAD, 98, 76, INK);
+	logo(ctx, PAD, 98, 76, TEAL);
 	ctx.fillStyle = INK;
-	ctx.font = font(900, 54);
+	ctx.font = font(600, 52);
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
-	ctx.fillText('Lantun', PAD + 92, 158);
-	pill(ctx, d.heading.toLocaleUpperCase(), { right: W - PAD }, 138, font(800, 30), null, INK);
+	ctx.fillText('Lantun', PAD + 92, 156);
+	pill(ctx, d.heading, { right: W - PAD }, 138, font(500, 32), 'rgba(255,255,255,0.1)', INK);
 
-	// The song of the year as a polaroid taped to the card, tilted, with its #1 sticker.
-	const [pw, pad, foot] = [600, 28, 92];
-	const ph = pad + (pw - 2 * pad) + foot;
-	const [px, py] = [(W - pw) / 2, 236];
+	// The song of the year: its sleeve, the record half out, the pair centred.
+	const side = 560;
+	const [px, py] = [(W - side * 1.22) / 2, 250];
+	record(ctx, px + side * 0.72, py + side / 2, side * 0.47);
 	ctx.save();
-	ctx.translate(px + pw / 2, py + ph / 2);
-	ctx.rotate((-3 * Math.PI) / 180);
-	ctx.translate(-pw / 2, -ph / 2);
-	ctx.save();
-	ctx.shadowColor = 'rgba(0,0,0,0.35)';
-	ctx.shadowBlur = 60;
-	ctx.shadowOffsetY = 24;
-	ctx.fillStyle = '#ffffff';
-	ctx.fillRect(0, 0, pw, ph);
+	ctx.shadowColor = 'rgba(0,0,0,0.5)';
+	ctx.shadowBlur = 70;
+	ctx.shadowOffsetY = 30;
+	rounded(ctx, px, py, side, side, 40);
+	ctx.fillStyle = '#16181d';
+	ctx.fill();
 	ctx.restore();
-	const side = pw - 2 * pad;
+	ctx.save();
+	rounded(ctx, px, py, side, side, 40);
+	ctx.clip();
 	if (cover) {
 		// Cropped to a square from the middle: a video thumbnail is 16:9.
 		const s = Math.min(cover.naturalWidth, cover.naturalHeight);
-		ctx.drawImage(cover, (cover.naturalWidth - s) / 2, (cover.naturalHeight - s) / 2, s, s, pad, pad, side, side);
+		ctx.drawImage(cover, (cover.naturalWidth - s) / 2, (cover.naturalHeight - s) / 2, s, s, px, py, side, side);
 	} else {
-		ctx.fillStyle = INK;
-		ctx.fillRect(pad, pad, side, side);
-		logo(ctx, pad + side * 0.3, pad + side * 0.3, side * 0.4, LIME);
+		logo(ctx, px + side * 0.3, py + side * 0.3, side * 0.4, TEAL);
 	}
-	ctx.fillStyle = 'rgba(255,255,255,0.6)';
-	ctx.save();
-	ctx.translate(pw / 2, -6);
-	ctx.rotate((-4 * Math.PI) / 180);
-	ctx.fillRect(-90, -24, 180, 48);
+	const gloss = ctx.createLinearGradient(px, py, px + side * 0.7, py + side * 0.9);
+	gloss.addColorStop(0, 'rgba(255,255,255,0.18)');
+	gloss.addColorStop(0.45, 'rgba(255,255,255,0)');
+	ctx.fillStyle = gloss;
+	ctx.fillRect(px, py, side, side);
 	ctx.restore();
-	ctx.restore();
-	sticker(ctx, px + 24, py + 30, 96, (-12 * Math.PI) / 180, '#1', font(900, 78));
 
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'alphabetic';
+	ctx.fillStyle = DIM;
+	ctx.font = font(500, 32);
+	ctx.fillText(fit(ctx, d.songLabel, W - 2 * PAD), W / 2, 902);
 	ctx.fillStyle = INK;
-	ctx.font = font(800, 30);
-	ctx.fillText(fit(ctx, d.songLabel.toLocaleUpperCase(), W - 2 * PAD), W / 2, 978);
-	ctx.font = font(900, 72);
-	ctx.fillText(fit(ctx, d.song.title, W - 2 * PAD), W / 2, 1058);
-	ctx.fillStyle = 'rgba(13,11,20,0.72)';
-	ctx.font = font(600, 40);
-	ctx.fillText(fit(ctx, d.song.artist, W - 2 * PAD), W / 2, 1112);
+	ctx.font = font(600, 72);
+	ctx.fillText(fit(ctx, d.song.title, W - 2 * PAD), W / 2, 988);
+	ctx.fillStyle = DIM;
+	ctx.font = font(400, 40);
+	ctx.fillText(fit(ctx, d.song.artist, W - 2 * PAD), W / 2, 1046);
 
-	// Minutes, on an ink band.
-	rounded(ctx, PAD, 1160, W - 2 * PAD, 236, 44);
+	// Minutes.
+	plate(ctx, PAD, 1100, W - 2 * PAD, 260, 48);
 	ctx.fillStyle = INK;
-	ctx.fill();
-	ctx.fillStyle = LIME;
-	ctx.font = font(800, 150, DIGITS);
-	ctx.fillText(fit(ctx, d.minutes, W - 2 * PAD - 80), W / 2, 1310);
-	ctx.fillStyle = 'rgba(255,246,234,0.8)';
-	ctx.font = font(700, 36);
-	ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 80), W / 2, 1364);
+	ctx.font = font(600, 160);
+	ctx.fillText(fit(ctx, d.minutes, W - 2 * PAD - 80), W / 2, 1266);
+	ctx.fillStyle = DIM;
+	ctx.font = font(400, 36);
+	ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 80), W / 2, 1324);
 
 	// The facts' places, left to right and then on a second row; what fits in neither is left out.
 	const chips = [d.change, d.busiestMonth, d.bestStreak, d.discovery].filter((c): c is string => !!c);
-	const chipFont = font(800, 28);
+	const chipFont = font(500, 28);
 	ctx.font = chipFont;
 	const widths = chips.map((c) => ctx.measureText(c).width + 56);
 	const first = flowChips(widths, W - 2 * PAD, 16);
@@ -257,33 +253,34 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	];
 	ctx.textAlign = 'left';
 	for (const [label, rows, x] of columns) {
-		ctx.fillStyle = INK;
-		ctx.font = font(900, 30);
-		ctx.fillText(fit(ctx, label.toLocaleUpperCase(), colW), x, 1468);
+		ctx.fillStyle = DIM;
+		ctx.font = font(500, 32);
+		ctx.fillText(fit(ctx, label, colW), x, 1442);
 		rows.slice(0, listRows).forEach((row, i) => {
-			const y = 1530 + i * 60;
-			ctx.fillStyle = RED;
-			ctx.font = font(900, 36);
+			const y = 1512 + i * 62;
+			ctx.fillStyle = TEAL;
+			ctx.font = font(600, 36);
 			ctx.fillText(String(i + 1), x, y);
 			ctx.fillStyle = INK;
-			ctx.font = font(700, 36);
+			ctx.font = font(500, 36);
 			ctx.fillText(fit(ctx, row, colW - 50), x + 50, y);
 		});
 	}
 
-	// Facts: the change in red, the rest outlined.
+	// Facts: the change filled, the rest glass.
 	[...first, ...second].forEach((x, i) => {
-		const red = chips[i] === d.change;
+		const lit = chips[i] === d.change;
 		const y = !second.length ? 1776 : i < first.length ? 1704 : 1778;
-		pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, y, chipFont, red ? RED : null, red ? CREAM : INK);
+		pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, y, chipFont, lit ? TEAL : 'rgba(255,255,255,0.1)', lit ? BG : INK);
 	});
 
 	// Footer.
-	ctx.fillStyle = INK;
-	ctx.font = font(900, 36);
+	ctx.fillStyle = DIM;
+	ctx.font = font(500, 34);
 	ctx.textAlign = 'left';
+	ctx.textBaseline = 'alphabetic';
 	ctx.fillText('github.com/abdullpg/lantun', PAD, H - 62);
-	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(800, 30), RED, CREAM);
+	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(600, 30), TEAL, BG);
 
 	const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
 	if (!blob) throw new Error('no image');

@@ -843,6 +843,9 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
             exit 0
           fi
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+          # A beta must not take over "latest release".
+          flags=()
+          [[ ${GITHUB_REF_NAME#lantun-v} == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" "${flags[@]}" \
             --title "Lantun ${GITHUB_REF_NAME#lantun-v}" \
             --notes-file notes.md

@@ -234,12 +234,6 @@
 					{@render toggleRow(t('home.mood_chips'), t('home.mood_chips_desc'), personal.home.chips, (on) =>
 						saveHome({ chips: on })
 					)}
-					{@render toggleRow(
-						t('home.artwork_backdrop'),
-						t('home.artwork_backdrop_desc'),
-						personal.home.backdrop,
-						(on) => saveHome({ backdrop: on })
-					)}
 				</div>
 
 				<div class="mb-2 flex items-baseline justify-between gap-3 px-1">

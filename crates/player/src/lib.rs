@@ -1955,8 +1955,11 @@ fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                         None
                     }
                     // A load, a seek, or a gapless start: the buffering that follows is expected.
+                    // Also where a seek mpv did on its own (repeat-one) and the next file of the
+                    // playlist show up, after which the retuned effects have to be stored again.
                     Event::PlaybackRestart => {
                         starve.restart(std::time::Instant::now());
+                        settle_rack(&decks, deck);
                         None
                     }
                     Event::PropertyChange {
@@ -1997,11 +2000,6 @@ fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                             "warn" => tracing::warn!(target: "mpv", "[{prefix}] {text}"),
                             _ => tracing::info!(target: "mpv", "[{prefix}] {text}"),
                         }
-                        None
-                    }
-                    // A seek mpv did on its own (repeat-one) or the next file of the playlist.
-                    Event::PlaybackRestart => {
-                        settle_rack(&decks, deck);
                         None
                     }
                     // The idle deck has its file open, so the fade has something to bring up.

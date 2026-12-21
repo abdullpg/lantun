@@ -475,7 +475,7 @@ import { slideMark } from '$lib/slidemark';
 	{#if !res && !searching && !error && !offline}
 				<div class="mx-auto w-full max-w-[1400px] px-6">
 			<h1 class="enter pt-10 pb-1 font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
-				{t('search.headline')}
+				{t('common.search')}
 			</h1>
 		</div>
 	{:else}
@@ -484,10 +484,9 @@ import { slideMark } from '$lib/slidemark';
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div
-		class="sticky top-0 z-20 pb-2 pt-4 transition-colors duration-200 {stuck
-			? 'bg-background'
-			: ''}"
+		class="sticky top-0 z-20 pb-2 pt-4"
 	>
+		{#if stuck}<div class="float-bar pointer-events-none absolute inset-x-3 top-0 bottom-1 -z-10"></div>{/if}
 		<div class="mx-auto w-full max-w-[1400px] px-6">
 		<form
 			id="search-form"
@@ -527,7 +526,7 @@ import { slideMark } from '$lib/slidemark';
 		</form>
 		{#if res || searching}
 			<div class="mt-2 flex items-center gap-2">
-				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
+				<div use:slideMark={{ pull: false }} class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
 						{#if c !== 'videos' || videos.length}
@@ -549,11 +548,6 @@ import { slideMark } from '$lib/slidemark';
 			</div>
 		{/if}
 		</div>
-		{#if stuck}
-			<div
-				class="pointer-events-none absolute inset-x-0 top-full h-5 bg-gradient-to-b from-background to-transparent"
-			></div>
-		{/if}
 	</div>
 
 	<div class="mx-auto w-full max-w-[1400px] px-6 pb-8 pt-3">

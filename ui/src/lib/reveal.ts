@@ -13,16 +13,16 @@ export function revealSections(root: HTMLElement) {
 			fresh.add(target);
 			if (!isIntersecting) continue;
 			io.unobserve(target);
-			const ms = motionMs(420);
+			const ms = motionMs(240);
 			// From below only: scrolling back up over something must not replay it.
 			if (first || !ms || appearance.motion !== 'full' || boundingClientRect.top < (rootBounds?.top ?? 0)) continue;
-			target.animate([{ opacity: 0, translate: '0 24px' }, {}], {
+			target.animate([{ opacity: 0, translate: '0 12px' }, {}], {
 				duration: ms,
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 		}
 	};
-	const io = new IntersectionObserver(onEntries, { root, rootMargin: '0px 0px 48px 0px' });
+	const io = new IntersectionObserver(onEntries, { root, rootMargin: '0px 0px 160px 0px' });
 	const scan = () => {
 		for (const el of root.querySelectorAll('section')) {
 			if (!seen.has(el)) {

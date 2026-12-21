@@ -3,9 +3,6 @@ import type { ListeningStats, SongItem } from '$lib/api';
 import type { RecapCard } from './card.svelte';
 import type { RecapData } from './data.svelte';
 
-/** A slide's colours, set together: `ink` is the text on `bg`, `popInk` the text on `pop`. */
-export type Pal = { bg: string; ink: string; pop: string; popInk: string; sky?: string };
-
 /** What every slide component gets as props. Everything else comes from `getRecap()`. */
 export interface SlideProps {
 	stats: ListeningStats;
@@ -36,7 +33,6 @@ export interface SlideDef {
 	component: Component<SlideProps>;
 	/** Truthy when the slide has something to tell for these stats; otherwise it is skipped. */
 	show: (s: ListeningStats, data: RecapData) => unknown;
-	pal: Pal | ((s: ListeningStats) => Pal);
 	/** The song its soundtrack plays; omitted or `undefined` keeps the one already playing. */
 	sound?: (s: ListeningStats, r: RecapCtx) => SongItem | undefined;
 }

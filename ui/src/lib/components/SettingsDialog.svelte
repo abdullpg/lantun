@@ -1124,7 +1124,9 @@
 				     unsaved edit in it included. -->
 				<div class={searching ? 'hidden' : 'contents'}>
 				{#key tab}
-				<Deferred class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<!-- delay 0: the old tab is gone the moment `key` changes, so any wait here is a blank panel, which
+				     read as a reload. One frame is enough for the tab indicator to move first. -->
+				<Deferred delay={0} class="flex min-h-0 min-w-0 flex-1 flex-col">
 				{#if loaded && tab === 'discord'}
 					<DiscordSettings {settings} />
 				{:else if loaded && tab === 'scrobbling'}

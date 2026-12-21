@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { appearance } from '$lib/theme.svelte';
+	import DetailCover from '$lib/components/DetailCover.svelte';
 	import { scrollReveal } from '$lib/scrollreveal';
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
@@ -243,52 +245,39 @@
 {:else if album}
     <!-- Header with the blurred album cover as a hero backdrop -->
     <div class="content-in relative overflow-hidden">
-        <!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
-        <div class="art-wash absolute inset-0 overflow-hidden">
-            {#if album.thumbnail}
-                <!-- Blurred backdrop: blur-2xl destroys any detail a bigger source would carry, so
-                     ask for the smallest thing that still reads as the cover's colours. -->
-                <img
-                    src={thumb(album.thumbnail, 96)}
-                    alt=""
-                    class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
-                />
-            {/if}
-            <div
-                class="absolute inset-0 bg-gradient-to-t from-background via-background/75 to-background/40"
-            ></div>
-        </div>
+        <!-- Off by default: the playing song's light is the page's wash. -->
+        {#if appearance.blurPlaylistHeader}
+            <!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
+            <div class="art-wash absolute inset-0 overflow-hidden">
+                {#if album.thumbnail}
+                    <!-- Blurred backdrop: blur-2xl destroys any detail a bigger source would carry, so
+                         ask for the smallest thing that still reads as the cover's colours. -->
+                    <img
+                        src={thumb(album.thumbnail, 96)}
+                        alt=""
+                        class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+                    />
+                {/if}
+                <div
+                    class="absolute inset-0 bg-gradient-to-t from-background via-background/75 to-background/40"
+                ></div>
+            </div>
+        {/if}
 
         <div class="absolute right-6 top-6 z-10">
             <TrackFilter bind:value={query} placeholder={t("common.search_this_album")} />
         </div>
 
-        <div class="relative flex flex-col gap-5 p-6 pt-10">
-            <div class="flex items-end gap-5">
-                <!-- Inline width/height so the size holds even against a stale dev-server CSS that -->
-                <!-- hasn't regenerated a newly-used spacing utility (would fall back to intrinsic size). -->
-                {#if album.thumbnail}
-                    <img
-                        src={thumb(album.thumbnail, 400)}
-                        alt=""
-                        style="width:7rem;height:7rem"
-                        class="shrink-0 rounded-xl object-cover shadow-2xl"
-                    />
-                {:else}
-                    <div
-                        style="width:7rem;height:7rem"
-                        class="shrink-0 rounded-xl bg-muted"
-                    ></div>
-                {/if}
+        <div class="relative flex flex-col gap-5 p-6 pt-10 max-lg:pt-20">
+            <div class="flex items-end gap-8">
+                <DetailCover src={album.thumbnail ? thumb(album.thumbnail, 400) : null} />
                 <div class="min-w-0">
                     <div
                         class="text-xs font-semibold text-muted-foreground"
                     >
                         {album.subtitle ?? "Album"}
                     </div>
-                    <h1
-                        class="mt-1 font-heading text-4xl font-bold tracking-tight drop-shadow"
-                    >
+                    <h1 class="mt-1 font-heading text-[clamp(2rem,4vw,3rem)] leading-tight font-semibold tracking-tight">
                         {album.title ?? "Album"}
                     </h1>
                     <div
@@ -343,7 +332,7 @@
             <!-- Controls -->
             <div class="relative flex items-center gap-3">
                 <button
-                    class="flex cursor-pointer items-center gap-2 rounded-full text-foreground bg-primary px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+                    class="flex cursor-pointer items-center gap-2 rounded-full bg-foreground text-background px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
                     onclick={() => playAll(null)}
                     disabled={!album.items.length}
                 >

@@ -448,6 +448,11 @@
 					})}
 				{/each}
 				{@render row({
+					title: t('settings.themes.lyric_font'),
+					desc: t('settings.themes.lyric_font_hint'),
+					below: lyricFontPicker
+				})}
+				{@render row({
 					title: t('settings.themes.load_font_file'),
 					desc: t('settings.themes.load_font_file_hint'),
 					control: addFontButton,
@@ -460,11 +465,6 @@
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.player_view')}</h3>
 			<div data-settings-card class={CARD}>
-				{@render row({
-					title: t('settings.themes.classic_player'),
-					desc: t('settings.themes.classic_player_hint'),
-					control: classicPlayerSwitch
-				})}
 				{@render row({
 					title: t('settings.themes.cover_lyric'),
 					desc: t('settings.themes.cover_lyric_hint'),
@@ -486,19 +486,24 @@
 					control: openPlayerSwitch
 				})}
 				{@render row({
-					title: t('settings.themes.empty_click_player'),
-					desc: t('settings.themes.empty_click_player_hint'),
-					control: emptyClickSwitch
-				})}
-				{@render row({
-					title: t('settings.themes.tabbed_player'),
-					desc: t('settings.themes.tabbed_player_hint'),
-					control: tabbedSwitch
-				})}
-				{@render row({
 					title: t('settings.themes.artwork_background'),
 					desc: t('settings.themes.artwork_background_hint'),
 					control: artworkBgSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.popup_light'),
+					desc: t('settings.themes.popup_light_hint'),
+					control: popupLightSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.glass'),
+					desc: t('settings.themes.glass_hint'),
+					control: glassSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.vinyl'),
+					desc: t('settings.themes.vinyl_hint'),
+					control: vinylSwitch
 				})}
 				{@render row({
 					title: t('settings.themes.backdrop'),
@@ -827,36 +832,22 @@
 	/>
 {/snippet}
 
-{#snippet classicPlayerSwitch()}<Switch
-		checked={appearance.classicPlayer}
-		onCheckedChange={(on) => setAppearance({ classicPlayer: on })}
-	/>{/snippet}
 {#snippet coverLyricSwitch()}<Switch
 		checked={appearance.coverLyric}
-		disabled={appearance.classicPlayer}
 		onCheckedChange={(on) => setAppearance({ coverLyric: on })}
 	/>{/snippet}
 {#snippet coverLyricRomanizedSwitch()}<Switch
 		checked={appearance.coverLyricRomanized}
-		disabled={appearance.classicPlayer || !appearance.coverLyric}
+		disabled={!appearance.coverLyric}
 		onCheckedChange={(on) => setAppearance({ coverLyricRomanized: on })}
 	/>{/snippet}
 {#snippet playerAlbumSwitch()}<Switch
 		checked={appearance.playerAlbum}
-		disabled={appearance.classicPlayer}
 		onCheckedChange={(on) => setAppearance({ playerAlbum: on })}
 	/>{/snippet}
 {#snippet openPlayerSwitch()}<Switch
 		checked={appearance.openPlayerOnPlay}
 		onCheckedChange={(on) => setAppearance({ openPlayerOnPlay: on })}
-	/>{/snippet}
-{#snippet emptyClickSwitch()}<Switch
-		checked={appearance.emptyClickTogglesPlayer}
-		onCheckedChange={(on) => setAppearance({ emptyClickTogglesPlayer: on })}
-	/>{/snippet}
-{#snippet tabbedSwitch()}<Switch
-		checked={appearance.tabbedPlayer}
-		onCheckedChange={(on) => setAppearance({ tabbedPlayer: on })}
 	/>{/snippet}
 {#snippet backdropPicker()}
 	<div class="flex flex-wrap gap-1.5">
@@ -892,6 +883,23 @@
 		</div>
 	{/if}
 {/snippet}
+{#snippet lyricFontPicker()}
+	<div class="flex flex-wrap gap-1.5">
+		{#each [{ label: t('settings.themes.lyric_font_theme'), value: '' }, ...fontOptions] as f (f.label)}
+			<button
+				type="button"
+				onclick={() => setAppearance({ lyricFont: f.value })}
+				aria-pressed={appearance.lyricFont === f.value}
+				style:font-family={f.value || null}
+				class="cursor-pointer rounded-md px-2.5 py-1.5 text-sm transition-colors {appearance.lyricFont === f.value
+					? 'bg-primary text-primary-foreground'
+					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+			>
+				{f.label}
+			</button>
+		{/each}
+	</div>
+{/snippet}
 {#snippet lyricFxPicker()}
 	<div class="flex flex-wrap gap-1.5">
 		{#each LYRIC_FX as id (id)}
@@ -908,6 +916,18 @@
 		{/each}
 	</div>
 {/snippet}
+{#snippet popupLightSwitch()}<Switch
+		checked={appearance.popupLight}
+		onCheckedChange={(on) => setAppearance({ popupLight: on })}
+	/>{/snippet}
+{#snippet glassSwitch()}<Switch
+		checked={appearance.glass}
+		onCheckedChange={(on) => setAppearance({ glass: on })}
+	/>{/snippet}
+{#snippet vinylSwitch()}<Switch
+		checked={appearance.vinyl}
+		onCheckedChange={(on) => setAppearance({ vinyl: on })}
+	/>{/snippet}
 {#snippet artworkBgSwitch()}<Switch
 		checked={appearance.artworkBackground}
 		onCheckedChange={(on) => setAppearance({ artworkBackground: on })}

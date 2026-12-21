@@ -78,10 +78,10 @@
 	// above the feed. Tinted rather than outlined: a row of outlines was another dozen lines on a page
 	// that had too many (#319), and a tint of the foreground reads on the artwork and on a plain page.
 	const chipClass = (active: boolean) =>
-		`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+		`flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium transition-colors ${
 			active
-				? 'text-primary-foreground'
-				: 'bg-foreground/5 text-foreground/75 hover:bg-foreground/10 hover:text-foreground'
+				? 'font-semibold text-foreground'
+				: 'bg-foreground/[0.08] text-foreground/80 hover:bg-foreground/[0.14] hover:text-foreground'
 		}`;
 
 	// The chips stay while a filter is on even when Edit home switched them off: "All" is the way out.
@@ -391,30 +391,13 @@
 	<div class="sticky top-0 z-20 flex items-start gap-2 px-6 py-2.5 will-change-transform">
 		<!-- Background and the fade under it, one box, so they arrive together. -->
 		<div
-			class="pointer-events-none absolute inset-x-0 top-0 -bottom-5 -z-10 bg-[linear-gradient(to_bottom,var(--background)_calc(100%-1.25rem),transparent)] transition-opacity duration-100 {stuck
+			class="float-bar pointer-events-none absolute inset-x-3 top-0 bottom-1 -z-10 transition-opacity duration-100 {stuck
 				? 'opacity-100'
 				: 'opacity-0'}"
 		></div>
-		<!-- Leads the row, ahead of the chips, and never scrolls away with them: the only way into
-		     arranging home. An icon beside the chips (the tooltip names it); labelled once the chips
-		     are switched off, when it is alone in the row and a bare glyph would say nothing.
-		     Sized by the same padding and line height as a chip, plus its outline. Top-aligned with the
-		     chips, not centred on the row: an overflowing chip row reserves 4px under itself for the
-		     scrollbar, which put the button below them. -mt-px splits the outline's 2px. -->
-		<button
-			onclick={() => (editing = true)}
-			title={chipRow ? t('home.edit_home') : undefined}
-			aria-label={chipRow ? t('home.edit_home') : undefined}
-			class="-mt-px flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground {chipRow
-				? 'px-1.5'
-				: 'pl-3 pr-3.5 text-sm font-medium'}"
-		>
-			<HugeiconsIcon icon={DashboardSquareEditIcon} class="h-5 w-5" />
-			{#if !chipRow}{t('home.edit_home')}{/if}
-		</button>
 		<div class="min-w-0 flex-1">
 			{#if showChips}
-				<div use:slideMark class="[--mark-bg:var(--primary)] rail flex gap-2 overflow-x-auto">
+				<div use:slideMark={{ pull: false }} class="[--mark-bg:color-mix(in_oklab,var(--foreground)_22%,transparent)] rail flex gap-2 overflow-x-auto">
 					<!-- An explicit "All" is the way out of a filter. Clicking the active chip again also
 					     clears it, but nobody discovers that, and nothing else on screen says you're filtered. -->
 					<button onclick={() => load(null)} aria-pressed={!selected} class={chipClass(!selected)}>{t('common.all')}</button>
@@ -437,6 +420,23 @@
 				</div>
 			{/if}
 		</div>
+		<!-- Ends the row, after the chips, and never scrolls away with them: the only way into
+		     arranging home. An icon beside the chips (the tooltip names it); labelled once the chips
+		     are switched off, when it is alone in the row and a bare glyph would say nothing.
+		     Sized by the same padding and line height as a chip, plus its outline. Top-aligned with the
+		     chips, not centred on the row: an overflowing chip row reserves 4px under itself for the
+		     scrollbar, which put the button below them. -mt-px splits the outline's 2px. -->
+		<button
+			onclick={() => (editing = true)}
+			title={chipRow ? t('home.edit_home') : undefined}
+			aria-label={chipRow ? t('home.edit_home') : undefined}
+			class="-mt-px flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground {chipRow
+				? 'px-2'
+				: 'pl-3 pr-3.5 text-sm font-medium'}"
+		>
+			<HugeiconsIcon icon={DashboardSquareEditIcon} class="h-5 w-5" />
+			{#if !chipRow}{t('home.edit_home')}{/if}
+		</button>
 	</div>
 	<div class="px-6 pb-8 pt-4">
 		{#snippet shelfSkeletons(n: number)}

@@ -52,6 +52,9 @@
 	// the width, so the panel never covers it.
 	let panelEl = $state<HTMLElement | null>(null);
 	let barGap = $state(0);
+	// From the stage's right edge when the controls live in the stage: the panel opens next to the
+	// button that opened it, not at the far side of the window. Null: the bar, so the right edge.
+	let anchorLeft = $state<number | null>(null);
 	// The ✕ is always in the panel, so it can take focus back when the naming form (and the input
 	// holding focus) is removed.
 	let closeButtonEl = $state<HTMLElement | null>(null);
@@ -92,7 +95,7 @@
 		if (!open) return;
 		const onDown = (e: PointerEvent) => {
 			const target = e.target instanceof Element ? e.target : null;
-			if (!target || panelEl?.contains(target) || target.closest('[data-player-bar]')) return;
+			if (!target || panelEl?.contains(target) || target.closest('[data-player-bar], [data-stage-foot]')) return;
 			// Focus goes to what was pressed, not back to the opener.
 			(document.activeElement as HTMLElement | null)?.blur();
 			open = false;
@@ -117,7 +120,7 @@
 			return top;
 		}
 		function measure() {
-			const current = document.querySelector<HTMLElement>('[data-player-bar]');
+			const current = document.querySelector<HTMLElement>('[data-player-bar], [data-stage-foot]');
 			if (current !== bar) {
 				observer.disconnect();
 				bar = current;
@@ -128,6 +131,14 @@
 				barGap = 80;
 				return;
 			}
+			const stage = bar.hasAttribute('data-stage-foot') ? bar.closest('[data-stage]') : null;
+			if (stage) {
+				const r = stage.getBoundingClientRect();
+				anchorLeft = Math.round(r.right) + 12;
+				barGap = Math.max(0, Math.round(window.innerHeight - r.bottom));
+				return;
+			}
+			anchorLeft = null;
 			const top = layoutTop(bar);
 			barGap = Math.max(0, Math.round(window.innerHeight - top)) + 8;
 		}
@@ -380,8 +391,8 @@
 		aria-labelledby="tempo-pitch-title"
 		aria-describedby="tempo-pitch-desc"
 		tabindex="-1"
-		class="fixed right-3 z-40 flex w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/5 outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-100"
-		style="bottom:{barGap}px;max-height:calc(100dvh - {barGap}px - 0.75rem)"
+		class="fixed {anchorLeft === null ? 'right-3' : ''} z-40 flex w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/5 outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-100"
+		style="{anchorLeft === null ? '' : `left:${anchorLeft}px;`}bottom:{barGap}px;max-height:calc(100dvh - {barGap}px - 0.75rem)"
 		onkeydown={(e) => {
 			if (e.key !== 'Escape') return;
 			// The naming input stops its own Escape to back out of naming first.

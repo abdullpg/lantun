@@ -1489,6 +1489,16 @@ pub async fn show_main(state: St<'_>, window: tauri::WebviewWindow) -> Result<bo
     Ok(true)
 }
 
+/// The window, for the loading screen in `app.html`, long before the UI is mounted: no
+/// `UI_MOUNTED` here, `show_main` says that.
+#[tauri::command]
+pub async fn show_splash(state: St<'_>, window: tauri::WebviewWindow) -> Result<(), String> {
+    if !crate::should_start_minimized(&state.db) {
+        window.show().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 // --- browse / library (context/08) ---------------------------------------------------------
 
 fn to_value(v: impl serde::Serialize) -> Result<serde_json::Value, String> {

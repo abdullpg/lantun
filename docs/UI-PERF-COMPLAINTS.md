@@ -200,3 +200,70 @@ accent restyle that remains is the price of the feature: every element inherits 
   threshold, the accent on, Discord running.
 - `content-visibility: hidden` looked like the cheaper switch, with no rebuild on the way back.
   WebKitGTK resolves style under it anyway.
+
+### 2026-12-21, the turning record, the lyrics and the tab marker (`feat/ui-panggung`)
+
+**Reported:** the whole app felt heavy while a song played, and most when switching the mood chips on
+Home.
+
+**First measurement, and why it was wrong.** The first runs used a second instance on a virtual X
+display with `LIBGL_ALWAYS_SOFTWARE=1`, counting the web process only. It priced the turning record at
+44% of the page (1176 ticks with it, 659 without), so the record was replaced by a finite slide.
+Then the same switch was measured on the GPU and the result did not hold: **the record is free
+there**. The slide was reverted and the record turns again. The software numbers stay below because
+the lesson is the method: *software rendering repaints what a GPU only composites, so it prices
+animations of big composited layers wrongly, in both directions.* Measure animation on the GPU.
+
+**GPU measurement** (headless KWin `--virtual`, Lantun on native Wayland, Intel iGPU via
+`/dev/dri/renderD128`, checked by the open DRM file descriptors of the UI and web processes; the sum of
+`utime+stime` of the UI, web and network processes; song playing on Home with the stage open and
+lyrics showing; ticks per 15 s, 1500 = one core; recipe in `UI-PERFORMANCE.md`):
+
+| State | Ticks / 15 s | One core |
+|---|---|---|
+| song paused | 12 | 0.8% |
+| song playing, everything on (record turning) | 624 | 41.6% |
+| same, record not turning | 618 | 41.2% |
+| same, without `LyricsView` | 331 | 22.1% |
+| same, without `LyricsView` and the seek wave | 219 | 14.6% |
+
+So while a song plays: lyrics about 20% of a core, the seek wave about 7.5%, the record nothing, and
+about 15% for the rest (cover light, position ticks, the audio side). The UI process itself was about
+11% (167 ticks) and the web process 35% (520) in the first full run. The owner's own dev app, in a
+similar state, read about 23% on the web process alone.
+
+**Software-rendering measurement, for the record** (virtual X display, `LIBGL_ALWAYS_SOFTWARE`, web
+process only, ticks per 10-12 s):
+
+| State | Ticks |
+|---|---|
+| song paused | 7 |
+| playing, record turning | 1176 |
+| playing, record parked | 664 |
+| lyrics view not mounted | 108 |
+| lyric sweep at 30 / 20 / 15 fps | 640 / 619 / 613 |
+| sweep on `setInterval` instead of rAF | 670-728 |
+| blur filters on the lyric lines off | 674 |
+| six chip clicks over 15 s on Home | about 90 over idle, about 150 ms CPU a click |
+
+**What it taught:**
+- The remaining weight is inside `LyricsView` (a fifth of a core on the GPU), and it is not the
+  sweep's cadence, not rAF versus a timer, not the line blur: none of the three changed anything in
+  the software runs. The GPU runs have not repeated those three. Not found yet.
+- An endless animation costs per presented frame on WebKitGTK, not per pixel (reports of about 10 ms of
+  CPU per frame, mostly the UI process recompositing the window, pulse-app#806 and openidea#11060). On
+  the GPU a composited `rotate` costs nothing measurable; a main-thread one would.
+- Karaoke sweeps that avoid repainting text (two translated copies and a static mask, text-shadow for
+  the glow, better-lyrics/braccato#77) cut paint events 1445 to 106 a second in Chrome. It is the
+  first thing to try for the lyrics, with nothing measured for WebKit yet. A single canvas would be the
+  last resort: it costs selection and the shaping of joined scripts.
+- The tab marker's elastic pull (`slidemark.ts`) shares the main thread with a feed swap when the
+  pick also loads a page, so Home and Search chips use `pull: false`. Small groups keep the pull.
+- An adaptive cadence for the sweep (step down to 20 and 15 fps when the gaps between rAF callbacks
+  grow) never engaged: the software machine kept 60 Hz while burning CPU, so the gap is the wrong
+  signal. Dropped.
+
+**What wasted time:**
+- Trusting the first, software-rendered number and building on it. Check the rendering path before
+  believing a measurement.
+- Two of the first runs counted the web process only. The UI process pays the presentation.

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { hoverPill } from '$lib/hoverpill';
+	import { backOut } from 'svelte/easing';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { ModeWatcher, mode } from 'mode-watcher';
@@ -32,13 +34,8 @@
 	import { t } from '$lib/i18n.svelte';
 	import { blockForeignDrag, blockStrayDrag, dragScroll } from '$lib/dnd';
 	import { notePress, skipSelectClick, suppressNative } from '$lib/menu';
-	import Sidebar from '$lib/components/Sidebar.svelte';
 	import Titlebar from '$lib/components/Titlebar.svelte';
 	import ResizeBorders from '$lib/components/ResizeBorders.svelte';
-	import PlayerBar from '$lib/components/PlayerBar.svelte';
-	import QueuePanel from '$lib/components/QueuePanel.svelte';
-	import LyricsPanel from '$lib/components/LyricsPanel.svelte';
-	import CommentsPanel from '$lib/components/CommentsPanel.svelte';
 	import AddToPlaylist from '$lib/components/AddToPlaylist.svelte';
 	import NewPlaylistDialog from '$lib/components/NewPlaylistDialog.svelte';
 	import SettingsDialog from '$lib/components/SettingsDialog.svelte';
@@ -57,13 +54,15 @@
 	import { miniReady } from '$lib/api';
 	import FloatingLyrics from '$lib/components/FloatingLyrics.svelte';
 	import NowPlaying from '$lib/components/NowPlaying.svelte';
+	import Stage from '$lib/components/Stage.svelte';
+	import CoverLight from '$lib/components/CoverLight.svelte';
 	import TheaterMode from '$lib/components/TheaterMode.svelte';
 	import Recap from '$lib/components/Recap.svelte';
 	import VideoSurface from '$lib/components/VideoSurface.svelte';
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui, hideNpSide } from '$lib/player.svelte';
+	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
 	import { syncBackupWebPrefs } from '$lib/automatic-backup';
@@ -104,8 +103,7 @@
 	// Left in, it paid for every restyle nobody could see: a song change restyles the document, and
 	// with Home under the player view it took twice the main-thread time it does without
 	// (docs/UI-PERFORMANCE.md), which is what showed up as a hitch in a game on another monitor.
-	// display:none forgets every scroll offset inside, so the scrolled elements are parked and put
-	// back. Both views close on navigation; `snapshot.capture` reads the parked offset all the same.
+	// Scroll offsets inside are parked and put back, in case the engine drops them while skipped. Both views close on navigation; `snapshot.capture` reads the parked offset all the same.
 	$effect(() => {
 		const covered = pageCover.player || pageCover.theater || pageCover.recap;
 		untrack(() => {
@@ -115,9 +113,10 @@
 				parked = [main, ...main.querySelectorAll('*')]
 					.filter((el) => el.scrollTop || el.scrollLeft)
 					.map((el) => [el, el.scrollTop, el.scrollLeft]);
-				main.style.display = 'none';
+				// Skipped, not removed: its layout is kept, so closing the view has nothing to rebuild.
+				main.style.contentVisibility = 'hidden';
 			} else {
-				main.style.display = '';
+				main.style.contentVisibility = '';
 				for (const [el, top, left] of parked!) {
 					el.scrollTop = top;
 					el.scrollLeft = left;
@@ -126,11 +125,17 @@
 			}
 		});
 	});
+	// Between the capsule's own pages the new one comes from the side its name is on.
+	const PAGES = ['/', '/library', '/stats', '/audio'];
+	function arrival(from = '', to = '') {
+		const [a, b] = [PAGES.indexOf(from), PAGES.indexOf(to)];
+		return a < 0 || b < 0 || a === b ? '0 10px' : `${b > a ? 48 : -48}px 0`;
+	}
 	afterNavigate((nav) => {
 		// The new page eases in. WAAPI on the page's root: no key, so nothing remounts.
 		if (nav.type !== 'enter')
-			scroller?.firstElementChild?.animate([{ opacity: 0, translate: '0 10px' }, {}], {
-				duration: motionMs(260),
+			scroller?.firstElementChild?.animate([{ opacity: 0, translate: arrival(nav.from?.url.pathname, nav.to?.url.pathname), scale: 0.98 }, {}], {
+				duration: motionMs(320),
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 		if (!scroller || !nav.to) return;
@@ -145,41 +150,14 @@
 	});
 
 	let { children } = $props();
-	// Queue and lyrics toggle independently and both float over the page rather than docking into
-	// it — two docked columns squeezed the content down to an unusable strip. At lg+ they sit side
-	// by side over the content; narrower, they stack (see QueuePanel / LyricsPanel).
-	// Comments take the lyrics' slot rather than a third column, so the two are exclusive with each
-	// other (opening one closes the other) and everything that offsets for "the lyrics panel" counts
-	// either as that one slot.
-	let queueOpen = $state(false);
-	let lyricsOpen = $state(false);
-	let commentsOpen = $state(false);
-	// Two ways the now-playing view and these panels can divide the same two buttons, picked in
-	// settings (#62). Tabbed (the default): the view carries queue and lyrics itself, so the panels
-	// step aside for it and the bar's buttons switch its tabs. Off: these are the only owner, the
-	// buttons always mean the panels, and the panels float over that view like they float over a
-	// page, so opening it costs you nothing you had open.
-	const tabbed = $derived(np.open && appearance.tabbedPlayer);
-	// Stepping aside hides the panels without closing them, so closing the view brings back
-	// whatever was open before it (#365).
-	const showQueue = $derived(queueOpen && !tabbed);
-	const showLyrics = $derived(lyricsOpen && !tabbed);
-	const showComments = $derived(commentsOpen && !tabbed);
-	// The bar's queue, lyrics and comments buttons also bring the folded column back.
-	function showTab(tab: typeof np.tab) {
-		np.tab = tab;
-		if (np.sideHidden) hideNpSide(false);
-	}
-	// A local file has no YouTube comments, and the bar and the view hide their comments buttons for
-	// it, so nothing could close them: comments count as closed. Docked, the panel goes; tabbed, the
-	// view goes back to the tab that was open before comments. Opened again on a YouTube track as usual.
+	// A local file has no YouTube comments, and the stage and the view hide their comments tabs for
+	// it: the view goes back to the tab that was open before comments.
 	let tabBeforeComments = $state<'queue' | 'lyrics'>('queue');
 	$effect(() => {
 		if (np.tab !== 'comments') tabBeforeComments = np.tab;
 	});
 	$effect(() => {
 		if (!playback.now || !isLocalId(playback.now.videoId)) return;
-		commentsOpen = false;
 		if (np.tab === 'comments') np.tab = tabBeforeComments;
 	});
 
@@ -314,6 +292,15 @@
 			teardownShortcuts();
 		};
 	});
+
+	$effect(hoverPill);
+
+	/** The toast opens like a capsule: from a short pill under the titlebar out to its words. */
+	const island = (_: Element, { ms }: { ms: number }) => ({
+		duration: ms,
+		easing: backOut,
+		css: (t: number) => `opacity: ${Math.min(1, t * 2)}; transform: translateY(${(1 - t) * -10}px) scale(${0.6 + 0.4 * t}, ${0.85 + 0.15 * t})`
+	});
 </script>
 
 <!-- oncontextmenu: the app's own menus handle their right-click and stop the event, so anything
@@ -351,8 +338,6 @@
 	<div
 		data-app-shell
 		data-video-hole={video.hole ? '' : undefined}
-		data-sidebar-collapsed={ui.sidebarCollapsed ? '' : undefined}
-		style="--sidebar-w:{ui.sidebarWidth}px"
 		class="relative flex h-screen flex-col overflow-hidden text-foreground {video.hole
 			? ''
 			: 'bg-background'} {windowCorners()} {ui.theaterOpen && video.hole ? 'invisible' : ''}"
@@ -370,10 +355,14 @@
 			></div>
 		{/if}
 		<ResizeBorders />
+		<!-- Before the capsule and the row, so both paint over it. -->
+		{#if appearance.artworkBackground && !np.open && !video.hole}<CoverLight ambient /><CoverLight corner />{/if}
 		<Titlebar />
-		<!-- relative: the queue and lyrics panels are absolute overlays inside it (see QueuePanel). -->
-		<div data-shell-row class="relative flex min-h-0 flex-1 gap-2 overflow-hidden px-2">
-			<Sidebar />
+		<!-- relative: the player view is an absolute overlay inside it. -->
+		<div data-shell-row class="relative flex min-h-0 flex-1 gap-6 overflow-hidden p-4">
+			<!-- Taken down, not hidden, under the player view and theater: they show their own cover
+			     and lyrics. -->
+			{#if !ui.theaterOpen}<Stage covered={pageCover.player} />{/if}
 			<!-- dragScroll: dragging a card up to home's Shortcuts grid has to be possible from anywhere in
 			     the feed, so aiming at the top edge scrolls this container while the drag is in flight. -->
 			<main
@@ -394,47 +383,8 @@
 			     parking container until the view borrows the picture. Not on Linux, where mpv draws the
 			     picture itself (prefs.nativeVideo). -->
 			{#if !prefs.nativeVideo}<VideoSurface />{/if}
-			{#if np.open && playback.now}<NowPlaying
-					queueOpen={showQueue}
-					lyricsOpen={showLyrics || showComments}
-					onLyrics={() => ((lyricsOpen = true), (commentsOpen = false))}
-				/>{/if}
-			<!-- Lyrics before queue: side by side over the page, lyrics on the left, queue on the right. -->
-			{#if showLyrics}<LyricsPanel onClose={() => (lyricsOpen = false)} queueOpen={showQueue} />{/if}
-			{#if showComments}<CommentsPanel
-					onClose={() => (commentsOpen = false)}
-					queueOpen={showQueue}
-				/>{/if}
-			{#if showQueue}<QueuePanel onClose={() => (queueOpen = false)} />{/if}
+			{#if np.open && playback.now}<NowPlaying />{/if}
 		</div>
-		{#if playback.now}
-			<!-- Slides up from its own height on first play; leaves instantly (bar removal is rare).
-			     z-20 on the wrapper, not the bar: the intro's transform makes this a stacking context,
-			     so a z on the footer inside would be trapped under it. The now-playing view is z-20 and
-			     earlier in the DOM, which is what puts it behind the bar as it slides in and out. -->
-			<div class="relative z-20 p-2" in:fly={{ y: 64, duration: motionMs(250), easing: cubicOut }}>
-				<PlayerBar
-					onToggleQueue={() => (tabbed ? showTab('queue') : (queueOpen = !queueOpen))}
-					queueOpen={tabbed ? np.tab === 'queue' : queueOpen}
-					onToggleLyrics={() => {
-						if (tabbed) showTab('lyrics');
-						else {
-							lyricsOpen = !lyricsOpen;
-							if (lyricsOpen) commentsOpen = false;
-						}
-					}}
-					lyricsOpen={tabbed ? np.tab === 'lyrics' : lyricsOpen}
-					onToggleComments={() => {
-						if (tabbed) showTab('comments');
-						else {
-							commentsOpen = !commentsOpen;
-							if (commentsOpen) lyricsOpen = false;
-						}
-					}}
-					commentsOpen={tabbed ? np.tab === 'comments' : commentsOpen}
-				/>
-			</div>
-		{/if}
 	</div>
 
 	<!-- Theater mode covers everything, titlebar included, and puts the window in fullscreen for as
@@ -543,11 +493,11 @@
 	{#if ui.toast}
 		{@const t = ui.toast}
 		<div
-			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
-			class="pointer-events-none fixed inset-x-0 bottom-40 z-[100] flex justify-center px-4"
+			transition:island={{ ms: motionMs(320) }}
+			class="pointer-events-none fixed inset-x-0 top-[calc(var(--capsule-h,3.5rem)+0.375rem)] z-[100] flex justify-center px-4"
 		>
 			<div
-				class="pointer-events-auto flex items-center gap-2 rounded-lg border bg-card px-4 py-2 text-sm shadow-lg"
+				class="toast-island pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-medium"
 			>
 				<!-- Three branches instead of a ternary on `icon`: HugeiconsIcon freezes `icon` at mount, so a
 				     new toast replacing a visible one would keep the old glyph. -->

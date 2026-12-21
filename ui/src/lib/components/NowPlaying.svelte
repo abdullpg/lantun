@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { view as view_ } from '$lib/video.svelte';
+	import { spin } from '$lib/spin';
+	import { unfold } from '$lib/np-motion';
 	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -54,55 +57,37 @@
 	import LyricsView from './LyricsView.svelte';
 	import TrackMenu from './TrackMenu.svelte';
 	import CommentsView from './CommentsView.svelte';
+	import CoverLight from './CoverLight.svelte';
 	import BackdropStyle from './BackdropStyle.svelte';
 	import Ambient from './Ambient.svelte';
 	import CoverLyric from './CoverLyric.svelte';
 	import Deferred from './Deferred.svelte';
+	import Dock from './player/Dock.svelte';
+	import { STAGE_MIN_WIDTH } from '$lib/stage';
 
-	// Off in settings, this view drops its tabs and the queue/lyrics panels stay in charge of both
-	// (see +layout): they paint above this (z-30 over z-20), so all this needs is to hand back the
-	// width they take at lg+ instead of letting them cover a third of the artwork. Below lg they're
-	// a scrimmed overlay and there's nothing to shrink into. In tabbed mode both are always closed.
-	// `lyricsOpen` is the lyrics/comments slot: the comments panel takes the lyrics' place, so either
-	// one open counts as that one panel.
-	// `onLyrics` opens the lyrics panel, which +layout owns: the lyric line's click when untabbed.
-	let {
-		queueOpen,
-		lyricsOpen,
-		onLyrics
-	}: { queueOpen: boolean; lyricsOpen: boolean; onLyrics: () => void } = $props();
-	const tabbed = $derived(appearance.tabbedPlayer);
-	// The two layouts (Settings > Appearance > Classic player layout). One component, so both
-	// share every behaviour below: the video hole, the backdrop click, the wheel volume, Esc. Only
-	// the markup differs. The new one is the default, the original is opt-in.
-	const stage = $derived(!appearance.classicPlayer);
-	// ponytail: mirrors QueuePanel / LyricsPanel's w-80, keep in sync if those change.
-	const panels = $derived(Number(queueOpen) + Number(lyricsOpen));
-	const inset = $derived(['', 'lg:right-[20.5rem]', 'lg:right-[40.5rem]'][panels]);
-
-	// Going somewhere means the user wants that page, not this one: minimise. The player bar brings
+	// Going somewhere means the user wants that page, not this one: minimise. The stage brings
 	// it back. beforeNavigate (not a pathname effect) so clicking the tab you're already on counts.
 	beforeNavigate(() => (np.open = false));
 
 	// Clicking the empty space around the artwork does NOT close the view: a stray click minimised it
-	// by accident. The chevron, E and Esc do that. (`appearance.emptyClickTogglesPlayer` still opens it
-	// from the player bar.)
+	// by accident. The dock's shrink button, E and Esc do that.
 
 	// Enlarged lyrics take the whole view, the picture and the tab strip included. A class swap
 	// rather than unmounting the tabs: LyricsView must survive it or it refetches and loses its
 	// scroll position.
 	let big = $state(false);
-	// The new layout's column folds to a rail; enlarged lyrics need it open.
-	const folded = $derived(np.sideHidden && !appearance.classicPlayer && !big);
+	// The side column folds to a rail; enlarged lyrics need it open.
+	const folded = $derived(np.sideHidden && !big);
+	/** Room for three columns: cover, lyrics, queue. A video keeps two, so its picture stays large. */
+	let width = $state(window.innerWidth);
+	const wide = $derived(width >= STAGE_MIN_WIDTH && !showVideo());
 	/** The picture's box, for the ambient light to glow around. */
 	let picBox = $state<HTMLElement | null>(null);
 	$effect(() => {
-		if (np.tab !== 'lyrics') big = false; // nothing to enlarge on the queue tab
+		if (np.tab !== 'lyrics' || wide) big = false; // nothing to enlarge there
 	});
-	// The lyric line under the cover opens the lyrics page: tabbed, the enlarged lyrics tab (Esc
-	// steps back to the cover); otherwise the lyrics panel, like the player bar's button.
+	// The lyric line under the cover (two columns only) opens the enlarged lyrics tab; Esc steps back.
 	function openLyrics() {
-		if (!tabbed) return onLyrics();
 		np.tab = 'lyrics';
 		if (np.sideHidden) hideNpSide(false);
 		big = true;
@@ -123,20 +108,17 @@
 	// proven everywhere else in the app, then the 120 the player bar is already showing for this
 	// very track, and only then a music note.
 	let attempt = $state(0);
-	let bgFailed = $state(false);
 	$effect(() => {
 		playback.now?.thumbnail; // re-arm on every track change
 		attempt = 0;
-		bgFailed = false;
 	});
 	const srcs = $derived([720, 400, 120].map((px) => thumb(playback.now?.thumbnail, px)));
 	const src = $derived(srcs[attempt]);
 	const imgFailed = () => attempt++;
 
-	// New layout: the cover lights the room, a wash baked from it, a mesh off its colour, and a
-	// glow behind the picture. Shared with theater mode (`artroom.svelte.ts`). Idle in the original
-	// layout, which blurs the 120px cover live instead.
-	const room = artRoom(() => stage);
+	// The cover lights the room, a wash baked from it, a mesh off its colour, and a
+	// glow behind the picture. Shared with theater mode (`artroom.svelte.ts`).
+	const room = artRoom(() => true);
 
 	// New layout: the picture's side. A square spends whichever is smaller of the column's width and the
 	// height the title block leaves; a video spends that height at 16:9 instead, which a square's
@@ -146,10 +128,11 @@
 	// and its gaps, two lines of title, the artist line) added up, not measured. Raise it if that
 	// grows. `wantedVideoHeight` in player.svelte.ts mirrors the video budget.
 	// A translated cover lyric is a line taller.
+	const disc = $derived(appearance.vinyl ? 1.22 : 1);
 	const ART_SIDE = $derived(
 		appearance.coverLyric && playerPrefs.lyricsTranslate
-			? `min(100cqw, 100cqh - 12.5rem, 44rem)`
-			: `min(100cqw, 100cqh - 11rem, 44rem)`
+			? `min(100cqw / ${disc}, 100cqh - 12.5rem, 44rem)`
+			: `min(100cqw / ${disc}, 100cqh - 11rem, 44rem)`
 	);
 	const VIDEO_SIDE = $derived(
 		`min(100cqw, (100cqh - 11rem) * 16 / 9, 80rem)`
@@ -186,6 +169,7 @@
 		return cur?.video_id === playback.now?.videoId ? cur : null;
 	});
 	const local = $derived(!!playback.now && api.isLocalId(playback.now.videoId));
+	const sideTab = $derived(np.tab === 'comments' && !local ? 'comments' : 'queue');
 	const albumId = $derived(!local ? currentSong?.album_id : undefined);
 	const album = $derived(playback.now?.album ?? currentSong?.album);
 	const year = $derived(currentSong?.year);
@@ -253,7 +237,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} bind:innerWidth={width} />
 
 {#snippet mode(on: boolean, label: string)}
 	<button
@@ -344,9 +328,8 @@
 		<!-- The artwork, when the video above isn't the picture. In the new layout a new track's cover
 		     settles in from a little smaller: the one motion there, and it says the song changed. -->
 		{#if !showVideo()}
-			{#if stage}
-				{#key playback.now?.videoId}
-					<div in:scale={{ start: 0.96, duration: motionMs(360), easing: cubicOut }} class="relative">
+			{#key playback.now?.videoId}
+					<div in:scale={{ start: 0.96, duration: motionMs(360), easing: cubicOut }} class="relative" data-np-cover>
 						{@render cover()}
 						<!-- A hairline round the edge, so a cover that is mostly the background's colour
 						     still has one. A ring, not a shadow: the glow behind it is the depth. -->
@@ -355,9 +338,6 @@
 						></div>
 					</div>
 				{/key}
-			{:else}
-				{@render cover()}
-			{/if}
 		{/if}
 	</button>
 {/snippet}
@@ -375,7 +355,7 @@
 			onerror={imgFailed}
 			onload={(e) => isMissingThumb(e) && imgFailed()}
 			style={srcs[2] ? `background-image:url(${srcs[2]})` : undefined}
-			class="aspect-square w-full rounded-2xl bg-cover object-cover {stage ? '' : 'shadow-2xl'}"
+			class="aspect-square w-full rounded-2xl bg-cover object-cover"
 		/>
 	{:else}
 		<div
@@ -386,47 +366,44 @@
 	{/if}
 {/snippet}
 
-<!-- Both layouts: queue and lyrics as tabs. The new layout makes the column a full-height side of
-     the view, a tint of the background rather than a card, so it reads as part of the room and the
-     room's colour still comes through. No backdrop-filter: it would re-run on every lyrics frame.
-     `relative z-0` there gives the scroller inside its own stacking context: without one, the
-     cover's scale-in next door blanks its scrollbar on WebKitGTK while it runs
-     (docs/UI-PERFORMANCE.md). -->
+<!-- Two columns (narrow window, or a video): queue, lyrics and comments as tabs beside the picture.
+     A tint of the background rather than a card, so the room's colour still comes through. No
+     backdrop-filter: it would re-run on every lyrics frame. `relative z-0` gives the scroller inside
+     its own stacking context: without one, the cover's scale-in next door blanks its scrollbar on
+     WebKitGTK while it runs (docs/UI-PERFORMANCE.md). -->
 {#snippet tabs()}
 	<div
 		in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }}
-		class="flex min-h-0 flex-col {big
-			? `flex-1 ${stage ? 'bg-background/45' : ''}`
-			: `w-full md:w-[22rem] xl:w-[26rem] ${stage ? 'border-l border-foreground/10 bg-background/55' : ''}`} {stage
-			? 'relative z-0'
-			: ''}"
+		class="relative z-0 flex min-h-0 flex-col {big
+			? 'flex-1 bg-background/45'
+			: 'w-full border-l border-foreground/10 bg-background/55 md:w-[22rem] xl:w-[26rem]'}"
 		data-np-keep
 	>
 		<Tabs.Root
 			value={np.tab}
 			onValueChange={(v) => (np.tab = v as typeof np.tab)}
-			class="min-h-0 flex-1 {stage ? 'gap-0' : ''}"
+			class="min-h-0 flex-1 gap-0"
 		>
 			<div
-				class="flex items-center gap-2 {stage ? 'shrink-0 px-4 pt-3' : ''} {big ? 'justify-end' : ''}"
+				class="flex shrink-0 items-center gap-2 px-4 pt-3 {big ? 'justify-end' : ''}"
 			>
 				<Tabs.List
-					variant={stage ? 'line' : 'default'}
-					class={big ? 'hidden' : stage ? 'flex-1 justify-start gap-5' : 'flex-1'}
+					variant="line"
+					class={big ? 'hidden' : 'flex-1 justify-start gap-5'}
 				>
-					<Tabs.Trigger value="queue" class={stage ? 'flex-none px-0.5' : ''}>
+					<Tabs.Trigger value="queue" class="flex-none px-0.5">
 						{t('player.queue')}
 					</Tabs.Trigger>
-					<Tabs.Trigger value="lyrics" class={stage ? 'flex-none px-0.5' : ''}>
+					<Tabs.Trigger value="lyrics" class="flex-none px-0.5">
 						{t('player.lyrics')}
 					</Tabs.Trigger>
 					{#if !api.isLocalId(playback.now?.videoId)}
-						<Tabs.Trigger value="comments" class={stage ? 'flex-none px-0.5' : ''}>
+						<Tabs.Trigger value="comments" class="flex-none px-0.5">
 							{t('player.comments')}
 						</Tabs.Trigger>
 					{/if}
 				</Tabs.List>
-				{#if stage && !big}
+				{#if !big}
 					<button
 						type="button"
 						onclick={() => hideNpSide(true)}
@@ -441,9 +418,7 @@
 					<button
 						type="button"
 						onclick={() => (big = !big)}
-						class="flex cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground {stage
-							? 'size-8 rounded-full hover:bg-foreground/10'
-							: 'rounded-md p-1.5'}"
+						class="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 						aria-label={big ? t('player.shrink_lyrics') : t('player.enlarge_lyrics')}
 						title={big ? t('player.shrink_lyrics') : t('player.enlarge_lyrics')}
 					>
@@ -461,18 +436,50 @@
 			     leave LyricsView fetching lyrics for every track you never asked to see. -->
 			{#if np.tab === 'queue'}
 				<Tabs.Content value="queue" class="flex min-h-0 flex-col">
-					<Deferred class="flex min-h-0 flex-1 flex-col"><QueueList /></Deferred>
+					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><QueueList /></Deferred>
 				</Tabs.Content>
 			{:else if np.tab === 'comments'}
 				<Tabs.Content value="comments" class="flex min-h-0 flex-col">
-					<Deferred class="flex min-h-0 flex-1 flex-col"><CommentsView /></Deferred>
+					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><CommentsView /></Deferred>
 				</Tabs.Content>
 			{:else}
 				<Tabs.Content value="lyrics" class="flex min-h-0 flex-col">
-					<Deferred class="flex min-h-0 flex-1 flex-col"><LyricsView expanded={big} /></Deferred>
+					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded={big} /></Deferred>
 				</Tabs.Content>
 			{/if}
 		</Tabs.Root>
+	</div>
+{/snippet}
+
+<!-- Three columns: the lyrics have the middle, and stay mounted whatever the side column shows. -->
+{#snippet lyricsColumn()}
+	<div data-np-lyrics data-np-keep class="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
+		<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded /></Deferred>
+	</div>
+{/snippet}
+
+{#snippet side()}
+	<div data-np-side in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }} data-np-keep class="relative z-0 flex min-h-0 w-80 shrink-0 flex-col pt-4 pr-2">
+		<div class="flex shrink-0 items-center gap-2 px-3 pb-2">
+			<Tabs.Root value={sideTab} onValueChange={(v) => (np.tab = v as typeof np.tab)} class="min-w-0 flex-1">
+				<Tabs.List class="stage-seg">
+					<Tabs.Trigger value="queue">{t('player.queue')}</Tabs.Trigger>
+					{#if !local}<Tabs.Trigger value="comments">{t('player.comments')}</Tabs.Trigger>{/if}
+				</Tabs.List>
+			</Tabs.Root>
+			<button
+				type="button"
+				onclick={() => hideNpSide(true)}
+				class="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+				aria-label={t('player.hide_panel')}
+				title={t('player.hide_panel')}
+			>
+				<HugeiconsIcon icon={SidebarRight01Icon} class="h-4 w-4" />
+			</button>
+		</div>
+		<Deferred delay={settled ? 120 : 720} class="flex min-h-0 flex-1 flex-col">
+			{#if sideTab === 'queue'}<QueueList />{:else}<CommentsView />{/if}
+		</Deferred>
 	</div>
 {/snippet}
 
@@ -484,7 +491,7 @@
 		data-np-keep
 	>
 		{#each [['queue', Queue01Icon, t('player.queue')], ['lyrics', TextIcon, t('player.lyrics')], ['comments', Comment01Icon, t('player.comments')]] as const as [id, icon, label] (id)}
-			{#if id !== 'comments' || !local}
+			{#if (id !== 'comments' || !local) && !(wide && id === 'lyrics')}
 				<button
 					type="button"
 					onclick={() => {
@@ -505,23 +512,19 @@
 	</div>
 {/snippet}
 
-<!-- Covers the page but not the sidebar (you navigate away to minimise) and not the player bar,
-     which stays in charge of transport and paints above this on the way in and out. So nothing
-     here plays, pauses or seeks: the bar right underneath already does.
-     z-20 matches the highest a page uses for its own chrome (home's sticky mood chips) and wins the
-     tie on DOM order, since <main> is static and its z-indexes land in the same stacking context.
-     The player bar and the queue/lyrics panels come later/higher, so they still paint above. -->
-<!-- The player bar's chevron, E, Esc (and the new layout's collapse button) minimise the view;
-     clicking the backdrop does not. -->
+<!-- Covers the stage and the page, not the capsule. The dock at its foot is the transport.
+     z-20 matches the highest a page uses for its own chrome and wins the tie on DOM order, since
+     <main> is static. Its shrink button, E and Esc minimise it; clicking the backdrop does not. -->
 <div
-	transition:fly={{ y: '100%', duration: motionMs(320), easing: cubicOut }}
+	in:unfold={{ ms: motionMs(460) }}
+	out:unfold={{ ms: motionMs(380), closing: true }}
 	onoutrostart={() => ((settled = pageCover.player = false), setHole(null))}
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
 	data-np-view
-	class="absolute top-0 bottom-0 left-(--np-left) right-2 z-20 flex overflow-hidden rounded-2xl inert:bg-background {video.hole
+	class="absolute inset-4 z-20 flex flex-col overflow-hidden rounded-[1.5rem] ring-1 ring-foreground/10 inert:bg-background {video.hole
 		? ''
-		: 'bg-background'} {stage ? '' : 'justify-center px-4 py-4 sm:px-6 sm:py-6 lg:px-10'} {inset}"
+		: 'bg-background'}"
 >
 	<!-- The ambient light (Settings > Video): the video's colours spilling into the view around it. Not
 	     under theater mode, which covers this view. -->
@@ -529,16 +532,12 @@
 		<Ambient box={picBox} />
 	{/if}
 
-	{#if stage}
-		<!-- === New layout ===
-		     The room, lit by the cover. Three layers, none of which repaint with the content over
-		     them: the wash (the cover pre-blurred into a small bitmap once per track and stretched, no
-		     live filter), a mesh of soft blobs off the cover's colour (painted fills), and a vignette
-		     back to the background so the title and the queue read over whatever the cover was.
-		     Chromium 4x, 1920x1080, lyrics playing, frames over 20 ms: 1/1/1% with them, 0/0/0%
-		     without, 1/0/1% for the original layout's live blur.
-		     Not while a video plays. The video fills the view on its own, and on Linux everything
-		     around mpv's picture is painted by +layout, so a layer here would cover the picture. -->
+	<!-- The room, lit by the cover. Three layers, none of which repaint with the content over
+	     them: the wash (the cover pre-blurred into a small bitmap once per track and stretched, no
+	     live filter), a mesh of soft blobs off the cover's colour (painted fills), and a vignette
+	     back to the background so the title and the queue read over whatever the cover was.
+	     Not while a video plays. The video fills the view on its own, and on Linux everything
+	     around mpv's picture is painted by +layout, so a layer here would cover the picture. -->
 		{#if appearance.backdrop !== 'auto' && !showVideo()}
 			{#if !ui.theaterOpen}
 				<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
@@ -547,18 +546,9 @@
 				></div>
 			{/if}
 		{:else if appearance.artworkBackground && !showVideo()}
-			{#if room.wash}
-				{#key room.wash}
-					<!-- Stretched to the view rather than cropped to it: at this blur nobody can see
-					     the square has been stretched, and `cover` would throw away a third of its
-					     colour. -->
-					<div
-						transition:fade={{ duration: motionMs(700) }}
-						style="background-image:url({room.wash});background-size:100% 100%;{room.washVars}"
-						class="pointer-events-none absolute inset-0 opacity-[min(0.4,var(--wash-light))] dark:opacity-[min(0.5,var(--wash-dark))]"
-					></div>
-				{/key}
-			{/if}
+			<!-- The window's own light, the same two layers +layout paints behind the pages. -->
+			<CoverLight ambient />
+			<CoverLight corner />
 			<div
 				class="pointer-events-none absolute -inset-[15%]"
 				style="background-image:{room.mesh}"
@@ -568,14 +558,14 @@
 			></div>
 		{/if}
 
-		<!-- The stage: the picture and what's playing. Untabbed there is no column beside it, so it
-		     is the whole view. `relative z-0` is a stacking context of its own, so the glow behind
-		     the picture (-z-10) stays above the room instead of sinking under it. -->
+		<div class="flex min-h-0 flex-1">
+		<!-- The picture and what's playing. `relative z-0` is a stacking context of its own, so the
+		     record and the glow behind the picture stay above the room instead of sinking under it. -->
 		{#if !big}
 			<section
-				class="relative z-0 min-w-0 flex-1 flex-col px-6 pt-3 pb-4 lg:px-8 {tabbed
-					? 'hidden md:flex'
-					: 'flex'}"
+				class="relative z-0 min-w-0 flex-col px-6 pt-3 pb-4 lg:px-8 {wide
+					? 'flex w-[30%] shrink-0'
+					: 'hidden flex-1 md:flex'}"
 			>
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
@@ -591,7 +581,7 @@
 				     for it (cqw/cqh) instead of guessing at the window's chrome. -->
 				<div class="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
 					<div
-						style="--side:{showVideo() ? VIDEO_SIDE : ART_SIDE};width:var(--side)"
+						style="--side:{showVideo() ? VIDEO_SIDE : ART_SIDE};--s:var(--side);width:var(--side)"
 						data-np-keep
 						data-ctx
 					>
@@ -611,12 +601,15 @@
 									style="background-image:{room.glow}"
 								></div>
 							{/if}
+							{#if appearance.vinyl && !showVideo()}
+								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+							{/if}
 							{#if volFlash}{@render volPlate()}{/if}
 							{@render picture()}
 						</div>
 
 						<!-- Not while the lyrics column is showing the same line beside it. -->
-						{#if appearance.coverLyric && !(tabbed && !folded && np.tab === 'lyrics')}
+						{#if appearance.coverLyric && !wide && !(!folded && np.tab === 'lyrics')}
 							<!-- Folds away and back, so the cover and title glide to their new places. Not
 							     under a video: mpv's picture on Linux cannot follow a moving box. -->
 							<div
@@ -637,7 +630,7 @@
 							<div class="enter min-w-0 flex-1">
 								<h1
 									class="font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
-									style="font-size:clamp(1.25rem, var(--side) * 0.06, 2rem)"
+									style="font-size:clamp(1.5rem, var(--side) * 0.09, 2rem)"
 									title={playback.now?.title}
 								>
 									{#if albumId}
@@ -659,31 +652,34 @@
 									{/if}
 								</h1>
 								<!-- Artists, then the album and its year (#664, `playerAlbum`), as theater shows them. -->
-								<p class="mt-0.5 flex min-w-0 items-baseline gap-2 text-base">
+								<p class="mt-0.5 flex min-w-0 items-baseline text-base">
 									<ArtistLine
 										runs={playback.now?.artistRuns}
 										text={playback.now?.artists ?? ''}
 										class="text-muted-foreground"
 									/>
-									{#if album && appearance.playerAlbum}
-										<span class="shrink-0 text-muted-foreground/60" aria-hidden="true">•</span>
+								</p>
+								<!-- The album and its year get a line of their own: sharing the artist's, a narrow column
+								     cut the artist down to its first letter. -->
+								{#if album && appearance.playerAlbum}
+									<p class="mt-0.5 flex min-w-0 items-baseline gap-2 text-sm">
 										{#if albumId}
 											<button
 												type="button"
 												onclick={() => goto(`/album/${encodeURIComponent(albumId)}`)}
-												class="min-w-0 cursor-pointer truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
+												class="min-w-0 cursor-pointer truncate text-muted-foreground/80 transition-colors hover:text-foreground hover:underline"
 											>
 												{album}
 											</button>
 										{:else}
-											<span class="min-w-0 truncate text-muted-foreground">{album}</span>
+											<span class="min-w-0 truncate text-muted-foreground/80">{album}</span>
 										{/if}
 										{#if year}
 											<span class="shrink-0 text-muted-foreground/60" aria-hidden="true">•</span>
-											<span class="shrink-0 text-muted-foreground">{year}</span>
+											<span class="shrink-0 text-muted-foreground/80">{year}</span>
 										{/if}
-									{/if}
-								</p>
+									</p>
+								{/if}
 							</div>
 							{/key}
 							<!-- Like, and the same ⋮ menu as the player bar's (save to playlist, radio,
@@ -732,7 +728,7 @@
 								{#if currentSong}
 									<TrackMenu
 										song={currentSong}
-										linksOnly
+										extras
 										playlistId={playback.queue.sourceId}
 										queueIndex={playback.queue.currentIndex}
 										onAdd={() => openAddToPlaylist(currentSong!)}
@@ -745,117 +741,14 @@
 				</div>
 			</section>
 		{/if}
-		{#if tabbed && folded}{@render foldedRail()}{:else if tabbed}{@render tabs()}{/if}
-	{:else}
-		<!-- === Original layout ===
-		     The artwork itself, blurred to a wash, is the background: same trick as HomeHero, and it
-		     needs no colour extraction (which a remote image would taint the canvas for anyway). The
-		     120px variant is the one the player bar has already loaded for this track, so this costs
-		     no request and nothing new to decode.
-		     Two opacities because the wash sits on opposite grounds: over white it has to stay pale
-		     enough for dark text, over near-black it can carry more colour before muted-foreground
-		     stops reading. Turn them up together if it's too subtle.
-
-		     Not while a video is playing. WebKitGTK re-runs this 40px blur for the damaged region on
-		     every video frame, and the damaged region is the video, so the cost grows with the window.
-		     Measured 2026-08-20 on a 1100px box, 720p30: with the wash 13 fps of video and 74ms UI
-		     frames, without it 30 fps and 17ms. Layer promotion does not help (will-change,
-		     translateZ(0) and contain:paint all measured as noise), and the cost tracks the blur
-		     radius rather than the image. A video fills the view on its own, so there is nothing to
-		     replace it with. -->
-		{#if appearance.artworkBackground && !showVideo() && srcs[2] && !bgFailed}
-			<img
-				src={srcs[2]}
-				alt=""
-				onerror={() => (bgFailed = true)}
-				class="pointer-events-none absolute inset-0 h-full w-full art-wash scale-110 object-cover opacity-30 blur-2xl dark:opacity-40"
-			/>
+		{#if wide}
+			{@render lyricsColumn()}
+			{#if folded}{@render foldedRail()}{:else}{@render side()}{/if}
+		{:else if folded}
+			{@render foldedRail()}
+		{:else}
+			{@render tabs()}
 		{/if}
-
-		<!-- Capped and centred, so a wide window doesn't park the artwork in the middle of an empty
-		     half with the tabs glued to the right edge. --art is the artwork's side: whichever is
-		     smaller of the column's width and the height left over once the titlebar, the player bar
-		     and this padding have had theirs, at 75% so the square doesn't dominate the view.
-		     ponytail: 11rem is those three measured, not computed. The 0.75 leaves it plenty of
-		     slack now, so only a much taller player bar would need it raised.
-
-		     A video gets its own budget, and a wider cap to spend it in. 16:9 in the square's width
-		     leaves half the height empty, so --vid is the width that spends the same leftover height
-		     instead: height * 16 / 9, capped by the column (max-width can only shrink `w-full`). The
-		     80rem cap exists to stop a square drifting into an empty half, which a video this wide
-		     never does. -->
-		<div
-			class="relative flex w-full gap-6 xl:gap-10 {showVideo() ? 'max-w-[100rem]' : 'max-w-[80rem]'}"
-			style="--art:calc(min(100%,100vh - 11rem) * 0.75); --vid:calc((100vh - 11rem) * 0.85 * 16 / 9)"
-		>
-			{#if !big}
-				<!-- Centred against the full height of the column on the right. Below md there isn't
-				     room for both columns, and the queue wins. Untabbed there is no second column, so
-				     the artwork is the whole view at every width. -->
-				<div
-					class="min-w-0 flex-1 items-center justify-center {tabbed ? 'hidden md:flex' : 'flex'}"
-				>
-					<!-- A div, not a button: the video-mode toggle has to be a sibling of the play/pause
-					     button rather than nested inside it (nested buttons are invalid HTML and the
-					     inner one never reliably gets the click). -->
-					<div
-						bind:this={picBox}
-						class="relative w-full {showVideo() ? 'max-w-[var(--vid)]' : 'max-w-[var(--art)]'}"
-						onwheel={onWheel}
-						data-np-keep
-						data-ctx
-					>
-						{#if volFlash}{@render volPlate()}{/if}
-						{@render picture()}
-						{#if currentSong}
-							<TrackMenu
-								song={currentSong}
-								linksOnly
-								playlistId={playback.queue.sourceId}
-								queueIndex={playback.queue.currentIndex}
-								onAdd={() => openAddToPlaylist(currentSong!)}
-								triggerClass="absolute right-3 bottom-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-md transition hover:bg-background hover:shown focus-visible:shown cursor-pointer"
-							/>
-						{/if}
-						<!-- On plates, since they sit over whatever frame happens to be showing. -->
-						<div class="absolute right-3 top-3 z-10 flex gap-1.5">
-							{#if canSwitch()}
-								<!-- Both directions, or there is no way back to the video. -->
-								<button
-									type="button"
-									onclick={() => pickVersion(!videoSide())}
-									aria-label={showVideo() ? t('a11y.show_artwork') : t('a11y.show_video')}
-									class="cursor-pointer rounded-md bg-black/40 p-1.5 text-white/70 transition-colors hover:text-white"
-								>
-									<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
-									<HugeiconsIcon
-										icon={Video01Icon}
-										altIcon={VideoOffIcon}
-										showAlt={showVideo()}
-										class="h-4 w-4"
-									/>
-								</button>
-							{/if}
-							{#if showVideo()}
-								<!-- Opens theater straight into cinema, like the new layout's button. -->
-								<button
-									type="button"
-									onclick={() => {
-										video.cinema = true;
-										ui.theaterOpen = true;
-									}}
-									aria-label={t('player.fullscreen_video')}
-									title="{t('player.fullscreen_video')} (F)"
-									class="cursor-pointer rounded-md bg-black/40 p-1.5 text-white/70 transition-colors hover:text-white"
-								>
-									<HugeiconsIcon icon={FullScreenIcon} class="h-4 w-4" />
-								</button>
-							{/if}
-						</div>
-					</div>
-				</div>
-			{/if}
-			{#if tabbed}{@render tabs()}{/if}
 		</div>
-	{/if}
+		<Dock />
 </div>
