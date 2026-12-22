@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.1.1-beta.1',
+		date: '2026-12-22',
+		body: `- **Drag to choose:** every pill selector can be dragged or wheel-scrolled, and switches can be swiped
+- **Lyrics position:** Auto, Left, Center or Right, in Settings or the Aa menu; lines sharing a cue light together
+- **Floating lyrics** look like the player and follow your settings without reopening
+- Instrumental breaks show one note that fills up; a refused Groq key now says why
+- An iOS/macOS motion and material pass: glass pills, popups growing from their button, springy notifications, tilting covers
+- \`F\` opens the player; theater mode is \`T\`
+- Fixed: a missing seek bar, switch knobs leaving their track, clipped hovered cards, Escape not closing some menus`
+	},
+	{
 		version: '2.0.0',
 		date: '2026-12-22',
 		body: `- **Saved lyric lines:** right-click a synced line to keep it; the newest are in search (Ctrl+K) and play from that line

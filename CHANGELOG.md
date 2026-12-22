@@ -2,12 +2,12 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 2.0.1 (belum dirilis)
+## 2.1.1-beta.1 (2026-12-22)
 
 Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya iOS/macOS.
 
 **Tombol**
-- `F` sekarang layar penuh untuk aplikasi; mode teater hanya `T`
+- `F` membuka tampilan pemutar (sama dengan `Ctrl+E`); mode teater hanya `T`
 
 **Perbaikan**
 - Sakelar di Settings bersudut kotak, begitu juga pil di popup Listen Together
