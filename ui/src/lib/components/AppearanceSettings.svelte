@@ -48,7 +48,7 @@
 		theme,
 		appearance,
 		BACKDROPS,
-		LYRIC_FX,
+		LYRIC_FX, LYRIC_ALIGNS,
 		setAppearance,
 		custom,
 		effective,
@@ -503,6 +503,11 @@
 					below: backdropPicker
 				})}
 				{@render row({
+					title: t('settings.themes.lyric_align'),
+					desc: t('settings.themes.lyric_align_hint'),
+					below: lyricAlignPicker
+				})}
+				{@render row({
 					title: t('settings.themes.lyric_fx'),
 					desc: t('settings.themes.lyric_fx_hint'),
 					below: lyricFxPicker
@@ -917,6 +922,22 @@
 					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
 				{f.label}
+			</button>
+		{/each}
+	</div>
+{/snippet}
+{#snippet lyricAlignPicker()}
+	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+		{#each LYRIC_ALIGNS as id (id)}
+			<button
+				type="button"
+				onclick={() => setAppearance({ lyricAlign: id })}
+				aria-pressed={appearance.lyricAlign === id}
+				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.lyricAlign === id
+					? 'text-primary-foreground'
+					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
+			>
+				{t(`settings.themes.lyric_align_${id}`)}
 			</button>
 		{/each}
 	</div>

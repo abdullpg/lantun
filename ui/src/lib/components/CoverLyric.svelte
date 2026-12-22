@@ -218,10 +218,11 @@
 	{#if lines}
 		<!-- One type size for every line: a long one wraps, it never shrinks the text. Each line keeps
 		     its element from next to sung to past, so the three roll upwards. -->
-		<div class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap + spread}em">
+		<div data-floating-lyric class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap + spread}em">
 			{#each around as i (`${nowLyrics.id}:${i}`)}
 				{@const sung = together.includes(i)}
 				<div
+					data-row
 					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {sung
 						? 'z-10'
 						: 'opacity-60'}"
@@ -253,6 +254,7 @@
 	>
 		<button
 			type="button"
+			data-cover-lyric
 			onclick={onopen}
 			disabled={!lines}
 			class="grid w-full cursor-pointer text-left disabled:cursor-default {translated
@@ -278,7 +280,7 @@
 
 {#snippet sungLine(shown: number[])}
 	{#if key && !text}
-		<span class="flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
+		<span class="lyric-gap-row flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
 			<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
 		</span>
 	{:else if key}

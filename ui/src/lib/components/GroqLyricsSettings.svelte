@@ -34,8 +34,7 @@
 				'lyrics_translate_provider',
 				'lyrics_translate_model',
 				'lyrics_translate_to',
-				'lyrics_translate_id_to',
-				'groq_api_key'
+				'lyrics_translate_id_to'
 			].includes(keyName)) {
 			refreshNowLyricsTranslation();
 		}
@@ -51,8 +50,41 @@
 			}
 			message = `${models.length} model tersedia`;
 		} catch (e) {
-			message = String(e);
+			message = explain(e);
 		} finally {
+			loading = false;
+		}
+	}
+
+	/** Groq's refusals in words; anything else as it came (the key is never part of it). */
+	function explain(e: unknown): string {
+		const text = String(e);
+		if (text.includes('401')) return 'Groq menolak key ini. Periksa lagi di console.groq.com/keys.';
+		if (text.includes('429')) return 'Batas pemakaian Groq tercapai. Coba lagi sebentar.';
+		if (text.includes('format is invalid'))
+			return 'Ini bukan key Groq. Key Groq diawali gsk_ (dibuat di console.groq.com), bukan key Grok/xAI.';
+		return text;
+	}
+
+	// Not through `save`: the key must stay out of `settings`, and a refusal has to be said.
+	async function saveKey(value: string) {
+		loading = true;
+		message = '';
+		try {
+			await api.setSetting('groq_api_key', value);
+		} catch (e) {
+			message = explain(e);
+			loading = false;
+			return;
+		}
+		key = '';
+		models = [];
+		autoLoaded = true;
+		settings.groq_api_key_configured = value ? 'true' : 'false';
+		refreshNowLyricsTranslation();
+		if (value) await loadModels();
+		else {
+			message = 'Key dihapus dari perangkat ini.';
 			loading = false;
 		}
 	}
@@ -118,15 +150,26 @@
 				class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm text-foreground"
 				type="password"
 				placeholder={configured ? 'API key tersimpan — isi untuk mengganti' : 'gsk_...'}
+				autocomplete="off"
+				spellcheck="false"
 				bind:value={key}
 			/>
 			<button
 				class="h-9 rounded-md border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
 				disabled={!key.trim() || loading}
-				onclick={async () => { await save('groq_api_key', key.trim()); key = ''; await loadModels(); }}
+				onclick={() => saveKey(key.trim())}
 			>
 				Simpan & model
 			</button>
+			{#if configured}
+				<button
+					class="h-9 rounded-md border px-3 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+					disabled={loading}
+					onclick={() => saveKey('')}
+				>
+					Hapus
+				</button>
+			{/if}
 		</div>
 		{#if configured && !key}<p class="text-[11px] text-muted-foreground">API key sudah dikonfigurasi.</p>{/if}
 		{#if message}<p class="text-[11px] text-muted-foreground">{message}</p>{/if}

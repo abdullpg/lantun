@@ -1124,52 +1124,46 @@ html.art-tint.theme-amoled {
 	/* No overshoot: it used to swell past its size and come back, which read as a pulse. */
 	transition-duration: calc(var(--dur-slow) * 1.75);
 }
-/* An instrumental break (`LyricGap.svelte`): three dots that fill over its length while the group
-   breathes, then collapse into the next line. Only `scale` and `opacity` move. */
+/* An instrumental break (`LyricGap.svelte`): one note that fills from the bottom over its length
+   while it breathes. It arrives from the top right and leaves toward the bottom left. */
 .lyric-gap {
 	display: inline-flex;
-	height: 1.1em;
+	height: 1.7em;
 	align-items: center;
-	transform-origin: left center;
+	vertical-align: middle;
+	animation: gap-arrive var(--dur-slow, 500ms) var(--ease-spring) backwards;
 	transition:
+		translate var(--dur-enter) var(--ease-in),
 		scale var(--dur-enter) cubic-bezier(0.6, -0.6, 0.7, 1),
 		opacity var(--dur-enter) var(--ease-in);
 }
 .lyric-gap.leaving,
 .lyric-gap.done {
-	scale: 0.2;
+	translate: -0.5em 0.5em;
+	scale: 0.4;
 	opacity: 0;
 }
 .lyric-gap-breath {
-	transform-origin: left center;
-	display: inline-flex;
-	gap: 0.3em;
-	padding-inline: 0.1em;
+	display: inline-grid;
+	width: 1.7em;
+	height: 1.7em;
 }
-.lyric-gap-dot {
-	position: relative;
-	width: 0.46em;
-	height: 0.46em;
-	transition: scale var(--dur-slow) cubic-bezier(0.34, 1.6, 0.64, 1);
+.lyric-gap-breath > * {
+	grid-area: 1 / 1;
+	width: 100%;
+	height: 100%;
 }
-.lyric-gap-dot::before,
-.lyric-gap-dot > span {
-	position: absolute;
-	inset: 0;
-	border-radius: 50%;
-	background: currentColor;
+.lyric-gap-base {
+	opacity: 0.22;
 }
-.lyric-gap-dot::before {
-	content: '';
-	opacity: 0.25;
+.lyric-gap-fill {
+	clip-path: inset(var(--empty) 0 0 0);
+	transition: clip-path var(--dur-slow) linear;
 }
-.lyric-gap-dot > span {
-	transition:
-		opacity var(--dur-slow) linear,
-		scale var(--dur-slow) linear;
-}
-.lyric-gap-dot.full {
-	scale: 1.14;
+.lyric-gap-fill > svg {
+	display: block;
+	width: 100%;
+	height: 100%;
 }
 :root:not([data-motion='calm'], [data-motion='off']) .lyric-gap.on .lyric-gap-breath {
 	animation: gap-breathe var(--breath, 2.6s) ease-in-out infinite;
@@ -1177,13 +1171,24 @@ html.art-tint.theme-amoled {
 .lyric-gap.paused .lyric-gap-breath {
 	animation-play-state: paused !important;
 }
-@keyframes gap-breathe {
-	50% {
-		scale: 1.22;
-		opacity: 0.8;
+@keyframes gap-arrive {
+	from {
+		opacity: 0;
+		translate: 0.55em -0.55em;
+		rotate: 18deg;
+		scale: 0.6;
 	}
 }
+@keyframes gap-breathe {
+	50% {
+		scale: 1.1;
+	}
+}
+html[data-motion='off'] .lyric-gap {
+	animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
+	.lyric-gap,
 	.lyric-gap .lyric-gap-breath {
 		animation: none !important;
 	}
@@ -2603,40 +2608,7 @@ html[data-glass='off'] [data-marks] > .slide-mark::after {
 	scale: 0.93;
 }
 
-/* The changing mark beside an instrumental break's dots. It arrives from the top right and leaves
-   toward the bottom left. */
-.lyric-gap {
-	gap: 0.35em;
-}
-.lyric-gap-icon {
-	display: inline-grid;
-	width: 0.95em;
-	height: 0.95em;
-}
-.lyric-gap-icon > span {
-	grid-area: 1 / 1;
-	animation: gap-icon var(--dur-slow, 500ms) var(--ease-spring) backwards;
-}
-@keyframes gap-icon {
-	from {
-		opacity: 0;
-		translate: 0.55em -0.55em;
-		rotate: 18deg;
-		scale: 0.6;
-	}
-}
-.lyric-gap-name {
-	font-size: max(0.4em, 0.75rem);
-	font-weight: 600;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	opacity: 0.6;
-	animation: gap-icon var(--dur-slow, 500ms) var(--ease-out) backwards;
-}
-html[data-motion='off'] .lyric-gap-icon > span,
-html[data-motion='off'] .lyric-gap-name {
-	animation: none;
-}
+
 
 /* Directional icons lean the way they act under the pointer. In the base layer, so an icon with its
    own transition keeps it. */
@@ -2988,4 +2960,51 @@ html[data-glass='off'] .card-glass {
 html[data-glass='off'] .tip {
 	background: var(--popover);
 	backdrop-filter: none;
+}
+
+/* Where lyrics sit, when the reader picks a side (Settings, or the lyrics' text menu). `auto` sets
+   no attribute and every view keeps its own. Last in the file: it has to outrank each view. */
+html[data-lyric-align='left'] {
+	--lyric-text: left;
+	--lyric-row: flex-start;
+	--lyric-origin: left center;
+}
+html[data-lyric-align='center'] {
+	--lyric-text: center;
+	--lyric-row: center;
+	--lyric-origin: center;
+}
+html[data-lyric-align='right'] {
+	--lyric-text: right;
+	--lyric-row: flex-end;
+	--lyric-origin: right center;
+}
+html[data-lyric-align] :is([data-line], [data-lyric-plain], [data-cover-lyric], [data-cover-lyric] span, [data-floating-lyric], [data-floating-lyric] *) {
+	text-align: var(--lyric-text);
+}
+html[data-lyric-align] :is([data-line], [data-floating-lyric] [data-row]) {
+	transform-origin: var(--lyric-origin);
+}
+html[data-lyric-align] :is([data-line], [data-cover-lyric], [data-floating-lyric]) :is(.inline-flex, .lyric-gap-row) {
+	justify-content: var(--lyric-row);
+}
+/* A duet keeps its two sides: the second singer takes the one opposite the reader's choice. */
+html[data-lyric-align='left'] [data-line][data-far] {
+	--lyric-text: right;
+	--lyric-row: flex-end;
+	--lyric-origin: right center;
+}
+html[data-lyric-align='right'] [data-line][data-far] {
+	--lyric-text: left;
+	--lyric-row: flex-start;
+	--lyric-origin: left center;
+}
+html[data-lyric-align='right'] [data-line][data-duet]:not([data-far]) {
+	padding-inline: 14% 0;
+}
+html[data-lyric-align='right'] [data-line][data-duet][data-far] {
+	padding-inline: 0 14%;
+}
+html[data-lyric-align='center'] [data-line] {
+	padding-inline: 0;
 }

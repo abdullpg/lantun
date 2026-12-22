@@ -80,7 +80,8 @@
 	import * as api from '$lib/api';
 	import { playback, prefs as playerPrefs, toast } from '$lib/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-	import { appearance, motionMs } from '$lib/theme.svelte';
+	import { appearance, motionMs, setAppearance, LYRIC_ALIGNS } from '$lib/theme.svelte';
+	import { slideMark } from '$lib/slidemark';
 	import { isGap } from '$lib/lyricgap';
 	import LyricGap from './LyricGap.svelte';
 	import { isQuoted, toggleQuote } from '$lib/quotes.svelte';
@@ -573,7 +574,7 @@
 				<!-- The wait for the first line. Not a `data-line`: the glide counts those. -->
 				{@const first = lyrics.lines[0]}
 				{#if (first?.time_ms ?? 0) >= 3000 && !isGap(first.text)}
-					<div class="py-2 {expanded ? 'text-[1.875em]' : compact ? 'text-[0.875em]' : 'text-[1.25em]'}">
+					<div data-lyric-plain class="py-2 {expanded ? 'text-[1.875em]' : compact ? 'text-[0.875em]' : 'text-[1.25em]'}">
 						<LyricGap
 							from={0}
 							to={first.time_ms ?? 0}
@@ -616,6 +617,8 @@
 				     crosses 1 (the opacity rule in docs/UI-PERFORMANCE.md). -->
 				<button
 					data-line={i}
+					data-far={v?.far || undefined}
+					data-duet={(duet && expanded) || undefined}
 					data-quoted={(line.time_ms !== undefined && isQuoted(playback.now?.videoId, quoteSecs(line))) || undefined}
 					oncontextmenu={(e) => keepLine(e, line)}
 					onclick={() => seekTo(line)}
@@ -700,6 +703,7 @@
 		</div>
 	{:else if lyrics}
 		<div
+			data-lyric-plain
 			class="space-y-2 leading-relaxed text-foreground opacity-90 {expanded
 				? 'mx-auto max-w-3xl text-[1.25em]'
 				: compact
@@ -823,6 +827,23 @@
 							>
 								<HugeiconsIcon icon={PlusSignIcon} class="h-3.5 w-3.5" />
 							</button>
+						</div>
+					</div>
+					<div class="border-t px-4 py-3">
+						<p class="mb-2 text-sm font-medium">{t('settings.themes.lyric_align')}</p>
+						<div use:slideMark class="seg flex w-fit gap-0.5 rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
+							{#each LYRIC_ALIGNS as id (id)}
+								<button
+									type="button"
+									onclick={() => setAppearance({ lyricAlign: id })}
+									aria-pressed={appearance.lyricAlign === id}
+									class="relative cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap {appearance.lyricAlign === id
+										? 'text-foreground'
+										: 'text-muted-foreground hover:text-foreground'}"
+								>
+									{t(`settings.themes.lyric_align_${id}`)}
+								</button>
+							{/each}
 						</div>
 					</div>
 				</Popover.Content>

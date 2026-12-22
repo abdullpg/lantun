@@ -145,6 +145,8 @@ export const appearance = $state({
 	lyricFx: 'none' as LyricFx,
 	/** The lyrics' own font stack; '' follows the theme's heading font. */
 	lyricFont: '',
+	/** Which side lyrics sit on, in every lyric view. 'auto' leaves each view its own. */
+	lyricAlign: 'auto' as LyricAlign,
 	sceneIntensity: 70,
 	sceneSpeed: 45,
 	sceneSize: 55,
@@ -197,6 +199,9 @@ export const appearance = $state({
 	lyricsWholeLine: false
 });
 
+export const LYRIC_ALIGNS = ['auto', 'left', 'center', 'right'] as const;
+export type LyricAlign = (typeof LYRIC_ALIGNS)[number];
+
 export const BACKDROPS = ['auto', ...SCENE_IDS, 'cover', 'off'] as const;
 export type Backdrop = (typeof BACKDROPS)[number];
 export const LYRIC_FX = ['none', 'focus', 'pop', 'wave', 'glitch', 'glow', 'neon'] as const;
@@ -209,8 +214,17 @@ export const LYRICS_STYLES: LyricsStyle[] = ['feather', 'accent', 'crisp', 'word
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
 	setWebPref(APPEARANCE_KEY, JSON.stringify(appearance));
-	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.glass !== undefined || patch.popupLight !== undefined || patch.customCursor !== undefined) applyMotion();
+	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.lyricAlign || patch.glass !== undefined || patch.popupLight !== undefined || patch.customCursor !== undefined) applyMotion();
 }
+
+if (typeof window !== 'undefined')
+	window.addEventListener('storage', (e) => {
+		if (e.key !== APPEARANCE_KEY || !e.newValue) return;
+		const side = JSON.parse(e.newValue)?.lyricAlign;
+		if (!LYRIC_ALIGNS.includes(side) || side === appearance.lyricAlign) return;
+		appearance.lyricAlign = side;
+		applyMotion();
+	});
 
 const MOTION_LEVELS = ['full', 'calm', 'off'];
 /** `data-motion` on <html>: the CSS tokens read it. */
@@ -225,6 +239,8 @@ export function applyMotion(): void {
 		root.style.removeProperty('--font-lyrics');
 		delete root.dataset.lyricFont;
 	}
+	if (appearance.lyricAlign === 'auto') delete root.dataset.lyricAlign;
+	else root.dataset.lyricAlign = appearance.lyricAlign;
 	document.documentElement.dataset.glass = appearance.glass ? 'on' : 'off';
 	document.documentElement.dataset.popupLight = appearance.popupLight ? 'on' : 'off';
 	document.documentElement.dataset.cursor = appearance.customCursor ? 'on' : 'off';
@@ -736,6 +752,7 @@ export function initTheme(): void {
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
 		if (typeof saved?.lyricFont === 'string') appearance.lyricFont = saved.lyricFont;
+		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
 		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
 			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
 		}

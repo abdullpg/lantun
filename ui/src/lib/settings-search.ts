@@ -159,6 +159,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.glass', 'settings.themes.glass_hint'],
 			['settings.themes.vinyl', 'settings.themes.vinyl_hint'],
 			['settings.themes.backdrop', 'settings.themes.backdrop_hint'],
+			['settings.themes.lyric_align', 'settings.themes.lyric_align_hint'],
 			['settings.themes.lyric_fx', 'settings.themes.lyric_fx_hint'],
 			['settings.themes.lyric_font', 'settings.themes.lyric_font_hint'],
 			['settings.themes.theater_clock', 'settings.themes.theater_clock_hint'],
