@@ -2,3 +2,6 @@ allowBuilds:
   '@hugeicons/svelte': false
   '@tailwindcss/oxide': true
   esbuild: true
+overrides:
+  # GHSA-pxg6-pf52-xh8x; @sveltejs/kit 2 still asks for 0.6
+  'cookie@<0.7.0': ^0.7.0
