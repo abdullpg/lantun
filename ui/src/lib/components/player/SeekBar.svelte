@@ -50,13 +50,15 @@
 {#snippet track(cls: string)}
 	<div class="m3-seek wavy relative flex items-center {cls}" style="--pct:{seekPct * 100}%">
 		<M3SeekWave
-			always
 			pct={seekPct}
 			paused={playback.paused}
 			duration={shownDuration}
 			dragging={seekDrag !== null}
 		/>
 		{@render line('w-full flex-1')}
+		{#if seekDrag !== null && !bare}
+			<span class="seek-bubble" style="left:{seekPct * 100}%" aria-hidden="true">{fmt(shownPosition)}</span>
+		{/if}
 	</div>
 {/snippet}
 

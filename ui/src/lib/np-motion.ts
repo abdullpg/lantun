@@ -19,26 +19,54 @@ function stageBox() {
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
+/** The last open or close. Cancelled first: its held end frames would outlive a reopen mid-fold. */
+let running: Animation[] = [];
+
 /** Only `transform` and `opacity` move: the compositor plays those without repainting the view. */
 export function unfold(node: Element, { ms, closing = false }: { ms: number; closing?: boolean }) {
 	// Deferred: on the way out the stage is only back in the DOM a microtask later.
 	return (): TransitionConfig => {
 		const box = stageBox();
+		for (const a of running) a.cancel();
+		running = [];
 		if (!ms) return { duration: 0 };
+		const run = (el: Element | null | undefined, frames: Keyframe[], options: KeyframeAnimationOptions) => {
+			if (el) running.push(el.animate(frames, { easing: EASE, ...options }));
+		};
+		/** Between `away` and where the element sits, in the direction the view is going. */
 		const play = (el: Element | null, away: Keyframe) => {
 			const here: Keyframe = { transformOrigin: away.transformOrigin ?? '50% 50%', transform: 'none' };
-			el?.animate(closing ? [here, away] : [away, here], { duration: ms, easing: EASE, fill: closing ? 'forwards' : 'backwards' });
+			run(el, closing ? [here, away] : [away, here], { duration: ms, fill: closing ? 'forwards' : 'backwards' });
+		};
+		/** Fades and moves from `hidden`: late and in turn on the way in, first and quickly on the way out. */
+		const stagger = (els: Iterable<Element>, hidden: Keyframe, from: number) => {
+			let i = 0;
+			for (const el of els) {
+				// No second keyframe: it runs to whatever the element's own style says.
+				if (closing) run(el, [{}, hidden], { duration: ms * 0.4, delay: i * 20, fill: 'forwards' });
+				else run(el, [hidden, {}], { duration: ms * 0.7, delay: ms * from + i * 45, fill: 'backwards' });
+				i++;
+			}
 		};
 
 		// The cover is the same object on both sides: it flies between its two places.
-		const big = node.querySelector('[data-np-cover]');
+		const big = node.querySelector<HTMLElement>('[data-np-cover]');
 		const at = big?.getBoundingClientRect();
-		if (box?.cover && at?.width) {
+		if (big && box?.cover && at?.width) {
 			const small = box.cover;
-			play(big, { transformOrigin: '0 0', transform: `translate(${small.x - at.x}px, ${small.y - at.y}px) scale(${small.width / at.width})` });
+			// A paused cover sits in a scaled-down parent, where a local pixel is less than a screen one.
+			const k = at.width / (big.offsetWidth || at.width);
+			play(big, { transformOrigin: '0 0', transform: `translate(${(small.x - at.x) / k}px, ${(small.y - at.y) / k}px) scale(${small.width / at.width})` });
 		}
 		play(node.querySelector('[data-np-side]'), { transform: 'translateX(48px)' });
 		play(node.querySelector('[data-deck]'), { transform: 'translateY(32px)' });
+
+		// The record stays behind the sleeve until the sleeve has landed, and ducks back before it leaves.
+		stagger(node.querySelectorAll('.stage-vinyl'), { opacity: 0, translate: '-3.5rem 0' }, 0.6);
+		// Title, buttons and controls rise one after another; the cover's glow only fades.
+		stagger(node.querySelectorAll('[data-np-row], [data-deck] > *'), { opacity: 0, translate: '0 16px' }, 0.3);
+		stagger(node.querySelectorAll('[data-np-glow]'), { opacity: 0 }, 0.45);
+
 		// The words are built after the view has landed, so they only travel on the way out.
 		const words = closing ? node.querySelector('[data-np-lyrics] [data-lyrics-scroll]') : null;
 		const spot = words?.getBoundingClientRect();
@@ -46,6 +74,19 @@ export function unfold(node: Element, { ms, closing = false }: { ms: number; clo
 			const dx = box.lyrics.x + box.lyrics.width / 2 - (spot.x + spot.width / 2);
 			const dy = box.lyrics.y + box.lyrics.height / 2 - (spot.y + spot.height / 2);
 			play(words, { transform: `translate(${dx}px, ${dy}px) scale(${Math.min(1, box.lyrics.width / spot.width) * 0.8})` });
+		}
+
+		// Folding away: the stage is already back underneath. Its sleeve waits for the flying one (two
+		// of the same cover showed at once), then the record and the rest of the panel come in.
+		const stage = closing ? document.querySelector('[data-stage]') : null;
+		if (stage) {
+			if (box?.cover && at?.width)
+				run(stage.querySelector('[data-stage-cover]'), [{ opacity: 0 }, { opacity: 0 }], { duration: ms });
+			run(stage.querySelector('.stage-vinyl'), [{ opacity: 0, translate: '-3.5rem 0' }, {}], { duration: ms * 0.8, delay: ms * 0.85, fill: 'backwards' });
+			let row = 0;
+			for (const el of stage.children)
+				if (!el.matches('[data-stage-cover]') && !el.querySelector('[data-stage-cover]'))
+					run(el, [{ opacity: 0, translate: '0 12px' }, {}], { duration: ms * 0.7, delay: ms * 0.45 + row++ * 45, fill: 'backwards' });
 		}
 
 		return {

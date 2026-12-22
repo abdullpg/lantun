@@ -42,6 +42,8 @@
 	import TrackActions from './player/TrackActions.svelte';
 	import Indicators from './player/Indicators.svelte';
 	import EffectsButton from './player/EffectsButton.svelte';
+	import * as api from '$lib/api';
+	import { flyCover, watchCoverPress } from '$lib/coverfly';
 
 	/** Under the player view: kept but not rendered, so closing has nothing to rebuild. */
 	let { covered = false }: { covered?: boolean } = $props();
@@ -108,11 +110,15 @@
 		}
 	}
 
+	$effect(() => watchCoverPress());
+
 	// The record ducks behind the sleeve while the covers change hands, then comes back out.
 	let lastId: string | undefined;
 	$effect(() => {
 		const id = playback.now?.videoId;
 		const ms = untrack(() => motionMs(650));
+		// A frame later: on the first play the sleeve is only just being drawn.
+		if (id && id !== lastId) requestAnimationFrame(flyCover);
 		if (lastId && id !== lastId && ms)
 			document
 				.querySelector('[data-stage] .stage-vinyl')
@@ -213,10 +219,10 @@
 							<span class="absolute inset-[34%] overflow-hidden rounded-full">{@render cover(120)}</span>
 						</div>
 					{/if}
-					<button data-stage-cover={on || undefined} class="stage-cover absolute top-0 left-0 block cursor-pointer overflow-hidden rounded-2xl" onclick={expand} aria-label={t('player.open_player')}>
+					<button data-stage-cover={on || undefined} class="stage-cover absolute top-0 left-0 block cursor-pointer overflow-hidden rounded-2xl" data-paused={playback.paused || undefined} onclick={expand} aria-label={t('player.open_player')}>
 						<!-- The old sleeve leaves to the left, the new one comes in from the right. -->
 						{#key playback.now.videoId}
-							<span class="absolute inset-0" in:fly={{ x: 56, delay: motionMs(150), duration: motionMs(450), easing: backOut }} out:fly={{ x: -24, duration: motionMs(180) }}>
+							<span class="absolute inset-0" in:fly={{ x: api.cameBack() ? -56 : 56, delay: motionMs(150), duration: motionMs(450), easing: backOut }} out:fly={{ x: api.cameBack() ? 24 : -24, duration: motionMs(450) }}>
 								{@render cover(544)}
 							</span>
 						{/key}
@@ -258,7 +264,7 @@
 					<div class="flex items-center gap-1">
 						{#if !link.remote}<Volume />{/if}
 						<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-							<HugeiconsIcon icon={PictureInPicture01Icon} class="size-[1.125rem]" />
+							<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-[1.125rem]" />
 						</Button>
 						<Button variant="ghost" size="icon" onclick={expand} aria-label={t('player.open_player')} title={t('player.open_player')}>
 							<HugeiconsIcon icon={ArrowExpand01Icon} class="size-[1.125rem]" />

@@ -136,7 +136,7 @@
 						title={t('common.cancel')}
 						aria-label={t('common.cancel')}
 					>
-						<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 					</Button>
 				{/if}
 			</div>

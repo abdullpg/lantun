@@ -155,7 +155,7 @@
 						<Button variant="ghost" size="icon" disabled={blocked} onkeydown={onKey}
 							title={t('selection.play_on_repeat')} aria-label={t('selection.play_on_repeat')}
 							onclick={loop}>
-							<HugeiconsIcon icon={RepeatIcon} class="h-4 w-4" />
+							<HugeiconsIcon icon={RepeatIcon} class="ico-spin h-4 w-4" />
 						</Button>
 					{/if}
 				{/if}
@@ -178,7 +178,7 @@
 				<Button variant="ghost" size="icon" onkeydown={onKey}
 					title={t('selection.exit')} aria-label={t('selection.exit')}
 					onclick={() => selection.exit()}>
-					<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+					<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 				</Button>
 			</div>
 

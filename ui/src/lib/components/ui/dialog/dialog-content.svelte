@@ -57,7 +57,7 @@
 				<DialogPrimitive.Close data-slot="dialog-close">
 					{#snippet child({ props })}
 						<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-							<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2}  />
+							<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2}  />
 							<span class="sr-only">{t('common.close')}</span>
 						</Button>
 					{/snippet}

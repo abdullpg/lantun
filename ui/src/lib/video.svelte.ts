@@ -18,6 +18,8 @@ let shownNow = true;
 export function setWindowVisible(visible: boolean) {
 	shownNow = visible;
 	view.visible = visible;
+	// CSS animations too: WebView2 can keep running them for a hidden window (layout.css).
+	document.documentElement.toggleAttribute('data-hidden', !visible);
 }
 
 /** Session-sticky on purpose: someone who hits "show artwork" wants artwork now and almost

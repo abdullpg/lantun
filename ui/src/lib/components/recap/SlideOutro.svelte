@@ -64,7 +64,7 @@
 			style="--d:7"
 			onclick={r.restart}
 		>
-			<HugeiconsIcon icon={RepeatIcon} class="size-4" />{t('recap.again')}
+			<HugeiconsIcon icon={RepeatIcon} class="ico-spin size-4" />{t('recap.again')}
 		</button>
 	</div>
 </div>

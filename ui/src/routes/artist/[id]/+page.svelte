@@ -21,6 +21,10 @@
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
+	import ArtistYou from '$lib/components/ArtistYou.svelte';
+	import { heroParallax } from '$lib/heroparallax';
+	import { artworkAccent, toAccent } from '$lib/artcolor';
+	import { thumb } from '$lib/thumb';
 	import * as api from '$lib/api';
 	import type { ArtistPage, BrowseItem, PlaylistPage } from '$lib/api';
 	import {
@@ -51,6 +55,19 @@
 	let appearsOn = $state<BrowseItem[]>([]);
 
 	const id = $derived(page.params.id ?? '');
+	let heroShown = $state(true);
+	// The artist's own colour, read from their picture, washes the top of the page.
+	let tint = $state<string | null>(null);
+	$effect(() => {
+		const src = artist?.avatar ?? artist?.thumbnail;
+		tint = null;
+		if (!src) return;
+		let alive = true;
+		artworkAccent(thumb(src, 120)!).then((raw) => {
+			if (alive && raw) tint = toAccent(raw, document.documentElement.classList.contains('dark'));
+		});
+		return () => (alive = false);
+	});
 	const nowId = $derived(playback.now?.videoId);
 	// Saved to the library on this machine (the signed-out counterpart of subscribing).
 	const savedHere = $derived(isSaved(id));
@@ -194,10 +211,33 @@
 {:else if error}
 	<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if artist}
+	{#if !heroShown}
+		<!-- The name stays once the picture has scrolled away. No height of its own. -->
+		<div class="sticky top-0 z-30 h-0">
+			<div class="bar-in mx-6 flex items-center gap-3 rounded-2xl border bg-background/95 px-3 py-2 shadow-lg">
+				{#if artist.avatar ?? artist.thumbnail}
+					<img src={artist.avatar ?? artist.thumbnail} alt="" class="size-9 rounded-full object-cover" />
+				{/if}
+				<p class="min-w-0 flex-1 truncate font-heading text-lg font-semibold">{artist.name}</p>
+				<button
+					class="flex size-9 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50"
+					onclick={shuffle}
+					disabled={!artist.topSongs.length || shuffleBusy}
+					aria-label={t('common.shuffle')}
+					title={t('common.shuffle')}
+				>
+					<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" />
+				</button>
+			</div>
+		</div>
+	{/if}
+	{#if tint}
+		<div aria-hidden="true" class="content-in pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]" style="background:linear-gradient(to bottom, color-mix(in oklab, {tint} 30%, transparent), transparent)"></div>
+	{/if}
 	<!-- Hero -->
-	<div class="content-in relative mx-6 flex min-h-[17.5rem] flex-col justify-end overflow-hidden rounded-[1.25rem] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+	<div use:heroParallax={(v) => (heroShown = v)} class="content-in relative mx-6 flex min-h-[17.5rem] flex-col justify-end overflow-hidden rounded-[1.25rem] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
 		{#if artist.thumbnail}
-			<img src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
+			<img data-parallax src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
 		{/if}
 		<!-- Card colour under the name, the picture clear on the right. -->
 		<div class="absolute inset-0 bg-gradient-to-r from-card via-card/70 to-transparent"></div>
@@ -281,6 +321,7 @@
 	</div>
 
 	<div use:scrollReveal class="content-in @container flex flex-col gap-8 p-6">
+		<ArtistYou {id} />
 		<!-- Wide enough, the top songs share their row with the first two shelves. -->
 		<div class="grid items-start gap-8 {artist.topSongs.length && artist.sections.length ? '@5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}">
 		{#if artist.topSongs.length}

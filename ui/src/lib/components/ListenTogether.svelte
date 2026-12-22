@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { slideMark } from '$lib/slidemark';
 	import { setWebPref } from '$lib/webprefs';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
@@ -171,19 +172,17 @@
 		{:else if !inRoom}
 			<!-- Setup: join with a code, or open a room of your own. -->
 			<div class="flex min-w-0 flex-col gap-5 pt-5">
-				<div class="flex rounded-full bg-muted p-1 text-sm">
+				<div use:slideMark class="flex rounded-full bg-muted p-1 text-sm [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)]">
 					<button
-						class="flex-1 cursor-pointer rounded-full py-1.5 font-medium transition-colors {mode ===
-						'join'
-							? 'bg-background text-foreground shadow-sm'
-							: 'text-muted-foreground hover:text-foreground'}"
+						type="button"
+						aria-pressed={mode === 'join'}
+						class="flex-1 cursor-pointer rounded-full py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground"
 						onclick={() => (mode = 'join')}>{t('dialogs.listen_together.join_tab')}</button
 					>
 					<button
-						class="flex-1 cursor-pointer rounded-full py-1.5 font-medium transition-colors {mode ===
-						'host'
-							? 'bg-background text-foreground shadow-sm'
-							: 'text-muted-foreground hover:text-foreground'}"
+						type="button"
+						aria-pressed={mode === 'host'}
+						class="flex-1 cursor-pointer rounded-full py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground"
 						onclick={() => (mode = 'host')}>{t('dialogs.listen_together.host_tab')}</button
 					>
 				</div>
@@ -202,7 +201,7 @@
 				</div>
 
 				{#if mode === 'join'}
-					<form class="flex flex-col gap-5" onsubmit={join}>
+					<form class="seg-in seg-from-left flex flex-col gap-5" onsubmit={join}>
 						<div class="flex flex-col gap-1.5">
 							<label class="text-xs font-medium text-muted-foreground" for="lt-invite">
 								{t('dialogs.listen_together.invite_code')}
@@ -224,7 +223,7 @@
 						</Button>
 					</form>
 				{:else}
-					<form class="flex flex-col gap-5" onsubmit={host}>
+					<form class="seg-in flex flex-col gap-5" onsubmit={host}>
 						<div class="flex gap-3 rounded-2xl border bg-muted/40 p-3.5">
 							<HugeiconsIcon icon={PlusSignIcon} class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 							<p class="text-xs leading-relaxed text-muted-foreground">
@@ -303,7 +302,7 @@
 					<!-- Spaced out because this gets read aloud and typed by hand. The left padding
 					     puts the trailing letter-space back on the right so it stays centred. -->
 					<div class="mt-3 select-all pl-[0.3em] font-mono text-3xl font-semibold tracking-[0.3em]">
-						{lt.roomCode ?? '······'}
+						{#key lt.roomCode}{#each [...(lt.roomCode ?? '······')] as ch, i}<span class="code-in inline-block" style="animation-delay:{i * 45}ms">{ch}</span>{/each}{/key}
 					</div>
 					{#if onCustomServer}
 						<div class="mt-1.5 select-all truncate font-mono text-[11px] text-muted-foreground">
@@ -396,7 +395,7 @@
 						</div>
 						<div class="flex flex-col gap-0.5">
 							{#each lt.users as u (u.user_id)}
-								<div class="group flex min-w-0 items-center gap-2.5 rounded-lg py-1">
+								<div class="seg-in group flex min-w-0 items-center gap-2.5 rounded-lg py-1">
 									<span class="relative shrink-0">
 										<span
 											class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold {u.is_host
@@ -470,7 +469,7 @@
 											{t('dialogs.listen_together.queue_it')}
 										</Button>
 										<Button size="sm" variant="ghost" onclick={() => api.ltRejectSuggestion(s.id)}>
-											<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+											<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 											<span class="sr-only">{t('dialogs.listen_together.dismiss')}</span>
 										</Button>
 									</div>

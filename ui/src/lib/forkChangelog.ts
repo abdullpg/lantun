@@ -16,6 +16,30 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.0.0',
+		date: '2026-12-22',
+		body: `- **Saved lyric lines:** right-click a synced line to keep it; the newest are in search (Ctrl+K) and play from that line
+- **Carry on from the verse:** after reopening on a song cut off mid-line, Lantun offers to start that line again
+- **Swipe a track row** with two fingers or on a touchscreen: right to queue, left to like
+- **Plays that could not be reported** to YouTube Music are kept and retried
+- **Floating lyrics:** cover light, play controls on hover, click-through, and a close button that no longer sticks
+- The cover flies into the player, the player view opens and closes piece by piece, dialogs rise like sheets, the seek bar grows under the pointer
+- Cleaner cards and buttons, frosted menus on Windows, softer lyric blur and fades
+- Fixed: search and settings reopening when clicked again, the corner light blinking between songs, a failed song loading for ever
+- The timeline and volume are flat iOS bars (the wave stays, as one round line with no handle), settings switches and sliders match, and the active tab pill can be dragged
+- Recap type and short-window layout; page changes move as one; the corner light no longer disappears
+- An optional Lantun pointer (Settings > Appearance, off by default), lyric translations that ease in and read right-to-left where needed, and the tab pill no longer misplaced on first open
+- Home shows what you usually play around this time; a short tour for new listeners and What's new after updates; theme changes spread from the button; the Liner highlight style is gone (Smooth sweep is the default); rarely used settings fold under Advanced
+- Audio: hold to compare with the untouched sound, undo for removing or resetting an effect; the top tab pill can be dragged to another page
+- Pictures come into focus as they first load, the app rises in from the loading screen and from the tray, and the volume figure rolls
+- A shorter track menu with quick actions on top; the record slides out while playing, Previous moves the covers the other way, and the background colour follows your crossfade length
+- Instrumental breaks show a changing music mark and say so; every button icon dips and springs when pressed
+- Artist pages: your own plays and top songs for the artist, a picture that trails the scroll, a name bar that stays, and the artist's colour; icons lift on hover
+- Sliding transitions in Listen Together, between lyrics, queue and comments, and when picking a Home filter
+- A welcome tour for new users and a What's new notice after updates
+- Notices show how long they will stay and close when clicked`
+	},
+	{
 		version: '2.0.0-beta.2',
 		date: '2026-12-21',
 		body: `- **Stats you can arrange:** a Customize button on the range bar lets you move sections up or down and hide the ones you don't want. The total and the activity chart now flow together instead of sitting in separate cards

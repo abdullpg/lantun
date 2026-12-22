@@ -176,3 +176,12 @@ A saved page lists web cover addresses, which show nothing offline. So when a pa
 - **No priority by play count.** B3 in the original feature list asked for "most-listened downloads
   first"; the queue is plain FIFO by `queued_at`.
 - **Cancel latency**, noted above.
+
+## Pending watch history (Lantun)
+
+A history ping that fails (no network, or YouTube refusing it) is kept in the `pending_history` table and retried once a minute.
+
+- A queued play belongs to the account that played it and is only sent while that account is active.
+- YouTube records it at the time it is **sent**, not the time it was heard: no way to send the original time is known.
+- Turning Settings > Account > History off clears the queue. Entries expire after 7 days; the queue holds at most 500.
+- Queued plays report no watch time. If a response is lost after YouTube accepted a ping, the play can be counted twice.

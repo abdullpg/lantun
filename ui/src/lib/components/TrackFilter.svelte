@@ -57,6 +57,6 @@
 		aria-label={t('a11y.clear_search')}
 		tabindex={value ? 0 : -1}
 	>
-		<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2.5} class="h-4 w-4" />
+		<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2.5} class="ico-turn h-4 w-4" />
 	</button>
 </div>

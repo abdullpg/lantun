@@ -268,3 +268,13 @@ Bare unsigned bundles (no code signing / notarization — deferred to Phase 5), 
 
 If OS media integration is rough on Windows or macOS, shipping **MPRIS-only** (Linux) for v1 is the
 blessed fallback — don't let one platform's rough edge block the milestone.
+
+## Local Windows tests
+
+`cargo test -p limusic-app` needs `mpv.lib` at link time and `libmpv-2.dll` at run time. With the files in `.libmpv`:
+
+```powershell
+$env:LIB = "$PWD\.libmpv;$env:LIB"
+$env:Path += ";$PWD\.libmpv"
+cargo test -p limusic-app
+```

@@ -100,6 +100,9 @@ export function fitMenu(a: Anchor) {
 		// rect is the *transformed* box, so it would report 95% of the real size.
 		const { offsetWidth, offsetHeight } = el;
 		el.style.cssText = place(a, offsetWidth, offsetHeight);
+		const grown = new ResizeObserver(() => (el.style.cssText = place(a, el.offsetWidth, el.offsetHeight)));
+		grown.observe(el);
+		return () => grown.disconnect();
 	};
 }
 

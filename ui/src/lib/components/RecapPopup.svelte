@@ -54,7 +54,7 @@
 			aria-label={t('a11y.close')}
 			class="absolute right-2 top-2 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-foreground/10"
 		>
-			<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+			<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 		</button>
 		<div class="flex items-center gap-3 pr-6">
 			{#if covers.length}

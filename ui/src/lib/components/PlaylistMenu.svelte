@@ -255,7 +255,7 @@
 					aria-label={t('player.shuffle_play')}
 					onclick={(e) => play(e, true)}
 				>
-					<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" />
+					<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" />
 				</button>
 			</div>
 		{/if}

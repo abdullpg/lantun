@@ -100,6 +100,9 @@
 		ui.paletteOpen = false;
 		goto(`/search?q=${encodeURIComponent(q)}`);
 	}
+	import { quotes } from '$lib/quotes.svelte';
+	import { play } from '$lib/api';
+	import { toast } from '$lib/player.svelte';
 </script>
 
 <Command.Dialog
@@ -144,6 +147,22 @@
 				</div>
 			{/each}
 		{:else if query.trim().length < 2}
+			{#if quotes.all.length}
+				<Command.Group heading={t('quotes.title')}>
+					{#each quotes.all.slice(0, 5) as q (q.song.video_id + q.secs)}
+						<Command.Item
+							value={`l:${q.song.video_id}:${q.secs}`}
+							onSelect={() => ((ui.paletteOpen = false), play(q.song, q.secs).catch((e) => toast.error(String(e))))}
+							class="gap-3 px-3 py-2"
+						>
+							<div class="min-w-0 flex-1">
+								<div class="truncate text-sm font-medium">{q.text}</div>
+								<div class="truncate text-xs text-muted-foreground">{q.song.title} · {new Date(q.at).toLocaleDateString()}</div>
+							</div>
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			{/if}
 			{#if personal.searches.length}
 				<Command.Group heading={t('search.recent')}>
 					<div class="flex flex-wrap gap-2 px-2 pb-1">

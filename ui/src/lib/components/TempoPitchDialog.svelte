@@ -4,6 +4,7 @@
 	// ready-made sound, or adjust one yourself. Every change applies on release, nothing waits for
 	// Done, and the reverb's engineering controls stay folded away until asked for.
 	import { tick, untrack } from 'svelte';
+	import { fly } from 'svelte/transition';
 	import { RadioGroup } from 'bits-ui';
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import {
@@ -26,7 +27,8 @@
 	import { Slider } from '$lib/components/ui/slider';
 	import type { Reverb } from '$lib/api';
 	import { inRoom } from '$lib/lt.svelte';
-	import { playback, setTempoPitch } from '$lib/player.svelte';
+	import { playback, setTempoPitch, ui } from '$lib/player.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import {
 		BUILTIN_PRESETS,
@@ -391,8 +393,9 @@
 		aria-labelledby="tempo-pitch-title"
 		aria-describedby="tempo-pitch-desc"
 		tabindex="-1"
+		out:fly={{ y: 8, duration: motionMs(150) }}
 		class="fixed {anchorLeft === null ? 'right-3' : ''} z-40 flex w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/5 outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-100"
-		style="{anchorLeft === null ? '' : `left:${anchorLeft}px;`}bottom:{barGap}px;max-height:calc(100dvh - {barGap}px - 0.75rem)"
+		style="{anchorLeft === null ? '' : `left:${anchorLeft}px;`}bottom:{barGap}px;max-height:calc(100dvh - {barGap}px - 0.75rem - {ui.theaterOpen ? '0px' : 'var(--capsule-h)'})"
 		onkeydown={(e) => {
 			if (e.key !== 'Escape') return;
 			// The naming input stops its own Escape to back out of naming first.
@@ -424,7 +427,7 @@
 			aria-label={t('common.close')}
 			onclick={() => (open = false)}
 		>
-			<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+			<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2} />
 		</Button>
 
 		<div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
@@ -461,7 +464,7 @@
 								disabled={!storageReady}
 								onclick={() => deletePreset(preset.name)}
 							>
-								<HugeiconsIcon icon={Cancel01Icon} class="h-3 w-3" />
+								<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-3 w-3" />
 							</button>
 						</div>
 					{/each}

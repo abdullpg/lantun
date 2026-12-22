@@ -1,4 +1,26 @@
 {
+	"welcome": {
+		"news_title": "What\u0027s new",
+		"news_hint": "Lantun {version}",
+		"done": "Done",
+		"next": "Next",
+		"back": "Back",
+		"skip_all": "Skip all",
+		"step": "Step {n}",
+		"replay": "Feature tour",
+		"replay_hint": "The short introduction shown to new listeners.",
+		"open": "Show",
+		"hello_title": "Welcome to Lantun",
+		"hello_body": "A quick look at what is easy to miss. It takes under a minute.",
+		"lyrics_title": "Keep a lyric line",
+		"lyrics_body": "Click a synced line to jump there. Right-click it to keep it; kept lines show up in search and play from that line.",
+		"swipe_title": "Swipe a song",
+		"swipe_body": "With two fingers on a touchpad or on a touchscreen: right adds it to the queue, left likes it.",
+		"search_title": "Find anything",
+		"search_body": "Ctrl+K opens search from anywhere, for songs, artists and your saved lines.",
+		"home_title": "A Home that fits you",
+		"home_body": "Around this time offers what you usually play at this hour, worked out on this device. Edit home moves or hides any section."
+	},
 	"karaoke": {
 		"consent": {
 			"source": "Downloaded from GitHub (TRvlvr/model_repo), the model's official source.",
@@ -266,6 +288,9 @@
 		"no_channels": "YouTube did not return any selectable channels."
 	},
 	"player": {
+		"quick_queue": "Queue",
+		"quick_like": "Like",
+		"more": "More",
 		"effects": "Effects",
 		"show_stage": "Show the player panel",
 		"hide_stage": "Hide the player panel",
@@ -389,6 +414,7 @@
 		"add_shortcut": "Add a shortcut",
 		"remove_shortcut": "Remove from shortcuts",
 		"shortcuts_desc": "Whatever you reach for most, one click from home. Drag any card here, or pick from your library.",
+		"hour_songs": "Around this time",
 		"jump_back_in": "Jump back in",
 		"show_section": "Show {title} on home",
 		"feed_empty": "Your home feed came back empty this time.",
@@ -648,6 +674,10 @@
 		"empty": "Play some music in Limusic and your {year} Recap fills in here."
 	},
 	"artist": {
+		"you": "You and this artist",
+		"you_plays": "plays",
+		"you_minutes": "minutes",
+		"you_played": "played",
 		"subscribe": "Subscribe",
 		"subscribed": "Subscribed",
 		"subscribe_to": "Subscribe to {name}",
@@ -916,6 +946,9 @@
 			"motion_full": "Full",
 			"motion_calm": "Calm",
 			"motion_off": "Off",
+			"advanced": "Advanced",
+			"custom_cursor": "Lantun pointer",
+			"custom_cursor_hint": "A pointer shaped like a tonearm head, in place of the system arrow.",
 			"smooth_frames": "Smooth animation",
 			"smooth_frames_hint": "Draws the word-by-word lyric sweep every screen frame instead of 30 times a second. Smoother, and uses noticeably more CPU.",
 			"theater_effects": "Theater effects",
@@ -980,7 +1013,6 @@
 			"lyrics_anim_none": "None",
 			"lyrics_style": "Highlight style",
 			"lyrics_style_hint": "How sung words fill and highlight across the line.",
-			"lyrics_style_liner": "Liner",
 			"lyrics_style_feather": "Smooth sweep",
 			"lyrics_style_accent": "Accent tint",
 			"lyrics_style_crisp": "Crisp karaoke",
@@ -1753,7 +1785,18 @@
 			"lyricsovh": "Plain text, last resort. A free, keyless, community-run lyrics API."
 		}
 	},
+	"quotes": {
+		"title": "Saved lines",
+		"kept": "Line saved. Find it in search.",
+		"dropped": "Line removed",
+		"resume_offer": "Carry on from the start of the line?",
+		"resume": "From the line"
+	},
 	"floating_lyrics": {
+		"previous": "Previous",
+		"next": "Next",
+		"click_through": "Let clicks pass through",
+		"click_through_note": "Clicks now pass through. Close and reopen from the app to undo.",
 		"toggle": "Floating lyrics",
 		"close": "Close floating lyrics",
 		"loading": "Looking for lyrics…",
@@ -2496,6 +2539,11 @@
 		"unresponsive": "Limusic's window stopped responding and was reloaded. Your music kept playing."
 	},
 	"audio": {
+		"compare": "Hold to compare",
+		"compare_hint": "While held, you hear the sound without any effects.",
+		"undo": "Undo",
+		"removed": "Effect removed",
+		"was_reset": "Effect reset",
 		"all_settings": "All audio settings",
 		"loud": "Full boost",
 		"loud_hint": "Stronger EQ and bass. Loud peaks may distort.",

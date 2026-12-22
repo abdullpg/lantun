@@ -19,7 +19,8 @@
 	import { SuggestedIcon } from '$lib/shuffleIcons';
 	import { lt } from '$lib/lt.svelte';
 	import { goto } from '$app/navigation';
-	import { anySaved, beginPlayFeedback, downloadedIds, isLiked, openAddManyToPlaylist, pendingPlay, playback, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
+	import { anySaved, beginPlayFeedback, downloadedIds, enqueue,isLiked, openAddManyToPlaylist, pendingPlay, playback, ratingOf, savedPlaylists, toast, toggleRating } from '$lib/player.svelte';
+	import { swipeRow } from '$lib/swiperow';
 	import { addedLabel, addedTitle, CELL, END, TITLE, type TrackColumn } from '$lib/trackcolumns';
 	import { tagOf } from '$lib/stats';
 	import { myPlays } from './TrackColumns.svelte';
@@ -276,6 +277,11 @@
 	role="button"
 	tabindex="0"
 	data-ctx
+	use:swipeRow={{
+		off: selectable,
+		right: queueIndex === undefined ? () => enqueue([song], false) : undefined,
+		left: hideRating || api.isLocalId(song.video_id) ? undefined : () => toggleRating(song, 'like')
+	}}
 	onclick={clickRow}
 	onkeydown={onKey}
 	data-selection-key={selectionKey}

@@ -2,6 +2,97 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.0.0 (2026-12-22)
+
+Gerak dan sentuhan bergaya iOS, jendela lirik yang lebih hidup, baris lirik yang bisa disimpan, dan riwayat yang tidak hilang saat jaringan putus.
+
+**Fitur baru**
+- **Lirik tersimpan:** klik kanan sebuah baris lirik tersinkron untuk menyimpannya (baris bergaris bawah). Lima yang terbaru muncul di `Ctrl+K`; memilihnya memutar lagu dari baris itu. Klik kanan lagi untuk menghapus. Disimpan di perangkat, paling banyak 200
+- **Lanjut dari bait:** saat aplikasi dibuka dengan lagu yang terpotong di tengah, muncul tawaran memutarnya dari awal baris lirik itu
+- **Geser baris lagu** (dua jari di touchpad atau layar sentuh): ke kanan masuk antrean, ke kiri suka. Geser dengan mouse tidak dipakai
+- **Riwayat tertunda:** pemutaran yang gagal dilaporkan ke YouTube Music disimpan dan dicoba lagi tiap menit (lihat `docs/OFFLINE-DOWNLOADS.md`)
+
+**Jendela lirik melayang**
+- Cahaya warna sampul di belakang baris yang dinyanyikan
+- Tombol sebelumnya, putar/jeda, berikutnya, dan **tembus klik** muncul saat kursor bergerak (disembunyikan bila jendela terlalu pendek). Untuk keluar dari tembus klik, tutup lalu buka lagi jendelanya dari aplikasi
+- Tombol tutup tidak lagi tertinggal setelah kursor pergi
+
+**Gerak**
+- Sampul "terbang" dari kartu atau baris yang diklik ke pemutar
+- Buka-tutup tampilan pemutar: piringan keluar setelah sampul mendarat; judul, tombol, dan kontrol masuk dan keluar bergiliran; sampul ganda saat menutup hilang
+- Dialog naik dari bawah seperti sheet, tombol switch memantul
+- Seek bar menebal saat disentuh, dengan waktu besar saat digeser
+- Tombol dan kartu membal saat ditekan
+
+**Tampilan**
+- Kartu tanpa kotak latar saat hover; tepi tipis yang menyala dan bayangan lebih dalam
+- Tombol dan slider mendekati gaya iOS
+- Menu, popup, dan bar yang menempel memakai kaca buram di Windows (mati bila "Efek kaca" dimatikan)
+- Lirik: blur kedalaman memudar halus saat mulai dan selesai digulir, tepi atas-bawah memudar, dan tidak lagi terpotong di kiri-kanan saat diperbesar
+- Loader Lantun saat memuat lirik dan saat lagu belum siap diputar
+
+**Bar, tab, saklar, dan Recap**
+- Bar waktu dan volume jadi kapsul rata tanpa gagang yang menebal saat disentuh; gelombang tetap ada, di luar tema Material sebagai satu garis bulat tanpa gagang yang merata saat diseret
+- Saklar dan slider Pengaturan bergaya iOS di semua tema selain Material
+- Pil tab aktif bisa diseret ke tab lain
+- Recap: judul dan paragraf dipecah lebih seimbang, dan di jendela pendek isinya mengecil sedikit
+
+**Perbaikan**
+- Klik ikon cari atau pengaturan saat sudah terbuka kini menutupnya, tidak membuka ulang
+- Cahaya pojok kiri atas tidak lagi padam lalu muncul saat ganti lagu
+- Lagu yang gagal dimuat tidak lagi berstatus memuat selamanya
+- Popup Tempo/Pitch tidak lagi menabrak bar judul
+- Beranda: pesan galat lama tidak tersisa, dan ganti chip cepat tidak lagi menimpa hasil
+- Pindah halaman tidak lagi terlihat terpotong atau berantakan: seluruh halaman bergerak sebagai satu, isi yang sudah di layar tidak muncul satu-satu
+- Cahaya sudut tidak lagi hilang pada lagu bersampul gelap, tanpa sampul, atau sampul lambat dimuat
+- **Pointer Lantun** (Pengaturan > Tampilan, mati secara bawaan): pointer berbentuk kepala lengan piringan hitam
+- Posisi pil tab tidak lagi salah saat panel baru dibuka
+- Terjemahan lirik muncul perlahan dan mengikuti arah teksnya (kanan ke kiri)
+
+**Beranda, sambutan, dan tema**
+- **Biasanya jam segini:** bagian Beranda berisi lagu yang sering diputar pada jam sekarang, dihitung di perangkat dari riwayat dengar (muncul setelah ada minimal tiga lagu yang diputar di dua hari berbeda pada jam itu)
+- **Tur fitur** untuk pengguna baru (bisa dilewati, bisa diulang dari Pengaturan) dan dialog **Apa yang baru** setelah pembaruan
+- Ganti tema, mode, atau warna aksen melebar dari tombol yang diklik dengan cincin cahaya
+- Gaya sorotan **Liner** dihapus; bawaannya sekarang **Sapuan halus**
+- Pengaturan yang jarang dipakai dilipat ke **Lanjutan**
+
+**Audio dan navigasi**
+- **Tahan untuk bandingkan:** dengar suara tanpa efek selama tombol ditahan
+- Hapus dan reset efek bisa **diurungkan**
+- Kunjungan pertama ke ekualiser memakai tampilan Sederhana; pilihan tampilan yang sudah disimpan tidak berubah
+- Pil tab atas bisa diseret lalu dilepas di halaman tujuan; mengklik tab yang sedang aktif hanya menggulir ke atas, tidak memuat ulang
+- Pil tab yang ditekan atau diseret membesar seperti lensa kaca dengan tepi berbias warna (mati bila Kaca dimatikan)
+
+**Detail kecil**
+- Gambar yang baru pertama dimuat muncul dari buram ke tajam
+- Layar muat membuka dengan logo membesar dan isi aplikasi naik masuk; gerak yang sama saat jendela dipulihkan dari tray
+- Angka volume bergulir saat berubah; ikon putar/jeda jendela lirik melayang berputar seperti di pemutar
+
+**Menu lagu, sampul, dan crossfade**
+- Menu ⋯ diringkas: aksi cepat (putar berikutnya, antrean, suka, bagikan) di atas, pengatur tidur satu baris, yang jarang dipakai di bawah **Lainnya**
+- Piringan keluar dari sampulnya saat musik main dan masuk lagi saat jeda; sampul mengecil sedikit saat jeda
+- Tombol sebelumnya menggeser sampul ke arah sebaliknya
+- Dengan crossfade aktif, warna latar berganti pelan mengikuti lama crossfade
+
+**Instrumental dan ikon**
+- Jeda instrumental punya ikon musik yang berganti (masuk dari kanan atas) dan tulisan **Instrumental** bila jedanya panjang; "lirik tidak ditemukan" punya ikonnya sendiri
+- Semua ikon tombol mengecil lalu memantul saat ditekan; maju/mundur, ulang, acak, tutup, perkecil, dan perbesar punya gerak sendiri sesuai aksinya
+- Ikon terangkat saat disorot dan memberi petunjuk geraknya (maju, mundur, ulang, tutup); tombol yang hanya ikon memancarkan cincin saat ditekan
+
+**Halaman artis**
+- **Kamu dan artis ini:** jumlah putaran, menit, dan tiga lagu yang paling sering kamu dengar, dari riwayat di perangkat ini
+- Foto artis bergeser lebih lambat saat digulir; setelah lewat, nama artis dan tombol acak menempel di atas
+- Warna dari foto artis mewarnai bagian atas halaman
+
+**Perpindahan**
+- Listen Together: pilihan Gabung/Buat bergeser, isinya masuk dari sisinya, kode ruang muncul huruf demi huruf, anggota baru masuk dengan geseran
+- Lirik, antrean, dan komentar di panel pemutar berpindah dengan geseran yang lebih terasa
+- Halaman utama: isi bergeser dari arah filter yang dipilih
+- Urutan komentar jadi segmen geser
+- Notifikasi punya garis sisa waktu, bisa diklik untuk ditutup, pesan error tampil lebih lama
+
+**Catatan rilis:** rilis stabil pertama Lantun 2, memuat juga perubahan 2.0.0-beta.1 dan beta.2 di bawah. Lolos `pnpm check` dan `pnpm test`; gerak dan tampilan baru belum diperiksa satu per satu di aplikasi yang berjalan. Installer belum ditandatangani.
+
 ## 2.0.0-beta.2 (2026-12-21)
 
 Penyempurnaan Panggung: hierarki Statistik, gerak tab, kedalaman lirik, dan popup yang lebih ringan. Mesin pemutar tidak berubah.

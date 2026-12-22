@@ -88,8 +88,13 @@
 		{/key}
 	{/if}
 	<!-- The room light: soft blobs off the cover's own colour. Painted fills, and still. -->
-	<div class="absolute -inset-[15%]" style="background-image:{mesh}"></div>
-	<div class="lift absolute inset-0" style="background-image:{mesh}"></div>
+	<!-- Gradients can't transition, so a new cover's light fades in over the old one. -->
+	{#key mesh}
+		<div transition:fade={{ duration: motionMs(1100) }} class="absolute inset-0">
+			<div class="absolute -inset-[15%]" style="background-image:{mesh}"></div>
+			<div class="lift absolute inset-0" style="background-image:{mesh}"></div>
+		</div>
+	{/key}
 	<div bind:this={bass} class="bass opacity-0" style="background-image:{glow}"></div>
 </div>
 
@@ -101,7 +106,7 @@
 		will-change: opacity;
 		transition: opacity calc(var(--dur-enter) * 1.45) var(--ease-out);
 	}
-	[data-boost] > .lift {
+	[data-boost] .lift {
 		opacity: 1;
 	}
 	/* 25% of the window at 5x covers it with 12.5% to spare on each side; a translate in % is of the

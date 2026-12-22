@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { motionMs, theme } from '$lib/theme.svelte';
+	import { appearance, motionMs, theme } from '$lib/theme.svelte';
 	import { FRAME } from '$lib/ballistics';
 	import { view } from '$lib/video.svelte';
 
@@ -12,8 +12,7 @@
 		thumbWidth = 4,
 		thumbHeight = 18,
 		maxAmp = 2.8,
-		wavelength = 20,
-		always = false
+		wavelength = 20
 	}: {
 		pct: number;
 		paused: boolean;
@@ -24,11 +23,12 @@
 		thumbHeight?: number;
 		maxAmp?: number;
 		wavelength?: number;
-		/** Draw the wave in any theme, not only Material. */
-		always?: boolean;
 	} = $props();
 
-	const on = $derived(always || theme.id === 'material');
+	// Material keeps its bar handle and gap. Elsewhere the line is one iOS capsule: no handle, and the
+	// wave lies flat while it is being dragged.
+	const ios = $derived(theme.id !== 'material');
+	const width = $derived(ios ? strokeWidth + 1.5 : strokeWidth);
 
 	let svgEl: SVGSVGElement | undefined = $state();
 	let pathEl: SVGPathElement | undefined = $state();
@@ -48,11 +48,11 @@
 	function updateSvg(width: number, height: number, progress: number, phase: number, amp: number) {
 		if (!pathEl || !unplayedEl || !thumbEl) return;
 		const cy = (height || 16) / 2;
-		const r = strokeWidth / 2;
+		const r = width / 2;
 		const x0 = Math.ceil(r);
 		const clamped = Math.min(1, Math.max(0, progress));
 		const thumbX = x0 + clamped * Math.max(0, width - x0 * 2);
-		const gap = strokeWidth + thumbWidth / 2 + 2;
+		const gap = ios ? 0 : width + thumbWidth / 2 + 2;
 
 		const thHalf = thumbHeight / 2;
 		const tx = thumbX.toFixed(2);
@@ -99,7 +99,6 @@
 	}
 
 	$effect(() => {
-		if (!on) return;
 		const nextPct = pct;
 		curPlaying = !paused;
 		curDuration = duration;
@@ -117,7 +116,7 @@
 	// screen alternated 2 and 3 frames apart, which read as judder.)
 	$effect(() => {
 		// Read first so the effect depends on it: nothing runs for a window hidden to the tray.
-		if (!view.visible || !on || !svgEl || !pathEl) return;
+		if (!view.visible || !svgEl || !pathEl) return;
 		const svg = svgEl;
 		let raf = 0;
 		let lastT = 0;
@@ -132,8 +131,8 @@
 		const tick = (now: number) => {
 			raf = 0;
 			// Flat with Motion off (or the OS's reduced motion): only the progress moves.
-			const target = curPlaying && motionMs(1000) ? 1 : 0;
-			if (waveAmp === target && !curDragging && lastT && now - lastT < FRAME) {
+			const target = curPlaying && !(ios && curDragging) && motionMs(1000) ? 1 : 0;
+			if (!appearance.smoothFrames && waveAmp === target && !curDragging && lastT && now - lastT < FRAME) {
 				raf = requestAnimationFrame(tick);
 				return;
 			}
@@ -191,7 +190,6 @@
 	});
 </script>
 
-{#if on}
 	<svg
 		bind:this={svgEl}
 		class="m3-seek-svg pointer-events-none absolute inset-0 h-full w-full overflow-visible"
@@ -201,7 +199,7 @@
 			bind:this={unplayedEl}
 			class="m3-seek-unplayed"
 			stroke="var(--secondary)"
-			stroke-width={strokeWidth}
+			stroke-width={width}
 			stroke-linecap="round"
 			visibility="hidden"
 		/>
@@ -209,7 +207,7 @@
 			bind:this={pathEl}
 			fill="none"
 			stroke="var(--primary)"
-			stroke-width={strokeWidth}
+			stroke-width={width}
 			stroke-linecap="round"
 			stroke-linejoin="round"
 		/>
@@ -221,4 +219,3 @@
 			stroke-linecap="round"
 		/>
 	</svg>
-{/if}

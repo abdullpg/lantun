@@ -77,6 +77,8 @@ export function hideNpSide(hidden: boolean): void {
  */
 export const pendingPlay = $state({ videoId: null as string | null });
 let pendingPlayTimer: ReturnType<typeof setTimeout> | undefined;
+/** Nothing to hear yet: a play request is in flight, or the track's stream is still resolving. */
+export const trackLoading = () => !!pendingPlay.videoId || playback.now?.streamClient === 'loading';
 
 export function beginPlayFeedback(videoId: string) {
 	pendingPlay.videoId = videoId;
@@ -1808,7 +1810,7 @@ export function toggleSidebar() {
 	setWebPref('sidebar_collapsed', ui.sidebarCollapsed ? '1' : '0');
 }
 
-export type Toast = { msg: string; kind: 'info' | 'success' | 'error'; action?: ToastAction };
+export type Toast = { id: number; ms: number; msg: string; kind: 'info' | 'success' | 'error'; action?: ToastAction };
 export type ToastAction = { label: string; run: () => void };
 
 // A counter, not the toast itself: $state proxies the stored object, so `ui.toast === t` is never
@@ -1820,13 +1822,14 @@ function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	// The one chokepoint every `toast.error(String(e))` and every `playback-error` event goes
 	// through, so a dead connection is worded once here instead of at forty call sites. Anything
 	// that isn't a network failure (including every `t()` string passing through) is untouched.
-	ui.toast = { msg: friendlyNetError(msg, t('errors.unreachable')), kind, action };
-	// One with a button stays long enough to reach it.
+	// One with a button stays long enough to reach it, and an error long enough to read.
+	const ms = action ? 8000 : kind === 'error' ? 5000 : 2500;
+	ui.toast = { id, ms, msg: friendlyNetError(msg, t('errors.unreachable')), kind, action };
 	setTimeout(
 		() => {
 			if (seq === id) ui.toast = null;
 		},
-		action ? 8000 : 2500
+		ms
 	);
 }
 
@@ -2301,7 +2304,13 @@ export function initApp(mini = false): () => void {
 				st.error = undefined;
 			}
 		}),
-		api.onPlaybackError((msg) => toast.error(msg)),
+		api.onPlaybackError((msg, videoId) => {
+			toast.error(msg);
+			// No `now-playing` follows a failed load: without this the track stays "loading", its play
+			// button spinning and its lyrics waiting (nowlyrics) until another song starts.
+			if (playback.now?.videoId === videoId && playback.now.streamClient === 'loading')
+				playback.now.streamClient = 'failed';
+		}),
 		api.onPlaybackNotice((msg) => toast(msg)), // auto-skipped an unplayable track
 		api.onCoverError((msg) => toast.error(msg)), // playlist artwork YouTube wouldn't take
 		api.onPlaylistToggled((e) => {

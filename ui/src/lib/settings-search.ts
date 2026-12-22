@@ -172,6 +172,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		[
 			['settings.themes.motion', 'settings.themes.motion_hint'],
 			['settings.themes.smooth_frames', 'settings.themes.smooth_frames_hint'],
+			['settings.themes.custom_cursor', 'settings.themes.custom_cursor_hint'],
 			['settings.themes.theater_effects', 'settings.themes.theater_effects_hint'],
 			['settings.themes.living_cover', 'settings.themes.living_cover_hint']
 		]
@@ -422,7 +423,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.about.report_issue', 'settings.about.report_issue_hint']
 		]
 	],
-	['about', 'settings.sections.whats_new', [['settings.about.changelog']]]
+	['about', 'settings.sections.whats_new', [['welcome.replay', 'welcome.replay_hint'], ['settings.about.changelog']]]
 ];
 
 export const SETTINGS: SettingEntry[] = TABLE.flatMap(([tab, section, rows]) =>

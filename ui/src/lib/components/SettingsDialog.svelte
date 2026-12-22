@@ -79,6 +79,7 @@
 		recheckForUpdates
 	} from '$lib/updater.svelte';
 	import { getVersion } from '@tauri-apps/api/app';
+	import { welcome } from './Welcome.svelte';
 	import { t, tEn, setLocale, currentLocale, LOCALES, type TranslationKey } from '$lib/i18n.svelte';
 	import { SETTINGS, indexSettings, type SettingEntry, type SettingsTab } from '$lib/settings-search';
 	import { match } from '$lib/localsearch';
@@ -654,7 +655,10 @@
 		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 			if (n.nodeValue?.trim() !== text) continue;
 			const row = n.parentElement?.closest<HTMLElement>('[data-setting-row]');
-			if (row) return row;
+			if (row) {
+				row.closest('details')?.setAttribute('open', '');
+				return row;
+			}
 		}
 		return null;
 	}
@@ -1687,6 +1691,11 @@
 							<h3 class={LABEL}>{t('settings.sections.whats_new')}</h3>
 							<div data-settings-card class={CARD}>
 								{@render row({
+									title: t('welcome.replay'),
+									desc: t('welcome.replay_hint'),
+									control: replayTourButton
+								})}
+								{@render row({
 									title: t('settings.about.changelog'),
 									desc: t('settings.about.version').replace('{version}', version),
 									below: changelog
@@ -2085,6 +2094,19 @@
 	<Alert variant={updateResult?.error ? 'destructive' : 'default'}>
 		<AlertDescription>{updateResult?.message}</AlertDescription>
 	</Alert>
+{/snippet}
+
+{#snippet replayTourButton()}
+	<Button
+		variant="outline"
+		size="sm"
+		onclick={() => {
+			ui.settingsOpen = false;
+			welcome.show = 'tour';
+		}}
+	>
+		{t('welcome.open')}
+	</Button>
 {/snippet}
 
 {#snippet changelog()}

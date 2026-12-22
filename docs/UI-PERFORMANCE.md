@@ -390,7 +390,10 @@ stretch of it. Noise between runs of one variant was about 1%; between tracks, f
 Rules learned from the same runs:
 
 - **No `backdrop-filter` anywhere** (menus, popups, dialogs, pinned bars). Glass is a near-opaque fill, a
-  hairline and a lit top edge. The Panggung spec says so; the code now agrees.
+  hairline and a lit top edge. The Panggung spec says so; the code now agrees. **Exception,
+  2026-12-22:** on Chromium, with the Glass switch on, menus, popups and the pinned bar are frosted,
+  and the lyric lines blur by depth again. Not measured: re-run `perf/scroll.mjs` on integrated
+  graphics, and turn these off first if it stutters.
 - **A finite animation beats an endless one** wherever the endless one is decoration. An endless one
   on a composited layer (the record) is fine on a GPU; an endless one that repaints is not.
 - **A tab marker that is pulled (`slidemark.ts`) is for small groups.** A group whose pick also swaps a

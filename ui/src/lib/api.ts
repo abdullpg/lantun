@@ -443,8 +443,11 @@ export const addToQueue = (items: SongItem[], from?: string, continuation?: stri
 	invoke<void>('add_to_queue', { items, from, continuation });
 /** Clear every upcoming track added by hand, with Play next or Add to queue. */
 export const clearQueued = () => invoke<void>('clear_queued');
-export const nextTrack = () => invoke<void>('next_track');
-export const prevTrack = () => invoke<void>('prev_track');
+let wentBackAt = 0;
+/** The song arriving now was asked for with Previous, so the covers move the other way. */
+export const cameBack = () => Date.now() - wentBackAt < 4000;
+export const nextTrack = () => ((wentBackAt = 0), invoke<void>('next_track'));
+export const prevTrack = () => ((wentBackAt = Date.now()), invoke<void>('prev_track'));
 /** Put back the queue a click replaced, at the track and position it was left at. Previous does
  *  this too, but only from the top of a track. */
 export const backToPrevious = () => invoke<void>('back_to_previous');
@@ -1074,6 +1077,10 @@ export interface ListeningStats {
 }
 /** `since`: unix secs where the window starts, 0 for all time. It ends at `until`, or now. `top`:
  *  how many top songs to answer (10 by default, at most 100). */
+/** Songs usually played around this time of day, from this device's history. */
+export const songsForHour = () => invoke<SongItem[]>('songs_for_hour');
+export const artistListens = (artistId: string) =>
+	invoke<{ plays: number; secs: number; top: [SongItem, number][] }>('artist_listens', { artistId });
 export const listeningStats = (since: number, until?: number, top?: number) =>
 	invoke<ListeningStats>('listening_stats', { since, until, top });
 /** The Recap's listening clock: the three songs played most in `[since, until)` at a local hour
@@ -1453,8 +1460,8 @@ export const onKaraokeModel = (cb: (m: KaraokeModelEvent) => void): Promise<Unli
 	listen<KaraokeModelEvent>('karaoke-model', (e) => cb(e.payload));
 export const onPlaybackState = (cb: (s: 'playing' | 'paused') => void): Promise<UnlistenFn> =>
 	listen<'playing' | 'paused'>('playback-state', (e) => cb(e.payload));
-export const onPlaybackError = (cb: (msg: string) => void): Promise<UnlistenFn> =>
-	listen<{ message: string }>('playback-error', (e) => cb(e.payload.message));
+export const onPlaybackError = (cb: (msg: string, videoId: string) => void): Promise<UnlistenFn> =>
+	listen<{ message: string; videoId: string }>('playback-error', (e) => cb(e.payload.message, e.payload.videoId));
 export const onPlaybackNotice = (cb: (msg: string) => void): Promise<UnlistenFn> =>
 	listen<{ message: string }>('playback-notice', (e) => cb(e.payload.message));
 /** Custom playlist artwork applied here but refused by YouTube Music (it syncs in the background,

@@ -178,7 +178,7 @@
 					disabled={!songs.length}
 					onclick={() => playAll(true)}
 				>
-					<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" /> {t('common.shuffle')}
+					<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" /> {t('common.shuffle')}
 				</Button>
 			</div>
 			<!-- The counts follow the filter, so the tabs say where the matches are. -->

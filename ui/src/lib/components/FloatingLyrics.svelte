@@ -10,13 +10,19 @@
 	// of it drags the window; the edges resize it, and the text follows the window's size.
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Cancel01Icon } from '@hugeicons/core-free-icons';
+	import { Cancel01Icon, CursorPointer02Icon, NextIcon, PreviousIcon } from '@hugeicons/core-free-icons';
+	import { fade } from 'svelte/transition';
+	import { artworkAccent, toAccent } from '$lib/artcolor';
+	import { thumb } from '$lib/thumb';
+	import { motionMs } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
 	import { playback, prefs } from '$lib/player.svelte';
 	import { nowLyrics } from '$lib/nowlyrics.svelte';
 	import { floatingView } from '$lib/floatinglyrics';
 	import { t } from '$lib/i18n.svelte';
 	import CoverLyric from './CoverLyric.svelte';
+	import PlayPauseIcon from './PlayPauseIcon.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import ResizeBorders from './ResizeBorders.svelte';
 
 	// This window has its own JS state and `initApp(true)` stops short of the settings (same as the
@@ -39,6 +45,41 @@
 	);
 
 	const win = getCurrentWindow();
+
+	// The cover's colour, as a soft light behind the line being sung.
+	let glow = $state<string | null>(null);
+	$effect(() => {
+		const url = thumb(playback.now?.thumbnail, 120);
+		if (!url) return void (glow = null);
+		let alive = true;
+		artworkAccent(url).then((c) => alive && (glow = c && toAccent(c, true)));
+		return () => void (alive = false);
+	});
+
+	// Nothing in this window can be clicked once this is on, so it says how to undo it first. The
+	// app's own floating-lyrics switch closes the window, and a new one starts clickable.
+	let passing = $state(false);
+	function clickThrough() {
+		passing = true;
+		setTimeout(() => {
+			rest();
+			win.setIgnoreCursorEvents(true).catch(() => (passing = false));
+		}, 3500);
+	}
+	const CONTROL = 'flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-[background-color,scale] hover:bg-white/20';
+	// Not `:hover`: a small transparent window is not always told the pointer has left it, and the
+	// close button stayed. It shows while the pointer moves and goes on its own.
+	let near = $state(false);
+	let nearTimer: ReturnType<typeof setTimeout> | undefined;
+	function wake() {
+		near = true;
+		clearTimeout(nearTimer);
+		nearTimer = setTimeout(rest, 2200);
+	}
+	function rest() {
+		clearTimeout(nearTimer);
+		near = false;
+	}
 	function drag(e: MouseEvent) {
 		if (e.button !== 0 || (e.target as Element).closest('[data-window-control]')) return;
 		e.preventDefault();
@@ -51,15 +92,31 @@
      38% of it over background). The desktop behind can be any colour, so the outline is dark and
      drop-shadow because the sung words are background-clipped text, which text-shadow and
      text-stroke don't follow. -->
+<svelte:window onblur={rest} />
+<svelte:document onpointerleave={rest} />
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- The type size follows the window only, never the length of the line being sung. -->
 <div
-	class="group relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-xl px-5 transition-colors hover:bg-black/35"
+	class="relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-[1.375rem] px-5 transition-[background-color,box-shadow] duration-300 {near
+		? 'bg-black/45 shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.1)]'
+		: ''}"
+	onpointermove={wake}
 	style="--foreground:oklch(from var(--primary) 0.76 0.23 h);--background:#fff;--muted-foreground:#fff;font-size:clamp(14px, min(15vh, 5vw), 56px)"
 	onmousedown={drag}
 >
+	{#key glow}
+		{#if glow}
+			<div
+				aria-hidden="true"
+				transition:fade={{ duration: motionMs(1200) }}
+				class="pointer-events-none absolute inset-0"
+				style="background:radial-gradient(60% 55% at 50% 50%, color-mix(in oklab, {glow} 34%, transparent), transparent 100%)"
+			></div>
+		{/if}
+	{/key}
 	<div
-		class="min-w-0 text-center [&_button]:cursor-default"
+		class="relative min-w-0 text-center [&_button]:cursor-default"
 		style="filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.9))"
 	>
 		<CoverLyric floating />
@@ -67,18 +124,48 @@
 			{#if playback.now && view !== 'loading'}
 				<p class="truncate font-heading font-bold text-foreground">{playback.now.title}</p>
 			{/if}
+			{#if view === 'loading'}
+				<LimusicLoader class="mx-auto size-[1.6em]" />
+			{/if}
 			<p class="truncate text-[0.6em] font-medium text-muted-foreground">{note}</p>
 		{/if}
 	</div>
 	<button
 		type="button"
 		data-window-control
-		class="fixed top-2 right-2 flex size-7 items-center justify-center rounded-md bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/70 focus-visible:opacity-100"
+		class="fixed top-2 right-2 flex size-7 items-center justify-center rounded-full bg-white/20 text-white transition-[opacity,scale,background-color] duration-300 hover:bg-white/35 focus-visible:scale-100 focus-visible:opacity-100 {near
+			? 'scale-100 opacity-100'
+			: 'pointer-events-none scale-75 opacity-0'}"
 		onclick={() => win.close().catch(() => {})}
 		aria-label={t('floating_lyrics.close')}
 		title={t('floating_lyrics.close')}
 	>
-		<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+		<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 	</button>
+	<!-- Too short a window has no room for them beside the line. -->
+	<div
+		data-window-control
+		class="fixed bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/55 p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] transition-[opacity,translate] duration-300 focus-within:opacity-100 [@media(max-height:129px)]:hidden {near
+			? 'opacity-100'
+			: 'pointer-events-none translate-y-2 opacity-0'}"
+	>
+		<button type="button" class={CONTROL} onclick={() => api.prevTrack()} aria-label={t('floating_lyrics.previous')} title={t('floating_lyrics.previous')}>
+			<HugeiconsIcon icon={PreviousIcon} class="ico-prev size-4" />
+		</button>
+		<button type="button" class={CONTROL} onclick={() => api.togglePause()} aria-label={t('a11y.play_pause')} title={t('a11y.play_pause')}>
+			<PlayPauseIcon paused={playback.paused} class="size-4" />
+		</button>
+		<button type="button" class={CONTROL} onclick={() => api.nextTrack()} aria-label={t('floating_lyrics.next')} title={t('floating_lyrics.next')}>
+			<HugeiconsIcon icon={NextIcon} class="ico-next size-4" />
+		</button>
+		<button type="button" class={CONTROL} onclick={clickThrough} aria-label={t('floating_lyrics.click_through')} title={t('floating_lyrics.click_through')}>
+			<HugeiconsIcon icon={CursorPointer02Icon} class="size-4" />
+		</button>
+	</div>
+	{#if passing && near}
+		<p class="fixed top-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs whitespace-nowrap text-white">
+			{t('floating_lyrics.click_through_note')}
+		</p>
+	{/if}
 </div>
 <ResizeBorders />

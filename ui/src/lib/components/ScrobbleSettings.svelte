@@ -771,7 +771,7 @@
 							aria-label={t('settings.scrobbling.edit_remove')}
 							title={t('settings.scrobbling.edit_remove')}
 						>
-							<HugeiconsIcon icon={Cancel01Icon} size={15} />
+							<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} size={15} />
 						</button>
 					</div>
 				{:else}

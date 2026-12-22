@@ -5,6 +5,7 @@
 	// ponytail: no blur pass. WebKit's 2D canvas has no `filter`, and a CSS blur over the window is
 	// what theater mode bans; the upscaled small canvas is soft enough.
 	import { playback } from '$lib/player.svelte';
+	import { view } from '$lib/video.svelte';
 	import { appearance, motionMs, type Backdrop } from '$lib/theme.svelte';
 	import { SCENE_IDS, drawScene, newSceneState, type Rgb, type SceneId } from '$lib/scenes';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
@@ -92,7 +93,7 @@
 		}
 		function frame(now: number) {
 			raf = requestAnimationFrame(frame);
-			if (now - last >= 32 && !document.hidden) paint(now);
+			if (now - last >= 32 && !document.hidden && view.visible) paint(now);
 		}
 		// Calm, off and reduced motion get one still picture.
 		if (motionMs(1) && appearance.motion === 'full') raf = requestAnimationFrame(frame);

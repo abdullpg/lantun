@@ -530,7 +530,7 @@
 						title={t('lyrics.timing_earlier')}
 						onclick={() => nudge(-STEP_MS)}
 					>
-						<HugeiconsIcon icon={MinusSignIcon} class="h-3.5 w-3.5" />
+						<HugeiconsIcon icon={MinusSignIcon} class="ico-drop h-3.5 w-3.5" />
 					</button>
 					<span
 						class="w-14 text-center text-xs font-medium tabular-nums {offset ? 'text-primary' : ''}"

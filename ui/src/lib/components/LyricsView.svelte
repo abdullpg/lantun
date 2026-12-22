@@ -73,16 +73,18 @@
 		CharacterPhoneticIcon,
 		MinusSignIcon,
 		PlusSignIcon,
-		Search01Icon,
+		SubtitleIcon, Search01Icon,
 		TextFontIcon,
 		TranslateIcon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
-	import { playback, prefs as playerPrefs } from '$lib/player.svelte';
+	import { playback, prefs as playerPrefs, toast } from '$lib/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { isGap } from '$lib/lyricgap';
 	import LyricGap from './LyricGap.svelte';
+	import { isQuoted, toggleQuote } from '$lib/quotes.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import LyricsSourcePicker from './LyricsSourcePicker.svelte';
 	import KaraokeButton from './KaraokeButton.svelte';
@@ -94,6 +96,7 @@
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
 	import { frames } from '$lib/frames';
+	import { view } from '$lib/video.svelte';
 
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
@@ -476,6 +479,17 @@
 		return t && t.toLowerCase() !== line.text.trim().toLowerCase() ? t : undefined;
 	}
 
+	const quoteSecs = (line: api.LyricLine) => Math.max(0, ((line.time_ms ?? 0) + offsetMs) / 1000);
+	/** Right-click keeps the line (or lets it go). The queue row is what a later play needs. */
+	function keepLine(e: MouseEvent, line: api.LyricLine) {
+		const song = playback.queue.items[playback.queue.currentIndex];
+		if (line.time_ms === undefined || !line.text.trim() || song?.video_id !== playback.now?.videoId) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const kept = toggleQuote(song!, quoteSecs(line), line.text.trim());
+		toast.success(t(kept ? 'quotes.kept' : 'quotes.dropped'));
+	}
+
 	function seekTo(line: api.LyricLine) {
 		if (line.time_ms === undefined) return;
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
@@ -507,7 +521,7 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
-		if (playback.paused || !needsFrameClock) {
+		if (playback.paused || !needsFrameClock || !view.visible) {
 			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
@@ -538,17 +552,16 @@
 		if (e.target === e.currentTarget && e.offsetX >= e.currentTarget.clientWidth) onUserScroll();
 	}}
 	data-lyrics-scroll
-	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
+	data-browsing={browsing || undefined}
+	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[html:not(.chromium)_&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
 		? 'px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 		: expanded
 			? 'px-10 py-6'
 			: 'px-5 py-6'}"
 >
 	{#if loading}
-		<div class="space-y-3">
-			{#each { length: 8 } as _, i (i)}
-				<div class="h-5 animate-pulse rounded bg-muted" style="width:{55 + ((i * 17) % 40)}%"></div>
-			{/each}
+		<div class="flex h-full items-center justify-center">
+			<LimusicLoader class={compact ? 'size-8' : 'size-14'} />
 		</div>
 	{:else if lyrics?.instrumental}
 		<!-- The whole song is the break: the dots fill over its length. -->
@@ -610,13 +623,15 @@
 				     crosses 1 (the opacity rule in docs/UI-PERFORMANCE.md). -->
 				<button
 					data-line={i}
+					data-quoted={(line.time_ms !== undefined && isQuoted(playback.now?.videoId, quoteSecs(line))) || undefined}
+					oncontextmenu={(e) => keepLine(e, line)}
 					onclick={() => seekTo(line)}
 					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] lyric-line hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{!isActive ? depth : ''}
-						{!isActive && dd <= 5
-							? `${dd === 1 ? 'blur-[0.02em]' : dd === 2 ? 'blur-[0.04em]' : 'blur-[0.06em]'} hover:blur-none`
+						{!isActive && dd <= 12
+							? `${dd === 1 ? 'blur-[0.03em]' : dd === 2 ? 'blur-[0.055em]' : 'blur-[0.08em]'} hover:blur-none`
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
@@ -678,6 +693,8 @@
 						<!-- `rem` times the size, never `em`: inside the line an `em` follows the line's own
 						     size, so theater's translations came out twice their old 14px at 100%. -->
 						<p
+							data-tr
+							dir="auto"
 							class="mt-1 text-sm font-normal tracking-wide opacity-70"
 							style="font-size:{(compact ? 0.6875 : 0.875) * size.value}rem"
 						>
@@ -704,7 +721,7 @@
 							<p class="text-[0.85em] text-muted-foreground">{line.romanized}</p>
 						{/if}
 						{#if showTranslation && translationOf(line)}
-							<p class="text-xs text-muted-foreground" style="font-size:{(compact ? 0.6875 : 0.75) * size.value}rem">
+							<p dir="auto" class="text-xs text-muted-foreground" style="font-size:{(compact ? 0.6875 : 0.75) * size.value}rem">
 								{translationOf(line)}
 							</p>
 						{/if}
@@ -716,6 +733,7 @@
 		</div>
 	{:else}
 		<div class="flex flex-col items-center gap-1.5 py-8 text-center">
+			<span class="lyric-gap-icon mb-1 text-4xl text-muted-foreground/60"><span><HugeiconsIcon icon={SubtitleIcon} class="size-full" /></span></span>
 			<p class="text-sm text-muted-foreground">{t('lyrics.none_found')}</p>
 			{#if !compact && track}
 				<p class="max-w-64 text-xs text-muted-foreground/80">{t('lyrics.none_found_hint')}</p>
@@ -793,7 +811,7 @@
 								title={t('lyrics.text_size_smaller')}
 								onclick={() => nudgeSize(-1)}
 							>
-								<HugeiconsIcon icon={MinusSignIcon} class="h-3.5 w-3.5" />
+								<HugeiconsIcon icon={MinusSignIcon} class="ico-drop h-3.5 w-3.5" />
 							</button>
 							<span
 								class="w-14 text-center text-xs font-medium tabular-nums {sizeChanged

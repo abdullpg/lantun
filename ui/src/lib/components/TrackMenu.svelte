@@ -112,6 +112,8 @@
 	// Already on the home grid: the menu offers the way out rather than a second copy.
 	const isPick = $derived(personal.picks.some((p) => p.id === song.video_id));
 
+	const TILE =
+		'flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-xl bg-foreground/[0.06] px-1.5 py-2 text-center text-[0.6875rem] leading-tight hover:bg-foreground/[0.12] active:scale-95 transition-[background-color,scale]';
 	let menuOpen = $state(false);
 	let anchor = $state(NO_ANCHOR);
 	let menuTrigger: HTMLButtonElement;
@@ -271,7 +273,7 @@
 	></button>
 	<div
 		data-menu
-		class="pointer-events-auto fixed z-[70] {extras ? 'max-h-[85vh] overflow-y-auto' : ''} min-w-44 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		class="pointer-events-auto fixed z-[70] max-h-[85vh] w-64 overflow-y-auto animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach toBody}
 		{@attach fitMenu(anchor)}
@@ -281,21 +283,36 @@
 			<span class="min-w-0 truncate font-semibold">{song.title}</span>
 			<span class="max-w-[45%] shrink-0 truncate text-muted-foreground">{song.artists}</span>
 		</div>
-		{#if !linksOnly}
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) => run(e, playNext)}
-			>
-				<HugeiconsIcon icon={ArrowUpNarrowWideIcon} class="h-4 w-4" /> {t('player.play_next')}
-			</button>
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) => run(e, () => enqueue([song], false))}
-			>
-				<HugeiconsIcon icon={ArrowDownWideNarrowIcon} class="h-4 w-4" /> {t('player.add_to_queue')}
-			</button>
-			<div class="mx-1 my-1 h-px bg-border"></div>
-		{/if}
+		<div class="mb-1 flex gap-1">
+			{#if !linksOnly}
+				<button type="button" class={TILE} onclick={(e) => run(e, playNext)}>
+					<HugeiconsIcon icon={ArrowUpNarrowWideIcon} class="h-5 w-5" /> {t('player.play_next')}
+				</button>
+				<button type="button" class={TILE} onclick={(e) => run(e, () => enqueue([song], false))}>
+					<HugeiconsIcon icon={ArrowDownWideNarrowIcon} class="h-5 w-5" /> {t('player.quick_queue')}
+				</button>
+			{/if}
+			{#if !isLocal}
+				<!-- The player bar has its own like button from lg up. -->
+				<button
+					type="button"
+					class="{TILE} {linksOnly ? 'lg:hidden' : ''}"
+					aria-pressed={rated === 'like'}
+					onclick={(e) => run(e, () => toggleRating(song, 'like'))}
+				>
+					<HugeiconsIcon icon={ThumbsUpIcon} class="h-5 w-5 {rated === 'like' ? 'fill-current text-primary' : ''}" />
+					{t('player.quick_like')}
+				</button>
+				<button
+					type="button"
+					class={TILE}
+					onclick={(e) =>
+						run(e, () => openShare({ kind: 'song', id: song.video_id, title: song.title, subtitle: song.artists, thumbnail: song.thumbnail }), false)}
+				>
+					<HugeiconsIcon icon={Share08Icon} class="h-5 w-5" /> {t('player.share')}
+				</button>
+			{/if}
+		</div>
 		{#if !isLocal}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
@@ -322,22 +339,30 @@
 				<HugeiconsIcon icon={Radio02Icon} class="h-4 w-4" /> {t('player.start_radio')}
 			</button>
 		{/if}
-		<!-- In the player bar (`linksOnly`) like has its own button, which drops below lg to leave the
-		     title room, so the menu carries it at that width instead. Dislike has a button of its own only in the
-		     mini player, so here it stays visible at every width. -->
-		{#if !isLocal}
+		{#if song.artist_id}
 			<button
-				class="w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 {linksOnly
-					? 'flex lg:hidden'
-					: 'flex'}"
-				onclick={(e) => run(e, () => toggleRating(song, 'like'))}
+				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+				onclick={(e) => run(e, () => goto(`/artist/${encodeURIComponent(song.artist_id!)}`))}
 			>
-				<HugeiconsIcon
-					icon={ThumbsUpIcon}
-					class="h-4 w-4 {rated === 'like' ? 'fill-current text-primary' : ''}"
-				/>
-				{rated === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked')}
+				<HugeiconsIcon icon={UserListIcon} class="h-4 w-4" /> {t('player.go_to_artist')}
 			</button>
+		{/if}
+		<!-- Local files carry no album_id (local.rs). Checked here too: a queue restored from before
+		     that changed still has one on its rows, and it would open a page this menu shouldn't offer. -->
+		{#if song.album_id && !isLocal}
+			<button
+				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+				onclick={(e) => run(e, () => goto(`/album/${encodeURIComponent(song.album_id!)}`))}
+			>
+				<HugeiconsIcon icon={Vynil02Icon} class="h-4 w-4" /> {t('player.go_to_album')}
+			</button>
+		{/if}
+		<details class="group/more">
+			<summary class="flex w-full cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/10 [&::-webkit-details-marker]:hidden">
+				<HugeiconsIcon icon={MoreHorizontalIcon} class="h-4 w-4" /> {t('player.more')}
+				<span class="ml-auto transition-transform group-open/more:rotate-90" aria-hidden="true">&#8250;</span>
+			</summary>
+		{#if !isLocal}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, () => toggleRating(song, 'dislike'))}
@@ -365,42 +390,6 @@
 				{inLib ? t('library.remove_from_library') : t('library.save_to_library')}
 			</button>
 		{/if}
-		{#if song.artist_id}
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) => run(e, () => goto(`/artist/${encodeURIComponent(song.artist_id!)}`))}
-			>
-				<HugeiconsIcon icon={UserListIcon} class="h-4 w-4" /> {t('player.go_to_artist')}
-			</button>
-		{/if}
-		<!-- Not gated on `artist_id`: a row whose byline links nothing is exactly the case this
-		     exists for, and the name is a key in its own right. -->
-		{#if !isLocal && song.artists?.trim()}
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) =>
-					run(e, () => {
-						// The first run when the byline has any, id and text together: pairing run[0]'s
-						// text with `artist_id` would block the wrong channel on "Unlinked & Linked".
-						const first = song.artist_runs?.[0];
-						return first
-							? blockArtist(first.id, first.text)
-							: blockArtist(song.artist_id, song.artists);
-					})}
-			>
-				<HugeiconsIcon icon={UserBlock01Icon} class="h-4 w-4" /> {t('player.block_artist')}
-			</button>
-		{/if}
-		<!-- Local files carry no album_id (local.rs). Checked here too: a queue restored from before
-		     that changed still has one on its rows, and it would open a page this menu shouldn't offer. -->
-		{#if song.album_id && !isLocal}
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) => run(e, () => goto(`/album/${encodeURIComponent(song.album_id!)}`))}
-			>
-				<HugeiconsIcon icon={Vynil02Icon} class="h-4 w-4" /> {t('player.go_to_album')}
-			</button>
-		{/if}
 		<button
 			class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 			onclick={(e) =>
@@ -419,23 +408,22 @@
 			<HugeiconsIcon icon={DashboardSquare02Icon} class="h-4 w-4" />
 			{isPick ? t('home.remove_shortcut') : t('home.add_shortcut')}
 		</button>
-		{#if !isLocal}
-			<div class="mx-1 my-1 h-px bg-border"></div>
+		<!-- Not gated on `artist_id`: a row whose byline links nothing is exactly the case this
+		     exists for, and the name is a key in its own right. -->
+		{#if !isLocal && song.artists?.trim()}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) =>
-					run(e, () =>
-						openShare({
-							kind: 'song',
-							id: song.video_id,
-							title: song.title,
-							subtitle: song.artists,
-							thumbnail: song.thumbnail
-						}),
-						false
-					)}
+					run(e, () => {
+						// The first run when the byline has any, id and text together: pairing run[0]'s
+						// text with `artist_id` would block the wrong channel on "Unlinked & Linked".
+						const first = song.artist_runs?.[0];
+						return first
+							? blockArtist(first.id, first.text)
+							: blockArtist(song.artist_id, song.artists);
+					})}
 			>
-				<HugeiconsIcon icon={Share08Icon} class="h-4 w-4" /> {t('player.share')}
+				<HugeiconsIcon icon={UserBlock01Icon} class="h-4 w-4" /> {t('player.block_artist')}
 			</button>
 		{/if}
 		<!-- #404: fix how this track scrobbles, for good. Opens the Scrobbling tab on it, where the
@@ -454,6 +442,7 @@
 				<HugeiconsIcon icon={PencilEdit02Icon} class="h-4 w-4" /> {t('player.edit_scrobble')}
 			</button>
 		{/if}
+		</details>
 		{#if linksOnly}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"

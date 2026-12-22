@@ -335,7 +335,7 @@
 								onclick={() => hotkeys.clearBinding(action.id)}
 								disabled={hotkeys.saving}
 							>
-								<HugeiconsIcon icon={Cancel01Icon} class="h-3.5 w-3.5" />
+								<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-3.5 w-3.5" />
 							</button>
 						{/if}
 					</div>

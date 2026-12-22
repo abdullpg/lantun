@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { motionMs } from '$lib/theme.svelte';
 	import { scrollReveal } from '$lib/scrollreveal';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -22,6 +23,7 @@
 	import ForgottenFavourites from '$lib/components/ForgottenFavourites.svelte';
 	import FamiliarArtists from '$lib/components/FamiliarArtists.svelte';
 	import LiveNow from '$lib/components/LiveNow.svelte';
+	import HourShelf from '$lib/components/HourShelf.svelte';
 	import HomeLayoutDialog from '$lib/components/HomeLayoutDialog.svelte';
 	import RecapPopup from '$lib/components/RecapPopup.svelte';
 	import TrackRowSkeleton from '$lib/components/TrackRowSkeleton.svelte';
@@ -57,6 +59,21 @@
 	// The mood chips + which one is active. Kept out of `home` so the row survives a filter switch's
 	// loading state (every home response carries the same chips anyway).
 	let chips = $state<HomeChip[]>([]);
+	let feedEl = $state<HTMLElement>();
+	let shownChip = 0;
+	$effect(() => {
+		home; // the new filter's feed has arrived
+		const at = chips.findIndex((c) => c.params === selected) + 1;
+		if (!feedEl || loading || at === shownChip) return;
+		const from = at > shownChip ? 48 : -48;
+		shownChip = at;
+		const ms = motionMs(380);
+		if (ms)
+			feedEl.animate([{ opacity: 0, translate: `${from}px 0` }, { opacity: 1, translate: '0 0' }], {
+				duration: ms,
+				easing: 'cubic-bezier(0.2, 0, 0, 1)'
+			});
+	});
 	let selected = $state<string | null>(null);
 	let loadingMore = $state(false);
 	let moreError = $state(false);
@@ -119,6 +136,7 @@
 	const FAMILIAR = '@familiar';
 	const LIVE = '@live';
 	const FORGOTTEN = '@forgotten';
+	const HOUR = '@hour';
 	type Block =
 		| { id: string; key: string; title: string; shelf?: undefined }
 		| { id: string; key: string; title: string; shelf: HomeSection };
@@ -127,6 +145,7 @@
 	/** Ours above the feed, in the order they sit on a home nobody has arranged. */
 	const local = $derived<Block[]>([
 		{ id: SHORTCUTS, key: SHORTCUTS, title: t('home.shortcuts') },
+		{ id: HOUR, key: HOUR, title: t('home.hour_songs') },
 		{ id: RECENT, key: RECENT, title: t('home.jump_back_in') },
 		{ id: FAMILIAR, key: FAMILIAR, title: t('home.familiar_artists') },
 		{ id: FORGOTTEN, key: FORGOTTEN, title: t('home.forgotten_favourites') }
@@ -198,7 +217,7 @@
 		const order = personal.home.order;
 		if (!order.length) return false;
 		const rank = new Map(order.map((k, i) => [k, i]));
-		const here = new Set([SHORTCUTS, RECENT, FAMILIAR, LIVE, FORGOTTEN, ...feed.map((s) => s.kind)]);
+		const here = new Set([SHORTCUTS, HOUR, RECENT, FAMILIAR, LIVE, FORGOTTEN, ...feed.map((s) => s.kind)]);
 		let deepest = -1;
 		for (const [k, r] of rank) if (here.has(k) && r > deepest) deepest = r;
 		// Kinds only: a title key left from another language would never arrive.
@@ -240,6 +259,7 @@
 		const key = homeKey();
 		const hit = getCached<HomePage>(key);
 		forgotten = params ? null : getCached<HomeSection>(FORGOTTEN_KEY);
+		error = null; // a failed earlier load must not sit under a cached feed
 		if (hit) {
 			home = hit;
 			loading = false;
@@ -265,9 +285,9 @@
 			cater(fresh, params);
 			seekForgotten(params); // background: the feed is already on screen
 		} catch (e) {
-			if (!hit) error = String(e);
+			if (selected === params) error = String(e);
 		} finally {
-			loading = false;
+			if (selected === params) loading = false; // a newer chip's load is still running
 		}
 	}
 
@@ -455,7 +475,7 @@
 		     instead of above them, and a drag in Edit home can put any of them anywhere.
 		     Space is the only thing between sections, no rules (#319), so it has to be generous:
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
-		<div use:scrollReveal class="content-in flex flex-col gap-12">
+		<div bind:this={feedEl} use:scrollReveal class="content-in flex flex-col gap-12">
 			{#each visible as block (block.id)}
 				{#if block.shelf && block.shelf.kind === 'quick_picks' && block.shelf.items.every((i) => i.kind === 'song')}
 					<!-- Songs you might want right now read best as a list: three columns, one glance. -->
@@ -474,6 +494,8 @@
 					/>
 				{:else if block.key === SHORTCUTS}
 					<Shortcuts />
+				{:else if block.key === HOUR}
+					<HourShelf />
 				{:else if block.key === RECENT}
 					{#if recent.length}<RecentRail items={recent} />{/if}
 				{:else if block.key === FAMILIAR}

@@ -245,7 +245,7 @@
 							aria-label={t('home.remove_shortcut')}
 							class="absolute right-1 top-1 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:shown focus-visible:ring-2 focus-visible:ring-ring group-hover/pick:shown"
 						>
-							<HugeiconsIcon icon={Cancel01Icon} class="h-3 w-3" />
+							<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-3 w-3" />
 						</button>
 					</div>
 				{/each}

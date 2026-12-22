@@ -263,7 +263,7 @@
 	{:else if tier === 'check'}
 		<HugeiconsIcon icon={AlertCircleIcon} class="h-4 w-4 shrink-0 text-foreground" />
 	{:else}
-		<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4 shrink-0 text-muted-foreground" />
+		<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4 shrink-0 text-muted-foreground" />
 	{/if}
 {/snippet}
 
@@ -539,7 +539,7 @@
 									aria-label={t('import.skip')}
 									onclick={() => choose(row, null)}
 								>
-									<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+									<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 								</Button>
 							{/if}
 						</div>

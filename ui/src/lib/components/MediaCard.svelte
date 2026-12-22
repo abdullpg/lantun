@@ -61,7 +61,7 @@
 <div class="group relative flex w-full flex-col gap-2" data-card data-ctx>
 	<!-- draggable: every card is a drag source for home's Shortcuts grid (the only drop target). -->
 	<div
-		class="flex flex-col text-left transition-colors hover:bg-accent/10 {compact
+		class="flex flex-col text-left {compact
 			? 'gap-1.5 rounded-lg p-1.5'
 			: 'gap-2 rounded-xl p-2'}"
 		role="button"
@@ -86,7 +86,7 @@
 		     A wrapper, because the shadow has to paint outside a box that the cover below clips. -->
 		<div class="relative">
 			<div
-				class="pointer-events-none absolute inset-0 opacity-0 shadow-xl transition-opacity duration-300 group-hover:shown {round
+				class="pointer-events-none absolute inset-0 opacity-0 shadow-[0_18px_34px_-12px_rgb(0_0_0/0.6),0_6px_14px_-8px_rgb(0_0_0/0.45)] transition-opacity duration-300 group-hover:shown {round
 					? 'rounded-full'
 					: 'rounded-lg'}"
 			></div>
@@ -97,7 +97,8 @@
 			     card the pointer crosses. Dropping it took p90 frame time from ~105ms to ~33ms; the
 			     hover lift below is nearly free by comparison because only one card ever has it. -->
 			<div
-				class="relative aspect-square w-full overflow-hidden bg-muted {round
+				data-card-art
+					class="relative aspect-square w-full overflow-hidden bg-muted {round
 					? 'rounded-full'
 					: 'rounded-lg'}"
 			>

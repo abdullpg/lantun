@@ -21,6 +21,7 @@
 	import { Tabs as TabsPrimitive } from "bits-ui";
 	import { cn } from "$lib/utils.js";
 	import { slideMark } from "$lib/slidemark";
+	import { dragTabs } from "$lib/dragtabs";
 
 	let {
 		ref = $bindable(null),
@@ -33,7 +34,10 @@
 
 	// One marker slides between triggers: a pill (default) or the underline (line, horizontal).
 	$effect(() => {
-		if (ref) return slideMark(ref, variant === "line" ? { underline: 2 } : {}).destroy;
+		if (!ref) return;
+		const mark = slideMark(ref, variant === "line" ? { underline: 2 } : {});
+		const drag = dragTabs(ref);
+		return () => (mark.destroy(), drag());
 	});
 </script>
 

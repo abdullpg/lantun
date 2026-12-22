@@ -102,7 +102,7 @@ Dari Limusic:
 - Lirik sinkron dari beberapa sumber, terjemahan, lirik mengambang, dan karaoke di komputer sendiri
 - Unduhan dan mode offline, lengkap dengan lirik tersimpan dan panel Siap offline
 - Latar pemutar bergerak dan efek baris lirik
-- Login dengan beberapa akun, playlist, riwayat
+- Login dengan beberapa akun, playlist, riwayat (pemutaran yang gagal terkirim dicoba lagi)
 - Mini player, Listen Together, Last.fm, ListenBrainz, Discord Rich Presence
 
 Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proyek Limusic.
@@ -114,7 +114,13 @@ Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proye
 - Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS yang bisa dimatikan
 - Halaman Audio dan rak efek di atas
 - Charts YouTube Music di halaman Search
-- Lirik melayang tiga baris, sampul hidup, Statistik dan Recap yang lebih lengkap
+- Lirik melayang tiga baris dengan cahaya sampul, kontrol putar, dan mode tembus klik; sampul hidup; Statistik dan Recap yang lebih lengkap
+- Halaman artis menunjukkan putaran dan lagu favoritmu untuk artis itu; beranda menyarankan lagu yang biasa kamu putar pada jam ini
+- Jeda instrumental ditandai, piringan keluar saat musik main, ikon bergerak sesuai aksinya, dan perpindahan halaman, tab, dan panel bergeser
+- Menu lagu ringkas dengan aksi cepat; tahan untuk membandingkan suara tanpa efek di halaman Audio
+- Tur fitur untuk pengguna baru, dialog Apa yang baru, dan pointer bergaya lengan piringan (mati secara bawaan)
+- Simpan baris lirik (klik kanan) dan putar lagi dari baris itu lewat `Ctrl+K`; lanjut dari awal baris setelah aplikasi dibuka lagi
+- Geser baris lagu untuk menambah ke antrean atau menyukai
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
 
 Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).

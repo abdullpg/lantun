@@ -4126,6 +4126,8 @@ mod tests {
 
     /// `cargo test -p player filter_cpu -- --ignored --nocapture`: CPU seconds of this process per
     /// second of playback, with each tap. Run alone.
+    // getrusage is Unix only: without this the whole crate's tests failed to build on Windows.
+    #[cfg(unix)]
     #[test]
     #[ignore]
     fn filter_cpu() {

@@ -1,4 +1,26 @@
 {
+	"welcome": {
+		"news_title": "Apa yang baru",
+		"news_hint": "Lantun {version}",
+		"done": "Selesai",
+		"next": "Lanjut",
+		"back": "Kembali",
+		"skip_all": "Lewati semua",
+		"step": "Langkah {n}",
+		"replay": "Tur fitur",
+		"replay_hint": "Perkenalan singkat yang ditampilkan ke pengguna baru.",
+		"open": "Tampilkan",
+		"hello_title": "Selamat datang di Lantun",
+		"hello_body": "Sekilas hal-hal yang mudah terlewat. Kurang dari satu menit.",
+		"lyrics_title": "Simpan baris lirik",
+		"lyrics_body": "Klik baris lirik tersinkron untuk lompat ke sana. Klik kanan untuk menyimpannya; baris tersimpan muncul di pencarian dan memutar dari baris itu.",
+		"swipe_title": "Geser lagu",
+		"swipe_body": "Dengan dua jari di touchpad atau di layar sentuh: ke kanan masuk antrean, ke kiri menyukai.",
+		"search_title": "Cari apa saja",
+		"search_body": "Ctrl+K membuka pencarian dari mana saja: lagu, artis, dan baris lirik tersimpan.",
+		"home_title": "Beranda yang pas untukmu",
+		"home_body": "Biasanya jam segini menawarkan lagu yang sering kamu putar pada jam ini, dihitung di perangkat ini. Edit beranda memindahkan atau menyembunyikan bagian mana pun."
+	},
 	"karaoke": {
 		"consent": {
 			"source": "Diunduh dari GitHub (TRvlvr/model_repo), sumber resmi model tersebut.",
@@ -266,6 +288,9 @@
 		"no_channels": "YouTube tidak mengembalikan saluran yang dapat dipilih."
 	},
 	"player": {
+		"quick_queue": "Antrean",
+		"quick_like": "Suka",
+		"more": "Lainnya",
 		"effects": "Efek",
 		"show_stage": "Tampilkan panel pemutar",
 		"hide_stage": "Sembunyikan panel pemutar",
@@ -389,6 +414,7 @@
 		"add_shortcut": "Tambah pintasan",
 		"remove_shortcut": "Hapus dari pintasan",
 		"shortcuts_desc": "Apa pun yang paling sering Anda buka, hanya berjarak satu klik dari beranda. Seret kartu apa saja ke sini, atau pilih dari koleksi Anda.",
+		"hour_songs": "Biasanya jam segini",
 		"jump_back_in": "Lanjutkan mendengarkan",
 		"show_section": "Tampilkan {title} di beranda",
 		"feed_empty": "Umpan beranda Anda kosong kali ini.",
@@ -648,6 +674,10 @@
 		"empty": "Putar musik di Limusic dan Recap {year} kamu akan terisi di sini."
 	},
 	"artist": {
+		"you": "Kamu dan artis ini",
+		"you_plays": "putaran",
+		"you_minutes": "menit",
+		"you_played": "diputar",
 		"subscribe": "Berlangganan",
 		"subscribed": "Sudah berlangganan",
 		"subscribe_to": "Berlangganan ke {name}",
@@ -916,6 +946,9 @@
 			"motion_full": "Penuh",
 			"motion_calm": "Tenang",
 			"motion_off": "Mati",
+			"advanced": "Lanjutan",
+			"custom_cursor": "Pointer Lantun",
+			"custom_cursor_hint": "Pointer berbentuk kepala lengan piringan hitam, pengganti panah bawaan.",
 			"smooth_frames": "Animasi halus",
 			"smooth_frames_hint": "Sapuan lirik per kata digambar di setiap frame layar, bukan 30 kali per detik. Lebih mulus, tetapi memakai CPU jauh lebih banyak.",
 			"theater_effects": "Efek teater",
@@ -980,7 +1013,6 @@
 			"lyrics_anim_none": "Tidak ada",
 			"lyrics_style": "Gaya sorotan",
 			"lyrics_style_hint": "Bagaimana kata yang dinyanyikan terisi dan tersorot sepanjang baris.",
-			"lyrics_style_liner": "Liner",
 			"lyrics_style_feather": "Sapuan halus",
 			"lyrics_style_accent": "Nuansa aksen",
 			"lyrics_style_crisp": "Karaoke tajam",
@@ -1732,7 +1764,18 @@
 			"lyricsovh": "Teks polos, pilihan terakhir. API lirik komunitas, gratis dan tanpa kunci."
 		}
 	},
+	"quotes": {
+		"title": "Lirik tersimpan",
+		"kept": "Baris disimpan. Ada di pencarian.",
+		"dropped": "Baris dihapus",
+		"resume_offer": "Lanjut dari awal baris lirik?",
+		"resume": "Dari bait"
+	},
 	"floating_lyrics": {
+		"previous": "Sebelumnya",
+		"next": "Berikutnya",
+		"click_through": "Tembus klik",
+		"click_through_note": "Klik sekarang tembus. Untuk membatalkan, tutup lalu buka lagi dari aplikasi.",
 		"toggle": "Lirik mengambang",
 		"close": "Tutup lirik mengambang",
 		"loading": "Mencari lirik…",
@@ -2417,6 +2460,11 @@
 		"unresponsive": "Jendela Limusic berhenti merespons dan dimuat ulang. Musikmu tetap diputar."
 	},
 	"audio": {
+		"compare": "Tahan untuk bandingkan",
+		"compare_hint": "Selama ditahan, kamu mendengar suara tanpa efek apa pun.",
+		"undo": "Urungkan",
+		"removed": "Efek dihapus",
+		"was_reset": "Efek direset",
 		"all_settings": "Semua pengaturan audio",
 		"loud": "Boost penuh",
 		"loud_hint": "EQ dan bass lebih kuat. Bagian keras bisa pecah.",

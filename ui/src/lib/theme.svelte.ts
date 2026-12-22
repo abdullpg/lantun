@@ -119,7 +119,7 @@ export const custom = $state<Custom>({
 /** Enhanced lyrics' tuning (#591), what each reset icon in its settings card puts back. */
 export const LYRICS_DEFAULTS = {
 	lyricsAnim: 'none' as LyricsAnim,
-	lyricsStyle: 'liner' as LyricsStyle,
+	lyricsStyle: 'feather' as LyricsStyle,
 	lyricsAnimStrength: 100,
 	lyricsGlow: 0
 };
@@ -182,6 +182,8 @@ export const appearance = $state({
 	motion: 'full' as 'full' | 'calm' | 'off',
 	/** The lyric sweep draws every display frame instead of 30 a second (`frames.ts`). */
 	smoothFrames: false,
+	/** Lantun's own pointer, a tonearm head, in place of the system arrow (layout.css). */
+	customCursor: false,
 	/** Theater mode's heavier effects (aurora, bass bloom, breathing cover). Needs full motion. */
 	theaterEffects: true,
 	/** The player view's cover drifts slowly while music plays, like a looping canvas. Full motion only. */
@@ -190,8 +192,6 @@ export const appearance = $state({
 	enhancedLyrics: false,
 	/** Light line-synced lyrics word by word on estimated timings. */
 	lyricsWordByWord: true,
-	// Set once the Liner look has replaced the saved word style (see the load below).
-	linerLyrics: true,
 	...LYRICS_DEFAULTS,
 	/** Lyrics highlight the whole line as it is sung instead of sweeping word by word. */
 	lyricsWholeLine: false
@@ -202,14 +202,14 @@ export type Backdrop = (typeof BACKDROPS)[number];
 export const LYRIC_FX = ['none', 'focus', 'pop', 'wave', 'glitch', 'glow', 'neon'] as const;
 export type LyricFx = (typeof LYRIC_FX)[number];
 export type LyricsAnim = 'bounce' | 'float' | 'wave' | 'pop' | 'slide' | 'none';
-export type LyricsStyle = 'liner' | 'feather' | 'accent' | 'crisp' | 'word';
+export type LyricsStyle = 'feather' | 'accent' | 'crisp' | 'word';
 export const LYRICS_ANIMS: LyricsAnim[] = ['bounce', 'float', 'wave', 'pop', 'slide', 'none'];
-export const LYRICS_STYLES: LyricsStyle[] = ['liner', 'feather', 'accent', 'crisp', 'word'];
+export const LYRICS_STYLES: LyricsStyle[] = ['feather', 'accent', 'crisp', 'word'];
 
 export function setAppearance(patch: Partial<typeof appearance>): void {
 	Object.assign(appearance, patch);
 	setWebPref(APPEARANCE_KEY, JSON.stringify(appearance));
-	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.glass !== undefined || patch.popupLight !== undefined) applyMotion();
+	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.glass !== undefined || patch.popupLight !== undefined || patch.customCursor !== undefined) applyMotion();
 }
 
 const MOTION_LEVELS = ['full', 'calm', 'off'];
@@ -227,6 +227,7 @@ export function applyMotion(): void {
 	}
 	document.documentElement.dataset.glass = appearance.glass ? 'on' : 'off';
 	document.documentElement.dataset.popupLight = appearance.popupLight ? 'on' : 'off';
+	document.documentElement.dataset.cursor = appearance.customCursor ? 'on' : 'off';
 }
 /** A duration for motion done in JS (Svelte transitions, WAAPI): scaled by the setting, 0 when the
  *  setting is off or the OS asks for reduced motion. The CSS tokens do the same for CSS motion. */
@@ -723,7 +724,8 @@ export function initTheme(): void {
 			'enhancedLyrics',
 			'lyricsWordByWord',
 			'lyricsWholeLine',
-			'smoothFrames'
+			'smoothFrames',
+			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
 		}
@@ -752,11 +754,6 @@ export function initTheme(): void {
 		if (saved && !saved.stageDefaults) {
 			appearance.openPlayerOnPlay = false;
 			appearance.stageDefaults = true;
-		}
-		// Once: a setup saved before Liner's fill existed moves to it. Settings can move back.
-		if (saved && !saved.linerLyrics) {
-			appearance.lyricsStyle = 'liner';
-			appearance.lyricsAnim = 'none';
 		}
 	} catch {
 		// unparseable — keep the defaults

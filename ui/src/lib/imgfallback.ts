@@ -12,8 +12,21 @@ export function installImgFallback(): () => void {
 		img.dataset.broken = '';
 		if (broken.size < CAP) broken.add(img);
 	};
+	// A picture's first arrival this session comes into focus; one seen before just appears.
+	const seen = new Set<string>();
+	const sharpen = (img: HTMLImageElement) => {
+		if (seen.has(img.src) || img.clientWidth < 48 || document.documentElement.dataset.motion === 'off') return;
+		if (seen.size > 2000) seen.clear();
+		seen.add(img.src);
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		img.animate?.([{ filter: 'blur(10px)', opacity: 0.35 }, { filter: 'blur(0)', opacity: 1 }], {
+			duration: 320,
+			easing: 'cubic-bezier(0.2, 0, 0, 1)'
+		});
+	};
 	const onLoad = (e: Event) => {
 		const img = e.target;
+		if (img instanceof HTMLImageElement) sharpen(img);
 		if (img instanceof HTMLImageElement && 'broken' in img.dataset) {
 			delete img.dataset.broken;
 			broken.delete(img);

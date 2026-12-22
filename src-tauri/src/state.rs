@@ -4731,6 +4731,70 @@ impl AppState {
     // resolved before this play's ping is spent, so it inherits the same block. Forget the ping at
     // resolve time instead if that ever matters.
     async fn register_play(&self, video_id: &str, ping: Option<PlaybackPing>, cpn: &str) {
+        // Read now: by the time a send fails, another account may be signed in.
+        let account = self.history_account();
+        let played_at = now_secs();
+        if !self.send_history_ping(video_id, ping, cpn, true).await {
+            if let Some(account) = account {
+                self.db.push_pending_history(&account, video_id, played_at);
+            }
+        }
+    }
+
+    /// Who a watch-history ping would be recorded for: the Google account and its channel.
+    fn history_account(&self) -> Option<String> {
+        let account = self.db.get_setting("active_account")?;
+        Some(format!("{account}|{}", self.it.data_sync_id().unwrap_or_default()))
+    }
+
+    /// Send the plays whose ping failed, until one fails again (most likely still offline). Called
+    /// on a timer. YouTube has no way to date a play, so they land in the history at the time they
+    /// are sent; ones older than a week are dropped rather than sent that late.
+    pub async fn flush_pending_history(&self) {
+        const KEEP_SECS: i64 = 7 * 24 * 3600;
+        loop {
+            if !self.history_enabled() {
+                self.db.clear_pending_history(); // turned off: they are not to be sent
+                return;
+            }
+            if !self.it.is_logged_in() {
+                return;
+            }
+            let Some(account) = self.history_account() else { return };
+            let Some((id, video_id)) =
+                self.db.next_pending_history(&account, now_secs() - KEEP_SECS)
+            else {
+                return;
+            };
+            let cpn = innertube::generate_cpn();
+            let ping =
+                self.orchestrator.fresh_ping(&video_id, &self.disabled_clients()).await;
+            // Looking the ping up takes a while: the switch or the account may have changed.
+            if !self.history_enabled() || self.history_account().as_ref() != Some(&account) {
+                return;
+            }
+            let sent = match ping {
+                Some(p) => self.send_history_ping(&video_id, Some(p), &cpn, false).await,
+                None => false,
+            };
+            if !sent {
+                self.db.retry_pending_history(id);
+                return;
+            }
+            self.db.remove_pending_history(id);
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
+    }
+
+    /// One watch-history ping. False if it is worth sending again later. `live` is the play now
+    /// playing, whose watch time is then reported.
+    async fn send_history_ping(
+        &self,
+        video_id: &str,
+        ping: Option<PlaybackPing>,
+        cpn: &str,
+        live: bool,
+    ) -> bool {
         let ping = match ping {
             Some(p) => {
                 self.db.forget_stream_ping(video_id);
@@ -4746,25 +4810,26 @@ impl AppState {
             tracing::info!(
                 "no watch-history ping for this play (no client returned a tracking URL)"
             );
-            return;
+            return false;
         };
         // Ping as the client that was issued the URL, not always the metadata one.
         let Some(client) = self.clients.get(&ping.client).cloned() else {
             tracing::warn!(client = %ping.client, "watch-history ping: unknown client");
-            return;
+            return false;
         };
         if let Err(e) = self.it.register_playback(&client, &ping.url, cpn, None).await {
             tracing::warn!(error = %e, "watch-history ping failed");
-            return;
+            return false;
         }
         tracing::debug!(client = %ping.client, "watch-history ping sent");
-        if let Some(url) = ping.watchtime_url {
+        if let Some(url) = ping.watchtime_url.filter(|_| live) {
             let mut w = self.watch.lock().unwrap();
             // Still this play: the ping can take long enough for the next one to have started.
             if w.cpn == cpn {
                 w.arm(Target { url, client: ping.client }, std::time::Instant::now());
             }
         }
+        true
     }
 
     /// Send a watch-time report (#764), best-effort, as the client the URL was issued to.

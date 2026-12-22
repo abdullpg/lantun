@@ -25,15 +25,16 @@ export function progress(w: Timed, ms: number): number {
 	return Math.min(1, Math.max(0, (ms - w.start_ms) / span));
 }
 
-/** The word's inline style, as Liner fills it: lit up to exactly where the singer is, to a tenth
- *  of a percent so it glides, dim after. A word before or after its time gets the same string every
+/** The word's inline style, a smooth sweep: a soft edge runs through it with the singer, to a
+ *  tenth of a percent so it glides. A word before or after its time gets the same string every
  *  frame, so only the one being sung is rewritten. */
 export function sweep(w: Timed, ms: number): string {
 	const p = progress(w, ms);
 	if (p <= 0) return UNSUNG;
 	if (p >= 1) return SUNG;
-	const at = (p * 100).toFixed(1);
-	return `background-image:linear-gradient(90deg,${LIT} ${at}%,${DIM} ${at}%)`;
+	// The soft edge is 20% wide and starts off the word, so 0 is all dim and 1 all lit.
+	const to = p * 120;
+	return `background-image:linear-gradient(90deg,${LIT} ${(to - 20).toFixed(1)}%,${DIM} ${to.toFixed(1)}%)`;
 }
 
 /** A held note's letter glows from when it is reached until a moment after the whole note ends,

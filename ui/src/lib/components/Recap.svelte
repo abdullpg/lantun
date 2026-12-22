@@ -431,7 +431,7 @@
 			title="{t('recap.close')} (Esc)"
 			aria-label={t('recap.close')}
 		>
-			<HugeiconsIcon icon={Cancel01Icon} class="size-5" />
+			<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-5" />
 		</button>
 	</header>
 </div>
@@ -453,6 +453,15 @@
 			inset 0 1px 0 rgb(255 255 255 / 0.17),
 			inset 0 0 0 1px rgb(255 255 255 / 0.07),
 			0 16px 40px rgb(0 0 0 / 0.34);
+	}
+	.recap :global(p) {
+		text-wrap: pretty;
+	}
+	/* A short window: the whole slide a size down, before it has to scroll. */
+	@media (max-height: 760px) {
+		.recap section > div > :global(div) {
+			zoom: 0.85;
+		}
 	}
 	.recap :global(.odometer) {
 		font-variant-numeric: tabular-nums;

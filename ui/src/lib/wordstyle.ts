@@ -1,7 +1,6 @@
 // The word style and motion picked in the lyrics theme settings ("enhanced lyrics"), shared by the
 // lyrics views and the line under the now-playing cover so they never disagree.
 import type { LyricWord } from './api';
-import { sweep } from './lyricmotion';
 import { hop } from './ballistics';
 import { appearance } from './theme.svelte';
 
@@ -68,9 +67,7 @@ export function enhancedWordStyle(word: LyricWord, currentMs: number, still: boo
 			? 'color-mix(in oklab, var(--primary) 78%, var(--foreground))'
 			: 'var(--foreground)';
 	let bg: string;
-	if (style === 'liner') {
-		bg = '';
-	} else if (isSung) {
+	if (isSung) {
 		bg = `linear-gradient(90deg, ${lit} 0%, ${lit} 100%)`;
 	} else if (progress <= 0) {
 		bg = `linear-gradient(90deg, ${dim} 0%, ${dim} 100%)`;
@@ -94,6 +91,5 @@ export function enhancedWordStyle(word: LyricWord, currentMs: number, still: boo
 		const alpha = Math.min(85, Math.round((isCurrent ? 20 + progress * 25 : 34) * g));
 		filter = `drop-shadow(0 0 ${radius}px color-mix(in oklab, ${glowColor} ${alpha}%, transparent))`;
 	}
-	const fill = style === 'liner' ? sweep(word, currentMs) : `background-image:${bg}`;
-	return `${fill};transform:${transform};filter:${filter}`;
+	return `background-image:${bg};transform:${transform};filter:${filter}`;
 }

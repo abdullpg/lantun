@@ -404,20 +404,20 @@ html.theme-mono img.blur-2xl {
    position, a fifth of the track short of its end. The thumb also carries Tailwind's own
    `translate`, which composes with the `transform` below rather than replacing it, so the theme
    clears it and moves the thumb by transform alone. */
-html [data-slot='switch'][data-size='default'] {
+html.theme-material [data-slot='switch'][data-size='default'] {
 	width: 44px;
 	height: 26px;
 	border-width: 2px;
 }
-html [data-slot='switch'][data-state='unchecked'] {
+html.theme-material [data-slot='switch'][data-state='unchecked'] {
 	background: var(--muted);
 	border-color: var(--outline);
 }
-html [data-slot='switch'][data-state='checked'] {
+html.theme-material [data-slot='switch'][data-state='checked'] {
 	background: var(--primary);
 	border-color: var(--primary);
 }
-html [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
+html.theme-material [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
 	width: 18px;
 	height: 18px;
 	translate: 0;
@@ -425,29 +425,29 @@ html [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
 		transform 200ms cubic-bezier(0.2, 0, 0, 1),
 		background-color 150ms ease;
 }
-html [data-slot='switch'][data-size='default'][data-state='unchecked'] [data-slot='switch-thumb'] {
+html.theme-material [data-slot='switch'][data-size='default'][data-state='unchecked'] [data-slot='switch-thumb'] {
 	background: var(--outline);
 	transform: translateX(2px) scale(0.75);
 }
-html [data-slot='switch'][data-size='default'][data-state='checked'] [data-slot='switch-thumb'] {
+html.theme-material [data-slot='switch'][data-size='default'][data-state='checked'] [data-slot='switch-thumb'] {
 	background: var(--primary-foreground);
 	transform: translateX(20px) scale(1);
 }
-html [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
+html.theme-material [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
 	transform: translateX(2px) scale(0.95);
 }
-html [data-slot='switch'][data-size='default'][data-state='checked']:active [data-slot='switch-thumb'] {
+html.theme-material [data-slot='switch'][data-size='default'][data-state='checked']:active [data-slot='switch-thumb'] {
 	transform: translateX(20px) scale(1.1);
 }
 
-html [data-slot='slider-track'][data-orientation='horizontal'] {
+html.theme-material [data-slot='slider-track'][data-orientation='horizontal'] {
 	height: 12px;
 	background-color: var(--secondary);
 }
-html [data-slot='slider-track'][data-orientation='horizontal'] [data-slot='slider-range'] {
+html.theme-material [data-slot='slider-track'][data-orientation='horizontal'] [data-slot='slider-range'] {
 	height: 100%;
 }
-html [data-slot='slider-thumb'] {
+html.theme-material [data-slot='slider-thumb'] {
 	width: 6px;
 	height: 22px;
 	border-radius: 9999px;
@@ -1546,10 +1546,98 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 
 /* Cards lift under the pointer. */
 [data-card] {
-	transition: translate var(--dur-base) var(--ease-out);
+	transition:
+		translate var(--dur-base) var(--ease-out),
+		scale var(--dur-base) var(--ease-spring);
 }
 [data-card]:hover {
 	translate: 0 -4px;
+}
+/* No box around a card: the cover carries it, with a hairline edge whose top catches the light
+   under the pointer. A painted overlay faded by opacity, so hovering repaints no shadow. */
+[data-card-art]::before,
+[data-card-art]::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+	pointer-events: none;
+}
+[data-card-art]::before {
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+[data-card-art]::after {
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.45),
+		inset 0 0 0 1px rgb(255 255 255 / 0.14);
+	opacity: 0;
+	transition: opacity var(--dur-base) var(--ease-out);
+}
+[data-card]:hover [data-card-art]::after,
+[data-card] [role='button']:focus-visible [data-card-art]::after {
+	opacity: 1;
+}
+[data-card] [role='button']:focus-visible {
+	outline: 2px solid color-mix(in oklab, var(--primary) 70%, transparent);
+	outline-offset: 2px;
+}
+/* A press gives way and springs back, like the buttons; its own buttons press alone. */
+[data-card]:active:not(:has(button:active)) {
+	scale: 0.97;
+	transition-duration: 60ms;
+}
+
+/* The seek line swells under the pointer and more while held, with the time above the thumb. */
+.m3-seek .m3-seek-svg > :not(.m3-seek-thumb) {
+	transition: stroke-width var(--dur-base) var(--ease-out);
+}
+.m3-seek:hover .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 6px;
+}
+.m3-seek:active .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 8px;
+}
+.seek-bubble {
+	position: absolute;
+	bottom: calc(100% + 0.5rem);
+	translate: -50% 0;
+	z-index: 2;
+	pointer-events: none;
+	border-radius: 0.625rem;
+	padding: 0.25rem 0.625rem;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* A track row being swiped (`swiperow.ts`): its contents slide and the action shows in the gap. */
+[data-swipe] {
+	position: relative;
+}
+[data-swipe] > * {
+	translate: var(--swipe) 0;
+}
+[data-swipe]::before {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+	font-size: 1.5rem;
+	color: var(--muted-foreground);
+}
+[data-swipe='queue']::before {
+	content: '+';
+	left: 1rem;
+}
+[data-swipe='like']::before {
+	content: '\2665';
+	right: 1rem;
+}
+[data-swipe][data-armed='true']::before {
+	color: var(--primary);
 }
 
 /* Now playing: the artwork steps back while paused. */
@@ -1613,12 +1701,23 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	opacity: 0;
 }
 [data-reveal='in'] {
-	animation: rise-in var(--dur-base) var(--ease-out) backwards;
-	animation-delay: calc(min(var(--n, 0), 3) * var(--step) * 0.5);
+	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc(min(var(--n, 0), 3) * var(--step));
 }
-[data-reveal='in'] .snap-start {
-	animation: rise-in var(--dur-base) var(--ease-out) backwards;
-	animation-delay: calc(min(var(--i, 4), 4) * var(--step) * 0.5);
+/* What is inside a section (shelf cards, tiles, song rows) follows it, one by one. */
+[data-reveal='first'] {
+	animation: content-in var(--dur-slow) var(--ease-out) backwards;
+}
+/* Cards, not the columns that hold them: moving a grid inside a grid moved everything twice. */
+[data-reveal='in'] :is(.snap-start, .columns-1 > *, .grid:not(:has(.grid, .snap-start)) > *) {
+	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc(min(var(--i, 6), 6) * var(--step) * 0.75);
+}
+@keyframes reveal-up {
+	from {
+		opacity: 0;
+		translate: 0 calc(18px * var(--motion-k, 1));
+	}
 }
 @keyframes rise-in {
 	from {
@@ -1626,25 +1725,25 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 		translate: 0 calc(12px * var(--motion-k, 1));
 	}
 }
-:is(.tab-stagger > *, .snap-start):nth-child(1) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(1) {
 	--i: 0;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(2) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(2) {
 	--i: 1;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(3) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(3) {
 	--i: 2;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(4) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(4) {
 	--i: 3;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(5) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(5) {
 	--i: 4;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(6) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(6) {
 	--i: 5;
 }
-:is(.tab-stagger > *, .snap-start):nth-child(7) {
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(7) {
 	--i: 6;
 }
 :is(.tab-stagger > *, .snap-start):nth-child(8) {
@@ -1715,7 +1814,7 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 		transition: scale var(--dur-base) var(--ease-spring);
 	}
 	:where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
-		scale: 0.98;
+		scale: 0.96;
 		transition-duration: 60ms;
 	}
 }
@@ -2151,4 +2250,433 @@ html:is(.theme-amoled, .theme-mono, [data-popup-light='off']) :is(.bg-popover, [
 }
 [data-bare] .lyric-line.on {
 	scale: 1.14;
+}
+
+/* A sung line is drawn larger than its box (`scale`), and the scroller cuts whatever sticks out of
+   its sides: keep that much room beside the lines. 1.03 normally, 1.14 in theater's F1. */
+[data-lyrics-scroll] > div:has(> [data-line]) {
+	padding-inline: 3%;
+}
+[data-bare] [data-lyrics-scroll] > div:has(> [data-line]) {
+	padding-inline: 12.5%;
+}
+/* Lines fade out at the top and bottom instead of being sliced by the scroller's edge. Chromium only:
+   WebKitGTK buffers a masked scroller offscreen on every frame (docs/UI-PERFORMANCE.md). */
+html.chromium [data-lyrics-scroll] {
+	--fade: min(3.5rem, 12%);
+	mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
+/* The blur eases out when the reader starts scrolling and back in afterwards, instead of snapping.
+   While they scroll only the blur transitions, so lines passing under the pointer start no hover
+   fades. Chromium only; elsewhere it still switches at once. */
+html.chromium .lyric-line[data-line] {
+	transition-property: color, opacity, scale, filter;
+}
+html.chromium [data-lyrics-scroll][data-browsing] .lyric-line[data-line] {
+	transition-property: filter;
+}
+
+/* The lyrics' depth of field goes with the Glass switch. It costs a filtered layer per line, so this
+   is the way out on a machine that stutters. */
+html[data-glass='off'] .lyric-line[data-line] {
+	filter: none;
+}
+
+/* Frosted material, as on iOS, for what really has content under it: menus, popups and the pinned
+   bar. Chromium only (WebKitGTK re-runs it on the CPU), and off with the Glass switch. The capsule
+   and the stage have only the backdrop behind them, so a blur there would show nothing. */
+html.chromium:not([data-glass='off']) :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content']) {
+	background-color: color-mix(in oklab, var(--popover) 76%, transparent);
+	backdrop-filter: blur(30px) saturate(1.7);
+}
+html.chromium:not([data-glass='off']) :is(.float-bar, [data-stuck]) {
+	background:
+		linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--foreground) 9%, transparent),
+			color-mix(in oklab, var(--foreground) 3.5%, transparent) 34%,
+			color-mix(in oklab, var(--foreground) 2.5%, transparent)
+		),
+		color-mix(in oklab, var(--background) 68%, transparent);
+	backdrop-filter: blur(24px) saturate(1.8);
+}
+
+/* Nobody can see the window (tray or minimized, setWindowVisible): hold every CSS animation. */
+html[data-hidden] *,
+html[data-hidden] *::before,
+html[data-hidden] *::after {
+	animation-play-state: paused !important;
+}
+
+/* The player view's words arrive after it has landed: a longer fade, or they pop in. */
+[data-np-view] .tab-in {
+	animation-duration: var(--dur-enter);
+}
+
+/* Popups grow out of what opened them, as on iOS, and shrink back into it. */
+[data-slot='select-content'] {
+	transform-origin: var(--bits-select-content-transform-origin);
+}
+[data-slot='popover-content'] {
+	transform-origin: var(--bits-popover-content-transform-origin);
+}
+/* Dialogs (settings among them) come up from a little below, like a sheet. */
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+	--tw-enter-translate-y: calc(2rem * var(--motion-k, 1));
+	--tw-exit-translate-y: calc(1rem * var(--motion-k, 1));
+}
+[data-slot='switch-thumb'] {
+	transition-duration: var(--dur-base);
+	transition-timing-function: var(--ease-spring);
+}
+
+/* A lyric line the listener kept (quotes.svelte.ts). */
+[data-line][data-quoted] {
+	text-decoration: underline color-mix(in oklab, var(--primary) 75%, transparent) 2px;
+	text-underline-offset: 0.3em;
+}
+
+/* iOS switch and slider, every theme but Material. */
+html:not(.theme-material) [data-slot='switch'][data-size='default'] {
+	width: 44px;
+	height: 26px;
+	border: 0;
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='unchecked'] {
+	background: rgb(120 120 128 / 0.32);
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
+	width: 22px;
+	height: 22px;
+	translate: 0;
+	background: #fff;
+	box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+	transform: translateX(2px);
+	transition:
+		transform var(--dur-base) cubic-bezier(0.3, 1.3, 0.5, 1),
+		width var(--dur-fast) var(--ease-out);
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked'] [data-slot='switch-thumb'] {
+	transform: translateX(20px);
+}
+/* Held, the thumb widens toward the side it would go. */
+html:not(.theme-material) [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
+	width: 27px;
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked']:active [data-slot='switch-thumb'] {
+	transform: translateX(15px);
+}
+html:not(.theme-material) [data-slot='slider-track'][data-orientation='horizontal'] {
+	height: 6px;
+}
+
+/* iOS bars (seek and volume): a flat capsule with no handle, thicker under the pointer. The thumb is
+   kept, 2px and unseen, so the fill ends where the pointer is. */
+html:not(.theme-material) input[type='range'].range::-webkit-slider-runnable-track {
+	height: 6px;
+	transition: height var(--dur-base) var(--ease-out);
+}
+html:not(.theme-material) input[type='range'].range:hover::-webkit-slider-runnable-track {
+	height: 10px;
+}
+html:not(.theme-material) input[type='range'].range:active::-webkit-slider-runnable-track {
+	height: 14px;
+}
+html:not(.theme-material) input[type='range'].range::-webkit-slider-thumb {
+	width: 2px;
+	height: 6px;
+	margin-top: 0;
+	opacity: 0;
+}
+/* A keyboard user still needs to see which bar has focus. */
+html:not(.theme-material) input[type='range'].range:focus-visible::-webkit-slider-runnable-track {
+	height: 10px;
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+/* A held tab pill lifts while it is dragged (tabs-list). */
+[data-tabdrag] > .slide-mark {
+	filter: brightness(1.3);
+}
+[data-tabdrag] [data-slot='tabs-trigger'] {
+	cursor: grabbing;
+}
+
+/* A tab pill held and dragged, and the iOS wave. */
+html:not(.theme-material) .m3-seek .m3-seek-thumb {
+	opacity: 0;
+}
+html:not(.theme-material) .m3-seek .m3-seek-svg > :not(.m3-seek-thumb) {
+	transition: stroke-width var(--dur-base) var(--ease-out);
+}
+html:not(.theme-material) .m3-seek:hover .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 7px;
+}
+html:not(.theme-material) .m3-seek:active .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 11px;
+}
+
+/* A translation that arrives after the line eases in under it. */
+[data-line] [data-tr] {
+	transition:
+		opacity var(--dur-slow) var(--ease-out),
+		translate var(--dur-slow) var(--ease-out);
+	@starting-style {
+		opacity: 0;
+		translate: 0 -0.3em;
+	}
+}
+
+/* Lantun's own pointer (Settings > Appearance, off by default). Text fields keep the I-beam and the
+   window edges keep their resize arrows. */
+html[data-cursor='on'] {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='white' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='%2334b89a'/></svg>") 3 3, default;
+}
+html[data-cursor='on'] .cursor-default {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='white' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='%2334b89a'/></svg>") 3 3, default;
+}
+html[data-cursor='on']
+	:is(a[href], button:not(:disabled), summary, label[for], [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .cursor-pointer, input[type='range']) {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='%237fe0c6' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='white'/></svg>") 3 3, pointer;
+}
+
+/* A pressed line lights up at once, so a click to jump there answers before the scroll does. */
+.lyric-line[data-line]:active {
+	opacity: 1;
+	color: var(--foreground);
+	transition-duration: 0ms;
+}
+
+/* A theme change (themereveal.ts): the new look grows as a circle over the old, with a ring of the
+   new accent on its edge. */
+@property --r {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+.theme-ring {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	pointer-events: none;
+	view-transition-name: theme-ring;
+	background: radial-gradient(
+		circle at var(--x) var(--y),
+		transparent calc(var(--r) - 90px),
+		color-mix(in oklab, var(--primary) 30%, transparent) calc(var(--r) - 24px),
+		color-mix(in oklab, var(--primary) 85%, white) var(--r),
+		color-mix(in oklab, var(--primary) 25%, transparent) calc(var(--r) + 14px),
+		transparent calc(var(--r) + 56px)
+	);
+}
+
+/* The tab a dragged pill would open. */
+nav [data-dragover] {
+	color: var(--foreground);
+}
+nav[data-tabdrag] a {
+	cursor: grabbing;
+}
+
+/* Liquid lens: a held or dragged tab pill swells a little past itself and its rim splits into warm
+   and cool fringes, as iOS glass does. Painted shadows only, no blur and no displacement filter. */
+[data-marks] > .slide-mark::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	opacity: 0;
+	pointer-events: none;
+	box-shadow:
+		inset 2px 0 3px -1px rgb(255 80 130 / 0.75),
+		inset -2px 0 3px -1px rgb(70 190 255 / 0.75),
+		inset 0 1px 0 rgb(255 255 255 / 0.55),
+		inset 0 -1px 0 rgb(255 255 255 / 0.2),
+		0 6px 18px rgb(0 0 0 / 0.3);
+	transition:
+		inset var(--dur-base) var(--ease-spring),
+		opacity var(--dur-fast) var(--ease-out);
+}
+[data-marks]:active > .slide-mark::after,
+[data-marks][data-tabdrag] > .slide-mark::after {
+	inset: -4px -6px;
+	opacity: 1;
+}
+html[data-glass='off'] [data-marks] > .slide-mark::after {
+	display: none;
+}
+
+/* A figure that just changed rolls up into its place. */
+.roll {
+	animation: roll-in var(--dur-base) var(--ease-out);
+}
+@keyframes roll-in {
+	from {
+		opacity: 0;
+		translate: 0 0.5em;
+	}
+}
+
+/* The record comes out of its sleeve while the music plays. `translate`, so it rides beside the
+   spin's own `transform`. The cover settles back while paused. */
+.stage-vinyl {
+	translate: -1.75rem 0;
+	transition: translate var(--dur-slow, 500ms) var(--ease-spring);
+}
+.stage-vinyl[data-spinning] {
+	translate: 0 0;
+}
+.stage-cover {
+	transition: scale var(--dur-slow, 500ms) var(--ease-spring);
+}
+.stage-cover[data-paused] {
+	scale: 0.93;
+}
+
+/* The changing mark beside an instrumental break's dots. It arrives from the top right and leaves
+   toward the bottom left. */
+.lyric-gap {
+	gap: 0.35em;
+}
+.lyric-gap-icon {
+	display: inline-grid;
+	width: 0.95em;
+	height: 0.95em;
+}
+.lyric-gap-icon > span {
+	grid-area: 1 / 1;
+	animation: gap-icon var(--dur-slow, 500ms) var(--ease-spring) backwards;
+}
+@keyframes gap-icon {
+	from {
+		opacity: 0;
+		translate: 0.55em -0.55em;
+		rotate: 18deg;
+		scale: 0.6;
+	}
+}
+.lyric-gap-name {
+	font-size: max(0.4em, 0.75rem);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	opacity: 0.6;
+	animation: gap-icon var(--dur-slow, 500ms) var(--ease-out) backwards;
+}
+html[data-motion='off'] .lyric-gap-icon > span,
+html[data-motion='off'] .lyric-gap-name {
+	animation: none;
+}
+
+/* Every pressed icon dips and springs back. In the base layer, so an icon with its own transition
+   keeps it. */
+@layer base {
+	html:not([data-motion='off']) :where(button:not(:disabled), a, [role='button'], summary):hover svg {
+		scale: 1.12;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-next {
+		translate: 2px 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-prev {
+		translate: -2px 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-spin {
+		rotate: 35deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-turn {
+		rotate: 90deg;
+	}
+	:where(button, a, [role='button'], summary) svg {
+		transition:
+			translate var(--dur-base, 220ms) var(--ease-spring),
+			rotate var(--dur-base, 220ms) var(--ease-spring),
+			scale var(--dur-base, 220ms) var(--ease-spring),
+			fill var(--dur-fast, 150ms) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a, [role='button'], summary):active svg {
+		scale: 0.78;
+		transition-duration: 70ms;
+	}
+}
+
+/* A compact bar dropping in under the titlebar. */
+.bar-in {
+	animation: bar-in var(--dur-base, 220ms) var(--ease-out);
+}
+@keyframes bar-in {
+	from {
+		opacity: 0;
+		translate: 0 -0.75rem;
+	}
+}
+html[data-motion='off'] .bar-in {
+	animation: none;
+}
+
+/* A segment's panel arrives from its own side. */
+.seg-in {
+	animation: seg-in var(--dur-enter) var(--ease-out) backwards;
+}
+.seg-from-left {
+	--seg-x: -24px;
+}
+@keyframes seg-in {
+	from {
+		opacity: 0;
+		translate: var(--seg-x, 24px) 0;
+	}
+}
+.code-in {
+	animation: code-in var(--dur-enter) var(--ease-spring) backwards;
+}
+@keyframes code-in {
+	from {
+		opacity: 0;
+		translate: 0 0.6em;
+		scale: 0.6;
+	}
+}
+html[data-motion='off'] :is(.seg-in, .code-in) {
+	animation: none;
+}
+
+/* Lyrics, queue and comments on the stage travel far enough to read as a slide. */
+:root[data-tab-dir='right'] [data-stage] .tab-in {
+	--tab-x: 40px;
+}
+:root[data-tab-dir='left'] [data-stage] .tab-in {
+	--tab-x: -40px;
+}
+
+/* What is left of a notice, as a line that runs out along its foot. */
+.toast-island {
+	position: relative;
+}
+.toast-life {
+	position: absolute;
+	inset-inline: 1.25rem;
+	bottom: 2px;
+	height: 2px;
+	border-radius: 2px;
+	transform-origin: left center;
+	opacity: 0.8;
+	animation: toast-life var(--toast-ms, 2500ms) linear forwards;
+}
+@keyframes toast-life {
+	to {
+		scale: 0 1;
+	}
+}
+.toast-island > svg {
+	animation: code-in var(--dur-enter) var(--ease-spring) backwards;
+}
+html[data-motion='off'] .toast-life,
+html[data-motion='off'] .toast-island > svg {
+	animation: none;
 }

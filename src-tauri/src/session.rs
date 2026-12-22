@@ -131,6 +131,8 @@ pub fn open_login(app: AppHandle, state: Arc<AppState>, add_account: bool) {
             Some(ua) => builder.user_agent(ua),
             None => builder,
         };
+        #[cfg(target_os = "windows")]
+        let builder = builder.initialization_script(NO_WEBGL_JS);
         match crate::http::proxied(builder).build() {
             Ok(win) => no_webgl(&win),
             Err(e) => {
@@ -142,6 +144,18 @@ pub fn open_login(app: AppHandle, state: Arc<AppState>, add_account: bool) {
         let _ = app.emit("login-error", format!("Couldn't open the sign-in window: {e}"));
     }
 }
+
+/// WebView2 has no per-window WebGL setting, and a browser argument would have to be the same on
+/// every webview (see `http::proxied`), so on Windows the page is handed a `null` context instead.
+/// Runs before the page's own scripts.
+#[cfg(target_os = "windows")]
+const NO_WEBGL_JS: &str = "for (const C of [HTMLCanvasElement, window.OffscreenCanvas]) {
+  if (!C) continue;
+  const get = C.prototype.getContext;
+  C.prototype.getContext = function (type, ...rest) {
+    return /webgl|webgpu/i.test(type) ? null : get.call(this, type, ...rest);
+  };
+}";
 
 /// WebGL off in the Google webviews, as it already is in the main window (`tune_webview`).
 ///
@@ -204,6 +218,8 @@ pub async fn refresh_session(app: AppHandle, state: Arc<AppState>) {
             Some(ua) => builder.user_agent(ua),
             None => builder,
         };
+        #[cfg(target_os = "windows")]
+        let builder = builder.initialization_script(NO_WEBGL_JS);
         let builder = builder.on_page_load(move |_w, payload| {
             if matches!(payload.event(), PageLoadEvent::Finished)
                 && payload.url().host_str() == Some("music.youtube.com")

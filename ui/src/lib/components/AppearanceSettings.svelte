@@ -28,6 +28,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Slider } from '$lib/components/ui/slider';
+	import { reveal } from '$lib/themereveal';
 	import * as Select from '$lib/components/ui/select';
 	import * as Popover from '$lib/components/ui/popover';
 	import ColorPicker from '$lib/components/ColorPicker.svelte';
@@ -332,7 +333,7 @@
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
-							onclick={() => applyTheme(th.id)}
+							onclick={(e) => reveal(e, () => applyTheme(th.id))}
 							aria-pressed={theme.id === th.id}
 							class="flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-2 text-sm transition-colors {theme.id ===
 							th.id
@@ -491,16 +492,6 @@
 					control: artworkBgSwitch
 				})}
 				{@render row({
-					title: t('settings.themes.popup_light'),
-					desc: t('settings.themes.popup_light_hint'),
-					control: popupLightSwitch
-				})}
-				{@render row({
-					title: t('settings.themes.glass'),
-					desc: t('settings.themes.glass_hint'),
-					control: glassSwitch
-				})}
-				{@render row({
 					title: t('settings.themes.vinyl'),
 					desc: t('settings.themes.vinyl_hint'),
 					control: vinylSwitch
@@ -530,6 +521,21 @@
 						control: theaterClockFormatSelect
 					})}
 				{/if}
+<details class="group/adv">
+<summary class="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground marker:content-[''] after:float-right after:content-['+'] group-open/adv:after:content-['-']">{t('settings.themes.advanced')}</summary>
+<div class="divide-y divide-border/60 border-t border-border/60">
+				{@render row({
+					title: t('settings.themes.popup_light'),
+					desc: t('settings.themes.popup_light_hint'),
+					control: popupLightSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.glass'),
+					desc: t('settings.themes.glass_hint'),
+					control: glassSwitch
+				})}
+</div>
+</details>
 			</div>
 		</section>
 		{:else}
@@ -541,9 +547,9 @@
 					control: motionSelect
 				})}
 				{@render row({
-					title: t('settings.themes.smooth_frames'),
-					desc: t('settings.themes.smooth_frames_hint'),
-					control: smoothFramesSwitch
+					title: t('settings.themes.custom_cursor'),
+					desc: t('settings.themes.custom_cursor_hint'),
+					control: customCursorSwitch
 				})}
 					{@render row({
 					title: t('settings.themes.theater_effects'),
@@ -555,6 +561,16 @@
 						desc: t('settings.themes.living_cover_hint'),
 						control: livingCoverSwitch
 					})}
+<details class="group/adv">
+<summary class="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground marker:content-[''] after:float-right after:content-['+'] group-open/adv:after:content-['-']">{t('settings.themes.advanced')}</summary>
+<div class="divide-y divide-border/60 border-t border-border/60">
+				{@render row({
+					title: t('settings.themes.smooth_frames'),
+					desc: t('settings.themes.smooth_frames_hint'),
+					control: smoothFramesSwitch
+				})}
+</div>
+</details>
 				</div>
 			</section>
 		{/if}
@@ -592,7 +608,7 @@
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
-				onclick={() => setMode(m.id)}
+				onclick={(e) => reveal(e, () => setMode(m.id))}
 				aria-pressed={userPrefersMode.current === m.id}
 				class="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {userPrefersMode.current ===
 				m.id
@@ -613,7 +629,7 @@
 		<button
 			type="button"
 			disabled={appearance.matugen}
-			onclick={() => commit({ accent: null })}
+			onclick={(e) => reveal(e, () => commit({ accent: null }))}
 			aria-pressed={!accentNow}
 			aria-label={t('settings.themes.accent_theme')}
 			title={t('settings.themes.accent_theme')}
@@ -632,7 +648,7 @@
 			<button
 				type="button"
 				disabled={appearance.matugen}
-				onclick={() => commit({ accent: hex })}
+				onclick={(e) => reveal(e, () => commit({ accent: hex }))}
 				aria-pressed={accentNow === hex}
 				aria-label="{t('a11y.choose_accent')}: {hex}"
 				title={hex}
@@ -737,7 +753,7 @@
 			aria-label={t('dialogs.shortcuts.zoom_out')}
 			class="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
 		>
-			<HugeiconsIcon icon={MinusSignIcon} size={14} strokeWidth={2.2} />
+			<HugeiconsIcon class="ico-drop" icon={MinusSignIcon} size={14} strokeWidth={2.2} />
 		</button>
 		<button
 			type="button"
@@ -804,6 +820,10 @@
 {#snippet smoothFramesSwitch()}<Switch
 		checked={appearance.smoothFrames}
 		onCheckedChange={(on) => setAppearance({ smoothFrames: on })}
+	/>{/snippet}
+{#snippet customCursorSwitch()}<Switch
+		checked={appearance.customCursor}
+		onCheckedChange={(on) => setAppearance({ customCursor: on })}
 	/>{/snippet}
 {#snippet motionSelect()}
 	<Segmented
@@ -1003,7 +1023,7 @@
 					aria-label={t('a11y.remove_font', { name: fileFamily(path) })}
 					class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
 				>
-					<HugeiconsIcon icon={Cancel01Icon} size={14} />
+					<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} size={14} />
 				</button>
 			</div>
 		{/each}

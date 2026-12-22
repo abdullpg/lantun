@@ -217,7 +217,7 @@
 							aria-label={t('nav.remove_account')}
 							class="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:text-destructive disabled:cursor-wait"
 						>
-							<HugeiconsIcon icon={Cancel01Icon} class="h-3.5 w-3.5" />
+							<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-3.5 w-3.5" />
 						</button>
 					</div>
 				{/each}

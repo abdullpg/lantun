@@ -13,6 +13,7 @@ export function spin(node: HTMLElement, playing: boolean) {
 	let frame = 0;
 
 	function set(on: boolean) {
+		node.toggleAttribute('data-spinning', on);
 		cancelAnimationFrame(frame);
 		const target = on && motionMs(1000) ? 1 : 0;
 		const from = rate;

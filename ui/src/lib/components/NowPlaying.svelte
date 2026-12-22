@@ -374,6 +374,7 @@
 {#snippet tabs()}
 	<div
 		in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }}
+		data-np-side
 		class="relative z-0 flex min-h-0 flex-col {big
 			? 'flex-1 bg-background/45'
 			: 'w-full border-l border-foreground/10 bg-background/55 md:w-[22rem] xl:w-[26rem]'}"
@@ -427,7 +428,7 @@
 							icon={Maximize01Icon}
 							altIcon={Minimize01Icon}
 							showAlt={big}
-							class="h-4 w-4"
+							class="ico-grow h-4 w-4"
 						/>
 					</button>
 				{/if}
@@ -487,6 +488,7 @@
 {#snippet foldedRail()}
 	<div
 		in:fade={{ duration: motionMs(200) }}
+		data-np-side
 		class="relative z-0 flex w-14 shrink-0 flex-col items-center gap-1 border-l border-foreground/10 bg-background/55 pt-3"
 		data-np-keep
 	>
@@ -549,10 +551,13 @@
 			<!-- The window's own light, the same two layers +layout paints behind the pages. -->
 			<CoverLight ambient />
 			<CoverLight corner />
-			<div
-				class="pointer-events-none absolute -inset-[15%]"
-				style="background-image:{room.mesh}"
-			></div>
+			{#key room.mesh}
+				<div
+					transition:fade={{ duration: motionMs(1100) }}
+					class="pointer-events-none absolute -inset-[15%]"
+					style="background-image:{room.mesh}"
+				></div>
+			{/key}
 			<div
 				class="pointer-events-none absolute inset-0 bg-[radial-gradient(100%_95%_at_35%_42%,transparent_25%,var(--background)_100%)]"
 			></div>
@@ -569,7 +574,7 @@
 			>
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
-					<div class="flex h-9 shrink-0 items-center justify-center">
+					<div data-np-row class="flex h-9 shrink-0 items-center justify-center">
 						<div use:slideMark class="flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
@@ -597,6 +602,7 @@
 								     as a spill, where a shadow this size would be re-blurred on every
 								     repaint. -->
 								<div
+									data-np-glow
 									class="pointer-events-none absolute -inset-[14%] -z-10 opacity-60 dark:opacity-75"
 									style="background-image:{room.glow}"
 								></div>
@@ -613,6 +619,7 @@
 							<!-- Folds away and back, so the cover and title glide to their new places. Not
 							     under a video: mpv's picture on Linux cannot follow a moving box. -->
 							<div
+								data-np-row
 								transition:slide={{ duration: showVideo() ? 0 : motionMs(320), easing: cubicOut }}
 							>
 								<CoverLyric onopen={openLyrics} />
@@ -627,7 +634,7 @@
 							class="{appearance.coverLyric ? 'mt-3' : 'mt-6'} flex items-start gap-3"
 						>
 							{#key playback.now?.videoId}
-							<div class="enter min-w-0 flex-1">
+							<div data-np-row class="enter min-w-0 flex-1">
 								<h1
 									class="font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
 									style="font-size:clamp(1.5rem, var(--side) * 0.09, 2rem)"
@@ -684,7 +691,7 @@
 							{/key}
 							<!-- Like, and the same ⋮ menu as the player bar's (save to playlist, radio,
 							     go to, tempo). Right-clicking the picture or the title opens it too. -->
-							<div class="flex shrink-0 items-center gap-0.5">
+							<div data-np-row class="flex shrink-0 items-center gap-0.5">
 								{#if playback.now && !local}
 									<button
 										type="button"
@@ -722,7 +729,7 @@
 										title="{t('player.fullscreen_video')} (F)"
 										data-np-keep
 									>
-										<HugeiconsIcon icon={FullScreenIcon} class="h-5 w-5" />
+										<HugeiconsIcon icon={FullScreenIcon} class="ico-grow h-5 w-5" />
 									</button>
 								{/if}
 								{#if currentSong}

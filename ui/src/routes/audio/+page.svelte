@@ -97,7 +97,7 @@
 			return undefined;
 		}
 	};
-	let eqView = $state<EqView>(storedView() ?? 'sliders');
+	let eqView = $state<EqView>(storedView() ?? 'simple');
 	function showEq(v: EqView) {
 		eqView = v;
 		try {
@@ -241,8 +241,37 @@
 		rack.modules = move(rack.modules, from, to);
 		send();
 	}
+	// Held: the player gets the chain with everything off. The page's own state is untouched, so
+	// letting go sends it back exactly as it was.
+	let comparing = $state(false);
+	function compare(on: boolean) {
+		if (!rack || comparing === on) return;
+		comparing = on;
+		if (!on) return void apply().catch(failed);
+		const dry = $state.snapshot(rack) as Rack;
+		dry.loud = false;
+		for (const m of dry.modules) {
+			m.on = false;
+			if (m.kind === 'equalizer') m.params.on = false;
+		}
+		api.setRack(dry).catch(failed);
+	}
+	// A way back from the two things here that throw settings away.
+	function undoable(message: TranslationKey) {
+		if (!rack) return;
+		const before = $state.snapshot(rack.modules) as RackModule[];
+		toast.info(t(message), {
+			label: t('audio.undo'),
+			run: () => {
+				if (!rack) return;
+				rack.modules = before;
+				send();
+			}
+		});
+	}
 	function removeModule(id: string) {
 		if (!rack) return;
+		undoable('audio.removed');
 		rack.modules = rack.modules.filter((m) => m.id !== id);
 		band = -1;
 		send();
@@ -293,6 +322,7 @@
 	function reset() {
 		const m = module;
 		if (!m) return;
+		undoable('audio.was_reset');
 		band = -1;
 		m.params = isHeadphone(m) ? newHeadphone(m.id).params : newModule(m.kind).params;
 		if (m.kind === 'equalizer') m.params.on = m.on;
@@ -446,6 +476,7 @@
 </script>
 
 <svelte:document onvisibilitychange={() => (documentVisible = document.visibilityState === 'visible')} />
+<svelte:window onpointerup={() => compare(false)} onpointercancel={() => compare(false)} onblur={() => compare(false)} />
 
 {#snippet gain(key: 'preamp' | 'out')}
 	<Knob
@@ -582,7 +613,20 @@
 						onAddHeadphone={addHeadphone}
 					/>
 				</div>
-				<label class="mt-auto flex cursor-pointer items-center justify-between gap-3 border-t pt-3 text-sm font-medium" title={t('audio.loud_hint')}>
+				<button
+					type="button"
+					class="mt-auto cursor-pointer select-none rounded-full border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring {comparing
+						? 'border-primary bg-primary text-primary-foreground'
+						: 'hover:bg-foreground/10'}"
+					title={t('audio.compare_hint')}
+					aria-pressed={comparing}
+					onpointerdown={(e) => e.button === 0 && compare(true)}
+					onkeydown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), compare(true))}
+					onkeyup={() => compare(false)}
+				>
+					{t('audio.compare')}
+				</button>
+				<label class="flex cursor-pointer items-center justify-between gap-3 border-t pt-3 text-sm font-medium" title={t('audio.loud_hint')}>
 					<span class="min-w-0">
 						{t('audio.loud')}
 						<span class="block text-xs font-normal text-muted-foreground">{t('audio.loud_hint')}</span>

@@ -7,4 +7,4 @@
 	let { dynamic = false, class: cls = '' }: { dynamic?: boolean; class?: string } = $props();
 </script>
 
-<HugeiconsIcon icon={ShuffleIcon} altIcon={DynamicShuffleIcon} showAlt={dynamic} class={cls} />
+<HugeiconsIcon icon={ShuffleIcon} altIcon={DynamicShuffleIcon} showAlt={dynamic} class="ico-flip {cls}" />

@@ -189,7 +189,7 @@
 					aria-label={t('common.close')}
 					onclick={() => (open = false)}
 				>
-					<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+					<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 				</Button>
 			</div>
 

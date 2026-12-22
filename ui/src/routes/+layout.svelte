@@ -56,14 +56,17 @@
 	import NowPlaying from '$lib/components/NowPlaying.svelte';
 	import Stage from '$lib/components/Stage.svelte';
 	import CoverLight from '$lib/components/CoverLight.svelte';
+	import Welcome from '$lib/components/Welcome.svelte';
 	import TheaterMode from '$lib/components/TheaterMode.svelte';
 	import Recap from '$lib/components/Recap.svelte';
+	import { offerVerse } from '$lib/resumeverse.svelte';
 	import VideoSurface from '$lib/components/VideoSurface.svelte';
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
+	import { installPressFx } from '$lib/pressfx';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
 	import { syncBackupWebPrefs } from '$lib/automatic-backup';
 	import { watchWebPrefs } from '$lib/webprefs';
@@ -129,13 +132,14 @@
 	const PAGES = ['/', '/library', '/stats', '/audio'];
 	function arrival(from = '', to = '') {
 		const [a, b] = [PAGES.indexOf(from), PAGES.indexOf(to)];
-		return a < 0 || b < 0 || a === b ? '0 10px' : `${b > a ? 48 : -48}px 0`;
+		return a < 0 || b < 0 || a === b ? '0 10px' : `${b > a ? 24 : -24}px 0`;
 	}
 	afterNavigate((nav) => {
-		// The new page eases in. WAAPI on the page's root: no key, so nothing remounts.
+		// The new page eases in as one piece. On the scroller: most pages have several roots, and
+		// animating the first alone moved the header and left the rest behind.
 		if (nav.type !== 'enter')
-			scroller?.firstElementChild?.animate([{ opacity: 0, translate: arrival(nav.from?.url.pathname, nav.to?.url.pathname), scale: 0.98 }, {}], {
-				duration: motionMs(320),
+			scroller?.animate([{ opacity: 0, translate: arrival(nav.from?.url.pathname, nav.to?.url.pathname) }, {}], {
+				duration: motionMs(280),
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 		if (!scroller || !nav.to) return;
@@ -219,6 +223,7 @@
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
 		initErrorLog();
 		installImgFallback(); // lives as long as the window: no teardown
+		installPressFx();
 		if (isMini) {
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);
@@ -238,6 +243,7 @@
 		// mounted for days and a mount-only check would never see a release published in between.
 		const updateTimer = setInterval(checkForUpdatesQuiet, QUIET_INTERVAL_MS);
 		const teardownApp = initApp();
+		const teardownVerse = offerVerse();
 		const teardownLimusic = watchLimusic();
 		const teardownZoom = initZoom();
 		const teardownShortcuts = initShortcuts();
@@ -286,6 +292,7 @@
 			void backupListener.then((unlisten) => unlisten?.());
 			clearInterval(updateTimer);
 			teardownApp();
+			teardownVerse();
 			teardownLimusic();
 			teardownWin();
 			teardownZoom();
@@ -394,6 +401,7 @@
 	{#if ui.recapOpen}<Recap />{/if}
 
 	<CommandPalette />
+	<Welcome />
 	<KeyboardShortcuts />
 	<AddToPlaylist />
 	<NewPlaylistDialog />
@@ -492,13 +500,16 @@
 
 	{#if ui.toast}
 		{@const t = ui.toast}
+		{#key t.id}
 		<div
 			transition:island={{ ms: motionMs(320) }}
 			class="pointer-events-none fixed inset-x-0 top-[calc(var(--capsule-h,3.5rem)+0.375rem)] z-[100] flex justify-center px-4"
 		>
 			<div
 				class="toast-island pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-medium"
+				style="--toast-ms:{t.ms}ms"
 			>
+				<span class="toast-life {t.kind === 'error' ? 'bg-destructive' : 'bg-primary'}" aria-hidden="true"></span>
 				<!-- Three branches instead of a ternary on `icon`: HugeiconsIcon freezes `icon` at mount, so a
 				     new toast replacing a visible one would keep the old glyph. -->
 				{#if t.kind === 'success'}
@@ -511,7 +522,7 @@
 						class="h-4 w-4 shrink-0 text-muted-foreground"
 					/>
 				{/if}
-				{t.msg}
+				<button type="button" class="cursor-pointer text-left" onclick={() => (ui.toast = null)}>{t.msg}</button>
 				{#if t.action}
 					{@const action = t.action}
 					<Button
@@ -528,5 +539,6 @@
 				{/if}
 			</div>
 		</div>
+		{/key}
 	{/if}
 {/if}

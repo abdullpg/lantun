@@ -21,6 +21,7 @@
 		fadeOutAndSkip,
 		fadingOutToSkip,
 		pendingPlay,
+		trackLoading,
 		SKIP_SECS,
 		skipBy
 	} from '$lib/player.svelte';
@@ -80,7 +81,7 @@
 		</Button>
 	{/if}
 	<Button variant="ghost" size="icon-sm" onclick={() => api.prevTrack()} aria-label={t('player.previous')} title={hint(t('player.previous'), `${MOD}D`)}>
-		<HugeiconsIcon icon={PreviousIcon} class="h-5 w-5" />
+		<HugeiconsIcon icon={PreviousIcon} class="ico-prev h-5 w-5" />
 	</Button>
 	{#if episode && !rail}
 		<Button
@@ -104,7 +105,7 @@
 			aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			title={hint(playback.paused ? t('player.play') : t('player.pause'), 'Space')}
 		>
-			{#if pendingPlay.videoId}
+			{#if trackLoading()}
 				<!-- A play request is in flight somewhere (any row, any card) — pause/resume on
 				     whatever track is still "now playing" would race the switch about to land. -->
 				<LimusicLoader class="h-5 w-5 text-primary-foreground" />
@@ -136,7 +137,7 @@
 	>
 		<HugeiconsIcon
 			icon={NextIcon}
-			class="h-5 w-5 {fadingOutToSkip.active ? 'text-primary' : ''}"
+			class="ico-next h-5 w-5 {fadingOutToSkip.active ? 'text-primary' : ''}"
 		/>
 	</Button>
 	{#if !rail}
@@ -157,7 +158,7 @@
 				icon={RepeatIcon}
 				altIcon={RepeatOne01Icon}
 				showAlt={repeat === 'one'}
-				class="h-4 w-4 {repeat !== 'off' ? 'text-primary' : 'text-muted-foreground'}"
+				class="ico-spin h-4 w-4 {repeat !== 'off' ? 'text-primary' : 'text-muted-foreground'}"
 			/>
 		</Button>
 	{/if}

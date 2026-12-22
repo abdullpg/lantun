@@ -28,7 +28,7 @@
 	// the design, not a preference:
 	//   - no `filter` / `backdrop-filter` on anything full-screen (the cover wash is baked into a
 	//     small canvas once per track instead, see `artroom.svelte.ts`, and upscaled, which is free);
-	//   - no `mask-image` on the lyrics scroller (buffers the whole thing offscreen per frame);
+	//   - no `mask-image` on the lyrics scroller on WebKitGTK (buffers it offscreen per frame);
 	//   - no large-radius `box-shadow` over the backdrop (re-blurred on every repaint under it);
 	//   - what moves full-screen is compositor-only and stops when it can't be seen: the backdrop's
 	//     two drifting layers (TheaterBackdrop.svelte) and the short disc on the way in and out.
@@ -78,6 +78,7 @@
 		skipBy,
 		toggleMute,
 		toggleNowPlayingRating,
+		trackLoading,
 		ui,
 		wheelVolume
 	} from '$lib/player.svelte';
@@ -101,6 +102,7 @@
 	import { keyOf, typing } from '$lib/shortcuts';
 	import ArtistLine from './ArtistLine.svelte';
 	import LyricsView from './LyricsView.svelte';
+	import LimusicLoader from './LimusicLoader.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
 	import QueueList from './QueueList.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
@@ -384,6 +386,8 @@
 			if (lyricsCol && col) {
 				const to = lyricsCol.getBoundingClientRect();
 				// Wrapped text can't be tweened: it dips while the column moves.
+				// The offsets are measured corner to corner, so it has to shrink from the corner too.
+				lyricsCol.style.transformOrigin = '0 0';
 				move(
 					lyricsCol,
 					[
@@ -925,7 +929,7 @@
 			title="{t('player.exit_theater')} (Esc)"
 			aria-label={t('player.exit_theater')}
 		>
-			<HugeiconsIcon icon={Cancel01Icon} class="h-5 w-5" />
+			<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-5 w-5" />
 		</button>
 	</header>
 
@@ -1121,8 +1125,8 @@
 			     is the one thing that makes this look like a page instead of a stage. One size up on big
 			     screens, where this is read from the sofa. That size is `em`, not `text-4xl`, so the
 			     lyrics text size control still scales it.
-			     Never give this a `mask-image` for the end fades, however tempting: it buffers the whole
-			     scroller offscreen on every scroll frame. Same for `backdrop-filter` (see the header).
+			     The end fades are a `mask-image` on Chromium only (layout.css): WebKitGTK buffers the whole
+			     masked scroller offscreen on every scroll frame. No `backdrop-filter` either (see the header).
 			     The scrollbar is hidden from out here, since the child owns the scroller.
 			     An entrance only, never an exit: one keeps this in the DOM after the stage has already
 			     given its room back, and the picture recentres in two visible steps. The entrance is
@@ -1263,7 +1267,6 @@
 					style="--pct:{pct}%"
 				>
 					<M3SeekWave
-						always
 						pct={pct / 100}
 						paused={playback.paused}
 						duration={shownDuration}
@@ -1290,6 +1293,9 @@
 						}}
 						aria-label={t('player.seek')}
 					/>
+					{#if seekDrag !== null}
+						<span class="seek-bubble" style="left:{pct}%" aria-hidden="true">{fmt(shownPosition)}</span>
+					{/if}
 				</div>
 				<span class="min-w-[5ch]">{fmt(shownDuration)}</span>
 			</div>
@@ -1380,7 +1386,11 @@
 						: 'size-16'}"
 					aria-label={playback.paused ? t('player.play') : t('player.pause')}
 				>
-					<PlayPauseIcon paused={playback.paused} class={short.current ? 'h-6 w-6' : 'h-7 w-7'} />
+					{#if trackLoading()}
+						<LimusicLoader class="{short.current ? 'h-6 w-6' : 'h-7 w-7'} text-primary-foreground" />
+					{:else}
+						<PlayPauseIcon paused={playback.paused} class={short.current ? 'h-6 w-6' : 'h-7 w-7'} />
+					{/if}
 				</button>
 				{#if episode}
 					<button
@@ -1425,7 +1435,7 @@
 						icon={RepeatIcon}
 						altIcon={RepeatOne01Icon}
 						showAlt={repeat === 'one'}
-						class="h-[18px] w-[18px]"
+						class="ico-spin h-[18px] w-[18px]"
 					/>
 				</button>
 			</div>
@@ -1461,10 +1471,10 @@
 					/>
 				</div>
 				<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-					<HugeiconsIcon icon={PictureInPicture01Icon} class="size-[1.125rem]" />
+					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-[1.125rem]" />
 				</Button>
 				<Button variant="ghost" size="icon" onclick={close} aria-label={t('player.exit_theater')} title="{t('player.exit_theater')} (Esc)">
-					<HugeiconsIcon icon={ArrowShrink02Icon} class="size-[1.125rem]" />
+					<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-[1.125rem]" />
 				</Button>
 				<!-- Last, where every video player keeps it. -->
 				{#if showVideo()}
@@ -1480,7 +1490,7 @@
 							icon={FullScreenIcon}
 							altIcon={MinimizeScreenIcon}
 							showAlt={cinema}
-							class="h-5 w-5"
+							class="ico-grow h-5 w-5"
 						/>
 					</button>
 				{/if}

@@ -2133,6 +2133,36 @@ pub fn recap_hour_songs(
     songs
 }
 
+/// Home's "Around this time": see `Db::songs_for_hour`.
+#[tauri::command]
+pub fn songs_for_hour(state: St<'_>) -> Vec<SongItem> {
+    state
+        .db
+        .songs_for_hour(now_secs(), 12)
+        .iter()
+        .filter_map(|json| serde_json::from_str::<SongItem>(json).ok())
+        .map(shed_queue_context)
+        .collect()
+}
+
+#[derive(serde::Serialize)]
+pub struct ArtistListens {
+    plays: i64,
+    secs: i64,
+    top: Vec<(SongItem, i64)>,
+}
+
+/// "You and this artist" on the artist page: see `Db::artist_listens`.
+#[tauri::command]
+pub fn artist_listens(state: St<'_>, artist_id: String) -> ArtistListens {
+    let (plays, secs, rows) = state.db.artist_listens(&artist_id, 3);
+    let top = rows
+        .into_iter()
+        .filter_map(|(json, n)| Some((shed_queue_context(serde_json::from_str(&json).ok()?), n)))
+        .collect();
+    ArtistListens { plays, secs, top }
+}
+
 /// The Recap's day-by-day grid for its song of the year: plays of `video_id` per local day in
 /// `[since, until)`.
 #[tauri::command]

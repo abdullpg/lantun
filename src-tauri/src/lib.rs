@@ -1558,6 +1558,18 @@ pub fn run() {
 
             offline::start(app_state.clone());
 
+            // Plays whose watch-history ping failed (offline) go out once it can be sent again.
+            {
+                let st = app_state.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(60)).await;
+                        // A dead session is the keepalive's to heal, not a queued ping's.
+                        innertube::without_healing(st.flush_pending_history()).await;
+                    }
+                });
+            }
+
             // Pump mpv events → UI events + queue advance. context/11 events, context/14 §TrackEnded.
             #[cfg(any(target_os = "linux", windows))]
             let video_state = app_state.clone();
@@ -1785,6 +1797,8 @@ pub fn run() {
             commands::play_counts,
             commands::listening_stats,
             commands::recap_hour_songs,
+            commands::songs_for_hour,
+            commands::artist_listens,
             commands::recap_song_days,
             commands::save_recap_card,
             commands::copy_recap_card,

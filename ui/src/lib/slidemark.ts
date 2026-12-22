@@ -56,11 +56,17 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 			mark.style.opacity = '0';
 			return;
 		}
-		const p = node.getBoundingClientRect();
-		const r = el.getBoundingClientRect();
+		// Offsets, not getBoundingClientRect: a panel that is still opening is scaled, and a box measured
+		// then left the marker the wrong size with nothing to measure it again.
+		let l = 0;
+		let top = 0;
+		for (let e: HTMLElement | null = el; e && e !== node; e = e.offsetParent as HTMLElement | null) {
+			l += e.offsetLeft;
+			top += e.offsetTop;
+		}
+		const r = { width: el.offsetWidth, height: el.offsetHeight };
 		const u = options.underline;
-		const l = r.left - p.left - node.clientLeft + node.scrollLeft;
-		const y = (u ? r.bottom + 3 - u : r.top) - p.top - node.clientTop + node.scrollTop;
+		const y = u ? top + r.height + 3 - u : top;
 		const h = u ?? r.height;
 		// The motion setting lives in the marker's own transition length: 0 when motion is off.
 		const ms = parseFloat(getComputedStyle(mark).transitionDuration) * 1000 * 1.25;

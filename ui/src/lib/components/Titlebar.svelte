@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { slideMark } from '$lib/slidemark';
+	import { dragNav } from '$lib/dragtabs';
 	// The top capsule: the window's title bar and the app's navigation in one. The window runs
 	// undecorated by default (tauri.conf `decorations: false`); with a system frame (`win.chrome`,
 	// issue #65) it stays as the toolbar and only drops its own window buttons. Every empty part of
@@ -62,7 +63,9 @@
 
 	// Elsewhere the search field opens the palette; on the search page it goes to that page's own.
 	async function openSearch() {
-		if (!isActive('/search')) return void (ui.paletteOpen = true);
+		ui.settingsOpen = ui.ltOpen = false;
+		if (!isActive('/search')) return void (ui.paletteOpen = !ui.paletteOpen);
+		ui.paletteOpen = false;
 		// Run navigation hooks to dismiss the player before focusing the search field.
 		await goto(page.url, { keepFocus: true, replaceState: true });
 		const input = document.querySelector<HTMLInputElement>('#search-form input');
@@ -221,10 +224,18 @@
 			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} class="size-4" />
 		</button>
 
-		<nav use:slideMark data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
+		<nav use:slideMark use:dragNav={(href) => goto(href)} data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
 			{#each nav as n (n.href)}
 				<a
 					href={n.href}
+					draggable="false"
+					onclick={(e) => {
+						// Already here: navigating again replayed the page's entrance, which read as a
+						// reload. Back to the top instead.
+						if (page.url.pathname !== n.href) return;
+						e.preventDefault();
+						document.querySelector('[data-app-main]')?.scrollTo({ top: 0, behavior: 'smooth' });
+					}}
 					title={n.label}
 					aria-label={n.label}
 					aria-current={isActive(n.href) ? 'page' : undefined}
@@ -240,6 +251,7 @@
 
 		<div data-tauri-drag-region class="flex min-w-0 flex-1 justify-center px-1">
 			<button
+				data-dialog-toggle
 				onclick={openSearch}
 				title={t('nav.search')}
 				aria-label={t('nav.search')}
@@ -264,7 +276,7 @@
 				<span class="hidden max-w-40 truncate min-[1280px]:inline">{importing}</span>
 			</button>
 		{/if}
-		<button class="{ICON} {lt.role !== 'none' ? 'text-primary' : ''}" onclick={() => (ui.ltOpen = true)} title={t('nav.listen_together')} aria-label={t('nav.listen_together')}>
+		<button class="{ICON} {lt.role !== 'none' ? 'text-primary' : ''}" data-dialog-toggle onclick={() => ((ui.paletteOpen = ui.settingsOpen = false), (ui.ltOpen = !ui.ltOpen))} title={t('nav.listen_together')} aria-label={t('nav.listen_together')}>
 			<HugeiconsIcon icon={UserGroup02Icon} class="size-4" />
 		</button>
 		<button class={ICON} onclick={openMenu} title={t('a11y.app_menu')} aria-label={t('a11y.app_menu')} aria-haspopup="menu" aria-expanded={menuOpen}>
@@ -274,7 +286,7 @@
 				<HugeiconsIcon icon={MoreHorizontalIcon} class="size-4" />
 			{/if}
 		</button>
-		<button class={ICON} onclick={() => (ui.settingsOpen = true)} title={t('nav.settings')} aria-label={t('nav.settings')}>
+		<button class={ICON} data-dialog-toggle onclick={() => ((ui.paletteOpen = ui.ltOpen = false), (ui.settingsOpen = !ui.settingsOpen))} title={t('nav.settings')} aria-label={t('nav.settings')}>
 			<HugeiconsIcon icon={Settings01Icon} class="size-4" />
 		</button>
 		<AccountMenu />
@@ -284,18 +296,18 @@
 			<!-- Minimize and maximize follow the desktop's button layout (#481). -->
 			{#if win.minimize}
 				<button class={ICON} data-window-control onclick={() => leaveWindow(() => w.minimize())} aria-label={t('common.minimize')}>
-					<HugeiconsIcon icon={MinusSignIcon} class="size-4" />
+					<HugeiconsIcon icon={MinusSignIcon} class="ico-drop size-4" />
 				</button>
 			{/if}
 			{#if win.maximize}
 				<button class={ICON} data-window-control onclick={() => w.toggleMaximize()} aria-label={win.maximized ? t('common.restore') : t('common.maximize')}>
 					<!-- Maximized: CopyIcon turned half a turn. altIcon/showAlt, since `icon` is frozen at
 					     mount (#428). -->
-					<HugeiconsIcon icon={SquareIcon} altIcon={CopyIcon} showAlt={win.maximized} class="size-3.5 {win.maximized ? 'rotate-180' : ''}" />
+					<HugeiconsIcon icon={SquareIcon} altIcon={CopyIcon} showAlt={win.maximized} class="ico-grow size-3.5 {win.maximized ? 'rotate-180' : ''}" />
 				</button>
 			{/if}
 			<button class="{ICON} hover:bg-destructive/15 hover:text-destructive" data-window-control onclick={() => leaveWindow(() => w.close())} aria-label={t('common.close')}>
-				<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+				<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 			</button>
 		{/if}
 	</div>
@@ -322,7 +334,7 @@
 			<span class="min-w-0 flex-1 truncate">{t('player.theater_mode')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(() => leaveWindow(openMiniPlayer))}>
-			<HugeiconsIcon icon={PictureInPicture01Icon} class="size-4 shrink-0" />
+			<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('a11y.toggle_mini')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(refreshView)}>

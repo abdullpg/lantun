@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { staggerOnce } from '$lib/scrollreveal';
+	import { slideMark } from '$lib/slidemark';
 	import { untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowDown01Icon, ArrowUp01Icon } from '@hugeicons/core-free-icons';
@@ -153,14 +154,12 @@
 					{count === '1' ? t('comments.count_one') : t('comments.count', { count })}
 				{/if}
 			</span>
-			<!-- Two plain words, the active one in the foreground and underlined: no pill, since the
-			     player view's tabs sit right above. -->
-			<div class="flex shrink-0 items-center gap-3 text-xs" role="group" aria-label={t('sort.label')}>
+			<div use:slideMark class="flex shrink-0 items-center rounded-full bg-foreground/[0.07] p-0.5 text-xs [--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]" role="group" aria-label={t('sort.label')}>
 				{#each SORTS as key (key)}
 					<button
 						type="button"
 						aria-pressed={selectedSort === key}
-						class="cursor-pointer py-1 text-muted-foreground hover:text-foreground aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:underline aria-pressed:decoration-2 aria-pressed:underline-offset-4"
+						class="cursor-pointer rounded-full px-2.5 py-1 text-muted-foreground transition-colors hover:text-foreground aria-pressed:font-medium aria-pressed:text-foreground"
 						onclick={() => setCommentSort(key)}
 					>
 						{t(`comments.sort_${key}`)}

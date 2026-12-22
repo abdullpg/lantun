@@ -56,6 +56,6 @@
 	     the slider out from under the pointer. -->
 	<span
 		class="pointer-events-none invisible absolute end-full me-1 whitespace-nowrap text-xs text-muted-foreground tabular-nums group-hover/vol:visible group-focus-within/vol:visible"
-		aria-hidden="true">{volumePct}</span
+		aria-hidden="true">{#key volumePct}<span class="roll inline-block">{volumePct}</span>{/key}</span
 	>
 </div>

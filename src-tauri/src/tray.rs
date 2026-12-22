@@ -70,6 +70,40 @@ pub fn show_main(app: &AppHandle) {
 pub fn set_main_visible(app: &AppHandle, visible: bool) {
     LAST_VISIBLE.store(visible, Ordering::Relaxed);
     let _ = app.emit_to("main", "ui-visible", visible);
+    #[cfg(windows)]
+    set_memory_target(app, visible);
+}
+
+/// Asks WebView2 to hold on to less memory while nobody can see the main window. Scripts keep
+/// running; what it drops is read back when the window returns. A runtime too old for this is left
+/// as it is.
+#[cfg(windows)]
+fn set_memory_target(app: &AppHandle, visible: bool) {
+    use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows::core::Interface;
+
+    let Some(win) = app.get_webview_window("main") else { return };
+    let level = if visible {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    };
+    let _ = win.with_webview(move |wv| {
+        // SAFETY: COM calls on the webview's own thread, which `with_webview` runs this on.
+        let set = unsafe {
+            wv.controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+        };
+        if let Err(e) = set {
+            tracing::debug!(error = %e, "could not set the webview's memory target");
+        }
+    });
 }
 
 /// Sync main window visibility (Windows/Linux do not tell the page about minimize).

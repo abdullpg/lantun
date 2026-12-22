@@ -9,7 +9,7 @@ const w = { text: 'glow ', start_ms: 1000, end_ms: 1400 };
 ok(sweep(w, 0) === sweep(w, 999), 'before its time a word is one string, so it is not rewritten');
 ok(sweep(w, 1400) === sweep(w, 9000), 'after its time too');
 ok(sweep(w, 1000) === sweep(w, 0), 'at its start nothing is lit yet');
-ok(sweep(w, 1200).endsWith('var(--foreground) 50.0%,color-mix(in oklab, var(--foreground) 38%, var(--background)) 50.0%)'), 'half way, lit up to the middle');
+ok(sweep(w, 1200).endsWith('var(--foreground) 40.0%,color-mix(in oklab, var(--foreground) 38%, var(--background)) 60.0%)'), 'half way, the soft edge is in the middle');
 ok(sweep({ ...w, end_ms: 1000 }, 1000) === sweep(w, 9000), 'a word with no length is lit once reached');
 
 const note = { text: 'night', start_ms: 0, end_ms: 1500 };

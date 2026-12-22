@@ -1,7 +1,7 @@
 // Class strings and a sizing helper the slides share.
 
-export const H2 = 'font-semibold leading-[1.05] tracking-[-0.02em]';
-export const LEAD = 'text-[clamp(1.25rem,2.2vw,1.75rem)] font-medium';
+export const H2 = 'text-balance font-semibold leading-[1.05] tracking-[-0.025em]';
+export const LEAD = 'text-balance text-[clamp(1.25rem,2.2vw,1.75rem)] font-medium leading-snug tracking-[-0.01em]';
 /** A picture and its words side by side. */
 export const SPLIT =
 	'relative m-auto grid w-full max-w-7xl items-center gap-10 px-[clamp(1.5rem,6vw,7rem)] py-4 md:grid-cols-2 md:gap-20';

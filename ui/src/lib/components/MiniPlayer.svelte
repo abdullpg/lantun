@@ -35,7 +35,7 @@
 	import { slideMark } from '$lib/slidemark';
 	import { appearance, motionMs } from '$lib/theme.svelte';
 	import * as api from '$lib/api';
-	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player.svelte';
+	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, trackLoading, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import LyricsView from './LyricsView.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
@@ -188,7 +188,7 @@
 	>
 		{@render cover(`${cls} ${round}`)}
 		<span class="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 group-hover/cover:shown group-focus-visible/cover:shown {round}">
-			<HugeiconsIcon icon={MaximizeScreenIcon} class="size-5" />
+			<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow size-5" />
 		</span>
 	</button>
 {/snippet}
@@ -196,7 +196,7 @@
 <!-- prev / play / next. -->
 {#snippet transport(playSize: string)}
 	<button class={skipBtn} onclick={() => api.prevTrack()} aria-label={t('a11y.previous')} title={hint(t('a11y.previous'), `${MOD}D`)}>
-		<HugeiconsIcon icon={PreviousIcon} strokeWidth={2} class="h-5 w-5" />
+		<HugeiconsIcon icon={PreviousIcon} strokeWidth={2} class="ico-prev h-5 w-5" />
 	</button>
 	<button
 		data-lacquer
@@ -206,7 +206,7 @@
 		aria-label={playback.paused ? t('player.play') : t('player.pause')}
 		title={hint(playback.paused ? t('player.play') : t('player.pause'), 'Space')}
 	>
-		{#if pendingPlay.videoId}
+		{#if trackLoading()}
 			<LimusicLoader class="h-4 w-4 text-primary-foreground" />
 		{:else}
 			<!-- HugeiconsIcon freezes `icon` at mount: swap through altIcon/showAlt. -->
@@ -214,7 +214,7 @@
 		{/if}
 	</button>
 	<button class={skipBtn} onclick={() => api.nextTrack()} aria-label={t('a11y.next')} title={hint(t('a11y.next'), `${MOD}F`)}>
-		<HugeiconsIcon icon={NextIcon} strokeWidth={2} class="h-5 w-5" />
+		<HugeiconsIcon icon={NextIcon} strokeWidth={2} class="ico-next h-5 w-5" />
 	</button>
 {/snippet}
 
@@ -279,7 +279,7 @@
 			title={hint(label, `${MOD}R`)}
 			aria-pressed={repeat !== 'off'}
 		>
-			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="h-4 w-4" />
+			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="ico-spin h-4 w-4" />
 		</button>
 	{/if}
 {/snippet}
@@ -352,7 +352,7 @@
 					<HugeiconsIcon icon={compact ? ArrowExpand01Icon : MinimizeIcon} class="h-4 w-4" />
 				</button>
 				<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
-					<HugeiconsIcon icon={MaximizeScreenIcon} class="h-4 w-4" />
+					<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow h-4 w-4" />
 				</button>
 			</div>
 		</Popover.Content>
@@ -504,7 +504,6 @@
 					onpointerleave={() => (hoverAt = null)}
 				>
 					<M3SeekWave
-						always
 						pct={shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
 						paused={playback.paused}
 						duration={shownDuration}

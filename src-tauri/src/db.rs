@@ -274,6 +274,15 @@ impl Db {
                 lyrics     TEXT,
                 fetched_at INTEGER NOT NULL
             );
+            -- Watch-history pings that could not be sent (offline, YouTube refusing), waiting to be
+            -- sent again. `account` is who played it: a play is never sent as anyone else.
+            CREATE TABLE IF NOT EXISTS pending_history (
+                id        INTEGER PRIMARY KEY,
+                account   TEXT NOT NULL,
+                video_id  TEXT NOT NULL,
+                played_at INTEGER NOT NULL,
+                attempts  INTEGER NOT NULL DEFAULT 0
+            );
             -- Listening history (#396): one row per play, kept for good. Like `local_playlists`
             -- this is the user's own data, not a cache. `secs` is how long the song was actually
             -- heard (pauses and seeks don't count), and it keeps growing while the song plays on
@@ -1080,6 +1089,50 @@ impl Db {
         );
     }
 
+    /// Queue a watch-history ping to send later. Keeps the newest 500.
+    pub fn push_pending_history(&self, account: &str, video_id: &str, played_at: i64) {
+        let conn = self.0.lock().unwrap();
+        if let Err(e) = conn.execute(
+            "INSERT INTO pending_history(account, video_id, played_at) VALUES(?1, ?2, ?3)",
+            rusqlite::params![account, video_id, played_at],
+        ) {
+            tracing::warn!(error = %e, "queueing a watch-history ping failed");
+        }
+        let _ = conn.execute(
+            "DELETE FROM pending_history WHERE id NOT IN
+                (SELECT id FROM pending_history ORDER BY id DESC LIMIT 500)",
+            [],
+        );
+    }
+
+    /// The next `(id, video_id)` to send for `account`: the least tried, then the oldest, so one
+    /// that keeps failing doesn't hold back the rest. Plays before `cutoff` are dropped.
+    pub fn next_pending_history(&self, account: &str, cutoff: i64) -> Option<(i64, String)> {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM pending_history WHERE played_at < ?1", [cutoff]);
+        conn.query_row(
+            "SELECT id, video_id FROM pending_history WHERE account = ?1 ORDER BY attempts, id LIMIT 1",
+            [account],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok()
+    }
+
+    pub fn retry_pending_history(&self, id: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("UPDATE pending_history SET attempts = attempts + 1 WHERE id = ?1", [id]);
+    }
+
+    pub fn remove_pending_history(&self, id: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM pending_history WHERE id = ?1", [id]);
+    }
+
+    pub fn clear_pending_history(&self) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM pending_history", []);
+    }
+
     /// Drop a cached URL (e.g. it 403'd on the real GET). context/06 §2.
     pub fn evict_stream(&self, video_id: &str) {
         let conn = self.0.lock().unwrap();
@@ -1849,6 +1902,56 @@ impl Db {
         )
         .ok()
         .map(|_| conn.last_insert_rowid())
+    }
+
+    /// Songs usually played around `now`'s local hour (an hour either side): heard for at least
+    /// half a minute on two or more days of the last 120, the most days first. The last hour is
+    /// left out, so what was just on isn't offered back.
+    pub fn songs_for_hour(&self, now: i64, limit: i64) -> Vec<String> {
+        let conn = self.0.lock().unwrap();
+        let sql = "SELECT s.song_json FROM listens l JOIN listen_songs s ON s.video_id = l.video_id
+             WHERE l.secs >= 30 AND l.played_at >= ?1 - 10368000 AND l.played_at < ?1 - 3600
+               AND (CAST(strftime('%H', l.played_at, 'unixepoch', 'localtime') AS INTEGER)
+                  - CAST(strftime('%H', ?1, 'unixepoch', 'localtime') AS INTEGER) + 25) % 24 <= 2
+             GROUP BY l.video_id
+             HAVING COUNT(DISTINCT date(l.played_at, 'unixepoch', 'localtime')) >= 2
+             ORDER BY COUNT(DISTINCT date(l.played_at, 'unixepoch', 'localtime')) DESC, COUNT(*) DESC
+             LIMIT ?2";
+        let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+        stmt.query_map([now, limit], |r| r.get(0))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// What was heard of one artist (a play is half a minute or more): plays, seconds, and the
+    /// most played songs. Matched on the id inside the stored song, so a feature counts too.
+    pub fn artist_listens(&self, artist_id: &str, top: i64) -> (i64, i64, Vec<(String, i64)>) {
+        let none = (0, 0, Vec::new());
+        // Quoted, so one id is never found inside a longer one.
+        if artist_id.is_empty() || artist_id.contains('"') {
+            return none;
+        }
+        let quoted = format!("\"{artist_id}\"");
+        let conn = self.0.lock().unwrap();
+        let from = "FROM listens l JOIN listen_songs s ON s.video_id = l.video_id
+             WHERE l.secs >= 30 AND instr(s.song_json, ?1) > 0";
+        let Ok((plays, secs)) = conn.query_row(
+            &format!("SELECT COUNT(*), COALESCE(SUM(l.secs), 0) {from}"),
+            [&quoted],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        ) else {
+            return none;
+        };
+        let sql = format!(
+            "SELECT s.song_json, COUNT(*) {from} GROUP BY l.video_id
+             ORDER BY COUNT(*) DESC, MAX(l.played_at) DESC LIMIT ?2"
+        );
+        let Ok(mut stmt) = conn.prepare(&sql) else { return none };
+        let songs = stmt
+            .query_map(rusqlite::params![quoted, top], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default();
+        (plays, secs, songs)
     }
 
     pub fn set_listen_secs(&self, id: i64, secs: i64) {
@@ -2877,6 +2980,32 @@ mod tests {
         Db::open(std::path::Path::new(":memory:")).unwrap()
     }
 
+    #[test]
+    fn songs_for_the_hour_need_two_days_at_that_time() {
+        const DAY: i64 = 86_400;
+        let d = db();
+        let now = 1_750_000_000;
+        for (id, at) in [("often", now - DAY), ("often", now - 2 * DAY), ("once", now - DAY)] {
+            d.record_listen(id, id, at, 200);
+        }
+        for day in 1..4 {
+            d.record_listen("other-hour", "other-hour", now - day * DAY - DAY / 2, 200);
+            d.record_listen("skipped", "skipped", now - day * DAY, 5);
+        }
+        assert_eq!(d.songs_for_hour(now, 12), vec!["often".to_string()]);
+    }
+
+    #[test]
+    fn an_artists_listens_count_only_that_artist() {
+        let d = db();
+        d.record_listen("a", r#"{"artist_id":"UC1"}"#, 100, 200);
+        d.record_listen("a", r#"{"artist_id":"UC1"}"#, 200, 200);
+        d.record_listen("b", r#"{"artist_id":"UC12"}"#, 300, 200);
+        d.record_listen("c", r#"{"artist_id":"UC1"}"#, 400, 5);
+        let (plays, secs, top) = d.artist_listens("UC1", 3);
+        assert_eq!((plays, secs, top.len(), top[0].1), (2, 400, 1, 2));
+    }
+
     fn lyr(text: &str, offset: i64) -> String {
         format!(
             r#"{{"offset_ms":{offset},"lines":[{{"time_ms":5000,"text":"{text}","translation":"selamat tinggal"}}]}}"#
@@ -3618,6 +3747,26 @@ mod tests {
             900,
         );
         assert_eq!(d.get_stream("v", 900).unwrap().client.as_deref(), Some("VISIONOS"));
+    }
+
+    #[test]
+    fn pending_history_stays_with_its_account() {
+        let d = db();
+        d.push_pending_history("me", "old", 10);
+        d.push_pending_history("me", "a", 100);
+        d.push_pending_history("me", "b", 101);
+        d.push_pending_history("other", "c", 102);
+        let (first, video) = d.next_pending_history("me", 50).unwrap();
+        assert_eq!(video, "a", "expired dropped, oldest first");
+        d.retry_pending_history(first);
+        let (second, video) = d.next_pending_history("me", 50).unwrap();
+        assert_eq!(video, "b", "a failing one steps back");
+        d.remove_pending_history(second);
+        d.remove_pending_history(first);
+        assert_eq!(d.next_pending_history("me", 50), None, "never another account's");
+        assert_eq!(d.next_pending_history("other", 50).unwrap().1, "c");
+        d.clear_pending_history();
+        assert_eq!(d.next_pending_history("other", 50), None);
     }
 
     /// A play's row grows with the time heard, and clearing the history takes the songs too.

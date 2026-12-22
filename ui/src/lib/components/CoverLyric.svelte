@@ -4,7 +4,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as api from '$lib/api';
 	import { playback, ui } from '$lib/player.svelte';
-	import { showVideo } from '$lib/video.svelte';
+	import { showVideo, view } from '$lib/video.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyricmotion';
@@ -64,7 +64,7 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const base = playback.position;
-		if (playback.paused || !worded || ui.theaterOpen) {
+		if (playback.paused || !worded || ui.theaterOpen || !view.visible) {
 			anchor = undefined;
 			pos = base;
 			return;
@@ -275,7 +275,7 @@
 						{/if}
 					</span>
 					{#if translated && translationOf(line)}
-						<span class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
+						<span dir="auto" class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
 							{translationOf(line)}
 						</span>
 					{/if}

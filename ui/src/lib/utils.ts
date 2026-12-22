@@ -17,5 +17,5 @@ export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?:
  *  `onInteractOutside` should leave the dialog open. The bar's app buttons still dismiss it. */
 export function onWindowChrome(e: Event) {
 	const el = e.target as Element;
-	return !!(el.matches?.("[data-tauri-drag-region]") || el.closest?.("[data-window-control]"));
+	return !!(el.matches?.("[data-tauri-drag-region]") || el.closest?.("[data-window-control], [data-dialog-toggle]"));
 }

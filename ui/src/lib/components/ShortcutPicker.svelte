@@ -44,7 +44,7 @@
 				onclick={onclose}
 				aria-label={t('a11y.close')}
 			>
-				<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+				<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 			</button>
 		</div>
 		<!-- svelte-ignore a11y_autofocus -->

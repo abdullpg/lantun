@@ -1,6 +1,7 @@
 // Shared window-frame state: the resize borders hide when maximized, and the root container drops
 // its rounded corners. `chrome` says whether the compositor is drawing the frame instead of us.
 // One listener, initialized once by the root layout.
+import { motionMs } from './theme.svelte';
 import { enterWindow } from './winfx';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getSettings, onUiVisible } from '$lib/api';
@@ -35,6 +36,18 @@ export function windowCorners(): string {
 		: 'rounded-[12px]';
 }
 
+/** The page under the titlebar comes up into place. */
+function riseIn(): void {
+	const ms = motionMs(420);
+	if (!ms) return;
+	document
+		.querySelector('[data-shell-row]')
+		?.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], {
+			duration: ms,
+			easing: 'cubic-bezier(0.2, 0, 0, 1)'
+		});
+}
+
 let started = false;
 
 export function initWin(): () => void {
@@ -54,7 +67,10 @@ export function initWin(): () => void {
 	// Settled before the reveal, so the window never flashes rounded corners and a second set of
 	// window buttons on its way to the system frame. `finally`: the show must happen even if the
 	// settings call fails, or a backend hiccup leaves the app with no window at all (#122).
+	let wasHidden = false;
 	const setVisible = (visible: boolean) => {
+		if (visible && wasHidden) riseIn();
+		wasHidden = !visible;
 		setUiVisible(visible);
 		setWindowVisible(visible);
 	};
@@ -74,7 +90,10 @@ export function initWin(): () => void {
 				.then((v) => (setVisible(v), v && enterWindow()))
 				.catch((e) => console.error('window show failed', e))
 				// The loading screen (app.html) opens onto the app.
-				.finally(() => (window as { dismissSplash?: () => void }).dismissSplash?.())
+				.finally(() => {
+					(window as { dismissSplash?: () => void }).dismissSplash?.();
+					riseIn();
+				})
 		);
 	const sync = () =>
 		w
