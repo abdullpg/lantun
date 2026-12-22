@@ -12,6 +12,8 @@ export function toBody(el: HTMLElement) {
 	return () => el.remove();
 }
 
+import { glide, pace } from './glide.ts';
+
 /** What a popup hangs off: a trigger's box, or a zero-size box at the pointer. */
 type Box = { left: number; right: number; top: number; bottom: number };
 
@@ -51,10 +53,11 @@ const EDGE = 8;
  * replace `UNPLACED` wholesale, and the transform origin is whichever corner ends up at the anchor,
  * so the open animation grows out of the pointer (or the ⋯) rather than out of thin air.
  */
-export function place(a: Anchor, w: number, h: number) {
+export function place(a: Anchor, w: number, h: number, keep?: boolean) {
 	const { box, gap, align } = a;
 	const { innerWidth: vw, innerHeight: vh } = window;
-	const up = box.bottom + gap + h > vh && box.top - gap - h >= 0;
+	// `keep`: the side an open menu is already on, so growing never throws it to the other one.
+	const up = keep ?? (box.bottom + gap + h > vh && box.top - gap - h >= 0);
 	const right = align === 'right' || box.left + w > vw;
 	// Both offsets are distances from an edge, so one clamp does either side.
 	const clamp = (v: number, size: number, limit: number) =>
@@ -84,6 +87,29 @@ export function anchorMenu(e: Event, { align = 'left' }: { align?: 'left' | 'rig
 	return { style: UNPLACED, box, gap: atPointer ? 0 : 4, align };
 }
 
+/** macOS closes a menu quicker than it opens it. */
+function vanish(el: HTMLElement): void {
+	const duration = pace(150);
+	if (!duration) return;
+	const ghost = el.cloneNode(true) as HTMLElement;
+	ghost.removeAttribute('id');
+	ghost.inert = true;
+	ghost.style.pointerEvents = 'none';
+	ghost.classList.remove('animate-in');
+	// Only if the menu really went: the attachment also re-runs on a menu that stays.
+	queueMicrotask(() => {
+		if (el.isConnected) return;
+		document.body.append(ghost);
+		ghost
+			.animate([{}, { opacity: 0, transform: 'scale(0.94)', filter: 'blur(5px)' }], {
+				duration,
+				easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+				fill: 'forwards'
+			})
+			.finished.finally(() => ghost.remove());
+	});
+}
+
 /**
  * Attachment for the popup itself: measure it, then place it, in the same tick it was created and
  * so before anything is painted. Sizes can't be guessed — a ten-item track menu is 380px tall and
@@ -100,9 +126,24 @@ export function fitMenu(a: Anchor) {
 		// rect is the *transformed* box, so it would report 95% of the real size.
 		const { offsetWidth, offsetHeight } = el;
 		el.style.cssText = place(a, offsetWidth, offsetHeight);
-		const grown = new ResizeObserver(() => (el.style.cssText = place(a, el.offsetWidth, el.offsetHeight)));
+		const up = el.style.top === 'auto';
+		let top = el.offsetTop;
+		let height = offsetHeight;
+		// A row unfolding inside: the menu glides to its new spot while the new rows are uncovered.
+		const grown = new ResizeObserver(() => {
+			if (el.offsetHeight === height) return;
+			el.style.cssText = place(a, el.offsetWidth, el.offsetHeight, up);
+			const from = top - el.offsetTop;
+			const more = Math.max(0, el.offsetHeight - height);
+			top = el.offsetTop;
+			height = el.offsetHeight;
+			glide(el, from, more);
+		});
 		grown.observe(el);
-		return () => grown.disconnect();
+		return () => {
+			grown.disconnect();
+			vanish(el);
+		};
 	};
 }
 

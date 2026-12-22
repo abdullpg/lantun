@@ -43,7 +43,7 @@
 		<div class="flex items-center justify-end gap-1">
 			<EffectsButton label />
 			{#if !link.remote}<Volume class="hidden md:flex" />{/if}
-			<Button variant="ghost" size="icon" onclick={() => (ui.theaterOpen = true)} aria-label={t('player.theater_mode')} title="{t('player.theater_mode')} (F)">
+			<Button variant="ghost" size="icon" onclick={() => (ui.theaterOpen = true)} aria-label={t('player.theater_mode')} title="{t('player.theater_mode')} (T)">
 				<HugeiconsIcon icon={Presentation01Icon} class="size-[1.125rem]" />
 			</Button>
 			<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>

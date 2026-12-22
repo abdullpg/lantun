@@ -575,7 +575,7 @@
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
 					<div data-np-row class="flex h-9 shrink-0 items-center justify-center">
-						<div use:slideMark class="flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
+						<div use:slideMark class="seg flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
 						</div>
@@ -726,7 +726,7 @@
 										}}
 										class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 										aria-label={t('player.fullscreen_video')}
-										title="{t('player.fullscreen_video')} (F)"
+										title="{t('player.fullscreen_video')} (T)"
 										data-np-keep
 									>
 										<HugeiconsIcon icon={FullScreenIcon} class="ico-grow h-5 w-5" />

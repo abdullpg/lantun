@@ -41,7 +41,7 @@
 	];
 </script>
 
-{#if !win.maximized && !ui.theaterOpen && win.chrome === 'off'}
+{#if !win.maximized && !ui.theaterOpen && !ui.fullscreen && win.chrome === 'off'}
 	{#each handles as h (h.dir)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div

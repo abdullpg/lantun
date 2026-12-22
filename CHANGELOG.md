@@ -4,9 +4,15 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 
 ## 2.0.1 (belum dirilis)
 
-Perbaikan setelah 2.0.0, ditambah tarik dan geser di semua pilihan.
+Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya iOS/macOS.
+
+**Tombol**
+- `F` sekarang layar penuh untuk aplikasi; mode teater hanya `T`
 
 **Perbaikan**
+- Sakelar di Settings bersudut kotak, begitu juga pil di popup Listen Together
+- Baris chip beranda memunculkan scrollbar
+- Menu lagu melompat saat "More" dibuka
 - Bar waktu tidak tergambar sama sekali
 - Sakelar yang menyala: tombol bulatnya keluar dari jalur (hanya terjadi di aplikasi hasil build)
 - Pil tab bisa ditarik melewati batas jalurnya
@@ -16,13 +22,23 @@ Perbaikan setelah 2.0.0, ditambah tarik dan geser di semua pilihan.
 - Area klik yang terlalu kecil: tombol karaoke dan "More" di halaman artis
 
 **Tarik dan geser**
-- Semua pilihan berpil (tab atas, menu samping Settings, tab pemutar, Audio, chip beranda, Light/Dark, gaya lirik) bisa diseret: pil mengikuti penunjuk, tertahan seperti karet di ujung, dan memilih saat dilepas
+- Semua pilihan berpil (tab atas, menu samping Settings, tab pemutar, Audio, chip beranda, Light/Dark, gaya lirik, preset Tempo dan ruang reverb, tema) bisa diseret. Lebar pil berubah sedikit demi sedikit mengikuti tombol yang dilewati, tertahan seperti karet di ujung, dan memilih saat dilepas
+- Baris pil yang lebih panjang dari tempatnya bisa diseret atau digulir dengan roda
 - Sakelar bisa digeser, tetap bisa diklik seperti biasa
 
-**Gerak**
-- Tiap aksi punya gerak pegas sendiri; tombol mengecil saat ditahan
-- Dibuang: cincin yang memancar dari tombol ikon, semua ikon membesar saat disorot, dan ikon yang mengecil dobel saat ditekan
+**Gaya iOS/macOS**
+- Pil kaca dengan cahaya di tepi atas; warna kaca dan bayangan diturunkan dari tema yang dipakai
+- Pindah halaman: halaman lama mundur dan memburam, halaman baru muncul dari depan (tanpa digeser)
+- Popup dan menu tumbuh dari pemicunya; di belakang popup, aplikasi mundur sedikit dan memburam (mati bersama sakelar Glass)
+- Popup yang berubah tinggi meluncur ke tempat barunya
+- Sampul kartu miring mengikuti kursor dengan kilau kaca; tombol di atas sampul jadi bulatan kaca
+- Tooltip bawaan Windows diganti gelembung kaca
+- Notifikasi membal seperti Dynamic Island
+- Popup Listen Together ditata ulang: isian berkelompok ala iOS
 
+**Gerak**
+- Tiap aksi punya gerak pegas sendiri, kini lebih pelan; tombol mengecil saat ditahan
+- Dibuang: cincin yang memancar dari tombol ikon, semua ikon membesar saat disorot, dan ikon yang mengecil dobel saat ditekan
 ## 2.0.0 (2026-12-22)
 
 Gerak dan sentuhan bergaya iOS, jendela lirik yang lebih hidup, baris lirik yang bisa disimpan, dan riwayat yang tidak hilang saat jaringan putus.

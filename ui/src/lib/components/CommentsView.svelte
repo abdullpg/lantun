@@ -154,7 +154,7 @@
 					{count === '1' ? t('comments.count_one') : t('comments.count', { count })}
 				{/if}
 			</span>
-			<div use:slideMark class="flex shrink-0 items-center rounded-full bg-foreground/[0.07] p-0.5 text-xs [--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]" role="group" aria-label={t('sort.label')}>
+			<div use:slideMark class="seg flex shrink-0 items-center rounded-full bg-foreground/[0.07] p-0.5 text-xs [--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]" role="group" aria-label={t('sort.label')}>
 				{#each SORTS as key (key)}
 					<button
 						type="button"

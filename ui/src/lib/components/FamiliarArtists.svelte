@@ -124,11 +124,11 @@
 
 {#snippet subButton(a: Familiar)}
 	<button
-		class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 transition-colors hover:bg-black/75 {subs[
+		class="card-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full {subs[
 			a.channelId
 		]
 			? 'text-primary'
-			: 'text-white/70 hover:text-white'}"
+			: 'text-white'}"
 		class:animate-pulse={subBusy === a.channelId}
 		aria-label={subs[a.channelId]
 			? t('artist.unsubscribe_from', { name: a.name ?? '' })
@@ -169,8 +169,9 @@
 				{/each}
 			{:else}
 				{#each artists as a, i (a.channelId)}
-					<div class="group relative aspect-[3/4] w-full" data-ctx>
+					<div class="group relative aspect-[3/4] w-full" data-card data-ctx>
 						<div
+							data-card-art
 							class="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-muted"
 							role="button"
 							tabindex="0"
@@ -184,16 +185,9 @@
 							}}
 							title={a.name ?? t('common.artist_singular')}
 						>
-							<div
-								class="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-							>
-								{@render avatar(a, 'h-10 w-10')}
-							</div>
+							{@render avatar(a, 'h-10 w-10')}
 							<div
 								class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"
-							></div>
-							<div
-								class="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-transparent transition-shadow duration-200 group-hover:ring-primary/60"
 							></div>
 							<div class="pointer-events-none absolute inset-x-0 bottom-0 p-3.5">
 								<div class="text-xs font-semibold tabular-nums text-white/65">{String(i + 1).padStart(2, '0')}</div>
@@ -218,7 +212,7 @@
 								showPin={false}
 								vertical
 								iconClass="h-5 w-5"
-								triggerClass="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/70 transition hover:bg-black/60 hover:text-white"
+								triggerClass="card-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white"
 							/>
 						</div>
 					</div>

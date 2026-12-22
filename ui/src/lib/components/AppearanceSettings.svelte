@@ -330,7 +330,7 @@
 				<!-- Chips, not miniatures: the preview beside this column already shows the chosen
 				     palette in full. Each swatch carries the palette's own classes, so it is the
 				     preset's background and accent whatever is applied on top. -->
-				<div class="flex flex-wrap gap-2 p-4" role="group" aria-label={t('a11y.theme')}>
+				<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-2 p-4 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('a11y.theme')}>
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
@@ -338,7 +338,7 @@
 							aria-pressed={theme.id === th.id}
 							class="flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-2 text-sm transition-colors {theme.id ===
 							th.id
-								? 'border-primary bg-primary/10 font-medium'
+								? 'border-transparent font-medium'
 								: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 						>
 							<span
@@ -605,7 +605,7 @@
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
      the title, so a wide font or a long translation doesn't squeeze the title onto two lines. -->
 {#snippet modePicker()}
-	<div use:slideMark class="inline-flex rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
+	<div use:slideMark class="seg inline-flex rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
@@ -871,7 +871,7 @@
 		onCheckedChange={(on) => setAppearance({ openPlayerOnPlay: on })}
 	/>{/snippet}
 {#snippet backdropPicker()}
-	<div class="flex flex-wrap gap-1.5">
+	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each BACKDROPS as id (id)}
 			<button
 				type="button"
@@ -879,8 +879,8 @@
 				aria-pressed={appearance.backdrop === id}
 				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.backdrop ===
 				id
-					? 'bg-primary text-primary-foreground'
-					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+					? 'text-primary-foreground'
+					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
 				{t(`settings.themes.backdrop_${id}`)}
 			</button>
@@ -905,7 +905,7 @@
 	{/if}
 {/snippet}
 {#snippet lyricFontPicker()}
-	<div class="flex flex-wrap gap-1.5">
+	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each [{ label: t('settings.themes.lyric_font_theme'), value: '' }, ...fontOptions] as f (f.label)}
 			<button
 				type="button"
@@ -913,8 +913,8 @@
 				aria-pressed={appearance.lyricFont === f.value}
 				style:font-family={f.value || null}
 				class="cursor-pointer rounded-md px-2.5 py-1.5 text-sm transition-colors {appearance.lyricFont === f.value
-					? 'bg-primary text-primary-foreground'
-					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+					? 'text-primary-foreground'
+					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
 				{f.label}
 			</button>
@@ -922,15 +922,15 @@
 	</div>
 {/snippet}
 {#snippet lyricFxPicker()}
-	<div class="flex flex-wrap gap-1.5">
+	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each LYRIC_FX as id (id)}
 			<button
 				type="button"
 				onclick={() => setAppearance({ lyricFx: id })}
 				aria-pressed={appearance.lyricFx === id}
 				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.lyricFx === id
-					? 'bg-primary text-primary-foreground'
-					: 'bg-muted text-muted-foreground hover:text-foreground'}"
+					? 'text-primary-foreground'
+					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
 				{t(`settings.themes.lyric_fx_${id}`)}
 			</button>

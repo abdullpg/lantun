@@ -660,7 +660,7 @@
 						{@const graphic = isGraphic(module.params.mode)}
 							{#if !isHeadphone(module) && eqShown !== 'simple'}
 							<div class="flex flex-col gap-1">
-								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
+								<div use:slideMark class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
 									{#each [false, true] as g (g)}
 										<button type="button" class={seg(graphic === g)} title={t(g ? 'audio.graphic_hint' : 'audio.parametric_hint')} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
 											{t(g ? 'audio.graphic' : 'audio.parametric')}
@@ -679,7 +679,7 @@
 								/>
 							{/if}
 							<div class="flex flex-col gap-1">
-								<div use:slideMark class="flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
+								<div use:slideMark class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
 									{#each isHeadphone(module) ? EQ_VIEWS.slice(1) : EQ_VIEWS as v (v)}
 										<button type="button" class={seg(eqShown === v)} aria-pressed={eqShown === v} onclick={() => showEq(v)}>
 											{t(`audio.views.${v}`)}

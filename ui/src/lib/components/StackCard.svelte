@@ -124,6 +124,6 @@
 	</div>
 	<PlaylistMenu
 		{item}
-		triggerClass="absolute right-2 top-6 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-md transition hover:bg-background focus-visible:shown group-hover:shown cursor-pointer z-10"
+		triggerClass="absolute right-2 top-6 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer z-10"
 	/>
 </div>

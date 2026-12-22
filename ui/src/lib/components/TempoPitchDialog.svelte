@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { slideMark } from '$lib/slidemark';
 	import { setWebPref } from '$lib/webprefs';
 	// Tempo, pitch and reverb, from the player bar. Two parts, in the order people use them: pick a
 	// ready-made sound, or adjust one yourself. Every change applies on release, nothing waits for
@@ -335,18 +336,19 @@
 	     the tooltip: the name already says enough to choose by. -->
 	<button
 		type="button"
-		class="flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 {dashed
+		class="flex h-full w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 {dashed
 			? 'border-dashed'
 			: ''} {active
-			? 'border-primary bg-primary/8 text-foreground'
+			? 'border-transparent text-foreground'
 			: 'text-muted-foreground enabled:hover:border-foreground/25 enabled:hover:text-foreground'} {extraClass}"
 		aria-pressed={dashed ? undefined : active}
+		data-nodrag={dashed ? '' : undefined}
 		title={desc}
 		{disabled}
 		{onclick}
 	>
 		<HugeiconsIcon {icon} class="h-4 w-4 shrink-0 {active ? 'text-primary' : ''}" />
-		<span class="min-w-0 truncate">{label}</span>
+		<span class="min-w-0 leading-tight">{label}</span>
 	</button>
 {/snippet}
 
@@ -433,7 +435,7 @@
 		<div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
 			<h3 class={LABEL}>{t('dialogs.tempo_pitch.presets')}</h3>
 			<div class="mb-6">
-				<div class="grid grid-cols-3 gap-2">
+				<div use:slideMark={{ pull: false }} class="grid grid-cols-3 gap-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
 					{#each BUILTIN_PRESETS as preset (preset.id)}
 						{@render card(
 							t(`dialogs.tempo_pitch.builtin.${preset.id}`),
@@ -459,6 +461,7 @@
 							)}
 							<button
 								type="button"
+								data-nodrag
 								class="invisible absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:visible focus-visible:ring-2 focus-visible:ring-ring group-hover:visible group-focus-within:visible disabled:pointer-events-none"
 								aria-label={t('dialogs.tempo_pitch.preset_delete', { name: preset.name })}
 								disabled={!storageReady}
@@ -596,16 +599,17 @@
 						<div class="mt-4 text-xs font-medium text-muted-foreground">
 							{t('dialogs.tempo_pitch.reverb_room')}
 						</div>
+						<div use:slideMark={{ item: '[data-state="checked"]', pull: false }} class="mt-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
 						<RadioGroup.Root
 							value={String(view.reverb.preset)}
 							onValueChange={(v) => v && commit({ ...base, reverb: withRoom(base.reverb, Number(v)) })}
 							aria-label={t('dialogs.tempo_pitch.reverb_room')}
-							class="mt-2 grid grid-cols-3 gap-2"
+							class="grid grid-cols-3 gap-2"
 						>
 							{#each ROOMS as room, i (room)}
 								<RadioGroup.Item
 									value={String(i + 1)}
-									class="group flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary/8 data-checked:text-foreground"
+									class="group flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-transparent data-checked:text-foreground"
 								>
 									<span class="flex h-4 shrink-0 items-end gap-[2px]" aria-hidden="true">
 										{#each TAILS[i] as height, j (j)}
@@ -615,10 +619,11 @@
 											></span>
 										{/each}
 									</span>
-									<span class="min-w-0 truncate">{roomName(i + 1)}</span>
+									<span class="min-w-0 leading-tight">{roomName(i + 1)}</span>
 								</RadioGroup.Item>
 							{/each}
 						</RadioGroup.Root>
+					</div>
 
 						<div class="mt-4">
 							{@render valueRow(t('dialogs.tempo_pitch.reverb_amount'), `${view.reverb.wet}%`, false)}

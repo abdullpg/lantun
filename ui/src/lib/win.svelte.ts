@@ -31,7 +31,7 @@ export const win = $state({
  *  12px, not `rounded-lg`: that resolves to --radius, which every theme sets differently. This is
  *  the GNOME/Adwaita value (#65). */
 export function windowCorners(): string {
-	return win.maximized || ui.theaterOpen || win.chrome !== 'off' || win.osCorners
+	return win.maximized || ui.theaterOpen || ui.fullscreen || win.chrome !== 'off' || win.osCorners
 		? ''
 		: 'rounded-[12px]';
 }
@@ -101,6 +101,10 @@ export function initWin(): () => void {
 			.catch(() => {});
 	sync();
 	const un = w.onResized(sync);
+	// A reload (F5) keeps the window as it was: F has to know it is already full.
+	w.isFullscreen()
+		.then((full) => (ui.fullscreen = full === true))
+		.catch(() => {});
 	// Hidden to the tray is not a state the page can see for itself (WebKitGTK keeps reporting the
 	// document as visible), and work done for a hidden window is memory the web process keeps until
 	// it is shown again. See `theme.svelte.ts`.

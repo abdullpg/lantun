@@ -18,7 +18,7 @@
 	use:slideMark
 	role="group"
 	aria-label={label}
-	class="inline-flex max-w-full flex-wrap rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]"
+	class="seg inline-flex max-w-full flex-wrap rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]"
 >
 	{#each options as o (o.value)}
 		<button

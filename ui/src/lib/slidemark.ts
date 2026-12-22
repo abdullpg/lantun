@@ -8,14 +8,14 @@ import { dragPill } from './dragtabs';
 // (layout.css has its transition, which the motion setting turns off). The active item must not
 // paint its own background, or it covers the marker. Colour and radius: `--mark-bg`,
 // `--mark-shadow`, and the radius of the active item.
-// Size changes are scaled, not transitioned: the radius stretches for a few frames, and nothing
-// lays out.
+// A pick glides there, its width and height morphing on the way (one absolutely placed box, so
+// nothing else lays out); a resize or a scroll moves it at once.
 const ACTIVE =
 	'[data-active],[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-nav-active],[aria-current="page"]';
 
 // `underline`: a bar of that thickness (px) under the active item instead of a pill behind it.
-// `pull: false` keeps the plain slide: for a group whose pick also swaps a heavy page under it (the
-// feed's mood chips), where an animation sharing the main thread with that swap is what stutters.
+// `pull: false`: for a group whose pick also swaps a heavy page under it (the feed's mood chips);
+// its items get no hover lift either (layout.css reads `data-marks`).
 export function slideMark(node: HTMLElement, options: { item?: string; underline?: number; pull?: boolean } = {}) {
 	const selector = options.item ?? ACTIVE;
 	const mark = document.createElement('span');
@@ -27,36 +27,15 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 	node.dataset.marks = options.pull === false ? 'still' : '';
 	const undrag = dragPill(node, mark, selector);
 
-	let placed = false;
 	let frame = 0;
 	let lastEl: Element | undefined;
-	let prev: { l: number; y: number; w: number; h: number } | null = null;
-	let anim: Animation | undefined;
-	// The marker is pulled: it stretches towards the new item, leads with its far edge, then the tail
-	// catches up and it settles, a little squashed in the middle like a drop of water. Transform only
-	// (`translate`/`scale`, origin top left), once per pick, never per frame.
-	const pull = (a: NonNullable<typeof prev>, l: number, y: number, w: number, h: number, ms: number) => {
-		const horizontal = Math.abs(l - a.l) >= Math.abs(y - a.y);
-		const x0 = Math.min(a.l, l);
-		const y0 = Math.min(a.y, y);
-		const mid = horizontal
-			? { x: x0, y: y + h * 0.05, sx: (Math.max(a.l + a.w, l + w) - x0) / w, sy: 0.9 }
-			: { x: l + w * 0.05, y: y0, sx: 0.9, sy: (Math.max(a.y + a.h, y + h) - y0) / h };
-		anim?.cancel();
-		anim = mark.animate(
-			[
-				{ translate: `${a.l}px ${a.y}px`, scale: `${a.w / w} ${a.h / h}` },
-				{ translate: `${mid.x}px ${mid.y}px`, scale: `${mid.sx} ${mid.sy}`, offset: 0.42, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.1)' },
-				{ translate: `${l}px ${y}px`, scale: '1 1' }
-			],
-			{ duration: ms, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' }
-		);
-	};
+	let at = '';
 	const place = () => {
 		frame = 0;
 		const el = [...node.querySelectorAll<HTMLElement>(selector)].find((e) => e !== mark);
 		if (!el || el.offsetParent === null) {
 			mark.style.opacity = '0';
+			lastEl = undefined;
 			return;
 		}
 		// Offsets, not getBoundingClientRect: a panel that is still opening is scaled, and a box measured
@@ -67,51 +46,29 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 			l += e.offsetLeft;
 			top += e.offsetTop;
 		}
-		const r = { width: el.offsetWidth, height: el.offsetHeight };
 		const u = options.underline;
-		const y = u ? top + r.height + 3 - u : top;
-		const h = u ?? r.height;
-		// The motion setting lives in the marker's own transition length: 0 when motion is off.
-		const ms = parseFloat(getComputedStyle(mark).transitionDuration) * 1000 * 1.25;
-		const dropped = 'drop' in mark.dataset && el !== lastEl;
-		if (dropped) delete mark.dataset.drop;
-		const picked = !dropped && options.pull !== false && placed && lastEl && el !== lastEl && prev && ms > 0 && r.width && h;
+		const w = el.offsetWidth;
+		const h = u ?? el.offsetHeight;
+		const y = u ? top + el.offsetHeight + 3 - u : top;
+		// Measured again with nothing changed: leave a glide in flight alone.
+		const next = `${l} ${y} ${w} ${h}`;
+		const dropped = 'drop' in mark.dataset;
+		delete mark.dataset.drop;
+		if (el === lastEl && next === at && !dropped) return;
+		const glides = dropped || (lastEl !== undefined && el !== lastEl);
 		lastEl = el;
-		if (picked) {
-			// Final state first (what the animation lands on), then the pull plays over it.
-			mark.style.transition = 'none';
-			mark.style.width = `${r.width}px`;
-			mark.style.height = `${h}px`;
-			mark.style.scale = '1';
-			mark.style.translate = `${l}px ${y}px`;
-			void mark.offsetWidth; // settle the final state, then give the transition back
-			mark.style.transition = '';
-			pull(prev!, l, y, r.width, h, ms);
-		} else {
-			// First placement, a resize or a scroll: no pull. A resize is scaled, not laid out.
-			if (!placed) mark.style.transition = 'none';
-			const oldW = parseFloat(mark.style.width);
-			const oldH = parseFloat(mark.style.height);
-			if (placed && oldW && oldH && r.width && h) {
-				mark.style.transition = 'none';
-				mark.style.scale = `${oldW / r.width} ${oldH / h}`;
-			}
-			mark.style.width = `${r.width}px`;
-			mark.style.height = `${h}px`;
-			if (placed) {
-				void mark.offsetWidth;
-				mark.style.transition = '';
-			}
-			mark.style.scale = '1';
-			mark.style.translate = `${l}px ${y}px`;
-		}
-		prev = { l, y, w: r.width, h };
+		at = next;
+		if (!glides) mark.style.transition = 'none';
+		else mark.style.transition = '';
+		mark.style.scale = '1';
+		mark.style.width = `${w}px`;
+		mark.style.height = `${h}px`;
+		mark.style.translate = `${l}px ${y}px`;
 		mark.style.borderRadius = u ? '0' : getComputedStyle(el).borderRadius;
 		mark.style.opacity = '1';
-		if (!placed) {
+		if (!glides) {
 			void mark.offsetWidth; // flush, then give the transition back
 			mark.style.transition = '';
-			placed = true;
 		}
 	};
 	const later = () => {
@@ -153,7 +110,6 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 			mo.disconnect();
 			ro.disconnect();
 			if (frame) cancelAnimationFrame(frame);
-			anim?.cancel();
 			mark.remove();
 		}
 	};

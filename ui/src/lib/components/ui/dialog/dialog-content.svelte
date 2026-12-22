@@ -9,6 +9,7 @@
 	import { HugeiconsIcon } from "@hugeicons/svelte"
 	import { Cancel01Icon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
+	import { glideCentred } from '$lib/glide';
 
 	let {
 		ref = $bindable(null),
@@ -26,6 +27,9 @@
 		/** Opened over another dialog: the backdrop has to dim that one too. */
 		stacked?: boolean;
 	} = $props();
+
+	// Content that changes height (a tab, a list arriving) glides instead of jumping.
+	$effect(() => (ref ? glideCentred(ref) : undefined));
 </script>
 
 <DialogPortal {...portalProps}>

@@ -90,7 +90,8 @@ Di macOS, `Ctrl` diganti `⌘`.
 | `Ctrl+M` (macOS `⌘⇧M`) | Bisukan |
 | `Ctrl+K` | Pencarian |
 | `Ctrl+E` | Buka player |
-| `F` atau `T` | Mode teater |
+| `F` | Layar penuh (di mode teater: video penuh) |
+| `T` | Mode teater |
 | `Ctrl+H` (macOS `⌘/`) | Daftar semua shortcut |
 | `Ctrl+Q` | Keluar |
 

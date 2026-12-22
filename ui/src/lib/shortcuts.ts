@@ -110,12 +110,19 @@ export function initShortcuts(mini = false) {
 				e.preventDefault();
 				return;
 			}
-			// F or T: into theater mode and out again. Bare letters, so never while typing, never over
-			// a menu or dialog (type-ahead is theirs), and not without a song to show.
-			if (!mini && ['f', 't'].includes(e.key.toLowerCase())) {
-				if (!playback.now || ui.recapOpen || typing(e.target) || e.altKey || e.shiftKey || e.repeat) return;
+			// F fills the screen with the app as it is, T goes into theater mode and out again. Bare
+			// letters, so never while typing, never over a menu or dialog (type-ahead is theirs).
+			const letter = e.key.toLowerCase();
+			if (!mini && (letter === 'f' || letter === 't')) {
+				if (ui.recapOpen || typing(e.target) || e.altKey || e.shiftKey || e.repeat) return;
 				if (e.target instanceof HTMLElement && e.target.closest(LETTER_OWNERS)) return;
-				ui.theaterOpen = !ui.theaterOpen;
+				if (letter === 't') {
+					if (!playback.now) return; // theater needs a song to show
+					ui.theaterOpen = !ui.theaterOpen;
+				} else if (!ui.theaterOpen) {
+					ui.fullscreen = !ui.fullscreen;
+					api.theaterFullscreen(ui.fullscreen).catch((err) => console.error('fullscreen failed', err));
+				}
 				e.preventDefault();
 				return;
 			}

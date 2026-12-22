@@ -270,7 +270,7 @@
 					: 'opacity-0'}"
 			></div>
 			<div class="ml-auto flex w-fit max-w-full items-center gap-3">
-			<div use:slideMark class="rail flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
+			<div use:slideMark class="seg rail flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
 				{#each RANGES as r (r)}
 					<button
 						type="button"

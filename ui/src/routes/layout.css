@@ -1391,6 +1391,10 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
    the bar is a hairline that only shows while the pointer is on the row: at 8px under every shelf
    it was the heaviest line on home (#319). Still there for dragging, and the row still scrolls with
    a trackpad or shift+wheel when it is invisible. */
+/* Rows of pills swipe and take the wheel (dragtabs.ts); a bar under them only looks broken. */
+.rail[data-marks]::-webkit-scrollbar {
+	display: none;
+}
 .rail::-webkit-scrollbar {
 	height: 8px;
 }
@@ -1483,8 +1487,10 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
 	box-shadow: var(--mark-shadow, none);
 	transform-origin: 0 0;
 	transition:
-		translate var(--dur-slow) var(--ease-spring),
-		scale var(--dur-slow) var(--ease-spring),
+		translate calc(var(--dur-slow) * 1.4) var(--ios-ease-fluid),
+		width calc(var(--dur-slow) * 1.4) var(--ios-ease-fluid),
+		height calc(var(--dur-slow) * 1.4) var(--ios-ease-fluid),
+		scale calc(var(--dur-slow) * 1.4) var(--ios-ease-fluid),
 		opacity var(--dur-fast) linear;
 }
 
@@ -1671,28 +1677,15 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 }
 .tab-in,
 [data-slot='tabs-content'][data-state='active'] {
-	animation: tab-in var(--dur-base) var(--ease-out) backwards;
-}
-:root[data-tab-dir='right'] :is(.tab-in, [data-slot='tabs-content']) {
-	--tab-x: 14px;
-	--tab-y: 0px;
-}
-:root[data-tab-dir='left'] :is(.tab-in, [data-slot='tabs-content']) {
-	--tab-x: -14px;
-	--tab-y: 0px;
-}
-:root[data-tab-dir='down'] .tab-in {
-	--tab-y: 10px;
-}
-:root[data-tab-dir='up'] .tab-in {
-	--tab-y: -10px;
+	animation: tab-in calc(var(--dur-base) * 1.75) var(--ease-out) backwards;
 }
 /* A short fade with a nudge, not a slide: a 56px travel with a scale from nothing over 400 ms read as
    the page reloading. */
 @keyframes tab-in {
 	from {
 		opacity: 0;
-		translate: calc(var(--tab-x, 0px) * var(--motion-k, 1)) calc(var(--tab-y, 6px) * var(--motion-k, 1));
+		scale: calc(1 - 0.03 * var(--motion-k, 1));
+		filter: blur(calc(8px * var(--motion-k, 1)));
 	}
 }
 .tab-stagger > * {
@@ -1821,6 +1814,27 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
    `[role='button']`: those are whole track rows and cards, where 2% of a full-width row is a visible
    jump away from the pointer. */
 :root {
+	/* iOS material and motion, taken from the theme's own colours. */
+	--ios-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+	--ios-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.15);
+	--ios-ease-tactile: cubic-bezier(0.25, 1, 0.5, 1);
+	--ios-glass-thin: color-mix(in oklab, var(--foreground) 9%, transparent);
+	--ios-glass-pill: color-mix(in oklab, var(--foreground) 18%, transparent);
+	--ios-glass-thick: color-mix(in oklab, var(--popover) 72%, transparent);
+	--ios-blur-md: blur(20px) saturate(180%);
+	--ios-blur-lg: blur(32px) saturate(200%);
+	--ios-dof-blur: blur(6px) brightness(0.88);
+	--ios-dof-scale: 0.97;
+	--ios-border-subtle: color-mix(in oklab, var(--foreground) 10%, transparent);
+	--ios-border-highlight: color-mix(in oklab, var(--foreground) 24%, transparent);
+	--ios-shadow-sm: 0 2px 8px rgb(0 0 0 / 0.16), inset 0 1px 0 var(--ios-border-highlight);
+	--ios-shadow-lg:
+		0 0 0 0.5px rgb(0 0 0 / 0.4), 0 24px 56px -12px rgb(0 0 0 / 0.48), 0 4px 16px rgb(0 0 0 / 0.22),
+		inset 0 1px 0 var(--ios-border-highlight);
+	--ios-scale-hover: 1.015;
+	--ios-scale-press: 0.96;
+}
+:root {
 	/* Press depth: in fast, out on a bouncy spring. */
 	--press-in: 90ms cubic-bezier(0.2, 0, 0, 1);
 	--press-out: 550ms
@@ -1839,12 +1853,16 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	}
 	/* Movement is a separate set, so "off" and reduced motion keep only the shade. */
 	@media (prefers-reduced-motion: no-preference) {
+		@media (hover: hover) {
+			html:not([data-motion='off']) :where(button[data-slot='button']:not(.w-full, [data-size='link']), [data-play-button], [data-theater-play]):where(:hover:not(:disabled)) {
+				scale: var(--ios-scale-hover);
+			}
+		}
 		html:not([data-motion='off']) :where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
-			scale: 0.92;
-			translate: 0 1px;
+			scale: var(--ios-scale-press);
 		}
 		html:not([data-motion='off']) :is([data-play-button], [data-theater-play], [data-lacquer]):active:not(:disabled) {
-			scale: 0.94;
+			scale: var(--ios-scale-press);
 		}
 		/* Rows and other full-width targets barely give. */
 		html:not([data-motion='off']) :is(button.w-full, [role='button'][data-ctx]:not(:has(button:active))):active:not(:disabled) {
@@ -2148,10 +2166,8 @@ html :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content'
 		color-mix(in oklab, var(--cover-light, var(--primary)) 11%, transparent) 0%,
 		transparent 70%
 	);
-	box-shadow:
-		inset 0 1px 0 color-mix(in oklab, var(--foreground) 10%, transparent),
-		0 1px 2px rgb(0 0 0 / 0.3),
-		0 18px 40px rgb(0 0 0 / 0.38);
+	border-top-color: var(--ios-border-highlight);
+	box-shadow: var(--ios-shadow-lg);
 }
 /* Settings is nearly a page: fully opaque, no wash. */
 html [data-slot='dialog-content']:has([data-settings-card]) {
@@ -2197,7 +2213,7 @@ html [data-pill] :is(button, a, [role^='menuitem'], [role='option']):hover {
 html [data-pill] :is(button, a, [role^='menuitem'], [role='option']):active {
 	scale: 0.98;
 }
-html :is(.bg-popover, [data-slot='popover-content']) :is(button, a, [role='menuitem'], [role='option']) {
+html :is(.bg-popover, [data-slot='popover-content']) :is(button, a, [role='menuitem'], [role='option']):not([role='switch'], [data-slot='button'], [class*='rounded-full']) {
 	border-radius: 0.5rem;
 }
 html[data-glass='off'] :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dialog-content'], [data-slot='alert-dialog-content'], .toast-island) {
@@ -2331,8 +2347,8 @@ html[data-glass='off'] .lyric-line[data-line] {
    bar. Chromium only (WebKitGTK re-runs it on the CPU), and off with the Glass switch. The capsule
    and the stage have only the backdrop behind them, so a blur there would show nothing. */
 html.chromium:not([data-glass='off']) :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content']) {
-	background-color: color-mix(in oklab, var(--popover) 76%, transparent);
-	backdrop-filter: blur(30px) saturate(1.7);
+	background-color: var(--ios-glass-thick);
+	backdrop-filter: var(--ios-blur-lg);
 }
 html.chromium:not([data-glass='off']) :is(.float-bar, [data-stuck]) {
 	background:
@@ -2618,8 +2634,8 @@ html[data-motion='off'] .lyric-gap-name {
 	animation: none;
 }
 
-/* Every pressed icon dips and springs back. In the base layer, so an icon with its own transition
-   keeps it. */
+/* Directional icons lean the way they act under the pointer. In the base layer, so an icon with its
+   own transition keeps it. */
 @layer base {
 	@media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-next {
@@ -2636,9 +2652,9 @@ html[data-motion='off'] .lyric-gap-name {
 	}
 	:where(button, a, [role='button'], summary) svg {
 		transition:
-			translate var(--dur-base, 220ms) var(--ease-spring),
-			rotate var(--dur-base, 220ms) var(--ease-spring),
-			scale var(--dur-base, 220ms) var(--ease-spring),
+			translate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
+			rotate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
+			scale calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
 			fill var(--dur-fast, 150ms) var(--ease-out);
 	}
 	}
@@ -2686,12 +2702,6 @@ html[data-motion='off'] :is(.seg-in, .code-in) {
 }
 
 /* Lyrics, queue and comments on the stage travel far enough to read as a slide. */
-:root[data-tab-dir='right'] [data-stage] .tab-in {
-	--tab-x: 40px;
-}
-:root[data-tab-dir='left'] [data-stage] .tab-in {
-	--tab-x: -40px;
-}
 
 /* What is left of a notice, as a line that runs out along its foot. */
 .toast-island {
@@ -2718,4 +2728,256 @@ html[data-motion='off'] :is(.seg-in, .code-in) {
 html[data-motion='off'] .toast-life,
 html[data-motion='off'] .toast-island > svg {
 	animation: none;
+}
+
+/* Segmented controls, iOS style: a see-through track with a hairline, and a glass capsule with light
+   on its top edge sliding in it. */
+html:not(.theme-material) .seg {
+	background: var(--ios-glass-thin);
+	box-shadow: inset 0 0 0 1px var(--ios-border-subtle);
+}
+html.chromium:not([data-glass='off']):not(.theme-material) .seg {
+	backdrop-filter: var(--ios-blur-md);
+}
+html:not(.theme-material) .seg > .slide-mark {
+	background: var(--background);
+	box-shadow: var(--ios-shadow-sm);
+}
+html.dark:not(.theme-material) .seg > .slide-mark {
+	background: var(--ios-glass-pill);
+}
+
+/* Depth of field: behind a popup the app steps back and softens, under a lighter dim so it can be
+   seen. The titlebar stays sharp. Off with the glass switch. */
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) [data-shell-row] {
+		transition:
+			scale 450ms var(--ease-out),
+			filter 450ms var(--ease-out);
+	}
+	html:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
+		scale: var(--ios-dof-scale);
+		filter: var(--ios-dof-blur);
+	}
+	html:not([data-motion='off']):not([data-glass='off']) body > [data-slot$='-overlay'] {
+		background-color: rgb(0 0 0 / 0.5);
+	}
+}
+
+/* Windows and menus grow out of what opened them, soft at first, and leave faster than they came. */
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])[data-state='open'] {
+		animation: ios-window-in calc(var(--dur-base) * 1.7) var(--ios-ease-fluid) backwards;
+	}
+	html:not([data-motion='off']) :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])[data-state='closed'] {
+		animation: ios-window-out calc(var(--dur-base) * 1.1) var(--ios-ease-fluid) forwards;
+	}
+	html:not([data-motion='off']) :is(.bg-popover.animate-in, [data-slot='popover-content'][data-state='open'], [data-slot='select-content'][data-state='open']) {
+		animation: ios-menu-in calc(var(--dur-base) * 1.1) var(--ios-ease-fluid) backwards;
+	}
+	html:not([data-motion='off']) :is([data-slot='popover-content'], [data-slot='select-content'])[data-state='closed'] {
+		animation: ios-menu-out calc(var(--dur-base) * 0.75) var(--ios-ease-fluid) forwards;
+	}
+}
+@keyframes ios-window-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.88);
+		filter: blur(8px);
+	}
+}
+@keyframes ios-window-out {
+	to {
+		opacity: 0;
+		transform: scale(0.92);
+		filter: blur(6px);
+	}
+}
+@keyframes ios-menu-in {
+	from {
+		opacity: 0;
+		transform: scale(0.86);
+		filter: blur(5px);
+	}
+}
+@keyframes ios-menu-out {
+	to {
+		opacity: 0;
+		transform: scale(0.94);
+		filter: blur(5px);
+	}
+}
+
+/* Menu rows: macOS proportions, and a highlight in the theme's accent that answers at once. */
+html .bg-popover:not([data-slot='dialog-content'], [data-slot='alert-dialog-content']) :is(button, a, [role='menuitem']):not([role='switch'], [data-slot='button'], [class*='rounded-full']) {
+	border-radius: 7px;
+}
+html .bg-popover:not([data-slot='dialog-content'], [data-slot='alert-dialog-content']) .hover-pill {
+	background: color-mix(in oklab, var(--primary) 26%, transparent);
+}
+
+/* Page to page (routetransition.ts). Only the page moves; titlebar, stage and player hold still. */
+html[data-route] [data-app-main] {
+	view-transition-name: page;
+}
+html[data-route] [data-float='update']:not([inert]) {
+	view-transition-name: float-update;
+}
+html[data-route] [data-float='recovery']:not([inert]) {
+	view-transition-name: float-recovery;
+}
+html[data-route] div:not([inert]) > .toast-island {
+	view-transition-name: float-toast;
+}
+html[data-route]::view-transition-old(root) {
+	display: none;
+}
+html[data-route]::view-transition-new(root) {
+	animation: none;
+}
+html[data-route]::view-transition-group(page) {
+	overflow: clip;
+}
+html[data-route]::view-transition-old(page),
+html[data-route]::view-transition-new(page) {
+	mix-blend-mode: normal;
+	animation-duration: var(--route-ms, 340ms);
+	animation-timing-function: var(--ios-ease-fluid);
+	animation-fill-mode: both;
+}
+html[data-route='depth']::view-transition-old(page) {
+	animation-name: route-depth-out;
+}
+html[data-route='depth']::view-transition-new(page) {
+	animation-name: route-depth-in;
+}
+html[data-route='back']::view-transition-old(page) {
+	animation-name: route-back-out;
+}
+html[data-route='back']::view-transition-new(page) {
+	animation-name: route-back-in;
+}
+/* The leaving page ends at nothing: the page has no fill of its own, so a faint copy left behind
+   would show through the new one and then vanish. */
+@keyframes route-depth-out {
+	45%,
+	to {
+		opacity: 0;
+		transform: scale(0.96);
+		filter: blur(8px);
+	}
+}
+@keyframes route-depth-in {
+	from {
+		opacity: 0;
+		transform: scale(1.05);
+		filter: blur(10px);
+	}
+}
+@keyframes route-back-out {
+	45%,
+	to {
+		opacity: 0;
+		transform: scale(1.04);
+		filter: blur(8px);
+	}
+}
+@keyframes route-back-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+		filter: blur(10px);
+	}
+}
+
+/* The glass over a leaning cover (tilt.ts): a soft shine on its face and a sharp one along its rim,
+   both where the pointer is, warmed by the theme's accent. */
+.card-glare {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	border-radius: inherit;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.3s ease;
+}
+.card-glare.on {
+	opacity: 1;
+}
+.card-glare::before,
+.card-glare::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+.card-glare::before {
+	background: radial-gradient(
+		circle 260px at var(--gx, 50%) var(--gy, 50%),
+		rgb(255 255 255 / 0.75),
+		rgb(255 255 255 / 0.15) 45%,
+		transparent 80%
+	);
+	mix-blend-mode: overlay;
+	opacity: 0.28;
+}
+.card-glare::after {
+	padding: 1px;
+	background: radial-gradient(
+		circle 180px at var(--gx, 50%) var(--gy, 50%),
+		color-mix(in oklab, white 80%, var(--primary)),
+		transparent 70%
+	);
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+	opacity: 0.7;
+}
+
+/* The round buttons that come up over a cover: dark glass with a lit rim, as over a photo on iOS. */
+.card-glass {
+	background: rgb(20 20 24 / 0.55);
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.28),
+		inset 0 0 0 1px rgb(255 255 255 / 0.12),
+		0 4px 12px rgb(0 0 0 / 0.3);
+}
+html.chromium .card-glass {
+	backdrop-filter: var(--ios-blur-md);
+}
+.card-glass:hover {
+	background: rgb(60 60 68 / 0.6);
+}
+html[data-glass='off'] .card-glass {
+	backdrop-filter: none;
+	background: rgb(20 20 24 / 0.8);
+}
+
+/* Tooltips (tooltip.ts). */
+.tip {
+	position: fixed;
+	z-index: 200;
+	max-width: min(280px, calc(100vw - 16px));
+	padding: 5px 10px;
+	border: 1px solid var(--ios-border-subtle);
+	border-radius: 9px;
+	background: var(--ios-glass-thick);
+	backdrop-filter: var(--ios-blur-md);
+	box-shadow:
+		0 6px 18px rgb(0 0 0 / 0.3),
+		inset 0 1px 0 var(--ios-border-highlight);
+	color: var(--popover-foreground);
+	font-size: 12px;
+	line-height: 1.35;
+	pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) .tip {
+		animation: ios-menu-in calc(var(--dur-base) * 1.1) var(--ios-ease-fluid);
+	}
+}
+html[data-glass='off'] .tip {
+	background: var(--popover);
+	backdrop-filter: none;
 }

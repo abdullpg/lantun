@@ -12,7 +12,10 @@
 		Cancel01Icon
 	} from '@hugeicons/core-free-icons';
 	import { browser } from '$app/environment';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { routeTransition, routing } from '$lib/routetransition';
+	import { cardTilt } from '$lib/tilt';
+	import { tooltips } from '$lib/tooltip';
 	import { cancelRestore, restoreTo } from '$lib/scrollrestore';
 	import { onMount, untrack } from 'svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -128,17 +131,12 @@
 			}
 		});
 	});
-	// Between the capsule's own pages the new one comes from the side its name is on.
-	const PAGES = ['/', '/library', '/stats', '/audio'];
-	function arrival(from = '', to = '') {
-		const [a, b] = [PAGES.indexOf(from), PAGES.indexOf(to)];
-		return a < 0 || b < 0 || a === b ? '0 10px' : `${b > a ? 24 : -24}px 0`;
-	}
+	onNavigate(routeTransition);
 	afterNavigate((nav) => {
 		// The new page eases in as one piece. On the scroller: most pages have several roots, and
 		// animating the first alone moved the header and left the rest behind.
-		if (nav.type !== 'enter')
-			scroller?.animate([{ opacity: 0, translate: arrival(nav.from?.url.pathname, nav.to?.url.pathname) }, {}], {
+		if (nav.type !== 'enter' && !routing())
+			scroller?.animate([{ opacity: 0 }, {}], {
 				duration: motionMs(280),
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
@@ -301,12 +299,17 @@
 	});
 
 	$effect(hoverPill);
+	$effect(cardTilt);
+	$effect(tooltips);
 
-	/** The toast opens like a capsule: from a short pill under the titlebar out to its words. */
+	/** The notice drops and widens like the Dynamic Island: a spring with a little overshoot. */
 	const island = (_: Element, { ms }: { ms: number }) => ({
 		duration: ms,
-		easing: backOut,
-		css: (t: number) => `opacity: ${Math.min(1, t * 2)}; transform: translateY(${(1 - t) * -10}px) scale(${0.6 + 0.4 * t}, ${0.85 + 0.15 * t})`
+		css: (t: number) => {
+			const spring = 1 + 2.45 * Math.pow(t - 1, 3) + 1.45 * Math.pow(t - 1, 2);
+			const shown = Math.min(1, t * 2.5);
+			return `opacity: ${shown}; transform: translateY(${(1 - spring) * -28}px) scale(${0.82 + 0.18 * spring}); filter: blur(${(1 - shown) * 6}px)`;
+		}
 	});
 </script>
 
@@ -428,6 +431,7 @@
 	     until closed. Above theater mode (z-40) too, since that covers the whole window. -->
 	{#if ui.webRecovery}
 		<div
+			data-float="recovery"
 			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
 			class="pointer-events-none fixed inset-x-0 bottom-56 z-[100] flex justify-center px-4"
 		>
@@ -467,6 +471,7 @@
 
 	{#if updateState.available}
 		<div
+			data-float="update"
 			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
 			class="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex justify-center px-4"
 		>
@@ -502,7 +507,8 @@
 		{@const t = ui.toast}
 		{#key t.id}
 		<div
-			transition:island={{ ms: motionMs(320) }}
+			in:island={{ ms: motionMs(420) }}
+			out:island={{ ms: motionMs(260) }}
 			class="pointer-events-none fixed inset-x-0 top-[calc(var(--capsule-h,3.5rem)+0.375rem)] z-[100] flex justify-center px-4"
 		>
 			<div

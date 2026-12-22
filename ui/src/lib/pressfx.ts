@@ -9,6 +9,8 @@ const SNAPPY =
 const BOUNCY =
 	'linear(0,0.076,0.245,0.441,0.625,0.778,0.892,0.969,1.015,1.038,1.046,1.044,1.036,1.027,1.019,1.011,1.006,1.002,1,0.998,1)';
 const OUT = 'ease-out';
+// Every move below, stretched: at their first lengths they were over before they could be seen.
+const PACE = 1.7;
 
 interface Move {
 	frames: Keyframe[];
@@ -23,7 +25,7 @@ interface Move {
 function move(frames: Keyframe[], duration: number, easing: string): Move {
 	const last = frames.length - 1;
 	return {
-		duration,
+		duration: Math.round(duration * PACE),
 		easing: 'linear',
 		frames: frames.map((frame, i) => ({
 			...frame,

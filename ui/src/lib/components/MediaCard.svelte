@@ -170,11 +170,9 @@
 			{/if}
 		</div>
 	</div>
-	<!-- bg-background/90, not /80 with a backdrop-blur: a backdrop-filter makes WebKit snapshot and
-	     blur everything under the button, on every card in the grid, whether or not the card is
-	     hovered. At 90% over artwork there is nothing left to blur that you can see. -->
+	<!-- Glass on Chromium only (layout.css): WebKit would snapshot the cover for it. -->
 	<ItemMenu
 		{item}
-		triggerClass="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-md transition hover:bg-background focus-visible:shown group-hover:shown cursor-pointer"
+		triggerClass="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer"
 	/>
 </div>

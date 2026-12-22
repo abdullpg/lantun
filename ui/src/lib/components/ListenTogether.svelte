@@ -146,12 +146,18 @@
 
 <Dialog.Root bind:open={ui.ltOpen}>
 	<Dialog.Content class="gap-0 overflow-hidden sm:max-w-md">
-		<Dialog.Header class="gap-1">
-			<Dialog.Title class="flex items-center gap-2">
-				<HugeiconsIcon icon={UserGroupIcon} class="h-5 w-5 text-primary" />
+		<!-- Setup opens like a sheet: the mark, then the name of what you are about to do. -->
+		<Dialog.Header class={inRoom || waiting ? 'gap-1' : 'items-center gap-1 text-center'}>
+			{#if !inRoom && !waiting}
+				<span class="mb-2 grid size-14 place-items-center rounded-2xl bg-primary/12 text-primary">
+					<HugeiconsIcon icon={UserGroupIcon} class="h-7 w-7" />
+				</span>
+			{/if}
+			<Dialog.Title class={inRoom || waiting ? 'flex items-center gap-2' : 'text-xl'}>
+				{#if inRoom || waiting}<HugeiconsIcon icon={UserGroupIcon} class="h-5 w-5 text-primary" />{/if}
 				{t('dialogs.listen_together.title')}
 			</Dialog.Title>
-			<Dialog.Description class={inRoom || waiting ? 'sr-only' : 'text-xs'}>
+			<Dialog.Description class={inRoom || waiting ? 'sr-only' : 'max-w-72 text-xs'}>
 				{inRoom || waiting
 					? t('dialogs.listen_together.desc')
 					: t('dialogs.listen_together.subtitle')}
@@ -172,7 +178,7 @@
 		{:else if !inRoom}
 			<!-- Setup: join with a code, or open a room of your own. -->
 			<div class="flex min-w-0 flex-col gap-5 pt-5">
-				<div use:slideMark class="flex rounded-full bg-muted p-1 text-sm [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)]">
+				<div use:slideMark class="seg flex rounded-full bg-muted p-1 text-sm [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)]">
 					<button
 						type="button"
 						aria-pressed={mode === 'join'}
@@ -187,38 +193,40 @@
 					>
 				</div>
 
-				<!-- Both paths need a name, so it is asked once, above the split. -->
-				<div class="flex flex-col gap-1.5">
-					<label class="text-xs font-medium text-muted-foreground" for="lt-name">
-						{t('dialogs.listen_together.your_name')}
+				<!-- One grouped card: the name both paths need, and the code when joining. -->
+				<div class="divide-y overflow-hidden rounded-2xl bg-muted/50 transition-colors">
+					<label class="flex h-12 items-center gap-3 px-4 transition-colors focus-within:bg-foreground/[0.05]">
+						<span class="w-24 shrink-0 text-sm">{t('dialogs.listen_together.your_name')}</span>
+						<input
+							id="lt-name"
+							bind:value={name}
+							maxlength={24}
+							class="min-w-0 flex-1 bg-transparent text-right text-sm outline-none placeholder:text-muted-foreground"
+							placeholder={t('dialogs.listen_together.your_name_placeholder')}
+						/>
 					</label>
-					<Input
-						id="lt-name"
-						bind:value={name}
-						maxlength={24}
-						placeholder={t('dialogs.listen_together.your_name_placeholder')}
-					/>
-				</div>
-
-				{#if mode === 'join'}
-					<form class="seg-in seg-from-left flex flex-col gap-5" onsubmit={join}>
-						<div class="flex flex-col gap-1.5">
-							<label class="text-xs font-medium text-muted-foreground" for="lt-invite">
-								{t('dialogs.listen_together.invite_code')}
-							</label>
-							<Input
+					{#if mode === 'join'}
+						<label class="seg-in flex h-12 items-center gap-3 px-4 transition-colors focus-within:bg-foreground/[0.05]">
+							<span class="w-24 shrink-0 text-sm">{t('dialogs.listen_together.invite_code')}</span>
+							<input
 								id="lt-invite"
+								form="lt-join"
 								bind:value={inviteInput}
 								autocapitalize="characters"
 								spellcheck={false}
-								class="font-mono uppercase tracking-widest placeholder:normal-case placeholder:tracking-normal"
+								class="min-w-0 flex-1 bg-transparent text-right font-mono text-sm tracking-widest uppercase outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground placeholder:normal-case"
 								placeholder={t('dialogs.listen_together.invite_placeholder')}
 							/>
-							<p class="text-xs text-muted-foreground">
-								{t('dialogs.listen_together.invite_hint')}
-							</p>
-						</div>
-						<Button type="submit" class="w-full" disabled={busy}>
+						</label>
+					{/if}
+				</div>
+
+				{#if mode === 'join'}
+					<form id="lt-join" class="seg-in seg-from-left flex flex-col gap-3" onsubmit={join}>
+						<p class="-mt-3 px-4 text-xs text-muted-foreground">
+							{t('dialogs.listen_together.invite_hint')}
+						</p>
+						<Button type="submit" class="h-11 w-full text-sm" disabled={busy}>
 							{t('dialogs.listen_together.join_button')}
 						</Button>
 					</form>
@@ -230,7 +238,7 @@
 								{t('dialogs.listen_together.host_blurb')}
 							</p>
 						</div>
-						<Button type="submit" class="w-full" disabled={busy}>
+						<Button type="submit" class="h-11 w-full text-sm" disabled={busy}>
 							{t('dialogs.listen_together.start_button')}
 						</Button>
 
