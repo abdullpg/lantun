@@ -116,7 +116,7 @@
 				title={t('player.devices_settings')}
 				onclick={linkPhone}
 			>
-				<HugeiconsIcon icon={Settings02Icon} class="h-4 w-4" />
+				<HugeiconsIcon icon={Settings02Icon} class="ico-gear h-4 w-4" />
 			</Button>
 		</div>
 		<div class="flex flex-col gap-0.5 p-1.5">

@@ -70,7 +70,7 @@
 		<Popover.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon" aria-label={t('audio.title')} title={t('audio.title')}>
-					<HugeiconsIcon icon={PreferenceVerticalIcon} class="size-[1.125rem] {eq?.on ? 'text-primary' : ''}" />
+					<HugeiconsIcon icon={PreferenceVerticalIcon} class="ico-eq size-[1.125rem] {eq?.on ? 'text-primary' : ''}" />
 				</Button>
 			{/snippet}
 		</Popover.Trigger>

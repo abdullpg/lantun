@@ -500,7 +500,7 @@
 									<form class="flex gap-2 p-1" onsubmit={search}>
 										<Input bind:value={query} class="h-8" aria-label={t('import.search_ytm')} />
 										<Button type="submit" size="icon-sm" variant="outline" aria-label={t('import.search_ytm')} disabled={searching}>
-											<HugeiconsIcon icon={Search01Icon} class="h-4 w-4" />
+											<HugeiconsIcon icon={Search01Icon} class="ico-search h-4 w-4" />
 										</Button>
 									</form>
 									<p class="px-1 pb-1 text-xs text-muted-foreground">{t('import.paste_link_hint')}</p>

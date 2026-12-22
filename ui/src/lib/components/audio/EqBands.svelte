@@ -211,14 +211,14 @@
 			<div class="flex flex-col gap-2">
 				<div class="flex items-center gap-1">
 					<button type="button" class={icon} aria-label={t('audio.prev_band')} title={t('audio.prev_band')} onclick={() => step(-1)}>
-						<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back h-4 w-4" />
 					</button>
 					<span class="w-24 text-center leading-tight" title={about(band.f)}>
 						<span class="block text-sm font-semibold text-primary">{t('audio.band_n', { n: picked + 1 })}</span>
 						<span class="block text-xs tabular-nums text-muted-foreground">{fmtFreq(band.f)}</span>
 					</span>
 					<button type="button" class={icon} aria-label={t('audio.next_band')} title={t('audio.next_band')} onclick={() => step(1)}>
-						<HugeiconsIcon icon={ArrowRight01Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd h-4 w-4" />
 					</button>
 				</div>
 				<div class="flex items-center gap-1">

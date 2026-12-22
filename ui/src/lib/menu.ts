@@ -107,6 +107,23 @@ export function fitMenu(a: Anchor) {
 }
 
 /**
+ * Attachment for an open popup: Escape closes it. Capture on window and marked as handled, so the
+ * dialog, panel or theater mode underneath does not close along with it.
+ */
+export function onEscape(close: () => void) {
+	return () => {
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape' || e.defaultPrevented) return;
+			e.preventDefault();
+			e.stopPropagation();
+			close();
+		};
+		window.addEventListener('keydown', onKey, true);
+		return () => window.removeEventListener('keydown', onKey, true);
+	};
+}
+
+/**
  * Where WebKit's own menu still earns its place: a text field, a selection sitting under the
  * pointer, and a held Shift. The first two carry cut/copy/paste; everywhere else the menu is
  * back / reload / inspect, which is nothing you can do to a song.

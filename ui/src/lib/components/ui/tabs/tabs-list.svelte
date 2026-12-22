@@ -21,7 +21,6 @@
 	import { Tabs as TabsPrimitive } from "bits-ui";
 	import { cn } from "$lib/utils.js";
 	import { slideMark } from "$lib/slidemark";
-	import { dragTabs } from "$lib/dragtabs";
 
 	let {
 		ref = $bindable(null),
@@ -36,8 +35,7 @@
 	$effect(() => {
 		if (!ref) return;
 		const mark = slideMark(ref, variant === "line" ? { underline: 2 } : {});
-		const drag = dragTabs(ref);
-		return () => (mark.destroy(), drag());
+		return () => mark.destroy();
 	});
 </script>
 

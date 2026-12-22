@@ -341,7 +341,7 @@
 					title={t('library.offline_only_hint')}
 					onclick={() => (offlineOnly = !offlineOnly)}
 				>
-					<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" />
+					<HugeiconsIcon icon={Download04Icon} class="ico-download h-4 w-4" />
 				</Button>
 				{/if}
 				<TrackFilter

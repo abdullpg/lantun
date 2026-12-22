@@ -28,7 +28,7 @@
 	// Material keeps its bar handle and gap. Elsewhere the line is one iOS capsule: no handle, and the
 	// wave lies flat while it is being dragged.
 	const ios = $derived(theme.id !== 'material');
-	const width = $derived(ios ? strokeWidth + 1.5 : strokeWidth);
+	const thickness = $derived(ios ? strokeWidth + 1.5 : strokeWidth);
 
 	let svgEl: SVGSVGElement | undefined = $state();
 	let pathEl: SVGPathElement | undefined = $state();
@@ -48,11 +48,11 @@
 	function updateSvg(width: number, height: number, progress: number, phase: number, amp: number) {
 		if (!pathEl || !unplayedEl || !thumbEl) return;
 		const cy = (height || 16) / 2;
-		const r = width / 2;
+		const r = thickness / 2;
 		const x0 = Math.ceil(r);
 		const clamped = Math.min(1, Math.max(0, progress));
 		const thumbX = x0 + clamped * Math.max(0, width - x0 * 2);
-		const gap = ios ? 0 : width + thumbWidth / 2 + 2;
+		const gap = ios ? 0 : thickness + thumbWidth / 2 + 2;
 
 		const thHalf = thumbHeight / 2;
 		const tx = thumbX.toFixed(2);
@@ -199,7 +199,7 @@
 			bind:this={unplayedEl}
 			class="m3-seek-unplayed"
 			stroke="var(--secondary)"
-			stroke-width={width}
+			stroke-width={thickness}
 			stroke-linecap="round"
 			visibility="hidden"
 		/>
@@ -207,7 +207,7 @@
 			bind:this={pathEl}
 			fill="none"
 			stroke="var(--primary)"
-			stroke-width={width}
+			stroke-width={thickness}
 			stroke-linecap="round"
 			stroke-linejoin="round"
 		/>

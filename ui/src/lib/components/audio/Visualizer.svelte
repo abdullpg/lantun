@@ -219,7 +219,7 @@
 			aria-label={t('audio.viz.settings')}
 			title={t('audio.viz.settings')}
 		>
-			<HugeiconsIcon icon={Settings01Icon} class="h-4 w-4" />
+			<HugeiconsIcon icon={Settings01Icon} class="ico-gear h-4 w-4" />
 		</Popover.Trigger>
 		<Popover.Content align="end" class="max-h-[var(--bits-popover-content-available-height)] w-72 gap-3 overflow-y-auto" data-keeps-focus>
 			<div class="flex flex-col gap-1">

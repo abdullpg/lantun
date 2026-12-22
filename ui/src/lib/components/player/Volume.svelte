@@ -33,7 +33,7 @@
 			icon={VolumeHighIcon}
 			altIcon={VolumeMute02Icon}
 			showAlt={playback.volume === 0}
-			class="h-4 w-4"
+			class="ico-volume h-4 w-4"
 		/>
 	</Button>
 	<input

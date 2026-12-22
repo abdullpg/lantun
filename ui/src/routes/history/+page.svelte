@@ -148,7 +148,7 @@
 					</p>
 					<div class="mt-3 flex flex-wrap items-center gap-2">
 						<Button class="gap-2 rounded-full" disabled={!flat.length} onclick={() => play(null, true)}>
-							<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" /> {t('common.shuffle_all')}
+							<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" /> {t('common.shuffle_all')}
 						</Button>
 						<Button
 							variant="outline"

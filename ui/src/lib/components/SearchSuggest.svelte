@@ -277,7 +277,7 @@
 					close();
 				}}
 			>
-				<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+				<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />
 				{t('common.all_results_for', { query: value.trim() })}
 			</button>
 		</div>

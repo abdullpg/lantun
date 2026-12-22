@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { slideMark } from '$lib/slidemark';
-	import { dragNav } from '$lib/dragtabs';
 	// The top capsule: the window's title bar and the app's navigation in one. The window runs
 	// undecorated by default (tauri.conf `decorations: false`); with a system frame (`win.chrome`,
 	// issue #65) it stays as the toolbar and only drops its own window buttons. Every empty part of
@@ -218,13 +217,13 @@
 		<!-- pointer-events-none: the logo is decoration; clicks on it should drag the window. -->
 		<img src={appIcon.src} alt="" class="pointer-events-none mx-1 hidden size-5 shrink-0 min-[720px]:block" />
 		<button class={ICON} onclick={() => history.back()} disabled={depth === 0} title={t('common.back')} aria-label={t('common.back')}>
-			<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2.2} class="size-4" />
+			<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2.2} class="ico-back size-4" />
 		</button>
 		<button class={ICON} onclick={() => history.forward()} disabled={depth === deepest} title={t('common.forward')} aria-label={t('common.forward')}>
-			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} class="size-4" />
+			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} class="ico-fwd size-4" />
 		</button>
 
-		<nav use:slideMark use:dragNav={(href) => goto(href)} data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
+		<nav use:slideMark data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
 			{#each nav as n (n.href)}
 				<a
 					href={n.href}
@@ -257,7 +256,7 @@
 				aria-label={t('nav.search')}
 				class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 			>
-				<HugeiconsIcon icon={Search01Icon} class="size-4 shrink-0" />
+				<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
 				<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
 				<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">Ctrl K</kbd>
 			</button>
@@ -283,11 +282,11 @@
 			{#if connecting}
 				<LimusicLoader class="size-4" />
 			{:else}
-				<HugeiconsIcon icon={MoreHorizontalIcon} class="size-4" />
+				<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-4" />
 			{/if}
 		</button>
 		<button class={ICON} data-dialog-toggle onclick={() => ((ui.paletteOpen = ui.ltOpen = false), (ui.settingsOpen = !ui.settingsOpen))} title={t('nav.settings')} aria-label={t('nav.settings')}>
-			<HugeiconsIcon icon={Settings01Icon} class="size-4" />
+			<HugeiconsIcon icon={Settings01Icon} class="ico-gear size-4" />
 		</button>
 		<AccountMenu />
 
@@ -334,7 +333,7 @@
 			<span class="min-w-0 flex-1 truncate">{t('player.theater_mode')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(() => leaveWindow(openMiniPlayer))}>
-			<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-4 shrink-0" />
+			<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('a11y.toggle_mini')}</span>
 		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(refreshView)}>
@@ -352,7 +351,7 @@
 				{t('integrations.lastfm_scrobbling_as', { user: username ?? '' })}
 			</div>
 			<button role="menuitem" class={ROW} onclick={openScrobbleSettings}>
-				<HugeiconsIcon icon={Settings02Icon} class="size-4 shrink-0" />
+				<HugeiconsIcon icon={Settings02Icon} class="ico-gear size-4 shrink-0" />
 				<span class="min-w-0 flex-1 truncate">{t('integrations.lastfm_settings')}</span>
 			</button>
 			<button role="menuitem" class="{ROW} text-destructive" onclick={disconnect}>

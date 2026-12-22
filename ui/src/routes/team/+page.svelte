@@ -120,7 +120,7 @@
 {#snippet menu(m: Member)}
 	<Popover.Root open={menuFor === m.handle} onOpenChange={(o) => (menuFor = o ? m.handle : null)}>
 		<Popover.Trigger class={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label={t('team.more', { handle: m.handle })}>
-			<HugeiconsIcon icon={MoreHorizontalIcon} class="size-[18px]" />
+			<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-[18px]" />
 		</Popover.Trigger>
 		<Popover.Content align="end" class="w-60 gap-0 p-1.5">
 			<button
@@ -215,7 +215,7 @@
 <div class="flex h-full flex-col">
 	<header class="flex shrink-0 items-center gap-3.5 px-6 pt-5 pb-4">
 		<Button variant="ghost" size="icon" class="-ml-2" aria-label={t('common.back')} title={t('common.back')} onclick={() => history.back()}>
-			<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
+			<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-[18px]" />
 		</Button>
 		<div class="min-w-0 flex-1">
 			<h1 class="page-title truncate">{t('team.title')}</h1>

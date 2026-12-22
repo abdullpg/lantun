@@ -291,7 +291,7 @@
 				? ''
 				: 'invisible'}"
 		>
-			<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
+			<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back h-4 w-4" />
 		</button>
 		<button
 			aria-label={t('a11y.scroll_right')}
@@ -300,7 +300,7 @@
 				? ''
 				: 'invisible'}"
 		>
-			<HugeiconsIcon icon={ArrowRight01Icon} class="h-4 w-4" />
+			<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd h-4 w-4" />
 		</button>
 	</div>
 </section>

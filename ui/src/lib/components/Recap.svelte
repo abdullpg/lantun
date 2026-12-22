@@ -408,7 +408,7 @@
 					aria-pressed={sound}
 				>
 					<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
-					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={!sound} class="size-5" />
+					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={!sound} class="ico-volume size-5" />
 				</button>
 			</div>
 		{/if}
@@ -421,7 +421,7 @@
 				title={t('recap.save_image')}
 				aria-label={t('recap.save_image')}
 			>
-				<HugeiconsIcon icon={Download04Icon} class="size-5" />
+				<HugeiconsIcon icon={Download04Icon} class="ico-download size-5" />
 			</button>
 		{/if}
 		<button

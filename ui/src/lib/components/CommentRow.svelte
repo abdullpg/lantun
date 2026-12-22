@@ -175,7 +175,7 @@
 						disabled={acting || !likeOffered}
 						onclick={() => actOnComment(comment, likeAction)}
 					>
-						<HugeiconsIcon icon={ThumbsUpIcon} class="h-3.5 w-3.5 {liked ? 'fill-current' : ''}" />
+						<HugeiconsIcon icon={ThumbsUpIcon} class="ico-like h-3.5 w-3.5 {liked ? 'fill-current' : ''}" />
 					</button>
 					{#if count}<span class="min-w-3 tabular-nums">{count}</span>{/if}
 					<button
@@ -188,13 +188,13 @@
 					>
 						<HugeiconsIcon
 							icon={ThumbsDownIcon}
-							class="h-3.5 w-3.5 {disliked ? 'fill-current' : ''}"
+							class="ico-dislike h-3.5 w-3.5 {disliked ? 'fill-current' : ''}"
 						/>
 					</button>
 				</span>
 			{:else if count}
 				<span class="flex items-center gap-1">
-					<HugeiconsIcon icon={ThumbsUpIcon} class="h-3.5 w-3.5" />
+					<HugeiconsIcon icon={ThumbsUpIcon} class="ico-like h-3.5 w-3.5" />
 					{count}
 				</span>
 			{/if}

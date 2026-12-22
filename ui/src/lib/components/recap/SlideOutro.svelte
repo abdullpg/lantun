@@ -44,7 +44,7 @@
 				disabled={!r.card.url || !!r.card.busy}
 				onclick={() => r.card.share('save')}
 			>
-				<HugeiconsIcon icon={Download04Icon} class="size-5" />{t('recap.save_image')}
+				<HugeiconsIcon icon={Download04Icon} class="ico-download size-5" />{t('recap.save_image')}
 			</button>
 			<button type="button" class="plate {BTN}" disabled={!r.card.url || !!r.card.busy} onclick={() => r.card.share('copy')}>
 				<HugeiconsIcon icon={Copy01Icon} class="size-5" />{t('recap.copy_image')}
@@ -52,7 +52,7 @@
 		</div>
 		<div class="rise mt-3 flex flex-wrap gap-3" style="--d:6">
 			<button type="button" class="plate {BTN}" onclick={() => openNewPlaylist(topSongs, playlistName)}>
-				<HugeiconsIcon icon={PlayListAddIcon} class="size-5" />{t('recap.save_playlist')}
+				<HugeiconsIcon icon={PlayListAddIcon} class="ico-queueadd size-5" />{t('recap.save_playlist')}
 			</button>
 			<button type="button" class="plate {BTN}" onclick={() => api.playPlaylist(topSongs, 0, undefined, playlistName)}>
 				<HugeiconsIcon icon={PlayIcon} class="size-5" />{t('recap.play_top')}

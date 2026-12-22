@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Enhanced lyrics (#591), in Playback ▸ Lyrics above the sources, and only there. The tuning rows
 	// only exist while the switch is on, and each slider carries a reset to its default.
+	import { slideMark } from '$lib/slidemark';
 	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowTurnBackwardIcon } from '@hugeicons/core-free-icons';
@@ -65,7 +66,7 @@
 <!-- Segmented, like audio quality: one exclusive choice. Wraps rather than overflowing when a
      translation runs long. -->
 {#snippet segmented(key: 'lyricsAnim' | 'lyricsStyle', options: readonly string[], prefix: string)}
-	<div class="inline-flex max-w-full flex-wrap rounded-lg bg-muted p-0.5">
+	<div use:slideMark class="inline-flex max-w-full flex-wrap rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
 		{#each options as opt (opt)}
 			<button
 				type="button"
@@ -74,7 +75,7 @@
 				class="cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors {appearance[
 					key
 				] === opt
-					? 'bg-background text-foreground shadow-sm'
+					? 'text-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
 				{t(`${prefix}${opt}` as TranslationKey)}

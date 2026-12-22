@@ -1140,7 +1140,7 @@
 		{/if}
 		<div class="relative flex flex-wrap items-center gap-x-3.5 gap-y-2">
 			<Button variant="ghost" size="icon" class="-ml-2" aria-label={t('common.back')} title={t('common.back')} onclick={() => history.back()}>
-				<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
+				<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-[18px]" />
 			</Button>
 			{#if cover}
 				<img src={thumb(cover, 120)} alt="" style="width:3.5rem;height:3.5rem" class="shrink-0 rounded-lg object-cover shadow-sm" draggable="false" />
@@ -1177,7 +1177,7 @@
 					</Button>
 					<Popover.Root bind:open={headMenu}>
 						<Popover.Trigger class={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label={t('lyrics_editor.more')} title={t('lyrics_editor.more')}>
-							<HugeiconsIcon icon={MoreHorizontalIcon} class="size-[18px]" />
+							<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-[18px]" />
 						</Popover.Trigger>
 						<Popover.Content align="end" class="w-52 gap-0 p-1.5">
 							<button
@@ -1559,7 +1559,7 @@
 							</Button>
 							<Popover.Root bind:open={singerOpen} onOpenChange={(o) => o && suggestNames(agents)}>
 								<Popover.Trigger class="{GHOST} {line?.agent ? 'text-foreground' : 'text-muted-foreground'}" aria-label={t('lyrics_editor.singer')} disabled={!line}>
-									<HugeiconsIcon icon={Mic01Icon} class="size-4" />
+									<HugeiconsIcon icon={Mic01Icon} class="ico-mic size-4" />
 									<span class={wide ? '' : 'sr-only'}>{line?.agent ? agentLabel(line.agent) : t('lyrics_editor.singer')}</span>
 								</Popover.Trigger>
 								<Popover.Content align="end" class="w-56 gap-0 p-1.5">
@@ -1618,7 +1618,7 @@
 							</Button>
 							<Popover.Root bind:open={lineMenu}>
 								<Popover.Trigger class="{buttonVariants({ variant: 'ghost', size: 'icon-sm' })} text-muted-foreground" aria-label={t('lyrics_editor.line_more')} title={t('lyrics_editor.line_more')}>
-									<HugeiconsIcon icon={MoreHorizontalIcon} class="size-4" />
+									<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-4" />
 								</Popover.Trigger>
 								<Popover.Content align="end" class="w-60 gap-0 p-1.5">
 									<button type="button" class={MENU_ITEM} disabled={cur >= lines.length - 1} onclick={() => ((lineMenu = false), joinNext())}>

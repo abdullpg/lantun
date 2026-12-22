@@ -277,7 +277,7 @@
 					onSelect={() => search(query.trim())}
 					class="gap-2 text-muted-foreground"
 				>
-					<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+					<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />
 					<span class="truncate">{t('common.all_results_for', { query: query.trim() })}</span>
 				</Command.Item>
 			</Command.Group>

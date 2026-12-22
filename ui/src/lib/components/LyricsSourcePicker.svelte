@@ -379,7 +379,7 @@
 				title={t('lyrics.open_settings')}
 				onclick={openSettings}
 			>
-				<HugeiconsIcon icon={Settings02Icon} class="h-4 w-4" />
+				<HugeiconsIcon icon={Settings02Icon} class="ico-gear h-4 w-4" />
 			</Button>
 		</div>
 
@@ -695,7 +695,7 @@
 						{draft ? t('lyrics.draft_hint', draft) : improving ? t('lyrics.improve_hint') : t('lyrics.sync_hint')}
 					</span>
 				</span>
-				<HugeiconsIcon icon={ArrowRight01Icon} class="size-3.5 shrink-0 text-muted-foreground" />
+				<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-3.5 shrink-0 text-muted-foreground" />
 			</button>
 		{/if}
 
@@ -716,7 +716,7 @@
 						class="h-8 flex-1"
 					/>
 					<Button type="submit" size="sm" disabled={!draftTitle.trim()}>
-						<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+						<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />
 						{t('lyrics.search_go')}
 					</Button>
 				</div>
@@ -726,9 +726,9 @@
 				class="flex w-full cursor-pointer items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
 				onclick={openSearch}
 			>
-				<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+				<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />
 				{t('lyrics.search_open')}
-				<HugeiconsIcon icon={ArrowRight01Icon} class="ml-auto h-3.5 w-3.5" />
+				<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd ml-auto h-3.5 w-3.5" />
 			</button>
 		{/if}
 	</Popover.Content>

@@ -285,7 +285,7 @@
 									class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
 									aria-label={t('settings.devices.more')}
 								>
-									<HugeiconsIcon icon={MoreHorizontalIcon} class="size-4" />
+									<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-4" />
 								</Popover.Trigger>
 								<Popover.Content align="end" class="w-44 p-1">
 									<button

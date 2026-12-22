@@ -2,6 +2,27 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.0.1 (belum dirilis)
+
+Perbaikan setelah 2.0.0, ditambah tarik dan geser di semua pilihan.
+
+**Perbaikan**
+- Bar waktu tidak tergambar sama sekali
+- Sakelar yang menyala: tombol bulatnya keluar dari jalur (hanya terjadi di aplikasi hasil build)
+- Pil tab bisa ditarik melewati batas jalurnya
+- Setelah diperkecil, isi jendela berkedip hilang lalu muncul lagi
+- Escape tidak menutup menu lagu, menu playlist, dan menu akun
+- Dua pil bertumpuk di tab Lirik/Antrean/Komentar
+- Area klik yang terlalu kecil: tombol karaoke dan "More" di halaman artis
+
+**Tarik dan geser**
+- Semua pilihan berpil (tab atas, menu samping Settings, tab pemutar, Audio, chip beranda, Light/Dark, gaya lirik) bisa diseret: pil mengikuti penunjuk, tertahan seperti karet di ujung, dan memilih saat dilepas
+- Sakelar bisa digeser, tetap bisa diklik seperti biasa
+
+**Gerak**
+- Tiap aksi punya gerak pegas sendiri; tombol mengecil saat ditahan
+- Dibuang: cincin yang memancar dari tombol ikon, semua ikon membesar saat disorot, dan ikon yang mengecil dobel saat ditekan
+
 ## 2.0.0 (2026-12-22)
 
 Gerak dan sentuhan bergaya iOS, jendela lirik yang lebih hidup, baris lirik yang bisa disimpan, dan riwayat yang tidak hilang saat jaringan putus.

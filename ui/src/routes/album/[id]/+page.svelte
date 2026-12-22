@@ -54,7 +54,7 @@
     } from "$lib/player.svelte";
     import { getCached, putCached } from "$lib/pagecache";
     import { thumb } from "$lib/thumb";
-    import { anchorMenu, fitMenu, NO_ANCHOR, toBody } from "$lib/menu";
+    import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from "$lib/menu";
     import { t } from "$lib/i18n.svelte";
 
     let album = $state<AlbumPage | null>(null);
@@ -383,7 +383,7 @@
                     onclick={openMenu}
                     aria-label={t("a11y.more_options")}
                 >
-                    <HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+                    <HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-5 w-5" />
                 </button>
 
                 {#if menuOpen}
@@ -404,6 +404,7 @@
                         style={anchor.style}
                         {@attach toBody}
                         {@attach fitMenu(anchor)}
+                        {@attach onEscape(() => (menuOpen = false))}
                     >
                         <button
                             class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
@@ -443,7 +444,7 @@
                         >
                             <HugeiconsIcon
                                 icon={PlayListAddIcon}
-                                class="h-4 w-4"
+                                class="ico-queueadd h-4 w-4"
                             /> {t("player.save_to_playlist")}
                         </button>
                         <button
@@ -468,7 +469,7 @@
                             >
                                 <HugeiconsIcon
                                     icon={Share08Icon}
-                                    class="h-4 w-4"
+                                    class="ico-share h-4 w-4"
                                 /> {t("player.share")}
                             </button>
                         {/if}

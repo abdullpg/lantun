@@ -158,7 +158,7 @@
 						onclick={() => (step = 'pick')}
 						aria-label={t('common.back')}
 					>
-						<HugeiconsIcon icon={ArrowLeft01Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back h-4 w-4" />
 					</button>
 				{/if}
 				<div class="min-w-0 flex-1">

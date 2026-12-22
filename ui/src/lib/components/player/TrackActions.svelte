@@ -53,7 +53,7 @@
 				>
 					<HugeiconsIcon
 						icon={FavouriteIcon}
-						class="h-4 w-4 {playback.rating === 'like' ? 'fill-current text-primary' : 'text-muted-foreground'}"
+						class="ico-like h-4 w-4 {playback.rating === 'like' ? 'fill-current text-primary' : 'text-muted-foreground'}"
 					/>
 				</span>
 			</Button>

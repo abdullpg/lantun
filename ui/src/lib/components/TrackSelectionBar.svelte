@@ -133,7 +133,7 @@
 						<Button variant="ghost" size="icon" disabled={blocked || ui.addPending} onkeydown={onKey}
 							title={t('player.add_to_playlist')} aria-label={t('player.add_to_playlist')}
 							onclick={() => openAddManyToPlaylist([...selection.songs])}>
-							<HugeiconsIcon icon={PlayListAddIcon} class="h-4 w-4" />
+							<HugeiconsIcon icon={PlayListAddIcon} class="ico-queueadd h-4 w-4" />
 						</Button>
 					{/if}
 					{#if onRemove}

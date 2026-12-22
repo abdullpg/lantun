@@ -2,7 +2,7 @@
 // its rounded corners. `chrome` says whether the compositor is drawing the frame instead of us.
 // One listener, initialized once by the root layout.
 import { motionMs } from './theme.svelte';
-import { enterWindow } from './winfx';
+import { enterWindow, returnWindow } from './winfx';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getSettings, onUiVisible } from '$lib/api';
 import { setUiVisible } from '$lib/theme.svelte';
@@ -67,10 +67,9 @@ export function initWin(): () => void {
 	// Settled before the reveal, so the window never flashes rounded corners and a second set of
 	// window buttons on its way to the system frame. `finally`: the show must happen even if the
 	// settings call fails, or a backend hiccup leaves the app with no window at all (#122).
-	let wasHidden = false;
 	const setVisible = (visible: boolean) => {
-		if (visible && wasHidden) riseIn();
-		wasHidden = !visible;
+		// One entrance only, the whole window's (winfx.ts): a second one on the page made it blink.
+		if (visible) returnWindow();
 		setUiVisible(visible);
 		setWindowVisible(visible);
 	};

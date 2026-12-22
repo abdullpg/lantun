@@ -459,7 +459,7 @@
 					aria-label={t('common.close')}
 					onclick={() => (ui.webRecovery = null)}
 				>
-					<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+					<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2} />
 				</Button>
 			</div>
 		</div>
@@ -491,7 +491,7 @@
 						aria-label={t('common.close')}
 						onclick={() => (updateState.available = null)}
 					>
-						<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+						<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2} />
 					</Button>
 				{/if}
 			</div>

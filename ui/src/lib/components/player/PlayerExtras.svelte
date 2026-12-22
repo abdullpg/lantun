@@ -32,11 +32,11 @@
 
 {#if !link.remote}
 	<button type="button" class={row} onclick={run(() => (ui.tempoPitchOpen = !ui.tempoPitchOpen))}>
-		<HugeiconsIcon icon={PreferenceVerticalIcon} class="h-4 w-4" />
+		<HugeiconsIcon icon={PreferenceVerticalIcon} class="ico-eq h-4 w-4" />
 		{t('dialogs.tempo_pitch.title')}
 	</button>
 	<button type="button" class={row} onclick={run(() => goto('/audio'))}>
-		<HugeiconsIcon icon={SlidersVerticalIcon} class="h-4 w-4" />
+		<HugeiconsIcon icon={SlidersVerticalIcon} class="ico-eq h-4 w-4" />
 		{t('audio.title')}
 	</button>
 {/if}
@@ -45,19 +45,19 @@
 	class={row}
 	onclick={run(() => api.toggleLyricsWindow().catch((e) => toast.error(String(e))))}
 >
-	<HugeiconsIcon icon={SubtitleIcon} class="h-4 w-4" />
+	<HugeiconsIcon icon={SubtitleIcon} class="ico-lyrics h-4 w-4" />
 	{t('floating_lyrics.toggle')}
 </button>
 {#if onToggleComments && playback.now && !api.isLocalId(playback.now.videoId)}
 	<button type="button" class={row} aria-pressed={commentsOpen} onclick={run(onToggleComments!)}>
-		<HugeiconsIcon icon={Comment01Icon} class="h-4 w-4" />
+		<HugeiconsIcon icon={Comment01Icon} class="ico-lyrics h-4 w-4" />
 		{t('player.comments')}
 	</button>
 {/if}
 {#if !link.remote}
 	<details class="group/sleep">
 		<summary class="{row} list-none [&::-webkit-details-marker]:hidden">
-			<HugeiconsIcon icon={Moon02Icon} class="h-4 w-4" />
+			<HugeiconsIcon icon={Moon02Icon} class="ico-sleep h-4 w-4" />
 			{t('player.sleep_timer')}
 			<span class="ml-auto transition-transform group-open/sleep:rotate-90" aria-hidden="true">&#8250;</span>
 		</summary>

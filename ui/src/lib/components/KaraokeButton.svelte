@@ -57,7 +57,7 @@
 	<button
 		type="button"
 		onclick={toggleKaraoke}
-		class="flex cursor-pointer items-center rounded-full px-2 py-0.5 transition-colors hover:bg-foreground/10 {tone}"
+		class="relative flex cursor-pointer items-center rounded-full px-2 py-0.5 transition-colors after:absolute after:inset-x-0 after:-inset-y-[5px] hover:bg-foreground/10 {tone}"
 		aria-label={t('player.karaoke')}
 		aria-pressed={on}
 		title={label}
@@ -68,15 +68,15 @@
 					class="absolute inset-0 rounded-full"
 					style="background: {ring}; mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), var(--foreground) calc(100% - 1.5px));"
 				></span>
-				<HugeiconsIcon icon={MicVocalIcon} class="h-3 w-3 text-primary" />
+				<HugeiconsIcon icon={MicVocalIcon} class="ico-mic h-3 w-3 text-primary" />
 			</span>
 		{:else}
-			<HugeiconsIcon icon={MicVocalIcon} class="h-3.5 w-3.5" />
+			<HugeiconsIcon icon={MicVocalIcon} class="ico-mic h-3.5 w-3.5" />
 		{/if}
 	</button>
 	<Popover.Root bind:open>
 		<Popover.Trigger
-			class="-ml-1 flex h-6 w-4 cursor-pointer items-center justify-center rounded-full outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {open
+			class="relative -ml-1 flex h-6 w-4 cursor-pointer items-center justify-center rounded-full outline-none transition-colors after:absolute after:-inset-y-0.5 after:-right-3 after:left-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {open
 				? 'text-foreground'
 				: ''}"
 			aria-label={t('karaoke.button.options')}

@@ -42,7 +42,7 @@
 		toggleSaved
 	} from '$lib/player.svelte';
 	import { getCached, putCached } from '$lib/pagecache';
-	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
 
 	let artist = $state<ArtistPage | null>(null);
@@ -255,7 +255,7 @@
 					{artist.description}
 				</p>
 				<button
-					class="mt-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+					class="relative mt-1 text-xs font-semibold text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground"
 					onclick={() => (expanded = !expanded)}
 				>
 					{expanded ? t('common.less') : t('common.more')}
@@ -267,7 +267,7 @@
 					onclick={shuffle}
 					disabled={!artist.topSongs.length || shuffleBusy}
 				>
-					<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" /> {t('common.shuffle')}
+					<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" /> {t('common.shuffle')}
 				</button>
 				<!-- The deep counterpart to Shuffle above: that one is the finite top-songs playlist,
 				     this one asks YouTube for the artist's own endless mix. -->
@@ -314,7 +314,7 @@
 					onclick={openMenu}
 					aria-label={t('common.more')}
 				>
-					<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+					<HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-5 w-5" />
 				</button>
 			</div>
 		</div>
@@ -341,7 +341,7 @@
 							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
 						>
 							{t('common.see_all')}
-							<HugeiconsIcon icon={ArrowRight01Icon} class="h-3.5 w-3.5" />
+							<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd h-3.5 w-3.5" />
 						</button>
 					{:else}
 						<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
@@ -391,6 +391,7 @@
 		class="fixed z-50 min-w-52 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (menuOpen = false))}
 	>
 		<button
 			class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
@@ -408,7 +409,7 @@
 				openShare(asItem());
 			}}
 		>
-			<HugeiconsIcon icon={Share08Icon} class="h-4 w-4" /> {t('player.share')}
+			<HugeiconsIcon icon={Share08Icon} class="ico-share h-4 w-4" /> {t('player.share')}
 		</button>
 		{#if artist?.name}
 			<button

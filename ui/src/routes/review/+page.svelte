@@ -563,7 +563,7 @@
 	{#if !open || wide}
 		<header class="flex shrink-0 items-center gap-3.5 px-6 pt-5 pb-4">
 			<Button variant="ghost" size="icon" class="-ml-2" aria-label={t('common.back')} title={t('common.back')} onclick={() => history.back()}>
-				<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
+				<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-[18px]" />
 			</Button>
 			<div class="min-w-0 flex-1">
 				<h1 class="page-title truncate">{t('review.title')}</h1>
@@ -682,7 +682,7 @@
 					{/if}
 					{#if !wide}
 						<Button variant="ghost" size="icon" class="relative -ml-2" aria-label={t('common.back')} onclick={close}>
-							<HugeiconsIcon icon={ArrowLeft01Icon} class="size-[18px]" />
+							<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-[18px]" />
 						</Button>
 					{/if}
 					<span class="relative shadow-sm">{@render cover(open, wide ? '5.25rem' : '3.5rem', 'rounded-[10px]')}</span>
@@ -840,7 +840,7 @@
 								/>
 								<Button type="button" variant="ghost" onclick={() => (rejecting = false)}>{t('common.cancel')}</Button>
 								<Button type="submit" size="lg" variant="destructive" disabled={busy}>
-									<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+									<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 									{open.kind === 'reported' ? t('review.take_down') : t('review.reject')}
 								</Button>
 							</div>
@@ -878,7 +878,7 @@
 							</Button>
 						{:else}
 							<Button size="lg" variant="outline" disabled={busy || !detail} onclick={() => (rejecting = true)}>
-								<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+								<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 								{t('review.reject')}
 							</Button>
 							<Button size="lg" disabled={busy || !detail} onclick={() => decide('approve')}>

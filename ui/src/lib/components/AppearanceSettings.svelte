@@ -34,6 +34,7 @@
 	import ColorPicker from '$lib/components/ColorPicker.svelte';
 	import ThemeMock from '$lib/components/ThemeMock.svelte';
 	import Segmented from './Segmented.svelte';
+	import { slideMark } from '$lib/slidemark';
 	import { LEVELS as ZOOM_LEVELS, setZoom, zoom } from '$lib/zoom.svelte';
 	import { playback, toast } from '$lib/player.svelte';
 	import { link } from '$lib/link.svelte';
@@ -604,7 +605,7 @@
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
      the title, so a wide font or a long translation doesn't squeeze the title onto two lines. -->
 {#snippet modePicker()}
-	<div class="inline-flex rounded-lg bg-muted p-0.5">
+	<div use:slideMark class="inline-flex rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
@@ -612,7 +613,7 @@
 				aria-pressed={userPrefersMode.current === m.id}
 				class="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {userPrefersMode.current ===
 				m.id
-					? 'bg-background text-foreground shadow-sm'
+					? 'text-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
 				<HugeiconsIcon icon={m.icon} size={14} strokeWidth={2} />

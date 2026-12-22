@@ -473,7 +473,7 @@
 				})}
 			</span>
 			{#if edge.keys}
-				<span class="flex items-center gap-1"><kbd class={KEY}><HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2.25} class="size-3.5" /></kbd><kbd class={KEY}><HugeiconsIcon icon={ArrowRight02Icon} strokeWidth={2.25} class="size-3.5" /></kbd> {t('lyrics_editor.ms', { value: 10 })}</span>
+				<span class="flex items-center gap-1"><kbd class={KEY}><HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2.25} class="ico-back size-3.5" /></kbd><kbd class={KEY}><HugeiconsIcon icon={ArrowRight02Icon} strokeWidth={2.25} class="ico-fwd size-3.5" /></kbd> {t('lyrics_editor.ms', { value: 10 })}</span>
 				<span class="flex items-center gap-1"><kbd class={KEY}>Shift</kbd> {t('lyrics_editor.ms', { value: 50 })}</span>
 			{/if}
 		{:else if timed}

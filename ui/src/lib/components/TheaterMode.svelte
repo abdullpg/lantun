@@ -769,7 +769,7 @@
 						>
 							<HugeiconsIcon
 								icon={FavouriteIcon}
-								class="h-5 w-5 {playback.rating === 'like' ? 'fill-current text-primary' : ''}"
+								class="ico-like h-5 w-5 {playback.rating === 'like' ? 'fill-current text-primary' : ''}"
 							/>
 						</span>
 					</button>
@@ -1362,7 +1362,7 @@
 						: 'size-12'}"
 					aria-label={t('player.previous')}
 				>
-					<HugeiconsIcon icon={PreviousIcon} class={short.current ? 'h-5 w-5' : 'h-6 w-6'} />
+					<HugeiconsIcon icon={PreviousIcon} class="ico-prev {short.current ? 'h-5 w-5' : 'h-6 w-6'}" />
 				</button>
 				{#if episode}
 					<button
@@ -1372,7 +1372,7 @@
 						aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
 						title={t('player.skip_back', { seconds: SKIP_SECS })}
 					>
-						<HugeiconsIcon icon={GoBackward15SecIcon} class="h-5 w-5" />
+						<HugeiconsIcon icon={GoBackward15SecIcon} class="ico-back h-5 w-5" />
 					</button>
 				{/if}
 				<button
@@ -1400,7 +1400,7 @@
 						aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
 						title={t('player.skip_forward', { seconds: SKIP_SECS })}
 					>
-						<HugeiconsIcon icon={GoForward15SecIcon} class="h-5 w-5" />
+						<HugeiconsIcon icon={GoForward15SecIcon} class="ico-fwd h-5 w-5" />
 					</button>
 				{/if}
 				<button
@@ -1411,7 +1411,7 @@
 						: 'size-12'}"
 					aria-label={t('player.next')}
 				>
-					<HugeiconsIcon icon={NextIcon} class={short.current ? 'h-5 w-5' : 'h-6 w-6'} />
+					<HugeiconsIcon icon={NextIcon} class="ico-next {short.current ? 'h-5 w-5' : 'h-6 w-6'}" />
 				</button>
 				<button
 					type="button"
@@ -1455,7 +1455,7 @@
 							icon={VolumeHighIcon}
 							altIcon={VolumeMute02Icon}
 							showAlt={playback.volume === 0}
-							class="h-[18px] w-[18px]"
+							class="ico-volume h-[18px] w-[18px]"
 						/>
 					</button>
 					<input
@@ -1471,7 +1471,7 @@
 					/>
 				</div>
 				<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-[1.125rem]" />
+					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 				</Button>
 				<Button variant="ghost" size="icon" onclick={close} aria-label={t('player.exit_theater')} title="{t('player.exit_theater')} (Esc)">
 					<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-[1.125rem]" />
@@ -1552,7 +1552,7 @@
 		aria-pressed={on}
 		title={karaokeDot ? t('karaoke.lyrics_hint') : label}
 	>
-		<HugeiconsIcon {icon} class="h-4 w-4" />
+		<HugeiconsIcon {icon} class="ico-{icon === Queue01Icon ? 'queue' : 'mic'} h-4 w-4" />
 		{#if karaokeDot}
 			<span class="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
 		{/if}

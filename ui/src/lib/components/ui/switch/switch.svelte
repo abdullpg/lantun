@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Switch as SwitchPrimitive } from "bits-ui";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
+	import { dragSwitch } from "$lib/dragswitch";
 
 	let {
 		ref = $bindable(null),
@@ -11,6 +12,8 @@
 	}: WithoutChildrenOrChild<SwitchPrimitive.RootProps> & {
 		size?: "sm" | "default";
 	} = $props();
+
+	$effect(() => (ref && size === "default" ? dragSwitch(ref) : undefined));
 </script>
 
 <SwitchPrimitive.Root

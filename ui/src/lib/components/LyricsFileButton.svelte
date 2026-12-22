@@ -68,6 +68,6 @@
 		title={t('lyrics.save_lrc_hint')}
 		onclick={save}
 	>
-		<HugeiconsIcon icon={Download04Icon} class="h-3.5 w-3.5" />
+		<HugeiconsIcon icon={Download04Icon} class="ico-download h-3.5 w-3.5" />
 	</button>
 {/if}

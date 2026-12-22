@@ -35,7 +35,7 @@
 		<div class="flex items-center gap-1">
 			<KaraokeButton />
 			<Button variant={queueOpen ? 'secondary' : 'ghost'} size="icon" onclick={toggleQueue} aria-label={t('player.queue')} title={t('player.queue')} aria-pressed={queueOpen}>
-				<HugeiconsIcon icon={Queue01Icon} class="size-[1.125rem]" />
+				<HugeiconsIcon icon={Queue01Icon} class="ico-queue size-[1.125rem]" />
 			</Button>
 			<Indicators />
 		</div>
@@ -47,7 +47,7 @@
 				<HugeiconsIcon icon={Presentation01Icon} class="size-[1.125rem]" />
 			</Button>
 			<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-				<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-[1.125rem]" />
+				<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 			</Button>
 			<Button variant="ghost" size="icon" onclick={() => (np.open = false)} aria-label={t('player.minimize_player')} title="{t('player.minimize_player')} ({MOD}E)">
 				<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-[1.125rem]" />

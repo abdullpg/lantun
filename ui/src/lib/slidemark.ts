@@ -1,3 +1,5 @@
+import { dragPill } from './dragtabs';
+
 // One marker that slides to whichever item of a group is active, instead of each item switching
 // its own background on and off. `use:slideMark` on the group; the active item is whatever matches
 // `item` (default: data-active, aria-pressed/selected, data-state=active, data-nav-active). The
@@ -23,6 +25,7 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 	if (getComputedStyle(node).position === 'static') node.style.position = 'relative';
 	node.style.isolation = 'isolate';
 	node.dataset.marks = options.pull === false ? 'still' : '';
+	const undrag = dragPill(node, mark, selector);
 
 	let placed = false;
 	let frame = 0;
@@ -70,7 +73,9 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		const h = u ?? r.height;
 		// The motion setting lives in the marker's own transition length: 0 when motion is off.
 		const ms = parseFloat(getComputedStyle(mark).transitionDuration) * 1000 * 1.25;
-		const picked = options.pull !== false && placed && lastEl && el !== lastEl && prev && ms > 0 && r.width && h;
+		const dropped = 'drop' in mark.dataset && el !== lastEl;
+		if (dropped) delete mark.dataset.drop;
+		const picked = !dropped && options.pull !== false && placed && lastEl && el !== lastEl && prev && ms > 0 && r.width && h;
 		lastEl = el;
 		if (picked) {
 			// Final state first (what the animation lands on), then the pull plays over it.
@@ -144,6 +149,7 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 
 	return {
 		destroy() {
+			undrag();
 			mo.disconnect();
 			ro.disconnect();
 			if (frame) cancelAnimationFrame(frame);

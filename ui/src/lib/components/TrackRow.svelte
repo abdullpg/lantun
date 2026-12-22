@@ -247,7 +247,7 @@
 		<!-- Liked wears the accent; disliked fills plain, since the accent reads as approval. -->
 		<HugeiconsIcon
 			{icon}
-			class="h-4 w-4 {rated === want
+			class="ico-{want} h-4 w-4 {rated === want
 				? `fill-current ${want === 'like' ? 'text-primary' : 'text-foreground'}`
 				: ''}"
 		/>
@@ -575,7 +575,7 @@
 			>
 				<HugeiconsIcon
 					icon={FavouriteIcon}
-					class="h-4 w-4 {isLiked(song) ? 'fill-current text-primary' : ''}"
+					class="ico-like h-4 w-4 {isLiked(song) ? 'fill-current text-primary' : ''}"
 				/>
 			</button>
 		{/if}

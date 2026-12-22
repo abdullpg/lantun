@@ -32,7 +32,7 @@
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
-	import { anchorMenu, ctxHost, fitMenu, NO_ANCHOR, toBody } from '$lib/menu';
+	import { anchorMenu, ctxHost, fitMenu, onEscape, NO_ANCHOR, toBody } from '$lib/menu';
 	import { removableFromPlaylist } from '$lib/queue';
 	import {
 		addPick,
@@ -253,7 +253,7 @@
 		icon={MoreHorizontalIcon}
 		altIcon={MoreVerticalIcon}
 		showAlt={linksOnly}
-		class="h-4 w-4"
+		class="ico-more h-4 w-4"
 	/>
 </button>
 
@@ -277,6 +277,7 @@
 		style={anchor.style}
 		{@attach toBody}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (menuOpen = false))}
 	>
 		<!-- Whose menu this is: it opens at the pointer, away from the row's own words. -->
 		<div class="menu-head -mx-1 mb-1 flex max-w-64 items-baseline gap-1.5 px-3 pt-1 pb-2 text-[0.8125rem]">
@@ -300,7 +301,7 @@
 					aria-pressed={rated === 'like'}
 					onclick={(e) => run(e, () => toggleRating(song, 'like'))}
 				>
-					<HugeiconsIcon icon={ThumbsUpIcon} class="h-5 w-5 {rated === 'like' ? 'fill-current text-primary' : ''}" />
+					<HugeiconsIcon icon={ThumbsUpIcon} class="ico-like h-5 w-5 {rated === 'like' ? 'fill-current text-primary' : ''}" />
 					{t('player.quick_like')}
 				</button>
 				<button
@@ -309,7 +310,7 @@
 					onclick={(e) =>
 						run(e, () => openShare({ kind: 'song', id: song.video_id, title: song.title, subtitle: song.artists, thumbnail: song.thumbnail }), false)}
 				>
-					<HugeiconsIcon icon={Share08Icon} class="h-5 w-5" /> {t('player.share')}
+					<HugeiconsIcon icon={Share08Icon} class="ico-share h-5 w-5" /> {t('player.share')}
 				</button>
 			{/if}
 		</div>
@@ -324,7 +325,7 @@
 					icon={Download04Icon}
 					altIcon={DeleteIcon}
 					showAlt={downloaded}
-					class="h-4 w-4"
+					class="ico-download h-4 w-4"
 				/>
 				{downloaded ? t('player.remove_download') : t('player.download')}
 			</button>
@@ -359,7 +360,7 @@
 		{/if}
 		<details class="group/more">
 			<summary class="flex w-full cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/10 [&::-webkit-details-marker]:hidden">
-				<HugeiconsIcon icon={MoreHorizontalIcon} class="h-4 w-4" /> {t('player.more')}
+				<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more h-4 w-4" /> {t('player.more')}
 				<span class="ml-auto transition-transform group-open/more:rotate-90" aria-hidden="true">&#8250;</span>
 			</summary>
 		{#if !isLocal}
@@ -369,7 +370,7 @@
 			>
 				<HugeiconsIcon
 					icon={ThumbsDownIcon}
-					class="h-4 w-4 {rated === 'dislike' ? 'fill-current text-foreground' : ''}"
+					class="ico-dislike h-4 w-4 {rated === 'dislike' ? 'fill-current text-foreground' : ''}"
 				/>
 				{rated === 'dislike' ? t('player.remove_dislike') : t('common.dislike')}
 			</button>
@@ -448,7 +449,7 @@
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, () => (ui.tempoPitchOpen = true))}
 			>
-				<HugeiconsIcon icon={PreferenceVerticalIcon} class="h-4 w-4" /> {t('dialogs.tempo_pitch.title')}
+				<HugeiconsIcon icon={PreferenceVerticalIcon} class="ico-eq h-4 w-4" /> {t('dialogs.tempo_pitch.title')}
 			</button>
 		{/if}
 		<!-- Always here, including the player bar at full width where the + button is right there:
@@ -458,7 +459,7 @@
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, onAdd)}
 			>
-				<HugeiconsIcon icon={PlayListAddIcon} class="h-4 w-4" /> {t('player.save_to_playlist')}
+				<HugeiconsIcon icon={PlayListAddIcon} class="ico-queueadd h-4 w-4" /> {t('player.save_to_playlist')}
 			</button>
 		{/if}
 		{#if onRemove}

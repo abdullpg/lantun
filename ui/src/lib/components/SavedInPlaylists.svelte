@@ -10,7 +10,7 @@
 	import { ArrowRight01Icon, CheckmarkCircle03Icon } from '@hugeicons/core-free-icons';
 	import type { BrowseItem } from '$lib/api';
 	import { hrefFor } from '$lib/browse';
-	import { anchorMenu, fitMenu, NO_ANCHOR, toBody } from '$lib/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from '$lib/menu';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 
@@ -120,6 +120,7 @@
 		class="fixed z-50 w-64 animate-in overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (open = false))}
 		onmouseenter={keep}
 		onmouseleave={hide}
 		role="tooltip"
@@ -161,7 +162,7 @@
 						</span>
 						<HugeiconsIcon
 							icon={ArrowRight01Icon}
-							class="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/pl:shown group-focus-visible/pl:shown"
+							class="ico-fwd h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/pl:shown group-focus-visible/pl:shown"
 						/>
 					</a>
 				{/each}

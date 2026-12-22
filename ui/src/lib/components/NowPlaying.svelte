@@ -265,7 +265,7 @@
 			icon={VolumeHighIcon}
 			altIcon={VolumeMute02Icon}
 			showAlt={playback.volume === 0}
-			class="h-4 w-4"
+			class="ico-volume h-4 w-4"
 		/>
 		<div class="relative h-24 w-1 overflow-hidden rounded-full bg-muted">
 			<div
@@ -507,7 +507,7 @@
 					aria-label={label}
 					title={label}
 				>
-					<HugeiconsIcon {icon} class="h-5 w-5" />
+					<HugeiconsIcon {icon} class="ico-{id === 'comments' ? 'lyrics' : id} h-5 w-5" />
 				</button>
 			{/if}
 		{/each}
@@ -707,7 +707,7 @@
 										>
 											<HugeiconsIcon
 												icon={FavouriteIcon}
-												class="h-5 w-5 {playback.rating === 'like'
+												class="ico-like h-5 w-5 {playback.rating === 'like'
 													? 'fill-current text-primary'
 													: ''}"
 											/>

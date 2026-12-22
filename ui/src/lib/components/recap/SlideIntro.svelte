@@ -45,7 +45,7 @@
 			style="--d:7;background:var(--ink);color:var(--bg)"
 			onclick={() => r.go(1)}
 		>
-			{t('recap.start')}<HugeiconsIcon icon={ArrowRight01Icon} class="size-5" />
+			{t('recap.start')}<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-5" />
 		</button>
 	</div>
 	<!-- The year's top covers, fanned behind the first one and its record. -->

@@ -47,7 +47,7 @@
 		aria-pressed={active}
 		title={active ? countdown : t('player.sleep_timer')}
 	>
-		<HugeiconsIcon icon={Moon02Icon} class="h-5 w-5 {active ? 'text-primary' : ''}" />
+		<HugeiconsIcon icon={Moon02Icon} class="ico-sleep h-5 w-5 {active ? 'text-primary' : ''}" />
 	</Popover.Trigger>
 	<Popover.Content side="top" sideOffset={8} class="w-44 gap-0 p-1.5">
 		<p class="px-2.5 pb-1.5 pt-1 text-xs font-medium text-muted-foreground">

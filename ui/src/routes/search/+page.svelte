@@ -520,7 +520,7 @@ import { slideMark } from '$lib/slidemark';
 						goto('/search', { keepFocus: true });
 					}}
 				>
-					<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
+					<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 				</button>
 			{/if}
 		</form>
@@ -686,7 +686,7 @@ import { slideMark } from '$lib/slidemark';
 										title={t('search.forget', { query: q })}
 										onclick={() => forgetSearch(q)}
 									>
-										<HugeiconsIcon icon={Cancel01Icon} class="h-3 w-3" />
+										<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-3 w-3" />
 									</button>
 								</div>
 							{/each}

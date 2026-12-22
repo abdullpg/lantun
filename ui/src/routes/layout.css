@@ -526,7 +526,19 @@ html [data-slot='button'] {
 		background-color 180ms ease,
 		color 150ms ease,
 		border-color 150ms ease,
-		transform 150ms ease;
+		transform 150ms ease,
+		box-shadow var(--press-out),
+		scale var(--press-out),
+		translate var(--press-out),
+		filter var(--press-out);
+}
+html [data-slot='button']:active:not(:disabled) {
+	transition:
+		background-color 180ms ease,
+		box-shadow var(--press-in),
+		scale var(--press-in),
+		translate var(--press-in),
+		filter var(--press-in);
 }
 html [data-slot='button'][data-variant='outline'] {
 	border-color: var(--outline);
@@ -798,12 +810,9 @@ html.art-tint.theme-amoled {
 }
 .content-in { animation: content-in var(--dur-base) var(--ease-out) backwards; }
 
-/* Sidebar: icons lean in under the pointer, and the logo turns into place on a new track. */
+/* Sidebar: the open page's icon sits a step larger, and the logo turns into place on a new track. */
 [data-nav-rail] .nav-icon {
 	transition: transform var(--dur-base) var(--ease-out);
-}
-[data-nav-rail] :is(a, button):hover .nav-icon {
-	transform: translateX(2px) scale(1.12);
 }
 [data-nav-rail] a[data-nav-active] .nav-icon {
 	transform: scale(1.12);
@@ -1429,6 +1438,8 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
 	--step: 20ms;
 }
 :root[data-motion='off'] {
+	--press-in: 0ms linear;
+	--press-out: 0ms linear;
 	--dur-fast: 0ms;
 	--dur-base: 0ms;
 	--dur-slow: 0ms;
@@ -1809,13 +1820,43 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 /* A press gives way a little and springs back. In `base`, so a control's own `scale` wins. Not
    `[role='button']`: those are whole track rows and cards, where 2% of a full-width row is a visible
    jump away from the pointer. */
+:root {
+	/* Press depth: in fast, out on a bouncy spring. */
+	--press-in: 90ms cubic-bezier(0.2, 0, 0, 1);
+	--press-out: 550ms
+		linear(0, 0.076, 0.245, 0.441, 0.625, 0.778, 0.892, 0.969, 1.015, 1.038, 1.046, 1.044, 1.036, 1.027, 1.019, 1.011, 1.006, 1.002, 1, 0.998, 1);
+}
 @layer base {
-	:where(button, [role='tab'], a[data-slot='button']) {
-		transition: scale var(--dur-base) var(--ease-spring);
+	:where(button, [role='tab'], a[data-slot='button'], [role='button'][data-ctx]) {
+		transition:
+			scale var(--press-out),
+			translate var(--press-out),
+			filter var(--press-out);
 	}
-	:where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
-		scale: 0.96;
-		transition-duration: 60ms;
+	:where(button, [role='tab'], a[data-slot='button'], [role='button'][data-ctx]):where(:active:not(:disabled)) {
+		filter: brightness(0.92);
+		transition: scale var(--press-in), translate var(--press-in), filter var(--press-in);
+	}
+	/* Movement is a separate set, so "off" and reduced motion keep only the shade. */
+	@media (prefers-reduced-motion: no-preference) {
+		html:not([data-motion='off']) :where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
+			scale: 0.92;
+			translate: 0 1px;
+		}
+		html:not([data-motion='off']) :is([data-play-button], [data-theater-play], [data-lacquer]):active:not(:disabled) {
+			scale: 0.94;
+		}
+		/* Rows and other full-width targets barely give. */
+		html:not([data-motion='off']) :is(button.w-full, [role='button'][data-ctx]:not(:has(button:active))):active:not(:disabled) {
+			scale: 0.98;
+			translate: none;
+		}
+	}
+}
+/* A button with its own colour transition would otherwise snap back from a press. */
+@layer utilities {
+	button.transition-colors {
+		transition-property: color, background-color, border-color, fill, stroke, scale, translate, filter;
 	}
 }
 
@@ -1962,10 +2003,6 @@ html .stage-seg [data-slot='tabs-trigger'][data-state='active'] {
 }
 
 /* The stage's tabs: the pill slides to the picked one (slidemark.ts) instead of each lighting up. */
-html .stage-seg-mark {
-	--mark-bg: color-mix(in oklab, var(--foreground) 18%, transparent);
-	--mark-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
-}
 html .stage-seg-mark .stage-seg [data-slot='tabs-trigger'][data-state='active'] {
 	background: transparent;
 	box-shadow: none;
@@ -2037,6 +2074,13 @@ html [data-lacquer] {
 html [data-deck] [data-play-button] {
 	width: 3.5rem;
 	height: 3.5rem;
+}
+/* Pressed, the filled button sits closer to the glass. */
+html:not([data-glass='off']) :is([data-deck] [data-play-button], [data-stage='rail'] [data-play-button], [data-lacquer]):active {
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.8),
+		inset 0 -2px 4px color-mix(in oklab, var(--primary) 45%, transparent),
+		0 3px 8px rgb(0 0 0 / 0.45);
 }
 html[data-glass='off'] :is(:is([data-stage], [data-deck]) [data-play-button], [data-lacquer]) {
 	background: var(--primary);
@@ -2349,7 +2393,6 @@ html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='
 html:not(.theme-material) [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
 	width: 22px;
 	height: 22px;
-	translate: 0;
 	background: #fff;
 	box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 	transform: translateX(2px);
@@ -2359,6 +2402,11 @@ html:not(.theme-material) [data-slot='switch'][data-size='default'] [data-slot='
 }
 html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked'] [data-slot='switch-thumb'] {
 	transform: translateX(20px);
+}
+/* Clears Tailwind's own translate, which would add to the transform. Its own rule and selector: in one
+   rule with `transform` the minifier drops it, and in the built app the knob left the track. */
+html:not(.theme-material) [data-slot='switch'] > [data-slot='switch-thumb'] {
+	translate: none;
 }
 /* Held, the thumb widens toward the side it would go. */
 html:not(.theme-material) [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
@@ -2399,7 +2447,8 @@ html:not(.theme-material) input[type='range'].range:focus-visible::-webkit-slide
 [data-tabdrag] > .slide-mark {
 	filter: brightness(1.3);
 }
-[data-tabdrag] [data-slot='tabs-trigger'] {
+[data-tabdrag],
+[data-tabdrag] * {
 	cursor: grabbing;
 }
 
@@ -2477,15 +2526,15 @@ html[data-theme-reveal]::view-transition-new(root) {
 }
 
 /* The tab a dragged pill would open. */
-nav [data-dragover] {
+[data-marks] [data-dragover] {
 	color: var(--foreground);
 }
-nav[data-tabdrag] a {
-	cursor: grabbing;
+[data-marks] {
+	user-select: none;
 }
 
-/* Liquid lens: a held or dragged tab pill swells a little past itself and its rim splits into warm
-   and cool fringes, as iOS glass does. Painted shadows only, no blur and no displacement filter. */
+/* A held or dragged pill lifts: a lit top edge and a deeper shadow, all inside its own shape, so it
+   never spills over the track. */
 [data-marks] > .slide-mark::after {
 	content: '';
 	position: absolute;
@@ -2494,18 +2543,13 @@ nav[data-tabdrag] a {
 	opacity: 0;
 	pointer-events: none;
 	box-shadow:
-		inset 2px 0 3px -1px rgb(255 80 130 / 0.75),
-		inset -2px 0 3px -1px rgb(70 190 255 / 0.75),
-		inset 0 1px 0 rgb(255 255 255 / 0.55),
-		inset 0 -1px 0 rgb(255 255 255 / 0.2),
-		0 6px 18px rgb(0 0 0 / 0.3);
-	transition:
-		inset var(--dur-base) var(--ease-spring),
-		opacity var(--dur-fast) var(--ease-out);
+		inset 0 1px 0 rgb(255 255 255 / 0.4),
+		inset 0 0 0 1px rgb(255 255 255 / 0.12),
+		0 3px 10px rgb(0 0 0 / 0.35);
+	transition: opacity var(--dur-fast) var(--ease-out);
 }
-[data-marks]:active > .slide-mark::after,
+[data-marks]:has(:is([data-active], [aria-pressed='true'], [aria-selected='true'], [data-state='active'], [aria-current='page']):active) > .slide-mark::after,
 [data-marks][data-tabdrag] > .slide-mark::after {
-	inset: -4px -6px;
 	opacity: 1;
 }
 html[data-glass='off'] [data-marks] > .slide-mark::after {
@@ -2577,9 +2621,7 @@ html[data-motion='off'] .lyric-gap-name {
 /* Every pressed icon dips and springs back. In the base layer, so an icon with its own transition
    keeps it. */
 @layer base {
-	html:not([data-motion='off']) :where(button:not(:disabled), a, [role='button'], summary):hover svg {
-		scale: 1.12;
-	}
+	@media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-next {
 		translate: 2px 0;
 	}
@@ -2599,9 +2641,6 @@ html[data-motion='off'] .lyric-gap-name {
 			scale var(--dur-base, 220ms) var(--ease-spring),
 			fill var(--dur-fast, 150ms) var(--ease-out);
 	}
-	html:not([data-motion='off']) :where(button:not(:disabled), a, [role='button'], summary):active svg {
-		scale: 0.78;
-		transition-duration: 70ms;
 	}
 }
 

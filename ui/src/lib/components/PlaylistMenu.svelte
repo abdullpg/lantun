@@ -25,7 +25,7 @@
 	import * as api from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
 	import { addItemToPlaylist, downloadItem, enqueueItem, playItem } from '$lib/browse';
-	import { anchorMenu, ctxHost, fitMenu, NO_ANCHOR, toBody } from '$lib/menu';
+	import { anchorMenu, ctxHost, fitMenu, onEscape, NO_ANCHOR, toBody } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
 	import {
 		addPick,
@@ -213,7 +213,7 @@
 		icon={MoreHorizontalIcon}
 		altIcon={MoreVerticalIcon}
 		showAlt={vertical}
-		class={iconClass}
+		class="ico-more {iconClass}"
 	/>
 </button>
 
@@ -237,6 +237,7 @@
 		style={anchor.style}
 		{@attach toBody}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (menuOpen = false))}
 	>
 		<!-- One row, two targets: the row plays, the small button on its right shuffles. Two
 		     siblings in a flex wrapper rather than a nested button (invalid HTML), with the hover
@@ -300,7 +301,7 @@
 					downloadAll();
 				}}
 			>
-				<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" /> {t('player.download')}
+				<HugeiconsIcon icon={Download04Icon} class="ico-download h-4 w-4" /> {t('player.download')}
 			</button>
 		{/if}
 		{#if onYouTube}
@@ -322,7 +323,7 @@
 					addAll();
 				}}
 			>
-				<HugeiconsIcon icon={PlayListAddIcon} class="h-4 w-4" /> {t('player.save_to_playlist')}
+				<HugeiconsIcon icon={PlayListAddIcon} class="ico-queueadd h-4 w-4" /> {t('player.save_to_playlist')}
 			</button>
 		{/if}
 		<button
@@ -337,7 +338,7 @@
 				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, () => openShare(item))}
 			>
-				<HugeiconsIcon icon={Share08Icon} class="h-4 w-4" /> {t("player.share")}
+				<HugeiconsIcon icon={Share08Icon} class="ico-share h-4 w-4" /> {t("player.share")}
 			</button>
 		{/if}
 		<!-- One row for library membership: put it in, take the local copy back out, or just say it

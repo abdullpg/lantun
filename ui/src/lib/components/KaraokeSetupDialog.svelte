@@ -205,7 +205,7 @@
 					</Button>
 				{:else}
 					<Button size="sm" onclick={() => confirmKaraokeModelDownload(tier.id)}>
-						<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={Download04Icon} class="ico-download h-4 w-4" />
 						{model.error
 							? t('karaoke.retry')
 							: tierMB(tier.id)

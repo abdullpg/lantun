@@ -56,7 +56,7 @@
 		{#if r.guess.picked !== null}
 			<p class="pop text-xl font-semibold">{pickedRight ? t('recap.guess_right') : t('recap.guess_wrong')}</p>
 			<button type="button" class="pop {BTN}" style="--d:2;background:var(--ink);color:var(--bg)" onclick={r.next}>
-				{t('recap.guess_reveal')}<HugeiconsIcon icon={ArrowRight01Icon} class="size-5" />
+				{t('recap.guess_reveal')}<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-5" />
 			</button>
 		{/if}
 	</div>

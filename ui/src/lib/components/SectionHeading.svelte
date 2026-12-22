@@ -40,7 +40,7 @@
 			onclick={onMore}
 		>
 			{more}
-			<HugeiconsIcon icon={ArrowRight01Icon} class="h-3.5 w-3.5" />
+			<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd h-3.5 w-3.5" />
 		</button>
 	{/if}
 </div>

@@ -231,7 +231,7 @@
 					<span class="text-xs font-medium">{t(`karaoke.settings.model_${tier.key}`)}</span>
 					{#if !karaokeModels[tier.id].installed}
 						<span class="flex items-center gap-1 text-[11px] text-muted-foreground">
-							<HugeiconsIcon icon={Download04Icon} class="size-3" />
+							<HugeiconsIcon icon={Download04Icon} class="ico-download size-3" />
 							{tierMB(tier.id)}
 						</span>
 					{/if}
@@ -253,7 +253,7 @@
 			openKaraokeSettings();
 		}}
 	>
-		<HugeiconsIcon icon={Settings02Icon} class="size-4" />
+		<HugeiconsIcon icon={Settings02Icon} class="ico-gear size-4" />
 		{t('karaoke.panel.settings')}
 	</button>
 </div>

@@ -741,7 +741,7 @@
 					onclick={() => (pickerOpen = true)}
 					class="mt-2 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-foreground/5"
 				>
-					<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+					<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />
 					{t('lyrics.find')}
 				</button>
 			{/if}
@@ -792,11 +792,11 @@
 					title={t('lyrics.text_size_hint')}
 					aria-label={t('lyrics.text_size')}
 				>
-					<HugeiconsIcon icon={TextFontIcon} class="h-3.5 w-3.5" />
+					<HugeiconsIcon icon={TextFontIcon} class="ico-lyrics h-3.5 w-3.5" />
 				</Popover.Trigger>
 				<Popover.Content side="top" align="end" sideOffset={8} class="w-auto gap-0 p-0">
 					<div class="flex items-center gap-3 px-4 py-3">
-						<HugeiconsIcon icon={TextFontIcon} class="h-4 w-4 shrink-0 text-muted-foreground" />
+						<HugeiconsIcon icon={TextFontIcon} class="ico-lyrics h-4 w-4 shrink-0 text-muted-foreground" />
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-medium">{t('lyrics.text_size')}</p>
 							<p class="text-xs leading-snug text-muted-foreground">

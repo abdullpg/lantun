@@ -981,7 +981,7 @@
 				<Dialog.Title class="sr-only">{t('settings.title')}</Dialog.Title>
 				<div class="relative mb-1">
 					<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
-						<HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
+						<HugeiconsIcon class="ico-search" icon={Search01Icon} size={15} strokeWidth={2} />
 					</span>
 					<Input
 						bind:ref={searchInput}
@@ -1103,7 +1103,7 @@
 												icon={ArrowRight01Icon}
 												size={14}
 												strokeWidth={2}
-												class="shrink-0 text-muted-foreground"
+												class="ico-fwd shrink-0 text-muted-foreground"
 											/>
 										</button>
 									{/each}
@@ -1768,7 +1768,7 @@
 		class="h-7 gap-1.5 px-2.5"
 		onclick={() => (ui.backupMode = 'export')}
 	>
-		<HugeiconsIcon icon={Download04Icon} class="h-3.5 w-3.5" />
+		<HugeiconsIcon icon={Download04Icon} class="ico-download h-3.5 w-3.5" />
 		{t('settings.data.backup_export_action')}
 	</Button>{/snippet}
 {#snippet backupRestoreButton()}<Button

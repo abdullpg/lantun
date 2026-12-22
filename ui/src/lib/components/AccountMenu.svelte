@@ -19,7 +19,7 @@
 	import DiscordIcon from './DiscordIcon.svelte';
 	import { auth, openChannelPicker, toast } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
-	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
 
 	let menuOpen = $state(false);
@@ -162,6 +162,7 @@
 		class="fixed z-50 w-72 animate-in rounded-xl border bg-popover p-4 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
+		{@attach confirmOpen ? undefined : onEscape(() => (menuOpen = false))}
 	>
 		{#if auth.account?.signedIn}
 			<div class="mb-3">

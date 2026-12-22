@@ -56,7 +56,7 @@
 	import { getCached, putCached, invalidateCachedPrefix } from '$lib/pagecache';
 	import { thumb } from '$lib/thumb';
 	import { appearance } from '$lib/theme.svelte';
-	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
 	import { rowWindow } from '$lib/rows';
 	import { rowScroller } from '$lib/rows.svelte';
 	import { restoreTo } from '$lib/scrollrestore';
@@ -1360,7 +1360,7 @@
 								aria-label={t('a11y.playlist_options')}
 								onclick={openMenu}
 							>
-								<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+								<HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-5 w-5" />
 							</Button>
 							<TrackSelectButton
 								{selection}
@@ -1486,7 +1486,7 @@
 						<div class="flex flex-wrap items-center gap-3 px-4">
 							<p class="text-sm text-muted-foreground">{t('library.empty_playlist_hint')}</p>
 							<Button variant="outline" size="sm" class="gap-2" href="/search">
-								<HugeiconsIcon icon={Search01Icon} class="h-4 w-4" /> {t('nav.search')}
+								<HugeiconsIcon icon={Search01Icon} class="ico-search h-4 w-4" /> {t('nav.search')}
 							</Button>
 						</div>
 					{/if}
@@ -1541,6 +1541,7 @@
 		class="fixed z-50 min-w-44 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={sortAnchor.style}
 		{@attach fitMenu(sortAnchor)}
+		{@attach onEscape(() => (sortOpen = false))}
 	>
 		<RadioGroup.Root
 			value={sort}
@@ -1573,6 +1574,7 @@
 		class="fixed z-50 min-w-52 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (menuOpen = false))}
 	>
 		<button
 			class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
@@ -1606,7 +1608,7 @@
 				onclick={saveToPlaylist}
 				disabled={copying || !pl?.items.length}
 			>
-				<HugeiconsIcon icon={PlayListAddIcon} class="h-4 w-4" /> {t('player.save_to_playlist')}
+				<HugeiconsIcon icon={PlayListAddIcon} class="ico-queueadd h-4 w-4" /> {t('player.save_to_playlist')}
 			</button>
 		{/if}
 		<button
@@ -1620,7 +1622,7 @@
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={() => run(() => openShare(asItem()))}
 			>
-				<HugeiconsIcon icon={Share08Icon} class="h-4 w-4" /> {t('player.share')}
+				<HugeiconsIcon icon={Share08Icon} class="ico-share h-4 w-4" /> {t('player.share')}
 			</button>
 		{/if}
 		{#if savable}

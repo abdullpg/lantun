@@ -719,7 +719,7 @@
 									aria-label={t('audio.more')}
 									title={t('audio.more')}
 								>
-									<HugeiconsIcon icon={MoreVerticalIcon} class="h-4 w-4" />
+									<HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-4 w-4" />
 								</Popover.Trigger>
 								<Popover.Content align="end" class="w-64 gap-0.5 p-1.5" data-keeps-focus>
 									{@render item('audio.flatten', SolidLine01Icon, () => editEq((eq) => ({ bands: flatten(eq.bands) })))}

@@ -3,7 +3,6 @@
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { backOut, cubicOut } from 'svelte/easing';
-	import { slideMark } from '$lib/slidemark';
 	import { spin } from '$lib/spin';
 	import { view } from '$lib/video.svelte';
 	import { page } from '$app/state';
@@ -163,7 +162,7 @@
 		{#if playback.now}
 			{#if !link.remote}
 				<Button variant="ghost" size="icon-sm" onclick={toggleMute} onwheel={wheelVolume} aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}>
-					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={playback.volume === 0} class="size-4" />
+					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={playback.volume === 0} class="ico-volume size-4" />
 				</Button>
 			{/if}
 			<Transport rail />
@@ -173,7 +172,7 @@
 			</Button>
 		{/if}
 		<Button variant="ghost" size="icon-sm" onclick={openRail} aria-label={t('player.show_stage')} title={t('player.show_stage')}>
-			<HugeiconsIcon icon={ArrowRight01Icon} class="size-4" />
+			<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-4" />
 		</Button>
 	</section>
 {/snippet}
@@ -181,7 +180,7 @@
 {#snippet full(on: boolean)}
 	<section data-stage={on ? 'full' : undefined} data-stage-shape="full" inert={!on} style:content-visibility={covered ? 'hidden' : null} aria-label={t('player.now_playing')} class="glass group/stage flex {on ? 'relative' : off} w-[clamp(360px,38%,540px)] shrink-0 flex-col items-center gap-4 overflow-hidden rounded-[1.5rem] px-6 py-5 [@media(max-height:699px)]:gap-2 [@media(max-height:699px)]:py-3">
 		{#if playback.now}
-			<div use:slideMark class="stage-seg-mark shrink-0 rounded-[10px]">
+			<div class="stage-seg-mark shrink-0 rounded-[10px]">
 				<Tabs.Root value={tab} onValueChange={(v) => (stage.tab = v as typeof stage.tab)} class="contents">
 				<Tabs.List class="stage-seg">
 					<Tabs.Trigger value="lyrics">{t('player.lyrics')}</Tabs.Trigger>
@@ -194,7 +193,7 @@
 		{#if stageGroup(path) !== 'seek'}
 			<!-- Out of the way until the pointer or the keyboard is on the stage. -->
 			<Button variant="ghost" size="icon-sm" class="absolute top-5 left-3 opacity-0 group-hover/stage:opacity-100 focus-visible:opacity-100" onclick={() => rememberStage(path, 'rail')} aria-label={t('player.hide_stage')} title={t('player.hide_stage')}>
-				<HugeiconsIcon icon={ArrowLeft01Icon} class="size-4" />
+				<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-4" />
 			</Button>
 		{/if}
 
@@ -264,10 +263,10 @@
 					<div class="flex items-center gap-1">
 						{#if !link.remote}<Volume />{/if}
 						<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-							<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-shrink size-[1.125rem]" />
+							<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 						</Button>
 						<Button variant="ghost" size="icon" onclick={expand} aria-label={t('player.open_player')} title={t('player.open_player')}>
-							<HugeiconsIcon icon={ArrowExpand01Icon} class="size-[1.125rem]" />
+							<HugeiconsIcon icon={ArrowExpand01Icon} class="ico-grow size-[1.125rem]" />
 						</Button>
 					</div>
 				</div>

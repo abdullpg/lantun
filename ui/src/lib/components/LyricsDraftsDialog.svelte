@@ -253,7 +253,7 @@
 						disabled={pageIndex === 0}
 						onclick={() => (pageIndex = Math.max(0, pageIndex - 1))}
 					>
-						<HugeiconsIcon icon={ArrowLeft01Icon} class="size-4" />
+						<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-4" />
 					</Button>
 					<span class="text-xs text-muted-foreground tabular-nums">
 						{t('limusic.drafts.page', {
@@ -268,7 +268,7 @@
 						disabled={pageIndex >= totalPages - 1}
 						onclick={() => (pageIndex = Math.min(totalPages - 1, pageIndex + 1))}
 					>
-						<HugeiconsIcon icon={ArrowRight01Icon} class="size-4" />
+						<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-4" />
 					</Button>
 				</div>
 			{/if}

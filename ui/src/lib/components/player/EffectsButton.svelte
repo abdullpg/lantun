@@ -22,7 +22,7 @@
 		aria-expanded={ui.tempoPitchOpen}
 		class={on || ui.tempoPitchOpen ? 'text-primary' : ''}
 	>
-		<HugeiconsIcon icon={AudioWave01Icon} class="size-[1.125rem]" />
+		<HugeiconsIcon icon={AudioWave01Icon} class="ico-eq size-[1.125rem]" />
 		{#if label}<span class="max-lg:hidden">{t('player.effects')}</span>{/if}
 	</Button>
 {/if}

@@ -229,7 +229,7 @@
 			aria-pressed={playback.rating === 'like'}
 		>
 			<span class="flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
-				<HugeiconsIcon icon={FavouriteIcon} class="h-4 w-4 {playback.rating === 'like' ? 'fill-current' : ''}" />
+				<HugeiconsIcon icon={FavouriteIcon} class="ico-like h-4 w-4 {playback.rating === 'like' ? 'fill-current' : ''}" />
 			</span>
 		</button>
 	{/if}
@@ -244,7 +244,7 @@
 			aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
 			title={t('player.skip_back', { seconds: SKIP_SECS })}
 		>
-			<HugeiconsIcon icon={GoBackward15SecIcon} class="h-4 w-4" />
+			<HugeiconsIcon icon={GoBackward15SecIcon} class="ico-back h-4 w-4" />
 		</button>
 	{:else}
 		<button
@@ -266,7 +266,7 @@
 			aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
 			title={t('player.skip_forward', { seconds: SKIP_SECS })}
 		>
-			<HugeiconsIcon icon={GoForward15SecIcon} class="h-4 w-4" />
+			<HugeiconsIcon icon={GoForward15SecIcon} class="ico-fwd h-4 w-4" />
 		</button>
 	{:else}
 		{@const label = t('player.repeat_state', {
@@ -293,7 +293,7 @@
 			aria-label={t('player.more_controls')}
 			title={t('player.more_controls')}
 		>
-			<HugeiconsIcon icon={MoreHorizontalIcon} class="h-5 w-5" />
+			<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more h-5 w-5" />
 		</Popover.Trigger>
 		<Popover.Content
 			side={compact ? 'left' : 'bottom'}
@@ -309,7 +309,7 @@
 					aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}
 					title={hint(playback.volume === 0 ? t('player.unmute') : t('player.mute'), MUTE_COMBO)}
 				>
-					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={playback.volume === 0} class="h-4 w-4" />
+					<HugeiconsIcon icon={VolumeHighIcon} altIcon={VolumeMute02Icon} showAlt={playback.volume === 0} class="ico-volume h-4 w-4" />
 				</button>
 				<input
 					type="range"
@@ -340,7 +340,7 @@
 						title={playback.rating === 'dislike' ? t('player.remove_dislike') : t('common.dislike')}
 						aria-pressed={playback.rating === 'dislike'}
 					>
-						<HugeiconsIcon icon={ThumbsDownIcon} class="h-4 w-4 {playback.rating === 'dislike' ? 'fill-current' : ''}" />
+						<HugeiconsIcon icon={ThumbsDownIcon} class="ico-dislike h-4 w-4 {playback.rating === 'dislike' ? 'fill-current' : ''}" />
 					</button>
 				{/if}
 				<button
@@ -349,7 +349,7 @@
 					title={compact ? t('player.mini_expand') : t('player.mini_shrink')}
 					aria-label={compact ? t('player.mini_expand') : t('player.mini_shrink')}
 				>
-					<HugeiconsIcon icon={compact ? ArrowExpand01Icon : MinimizeIcon} class="h-4 w-4" />
+					<HugeiconsIcon icon={compact ? ArrowExpand01Icon : MinimizeIcon} class="ico-{compact ? 'grow' : 'shrink'} h-4 w-4" />
 				</button>
 				<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
 					<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow h-4 w-4" />

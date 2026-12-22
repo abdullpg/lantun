@@ -91,7 +91,7 @@
 			aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
 			title={t('player.skip_back', { seconds: SKIP_SECS })}
 		>
-			<HugeiconsIcon icon={GoBackward15SecIcon} class="h-5 w-5" />
+			<HugeiconsIcon icon={GoBackward15SecIcon} class="ico-back h-5 w-5" />
 		</Button>
 	{/if}
 	<span class="inline-flex">
@@ -122,7 +122,7 @@
 			aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
 			title={t('player.skip_forward', { seconds: SKIP_SECS })}
 		>
-			<HugeiconsIcon icon={GoForward15SecIcon} class="h-5 w-5" />
+			<HugeiconsIcon icon={GoForward15SecIcon} class="ico-fwd h-5 w-5" />
 		</Button>
 	{/if}
 	<Button
