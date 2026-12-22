@@ -110,19 +110,15 @@ export function initShortcuts(mini = false) {
 				e.preventDefault();
 				return;
 			}
-			// F fills the screen with the app as it is, T goes into theater mode and out again. Bare
-			// letters, so never while typing, never over a menu or dialog (type-ahead is theirs).
+			// F opens the player over the whole app (as Ctrl+E does), T goes into theater mode and out
+			// again. Bare letters, so never while typing, never over a menu or dialog (type-ahead is theirs).
 			const letter = e.key.toLowerCase();
 			if (!mini && (letter === 'f' || letter === 't')) {
 				if (ui.recapOpen || typing(e.target) || e.altKey || e.shiftKey || e.repeat) return;
 				if (e.target instanceof HTMLElement && e.target.closest(LETTER_OWNERS)) return;
-				if (letter === 't') {
-					if (!playback.now) return; // theater needs a song to show
-					ui.theaterOpen = !ui.theaterOpen;
-				} else if (!ui.theaterOpen) {
-					ui.fullscreen = !ui.fullscreen;
-					api.theaterFullscreen(ui.fullscreen).catch((err) => console.error('fullscreen failed', err));
-				}
+				if (!playback.now) return; // both need a song to show
+				if (letter === 't') ui.theaterOpen = !ui.theaterOpen;
+				else if (!ui.theaterOpen) np.open = !np.open;
 				e.preventDefault();
 				return;
 			}

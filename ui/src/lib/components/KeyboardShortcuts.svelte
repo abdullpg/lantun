@@ -30,8 +30,7 @@
 			rows: [
 				[t('dialogs.shortcuts.refresh_page'), 'F5'],
 				[t('dialogs.shortcuts.search_anywhere'), `${MOD}K`],
-				[t('dialogs.shortcuts.toggle_now_playing'), `${MOD}E`],
-				[t('player.fullscreen_window'), 'F'],
+				[t('dialogs.shortcuts.toggle_now_playing'), `F / ${MOD}E`],
 				[t('player.theater_mode'), 'T'],
 				[t('dialogs.shortcuts.theater_controls'), 'F1'],
 				[t('dialogs.shortcuts.zoom_in'), `${MOD}+`],
