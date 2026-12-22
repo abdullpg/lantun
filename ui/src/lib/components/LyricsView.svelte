@@ -92,7 +92,7 @@
 	import { link } from '$lib/link.svelte';
 	import { selfScroll } from '$lib/scrolling';
 	import { enhancedWordStyle } from '$lib/wordstyle';
-	import { groups, turns, voices } from '$lib/lyricvoices';
+	import { groups, turns, voices, releases } from '$lib/lyricvoices';
 	import { durationSecs, lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { SCROLL_EASE, clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep as sweepStyle, type Anchor } from '$lib/lyricmotion';
 	import { frames } from '$lib/frames';
@@ -284,33 +284,26 @@
 		return i;
 	}
 	const activeIndex = $derived.by(() => lineAt(posMs));
-	/** When each line stops being lit: its own end, never before the next line's cue (so there is
-	 *  no dark gap), and not before its background vocals finish. Once per lyric, not per frame. */
-	const releases = $derived.by(() => {
-		const lines = lyrics?.synced ? lyrics.lines : [];
-		const out: number[] = new Array(lines.length);
-		let next: number | undefined;
-		for (let i = lines.length - 1; i >= 0; i--) {
-			const { time_ms: start, end_time_ms: end } = lines[i];
-			const own = end !== undefined && start !== undefined && end > start ? end : undefined;
-			out[i] = Math.max(own ?? next ?? (start ?? 0) + 5000, next ?? 0, voice?.[i]?.until ?? 0);
-			if (start !== undefined) next = start;
-		}
-		return out;
-	});
+	/** When each line stops being lit (`lyricvoices.releases`). Once per lyric, not per frame. */
+	const ends = $derived(releases(lyrics?.synced ? lyrics.lines : [], voice));
 	/** Every line still being sung (a duet, a note held into the next line), as Liner does it. A
 	 *  string, so the rows are only redrawn when the set changes and not on every frame. */
 	const activeKey = $derived.by(() => {
 		const on: number[] = [];
 		for (let i = Math.max(0, activeIndex - 6); i <= activeIndex; i++) {
-			if (i >= 0 && lyrics?.lines[i].time_ms !== undefined && posMs < releases[i]) on.push(i);
+			if (i >= 0 && lyrics?.lines[i].time_ms !== undefined && posMs < ends[i]) on.push(i);
 		}
 		return on.join(',');
 	});
 	const activeLines = $derived(new Set(activeKey ? activeKey.split(',').map(Number) : []));
 	// The view moves to a line before it is sung, so the line lands as the singer reaches it rather
 	// than sliding in under the first word. Its highlight still waits for its cue.
-	const scrollIndex = $derived.by(() => lineAt(posMs + 500));
+	const scrollIndex = $derived.by(() => {
+		let i = lineAt(posMs + 500);
+		// Lines sharing a cue are one moment: centre on the first, so the others show under it.
+		while (i > 0 && lyrics?.lines[i - 1].time_ms === lyrics?.lines[i].time_ms) i--;
+		return i;
+	});
 
 	let hasScrolled = false;
 	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 5s after the
@@ -652,7 +645,7 @@
 					{#if isGap(line.text)}
 						<LyricGap
 							from={line.time_ms ?? 0}
-							to={releases[i]}
+							to={ends[i]}
 							pos={posMs}
 							active={isActive}
 							done={isPast}

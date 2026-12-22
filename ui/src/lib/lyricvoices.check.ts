@@ -1,5 +1,5 @@
 // Self-check for `lyricvoices.ts`: `node --experimental-strip-types ui/src/lib/lyricvoices.check.ts`
-import { groups, turns, voices } from './lyricvoices.ts';
+import { groups, releases, turns, voices } from './lyricvoices.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -47,5 +47,12 @@ ok(boxes(['one', ' two ']) === 'one two', 'a leading space ends it too, however 
 ok(boxes(['Shu-', 'uh-', 'uh ']) === 'Shu- uh- uh', 'a hyphen ends the box, so a long stutter can wrap (#954)');
 ok(boxes(['re-', 'en', 'ter ']) === 're- en+ter', 'pieces with no hyphen between them still travel together');
 ok(boxes(['今日', 'は', '晴れ ']) === '今日 は 晴れ', 'a script written without spaces may break at its pieces');
+
+// Lines that share a cue are sung together.
+const at = (time_ms: number, end_time_ms?: number) => ({ text: 'la', time_ms, end_time_ms });
+ok(releases([at(1000), at(1000), at(1000), at(4000)]).join() === '4000,4000,4000,9000', 'three at one cue all last until the next');
+ok(releases([at(1000), at(3000), at(3000)]).join() === '3000,8000,8000', 'a shared last cue');
+ok(releases([at(1000, 5000), at(3000, 4000)]).join() === '5000,4000', 'a line held into the next keeps its end');
+ok(releases([at(1000, 2000), at(3000)]).join() === '3000,8000', 'no dark gap before the next cue');
 
 console.log('ok');

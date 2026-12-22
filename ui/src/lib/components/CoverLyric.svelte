@@ -8,7 +8,7 @@
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/nowlyrics.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyricmotion';
-	import { groups } from '$lib/lyricvoices';
+	import { groups, releases } from '$lib/lyricvoices';
 	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { enhancedWordStyle } from '$lib/wordstyle';
 	import { prefs as lyricPrefs } from './LyricsView.svelte';
@@ -115,20 +115,24 @@
 			(playerPrefs.lyricsTranslate || !lyrics?.translated_to) &&
 			!!lines?.some((l) => translationOf(l))
 	);
-	const roman = $derived(appearance.coverLyricRomanized ? line?.romanized?.trim() : undefined);
 	/** Whole-line lyrics: the line lights as it is sung, so no word here is painted. */
 	const wholeLine = $derived(appearance.lyricsWholeLine);
+	const romanOf = (l: api.LyricLine | undefined) =>
+		appearance.coverLyricRomanized ? l?.romanized?.trim() : undefined;
 	// Background vocals stay in the lyrics tab: here they'd read as part of the lead line. A line
 	// that is nothing but them (an "Oh, oh" answering the lead) sweeps them, or it would show flat.
 	const lead = (all: api.LyricWord[]) => {
 		const sung = all.filter((w) => !w.bg);
 		return sung.length ? sung : all;
 	};
-	const words = $derived.by(() => {
-		let sung = lead(line?.words ?? []);
-		if (!sung.length && lines && appearance.lyricsWordByWord) sung = estimateWords(lines, at, text ?? '');
+	function wordsFor(i: number): api.LyricWord[] {
+		const l = lines?.[i];
+		if (!l || isGap(l.text)) return [];
+		let sung = lead(l.words ?? []);
+		if (!sung.length && appearance.lyricsWordByWord) sung = estimateWords(lines!, i, l.text.trim());
+		const roman = romanOf(l);
 		if (!roman) return sung;
-		if (line?.romanized_words?.length) return lead(line.romanized_words);
+		if (l.romanized_words?.length) return lead(l.romanized_words);
 		// Our own reading is timed to nothing (only Apple's is). Under a word-synced line it shares
 		// the line's sung span out by length, so it still sweeps; under a line-synced one it shows whole.
 		if (!sung.length) return [];
@@ -141,21 +145,48 @@
 			start_ms: cursor,
 			end_ms: (cursor += p.length * per)
 		}));
+	}
+	// The lines sharing the slot: the newest, and up to two before it that are sung alongside it (a
+	// shared cue, a duet), not for the instant a held note takes to let go. A string, so nothing is
+	// redrawn until the set changes. Own ends only: a tail of background vocals is not shown here.
+	const ends = $derived(lines ? releases(lines) : []);
+	const togetherKey = $derived.by(() => {
+		const out = [at];
+		const from = lines?.[at]?.time_ms;
+		if (from !== undefined && text)
+			for (let i = at - 1; i >= 0 && out.length < 3; i--) {
+				const l = lines![i];
+				if (l.time_ms === undefined || isGap(l.text) || ends[i] - from < 800 || ms >= ends[i]) break;
+				out.unshift(i);
+			}
+		return out.join(',');
 	});
+	const together = $derived(togetherKey.split(',').map(Number));
+
 	// The floating window shows the line before and after too. `at` is -1 through the intro.
 	const around = $derived(
-		lines ? [at - 1, at, at + 1].filter((i) => i < lines.length && (i >= 0 || i === at)) : []
+		lines
+			? [together[0] - 1, ...together, at + 1].filter((i) => i < lines.length && (i >= 0 || i === at))
+			: []
 	);
 	/** Em between slot centres, a touch more when a translation sits under the sung line. */
 	const gap = $derived(translated ? 2.35 : 1.95);
-	const slotY = (i: number) => 0.45 + (i - at + 1) * gap;
+	/** Em between the lines sung together. */
+	const step = $derived(translated ? 2 : 1.3);
+	const spread = $derived((together.length - 1) * step);
+	const slotY = (i: number) =>
+		i < together[0]
+			? 0.45
+			: i > at
+				? 0.45 + 2 * gap + spread
+				: 0.45 + gap + together.indexOf(i) * step;
 	const neighbour = (l: api.LyricLine) =>
 		(appearance.coverLyricRomanized && l.romanized?.trim()) || (isGap(l.text) ? '♪' : l.text.trim());
 
 	// A change of key is a new line rising in. Before the first line and in an instrumental break the
 	// slot holds the break's dots, so an intro doesn't read as a song without lyrics, or as lyrics
 	// still loading.
-	const key = $derived(!lines ? '' : `${nowLyrics.id}:${at}`);
+	const key = $derived(!lines ? '' : `${nowLyrics.id}:${togetherKey}`);
 
 	const still = new MediaQuery('prefers-reduced-motion: reduce');
 	// Long enough to read as travel, short enough that fast lines don't queue.
@@ -187,20 +218,20 @@
 	{#if lines}
 		<!-- One type size for every line: a long one wraps, it never shrinks the text. Each line keeps
 		     its element from next to sung to past, so the three roll upwards. -->
-		<div class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap}em">
+		<div class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap + spread}em">
 			{#each around as i (`${nowLyrics.id}:${i}`)}
+				{@const sung = together.includes(i)}
 				<div
-					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {i ===
-					at
+					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {sung
 						? 'z-10'
 						: 'opacity-60'}"
-					style="translate:0 calc({slotY(i)}em - 50%);scale:{i === at ? 1 : 0.62};transition-duration:{dur}ms"
+					style="translate:0 calc({slotY(i)}em - 50%);scale:{sung ? 1 : 0.62};transition-duration:{dur}ms"
 					in:fade={{ duration: dur }}
 					out:fade={{ duration: dur / 2 }}
 					dir="auto"
 				>
-					{#if i === at}
-						{@render sungLine()}
+					{#if sung}
+						{@render sungLine([i])}
 					{:else}
 						<span class="line-clamp-1 text-muted-foreground">{neighbour(lines[i])}</span>
 					{/if}
@@ -238,50 +269,59 @@
 					class="[grid-area:1/1] min-w-0 self-center"
 					dir="auto"
 				>
-					{@render sungLine()}
+					{@render sungLine(together)}
 				</span>
 			{/key}
 		</button>
 	</div>
 {/if}
 
-{#snippet sungLine()}
-				{#if key && !text}
-					<span class="flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
-						<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
-					</span>
-				{:else if key}
-					<span class="{floating ? 'line-clamp-2' : translated ? 'line-clamp-1 text-start' : 'line-clamp-2 text-start'} [overflow-wrap:anywhere] {wholeLine
-						? 'text-foreground'
-						: ''}">
-						{#if words.length}
-							<!-- Each word lights the way it does in the lyrics tab (`lyricmotion.ts`), a
-							     held note letter by letter, cresting and glowing. With whole-line lyrics
-							     the words stay, for the lead line's own colour, and nothing is painted. -->
-							<!-- A word split on `|` is one nowrap box (`groups`), so the clamp wraps
-							     between words, never between its halves. -->
-							{#each groups(words) as g, gi (gi)}<span class={g.length > 1 ? 'whitespace-nowrap' : undefined}
-									>{#each g as w, i (i)}{@const held = wholeLine || appearance.enhancedLyrics ? null : letters(w)}{#if held}<span
-												class="relative isolate inline-block whitespace-nowrap"
-												><span class="lyric-halo" aria-hidden="true"
-													>{#each held as l, k (k)}<span class={glowing(l, w, ms) ? 'lit' : ''}
-															>{l.text}</span
-														>{/each}</span
-												>{#each held as l, k (k)}{@render glyph(l, 'lyric-held')}{/each}</span
-											>{:else}{@render glyph(w, '', !wholeLine)}{/if}{/each}</span
-								>{g[g.length - 1].text.endsWith(' ') ? ' ' : ''}{/each}
-						{:else}
-							<span class="text-foreground">{roman || text}</span>
-						{/if}
-					</span>
-					{#if translated && translationOf(line)}
-						<span dir="auto" class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
-							{translationOf(line)}
-						</span>
-					{/if}
-				{/if}
+{#snippet sungLine(shown: number[])}
+	{#if key && !text}
+		<span class="flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
+			<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
+		</span>
+	{:else if key}
+		<!-- Sung together, each voice gets one row of its own; three share the two rows' room. -->
+		{@const stacked = together.length > 1}
+		{#each shown as i (i)}
+			{@render voiceLine(
+				i,
+				`${stacked ? 'line-clamp-1' : floating || !translated ? 'line-clamp-2' : 'line-clamp-1'} ${floating ? '' : 'text-start'} ${shown.length > 2 ? 'text-[0.78em] leading-[1.15]' : ''}`
+			)}
+		{/each}
+		{@const meaning = translated ? shown.map((i) => translationOf(lines?.[i])).filter(Boolean).join(' / ') : ''}
+		{#if meaning}
+			<span dir="auto" class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
+				{meaning}
+			</span>
+		{/if}
+	{/if}
 {/snippet}
 
+{#snippet voiceLine(i: number, rows: string)}
+	{@const words = wordsFor(i)}
+	<span class="{rows} [overflow-wrap:anywhere] {wholeLine ? 'text-foreground' : ''}">
+		{#if words.length}
+			<!-- Each word lights the way it does in the lyrics tab (`lyricmotion.ts`), a held note
+			     letter by letter, cresting and glowing. With whole-line lyrics the words stay, for
+			     the lead line's own colour, and nothing is painted. -->
+			<!-- A word split on `|` is one nowrap box (`groups`), so the clamp wraps between words,
+			     never between its halves. -->
+			{#each groups(words) as g, gi (gi)}<span class={g.length > 1 ? 'whitespace-nowrap' : undefined}
+					>{#each g as w, k (k)}{@const held = wholeLine || appearance.enhancedLyrics ? null : letters(w)}{#if held}<span
+								class="relative isolate inline-block whitespace-nowrap"
+								><span class="lyric-halo" aria-hidden="true"
+									>{#each held as l, n (n)}<span class={glowing(l, w, ms) ? 'lit' : ''}>{l.text}</span
+										>{/each}</span
+								>{#each held as l, n (n)}{@render glyph(l, 'lyric-held')}{/each}</span
+							>{:else}{@render glyph(w, '', !wholeLine)}{/if}{/each}</span
+				>{g[g.length - 1].text.endsWith(' ') ? ' ' : ''}{/each}
+		{:else}
+			<span class="text-foreground">{romanOf(lines?.[i]) || lines?.[i]?.text.trim()}</span>
+		{/if}
+	</span>
+{/snippet}
 <!-- Theme tokens both, opaque: a translucent colour composites glyph by glyph. Unpainted (whole-line
      lyrics), the word is plain text and takes the line's own colour. -->
 {#snippet glyph(w: api.LyricWord, extra: string, lit = true)}<span

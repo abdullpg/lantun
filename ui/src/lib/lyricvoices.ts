@@ -37,6 +37,24 @@ function runsOf(words: LyricWord[] | undefined): VoiceRun[] | null {
 	return lead.length ? [{ bg: false, words: lead }, bg] : [bg];
 }
 
+/** When each line stops being lit: its own end, never before the next cue that comes later (so
+ *  there is no dark gap), and not before its background vocals finish. Two or three lines can share
+ *  a cue (a duet, a second voice); they end together. Taking the line below's cue instead left all
+ *  but the last of them no time at all, so they never lit. */
+export function releases(lines: LyricLine[], voice?: Voice[] | null): number[] {
+	const out: number[] = new Array(lines.length);
+	let below: number | undefined; // the cue of the line under this one
+	let later: number | undefined; // the first cue after this line's own
+	for (let i = lines.length - 1; i >= 0; i--) {
+		const { time_ms: start, end_time_ms: end } = lines[i];
+		if (start !== undefined && below !== undefined && below > start) later = below;
+		const own = end !== undefined && start !== undefined && end > start ? end : undefined;
+		out[i] = Math.max(own ?? later ?? (start ?? 0) + 5000, later ?? 0, voice?.[i]?.until ?? 0);
+		if (start !== undefined) below = start;
+	}
+	return out;
+}
+
 /** A line's words as the view may draw them across lines: a run of words with no space between
  *  any two is one group. That is exactly a word the editor split on `|` for syllables of its own
  *  (`parseField`), so "Psilo|cybin" moves down whole instead of leaving "Psilo" at the end of the

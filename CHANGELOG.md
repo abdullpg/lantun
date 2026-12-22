@@ -23,6 +23,7 @@ Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya
 - Kartu yang disorot terpotong di atas atau di sisinya (baris geser dan grid)
 - Panel pemutar dibuka: sampul bergeser dan piringan meloncat setelah animasinya selesai saat lagu dijeda
 - Setelah jendela dipulihkan, piringan keluar lagi dari balik sampul
+- Dua atau tiga baris lirik yang mulai bersamaan: hanya yang terakhir yang menyala dan beranimasi. Sekarang semuanya menyala, guliran berpusat pada baris pertama, dan lirik di bawah sampul serta jendela melayang menumpuk ketiganya
 
 **Tarik dan geser**
 - Semua pilihan berpil (tab atas, menu samping Settings, tab pemutar, Audio, chip beranda, Light/Dark, gaya lirik, preset Tempo dan ruang reverb, tema) bisa diseret. Lebar pil berubah sedikit demi sedikit mengikuti tombol yang dilewati, tertahan seperti karet di ujung, dan memilih saat dilepas
