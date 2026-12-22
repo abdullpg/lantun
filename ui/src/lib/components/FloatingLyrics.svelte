@@ -12,6 +12,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, CursorPointer02Icon, NextIcon, PreviousIcon } from '@hugeicons/core-free-icons';
 	import { fade } from 'svelte/transition';
+	import { on } from 'svelte/events';
 	import { artworkAccent, toAccent } from '$lib/artcolor';
 	import { thumb } from '$lib/thumb';
 	import { motionMs } from '$lib/theme.svelte';
@@ -27,11 +28,22 @@
 
 	// This window has its own JS state and `initApp(true)` stops short of the settings (same as the
 	// mini player), so without this it would never ask for a translation.
-	api.getSettings()
-		.then((s) => {
-			prefs.lyricsTranslate = s.lyrics_translate === 'true';
+	// Read again with every song, and at once when the app's switch is flipped (`lyrics_translate_live`).
+	const askTranslate = () =>
+		api.getSettings()
+			.then((s) => {
+				prefs.lyricsTranslate = s.lyrics_translate === 'true';
+			})
+			.catch(() => {});
+	$effect(() => {
+		void playback.now?.videoId;
+		askTranslate();
+	});
+	$effect(() =>
+		on(window, 'storage', (e) => {
+			if (e.key === 'lyrics_translate_live') prefs.lyricsTranslate = e.newValue === '1';
 		})
-		.catch(() => {});
+	);
 
 	const view = $derived(floatingView(playback.now?.videoId, nowLyrics.id, nowLyrics.lyrics));
 	const note = $derived(
@@ -87,11 +99,12 @@
 	}
 </script>
 
-<!-- Sung words take a vivid shade of the accent; the ones still to come stay near white. The
-     lyric's colours are mixed from these tokens (`lyricmotion.ts`: lit = foreground, unsung =
-     38% of it over background). The desktop behind can be any colour, so the outline is dark and
-     drop-shadow because the sung words are background-clipped text, which text-shadow and
-     text-stroke don't follow. -->
+<!-- Coloured as in the player's lyrics: sung words near white with a hint of the theme's (or the
+     cover's) hue, the ones still to come dimmed toward a dark of the same hue (`lyricmotion.ts`:
+     lit = foreground, unsung = 38% of it over background). Fixed lightness, not the theme's own
+     tokens: a light theme's dark text would vanish on the desktop. The outline is drop-shadow
+     because the sung words are background-clipped text, which text-shadow and text-stroke don't
+     follow. -->
 <svelte:window onblur={rest} />
 <svelte:document onpointerleave={rest} />
 
@@ -102,7 +115,7 @@
 		? 'bg-black/45 shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.1)]'
 		: ''}"
 	onpointermove={wake}
-	style="--foreground:oklch(from var(--primary) 0.76 0.23 h);--background:#fff;--muted-foreground:#fff;font-size:clamp(14px, min(15vh, 5vw), 56px)"
+	style="--foreground:oklch(from var(--primary) 0.97 0.015 h);--background:oklch(from var(--primary) 0.2 0.02 h);--muted-foreground:#fff;color:var(--foreground);font-size:clamp(14px, min(15vh, 5vw), 56px)"
 	onmousedown={drag}
 >
 	{#key glow}

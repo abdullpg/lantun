@@ -32,6 +32,7 @@ Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya
 
 **Lirik**
 - Jeda instrumental: satu nada yang terisi sepanjang jeda, menggantikan titik dan tulisan INSTRUMENTAL
+- Lirik melayang kini berwarna seperti lirik di pemutar, dan tema, warna, efek, font, posisi, serta terjemahan langsung mengikuti Settings tanpa dibuka ulang
 - Posisi lirik bisa dipilih (Otomatis, Kiri, Tengah, Kanan) di Settings atau menu Aa pada panel lirik; berlaku di semua tampilan lirik, duet tetap dua sisi
 - Key Groq yang ditolak sekarang menampilkan alasannya (sebelumnya diam), dan key bisa dihapus
 

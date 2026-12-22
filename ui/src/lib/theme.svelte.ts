@@ -217,14 +217,6 @@ export function setAppearance(patch: Partial<typeof appearance>): void {
 	if (patch.motion || patch.lyricFx || patch.lyricFont !== undefined || patch.lyricAlign || patch.glass !== undefined || patch.popupLight !== undefined || patch.customCursor !== undefined) applyMotion();
 }
 
-if (typeof window !== 'undefined')
-	window.addEventListener('storage', (e) => {
-		if (e.key !== APPEARANCE_KEY || !e.newValue) return;
-		const side = JSON.parse(e.newValue)?.lyricAlign;
-		if (!LYRIC_ALIGNS.includes(side) || side === appearance.lyricAlign) return;
-		appearance.lyricAlign = side;
-		applyMotion();
-	});
 
 const MOTION_LEVELS = ['full', 'calm', 'off'];
 /** `data-motion` on <html>: the CSS tokens read it. */
@@ -690,6 +682,32 @@ export function syncMatugen(): Promise<void> {
 
 /** Apply the stored theme + customization on startup (defaults to the default palette, no overrides). */
 export function initTheme(): void {
+	readStored();
+	applyMotion();
+	apply();
+	if (appearance.matugen) syncMatugen();
+	// Async (each file needs its URL granted first), so the app paints in the fallback font for a
+	// frame or two before a loaded font swaps in.
+	if (custom.fontFiles.length) registerFontFiles();
+}
+
+// The floating lyrics and the mini player are windows of their own on the same storage: a theme,
+// colour, font or lyric look changed in the app reaches them as it is changed.
+if (typeof window !== 'undefined')
+	window.addEventListener('storage', (e) => {
+		if (e.key !== KEY && e.key !== CUSTOM_KEY && e.key !== APPEARANCE_KEY) return;
+		const matugen = appearance.matugen;
+		const fonts = custom.fontFiles.join();
+		// Saved `null` means "back to the theme's own", which reading alone would skip.
+		Object.assign(custom, { accent: null, hue: null, radius: null, fontSans: null, fontHeading: null });
+		readStored();
+		applyMotion();
+		apply();
+		if (appearance.matugen !== matugen) syncMatugen();
+		if (custom.fontFiles.join() !== fonts) registerFontFiles();
+	});
+
+function readStored(): void {
 	const stored = localStorage.getItem(KEY);
 	theme.id = THEMES.some((t) => t.id === stored) ? (stored as ThemeId) : 'default';
 	try {
@@ -775,10 +793,4 @@ export function initTheme(): void {
 	} catch {
 		// unparseable — keep the defaults
 	}
-	applyMotion();
-	apply();
-	if (appearance.matugen) syncMatugen();
-	// Async (each file needs its URL granted first), so the app paints in the fallback font for a
-	// frame or two before a loaded font swaps in.
-	if (custom.fontFiles.length) registerFontFiles();
 }

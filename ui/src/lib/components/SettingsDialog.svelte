@@ -774,6 +774,8 @@
 	async function setTranslate(on: boolean) {
 		settings.lyrics_translate = on ? 'true' : 'false';
 		prefs.lyricsTranslate = on;
+		// The floating lyrics window listens for this.
+		localStorage.setItem('lyrics_translate_live', on ? '1' : '0');
 		await api.setSetting('lyrics_translate', settings.lyrics_translate);
 	}
 

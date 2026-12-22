@@ -231,11 +231,15 @@
 					out:fade={{ duration: dur / 2 }}
 					dir="auto"
 				>
-					{#if sung}
-						{@render sungLine([i])}
-					{:else}
-						<span class="line-clamp-1 text-muted-foreground">{neighbour(lines[i])}</span>
-					{/if}
+					<!-- Marked like a line of the player, on a box of its own (the row above owns the
+					     travel), so the chosen lyric effect paints this window too. -->
+					<div class="lyric-line" class:on={sung}>
+						{#if sung}
+							{@render sungLine([i])}
+						{:else}
+							<span class="line-clamp-1 text-muted-foreground">{neighbour(lines[i])}</span>
+						{/if}
+					</div>
 				</div>
 			{/each}
 		</div>
