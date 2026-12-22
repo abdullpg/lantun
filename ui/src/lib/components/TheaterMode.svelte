@@ -970,7 +970,7 @@
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 					<div bind:this={picBox} class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
 						{#if centered && appearance.vinyl}
-							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 						{/if}
 						{#if !showVideo()}
 							<!-- The light the cover sits in: bigger than it and behind it, so it reads as a

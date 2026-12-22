@@ -456,11 +456,12 @@
 						<section class="min-w-0 rounded-2xl bg-card p-5">
 							<SectionHeading title={t('stats.top_artists')} />
 							<button
+								data-card
 								class="flex w-full items-center gap-5 rounded-2xl bg-foreground/[0.04] p-4 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-foreground/[0.07]"
 								disabled={!top.id}
 								onclick={() => openArtist(top)}
 							>
-								<div class="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-muted shadow-sm">
+								<div data-card-art class="relative h-28 w-28 shrink-0 overflow-hidden rounded-full bg-muted shadow-sm">
 									{@render avatar(top)}
 								</div>
 								<div class="min-w-0">

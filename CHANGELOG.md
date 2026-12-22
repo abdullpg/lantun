@@ -20,6 +20,9 @@ Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya
 - Escape tidak menutup menu lagu, menu playlist, dan menu akun
 - Dua pil bertumpuk di tab Lirik/Antrean/Komentar
 - Area klik yang terlalu kecil: tombol karaoke dan "More" di halaman artis
+- Kartu yang disorot terpotong di atas atau di sisinya (baris geser dan grid)
+- Panel pemutar dibuka: sampul bergeser dan piringan meloncat setelah animasinya selesai saat lagu dijeda
+- Setelah jendela dipulihkan, piringan keluar lagi dari balik sampul
 
 **Tarik dan geser**
 - Semua pilihan berpil (tab atas, menu samping Settings, tab pemutar, Audio, chip beranda, Light/Dark, gaya lirik, preset Tempo dan ruang reverb, tema) bisa diseret. Lebar pil berubah sedikit demi sedikit mengikuti tombol yang dilewati, tertahan seperti karet di ujung, dan memilih saat dilepas
@@ -31,7 +34,8 @@ Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya
 - Pindah halaman: halaman lama mundur dan memburam, halaman baru muncul dari depan (tanpa digeser)
 - Popup dan menu tumbuh dari pemicunya; di belakang popup, aplikasi mundur sedikit dan memburam (mati bersama sakelar Glass)
 - Popup yang berubah tinggi meluncur ke tempat barunya
-- Sampul kartu miring mengikuti kursor dengan kilau kaca; tombol di atas sampul jadi bulatan kaca
+- Sampul kartu miring mengikuti kursor dengan kilau kaca; tombol di atas sampul jadi bulatan kaca. Berlaku juga di Library, kartu playlist bertumpuk, poster artis, kartu community, hasil teratas pencarian, sampul halaman album/playlist, dan artis teratas di Stats
+- Gerak hover kartu lebih pelan, latar kartunya memudar masuk; baris lagu juga memudar
 - Tooltip bawaan Windows diganti gelembung kaca
 - Notifikasi membal seperti Dynamic Island
 - Popup Listen Together ditata ulang: isian berkelompok ala iOS

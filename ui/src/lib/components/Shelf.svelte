@@ -202,7 +202,7 @@
      shelves caps that at a screenful. The intrinsic size is a shelf of this form (heading + row);
      the `auto` keyword swaps in the real size once measured, so the scrollbar stays put. -->
 <section
-	class="[content-visibility:auto]"
+	class="[content-visibility:auto] [overflow-clip-margin:1rem]"
 	style="contain-intrinsic-size: auto {height};"
 >
 	{#if title || onMore}
@@ -220,7 +220,7 @@
 	{/if}
 	<div class="group/shelf relative">
 		<div
-			class="rail flex snap-x overflow-x-auto pb-2 {mode === 'song'
+			class="rail -mx-2 -mt-3 flex snap-x scroll-px-2 overflow-x-auto px-2 pt-3 pb-2 {mode === 'song'
 				? 'gap-0'
 				: community
 					? 'gap-3'

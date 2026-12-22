@@ -57,7 +57,7 @@
 	}
 </script>
 
-<div class="relative isolate overflow-hidden rounded-2xl border bg-card" data-ctx>
+<div class="relative isolate overflow-hidden rounded-2xl border bg-card" data-card data-ctx>
 	<!-- Lit by its own artwork. 96px because blur-2xl throws away everything finer anyway (the same
 	     reasoning as HomeHero), and a failed size just leaves the plain card. -->
 	{#if item.thumbnail && washOk}
@@ -88,7 +88,8 @@
 			title={item.subtitle ? `${item.title} • ${item.subtitle}` : item.title}
 		>
 			<div
-				class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-muted text-muted-foreground/20 shadow-xl {round
+				data-card-art
+				class="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-muted text-muted-foreground/20 shadow-xl {round
 					? 'rounded-full'
 					: 'rounded-xl'}"
 			>

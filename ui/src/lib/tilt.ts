@@ -7,8 +7,8 @@ import { motionMs } from './theme.svelte';
 const MAX = 7;
 
 function lean(art: HTMLElement) {
-	const turn = spring({ x: 0, y: 0, size: 1 }, { stiffness: 0.14, damping: 0.72 });
-	const glint = spring({ x: 50, y: 50 }, { stiffness: 0.2, damping: 0.8 });
+	const turn = spring({ x: 0, y: 0, size: 1 }, { stiffness: 0.075, damping: 0.8 });
+	const glint = spring({ x: 50, y: 50 }, { stiffness: 0.11, damping: 0.85 });
 	const glare = document.createElement('span');
 	glare.className = 'card-glare';
 	glare.setAttribute('aria-hidden', 'true');

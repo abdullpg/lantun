@@ -573,7 +573,7 @@ html [data-card-play] {
 	background: var(--secondary);
 	color: var(--secondary-foreground);
 	transition:
-		opacity 200ms ease-out,
+		opacity calc(var(--dur-slow) * 1.25) ease,
 		border-radius 240ms cubic-bezier(0.2, 0, 0, 1),
 		background-color 180ms ease;
 }
@@ -851,6 +851,8 @@ html.art-tint.theme-amoled {
 }
 .card-grid > * {
 	content-visibility: auto;
+	/* A hovered cover lifts and tilts a few px past its cell; without this the cell crops it. */
+	overflow-clip-margin: 0.75rem;
 	contain-intrinsic-size: auto 12.75rem;
 }
 
@@ -1561,11 +1563,13 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	background: var(--popover);
 }
 
-/* Cards lift under the pointer. */
+/* Cards lift under the pointer, unhurried. `background-color` is here because this shorthand
+   outranks a card's own `transition-colors`: without it a tile's hover fill snaps on. */
 [data-card] {
 	transition:
-		translate var(--dur-base) var(--ease-out),
-		scale var(--dur-base) var(--ease-spring);
+		translate calc(var(--dur-slow) * 1.25) var(--ease-out),
+		scale var(--dur-base) var(--ease-spring),
+		background-color calc(var(--dur-slow) * 1.25) ease;
 }
 [data-card]:hover {
 	translate: 0 -4px;
@@ -1573,7 +1577,7 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 /* No box around a card: the cover carries it, with a hairline edge whose top catches the light
    under the pointer. A painted overlay faded by opacity, so hovering repaints no shadow. */
 [data-card-art]::before,
-[data-card-art]::after {
+[data-card-art]:not(.stage-cover)::after {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -1584,15 +1588,15 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 [data-card-art]::before {
 	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent);
 }
-[data-card-art]::after {
+[data-card-art]:not(.stage-cover)::after {
 	box-shadow:
 		inset 0 1px 0 rgb(255 255 255 / 0.45),
 		inset 0 0 0 1px rgb(255 255 255 / 0.14);
 	opacity: 0;
-	transition: opacity var(--dur-base) var(--ease-out);
+	transition: opacity calc(var(--dur-slow) * 1.25) ease;
 }
-[data-card]:hover [data-card-art]::after,
-[data-card] [role='button']:focus-visible [data-card-art]::after {
+[data-card]:hover [data-card-art]:not(.stage-cover)::after,
+[data-card] [role='button']:focus-visible [data-card-art]:not(.stage-cover)::after {
 	opacity: 1;
 }
 [data-card] [role='button']:focus-visible {
@@ -2247,8 +2251,8 @@ html [data-app-main] section.bg-card {
 	translate: 0 -2px;
 	box-shadow:
 		inset 0 1px 0 color-mix(in oklab, var(--foreground) 22%, transparent),
-		inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent),
-		0 14px 32px color-mix(in oklab, var(--primary) 22%, rgb(0 0 0 / 0.3));
+		inset 0 0 0 1px var(--ios-border-subtle),
+		0 14px 32px rgb(0 0 0 / 0.34);
 }
 [data-library] .lib-tabs {
 	--mark-bg: color-mix(in oklab, var(--primary) 26%, transparent);
@@ -2899,7 +2903,7 @@ html[data-route='back']::view-transition-new(page) {
 	border-radius: inherit;
 	pointer-events: none;
 	opacity: 0;
-	transition: opacity 0.3s ease;
+	transition: opacity 0.5s ease;
 }
 .card-glare.on {
 	opacity: 1;
@@ -2937,6 +2941,10 @@ html[data-route='back']::view-transition-new(page) {
 
 /* The round buttons that come up over a cover: dark glass with a lit rim, as over a photo on iOS. */
 .card-glass {
+	transition:
+		opacity calc(var(--dur-slow) * 1.25) ease,
+		background-color var(--dur-base) ease,
+		scale var(--dur-base) var(--ease-spring);
 	background: rgb(20 20 24 / 0.55);
 	box-shadow:
 		inset 0 1px 0 rgb(255 255 255 / 0.28),

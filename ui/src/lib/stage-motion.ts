@@ -26,10 +26,14 @@ export function animateStage(from: StageBox | null, ms: number) {
 	const cover = coverEl();
 	if (cover && from.cover) {
 		const c = cover.getBoundingClientRect();
+		// Centre to centre, about the default origin: a paused cover also carries its own `scale`, and
+		// moving the origin for the animation made it hop when the animation let go.
+		const dx = from.cover.x + from.cover.width / 2 - (c.x + c.width / 2);
+		const dy = from.cover.y + from.cover.height / 2 - (c.y + c.height / 2);
 		cover.animate(
 			[
-				{ transformOrigin: '0 0', transform: `translate(${from.cover.x - c.x}px, ${from.cover.y - c.y}px) scale(${from.cover.width / c.width})` },
-				{ transformOrigin: '0 0', transform: 'none' }
+				{ translate: `${dx}px ${dy}px`, transform: `scale(${from.cover.width / c.width})` },
+				{ translate: '0 0', transform: 'none' }
 			],
 			timing
 		);
@@ -40,12 +44,14 @@ export function animateStage(from: StageBox | null, ms: number) {
 	for (const el of panel.children)
 		if (!el.matches('[data-stage-cover]') && !el.querySelector('[data-stage-cover]'))
 			el.animate(
-				[{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }],
+				// No end state: each row lands on its own styles (the hide button is invisible at rest).
+				[{ opacity: 0, translate: '0 14px' }, {}],
 				{ duration: ms * 0.7, delay: ms * 0.25 + row++ * 40, easing: timing.easing, fill: 'backwards' }
 			);
 	// The record slides out from behind the cover, turning as it comes.
 	panel.querySelector('.stage-vinyl')?.animate(
-		[{ opacity: 0, translate: '-3.5rem 0', rotate: '-120deg' }, { opacity: 1, translate: '0 0', rotate: '0deg' }],
+		// Out if the song is playing, tucked in if paused: the record's own style says which.
+		[{ opacity: 0, translate: '-3.5rem 0', rotate: '-120deg' }, {}],
 		{ duration: ms * 1.2, delay: ms * 0.3, easing: timing.easing, fill: 'backwards' }
 	);
 

@@ -123,7 +123,8 @@
 				.querySelector('[data-stage] .stage-vinyl')
 				?.animate(
 					[{ translate: '0 0' }, { translate: '-3.5rem 0', offset: 0.28 }, { translate: '-3.5rem 0', offset: 0.5 }, { translate: '0 0' }],
-					{ duration: ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+					// Added to where the record already sits, out or tucked in.
+					{ duration: ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'add' }
 				);
 		lastId = id;
 	});
@@ -214,7 +215,7 @@
 				<div class="stage-sleeve relative shrink-0 {appearance.vinyl ? 'with-vinyl' : ''}" data-ctx>
 					{#if appearance.vinyl}
 						<!-- Turns only while music plays and the window is on screen. -->
-						<div aria-hidden="true" use:spin={!playback.paused && view.visible} class="stage-vinyl absolute top-2 right-0 rounded-full">
+						<div aria-hidden="true" use:spin={!playback.paused && view.visible} data-spinning={!playback.paused || undefined} class="stage-vinyl absolute top-2 right-0 rounded-full">
 							<span class="absolute inset-[34%] overflow-hidden rounded-full">{@render cover(120)}</span>
 						</div>
 					{/if}

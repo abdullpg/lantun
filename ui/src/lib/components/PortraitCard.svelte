@@ -27,8 +27,9 @@
 	const hasArt = $derived(!!item.thumbnail && attempt < 2);
 </script>
 
-<div class="group relative w-full" data-ctx>
+<div class="group relative w-full" data-card data-ctx>
 	<div
+		data-card-art
 		class="relative aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-2xl bg-muted"
 		role="button"
 		tabindex="0"
@@ -75,6 +76,6 @@
 	<PlaylistMenu
 		{item}
 		showPin={false}
-		triggerClass="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition hover:bg-black/70 focus-visible:shown group-hover:shown cursor-pointer"
+		triggerClass="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer"
 	/>
 </div>

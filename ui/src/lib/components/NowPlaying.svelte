@@ -608,7 +608,7 @@
 								></div>
 							{/if}
 							{#if appearance.vinyl && !showVideo()}
-								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 							{/if}
 							{#if volFlash}{@render volPlate()}{/if}
 							{@render picture()}

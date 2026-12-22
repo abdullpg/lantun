@@ -114,12 +114,12 @@
 
 <div
 	bind:this={root}
-	data-ctx
+	data-card data-ctx
 	class="group relative flex h-full min-w-0 flex-col gap-2 rounded-2xl p-2.5 transition-colors hover:bg-foreground/[0.06]"
 >
 	<ItemMenu
 		{item}
-		triggerClass="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-md transition hover:bg-background focus-visible:shown group-hover:shown cursor-pointer"
+		triggerClass="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer"
 	/>
 	<!-- A div, not a button: `ctxHost` treats a nested <button> as its own thing and would leave the
 	     card's whole cover-and-title block without a right-click menu. -->
@@ -141,6 +141,7 @@
 		     WebKit compute a different gaussian blur every frame, for every card in the repainted
 		     tile. The card's background already answers the hover. -->
 		<div
+			data-card-art
 			class="relative mx-auto aspect-square w-full max-w-44 overflow-hidden rounded-xl bg-muted"
 		>
 			{#if mosaic.length === 4}

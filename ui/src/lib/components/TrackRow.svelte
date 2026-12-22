@@ -290,7 +290,7 @@
 		.filter(Boolean)
 		.join(' ') || undefined}
 	aria-label={selectable ? t(guestAdd ? 'selection.track_guest' : 'selection.track', { title: song.title }) : togglesPause ? `${playback.paused ? 'Play' : 'Pause'} ${song.title}` : guestAdd ? `Add ${song.title} to the session queue` : `Play ${song.title}`}
-	class="group flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-accent/10 {selected
+	class="group flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors duration-200 hover:bg-accent/10 {selected
 		? 'bg-primary/15'
 		: active
 		? 'bg-accent/10'
