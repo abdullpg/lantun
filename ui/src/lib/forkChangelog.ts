@@ -16,6 +16,15 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2.0',
+		date: '2026-12-23',
+		body: `- **Offline:** changing audio quality no longer wipes what was saved; saved songs carry a dot; "Save everything for offline" in Settings
+- **Karaoke:** vocals are turned down while the instrumental is still being made
+- **Colourful background** from the playing cover, behind the titlebar too
+- New Tempo, Pitch & Reverb panel, iOS-style switches, sliding pills, stacked notifications
+- Fixed: stuck drags, a theme marker left behind, heavy dialogs`
+	},
+	{
 		version: '2.1.1-beta.1',
 		date: '2026-12-22',
 		body: `- **Drag to choose:** every pill selector can be dragged or wheel-scrolled, and switches can be swiped

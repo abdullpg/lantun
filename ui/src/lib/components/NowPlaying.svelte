@@ -524,7 +524,7 @@
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
 	data-np-view
-	class="absolute inset-4 z-20 flex flex-col overflow-hidden rounded-[1.5rem] ring-1 ring-foreground/10 inert:bg-background {video.hole
+	class="absolute inset-2 z-20 flex flex-col overflow-hidden rounded-[1.5rem] ring-1 ring-foreground/10 inert:bg-background {video.hole
 		? ''
 		: 'bg-background'}"
 >
@@ -549,8 +549,9 @@
 			{/if}
 		{:else if appearance.artworkBackground && !showVideo()}
 			<!-- The window's own light, the same two layers +layout paints behind the pages. -->
-			<CoverLight ambient />
+			<CoverLight ambient={!appearance.vividBackground} />
 			<CoverLight corner />
+			{#if appearance.vividBackground}<CoverLight />{/if}
 			{#key room.mesh}
 				<div
 					transition:fade={{ duration: motionMs(1100) }}

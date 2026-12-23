@@ -159,6 +159,8 @@ struct AudioFilters {
     viz: bool,
     /// The analyzer's [`VIZ_FINE`] bands instead of [`VIZ_BANDS`].
     viz_fine: bool,
+    /// Vocals turned down while karaoke waits for its instrumental (see [`vocal_cut_filter`]).
+    vocal_cut: bool,
 }
 
 /// Centre frequencies of the 10 bands, the standard octave-spaced graphic-EQ layout (ISO,
@@ -531,6 +533,7 @@ impl Player {
                 meters: false,
                 viz: false,
                 viz_fine: false,
+                vocal_cut: false,
             }),
             speed_bits: AtomicU64::new(1.0_f64.to_bits()),
             a: a.clone(),
@@ -1224,6 +1227,17 @@ impl Player {
         self.update_taps(|af| (af.viz, af.viz_fine) = (on, fine))
     }
 
+    /// Turns centred vocals down on both decks, or back up. Does nothing when already so.
+    pub fn set_vocal_cut(&self, on: bool) -> Result<(), Error> {
+        if self.decks.af.lock().unwrap().vocal_cut == on {
+            return Ok(());
+        }
+        if on {
+            validate_lavfi(&vocal_cut_filter())?;
+        }
+        self.update_taps(|af| af.vocal_cut = on)
+    }
+
     /// The level meters before and after the rack, on both decks (see [`Self::meter_levels`]).
     pub fn set_meters(&self, on: bool) -> Result<(), Error> {
         self.update_taps(|af| af.meters = on)
@@ -1520,6 +1534,12 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
             chain.push_str(&loudness_filter());
         }
     }
+    if af.vocal_cut {
+        if !chain.is_empty() {
+            chain.push(',');
+        }
+        chain.push_str(&vocal_cut_filter());
+    }
     let gain = af_chain(af.gain[deck], 0, 1.0, None);
     if !gain.is_empty() {
         if !chain.is_empty() {
@@ -1580,6 +1600,17 @@ fn apply_filters(decks: &Decks, deck: usize, af: &AudioFilters) -> Result<(), Er
     })?;
     mpv.set_property("speed", af.speed)?;
     Ok(())
+}
+
+/// A stopgap, not a separation: lead vocals sit in the middle of the stereo mix, so above the bass
+/// only the difference between the channels is kept. The bass stays centred below it. A mono
+/// track has no difference and keeps only its bass.
+fn vocal_cut_filter() -> String {
+    let graph = "aformat=channel_layouts=stereo,asplit[a][b];\
+                 [a]lowpass=f=180,pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1[low];\
+                 [b]highpass=f=180,pan=stereo|c0=0.7*c0-0.7*c1|c1=0.7*c1-0.7*c0[side];\
+                 [low][side]amix=inputs=2:normalize=0";
+    format!("@vocalcut:lavfi=graph=%{}%{graph}", graph.len())
 }
 
 /// A pass-through that writes each channel's peak and RMS into the frame's metadata, read back
@@ -2952,6 +2983,11 @@ mod tests {
 
     /// The magnitude `eq-curve.ts` draws (RBJ cookbook, alpha = sin w0 / 2Q for every type)
     /// is what FFmpeg's filters do.
+    #[test]
+    fn mpv_accepts_the_vocal_cut() {
+        super::validate_lavfi(&super::vocal_cut_filter()).unwrap();
+    }
+
     #[test]
     fn filters_match_the_rbj_curve() {
         use super::EqType::{self, *};

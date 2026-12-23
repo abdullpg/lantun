@@ -11,7 +11,7 @@ import { canSelfUpdate, checkBetaUpdate, getSettings, openExternal } from './api
 import { isNewer, isPrerelease } from './version';
 import { getVersion } from '@tauri-apps/api/app';
 
-const RELEASES_URL = 'https://github.com/SimoHypers/limusic/releases/latest';
+const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases/latest';
 
 /**
  * This checkout is a fork: the endpoint and pubkey in `tauri.conf.json` are still upstream's

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::db::now_secs;
 use crate::download::DlError;
@@ -249,6 +249,8 @@ async fn fetch_one(state: &Arc<AppState>, item: Pending) {
                 }
             }
             evict(state);
+            // The rows' "plays offline" marks are read again.
+            let _ = state.app.emit("downloads-changed", ());
         }
         Err(DlError::Cancelled) => {} // never cancelled from here, kept for the match's sake
         Err(e) => {

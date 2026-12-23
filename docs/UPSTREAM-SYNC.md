@@ -12,6 +12,10 @@ left, and how to do the next sync without redoing the thinking.
 - **Leave** features that exist to move a person to upstream's app.
 - Versions, `productName` and the icon set stay Lantun's (`Cargo.toml`, `tauri.conf.json`, `Cargo.lock`).
 
+## 2026-12-23, Lantun 2.2.0
+
+Taken: `88488383` (CI only: the macOS karaoke workflow and the retry of dropped Mac jobs).
+
 ## Last sync: `v1.6.0-rc.5` plus `c93e3e07` from `upstream/dev` (2026-12-21, Lantun 2.0.0-beta.2)
 
 Taken: lyric drafts as files (`commands.rs` `lyric_draft_*`, `api.ts` `lyricDraft*`, the editor, the

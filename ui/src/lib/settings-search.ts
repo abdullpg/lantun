@@ -123,7 +123,8 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.primary_color', 'settings.themes.accent_hint'],
 			['settings.themes.background_color', 'settings.themes.tint_hint'],
 			['settings.themes.artwork_accent', 'settings.themes.artwork_accent_hint'],
-			['settings.themes.matugen', 'settings.themes.matugen_hint']
+			['settings.themes.matugen', 'settings.themes.matugen_hint'],
+			['common.reset', 'settings.themes.reset_theme_hint']
 		]
 	],
 	[
@@ -155,6 +156,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.player_album', 'settings.themes.player_album_hint'],
 			['settings.themes.open_player', 'settings.themes.open_player_hint'],
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
+			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
 			['settings.themes.popup_light', 'settings.themes.popup_light_hint'],
 			['settings.themes.glass', 'settings.themes.glass_hint'],
 			['settings.themes.vinyl', 'settings.themes.vinyl_hint'],
@@ -268,8 +270,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		'help',
 		'settings.sections.support',
 		[
-			['dialogs.shortcuts.title'],
-			['settings.about.discord', 'settings.about.discord_hint']
+			['dialogs.shortcuts.title']
 		]
 	],
 	['contributing', 'limusic.drafts.title', [['limusic.drafts.title', 'limusic.drafts.hint']]],
@@ -393,6 +394,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.data.long_cache_limit', 'settings.data.long_cache_limit_hint'],
 			['settings.data.offline_mode', 'settings.data.offline_mode_hint'],
 			['settings.data.offline_ready', 'settings.data.offline_ready_hint'],
+			['settings.data.keep_all', 'settings.data.keep_all_hint'],
 			['settings.data.backup_export', 'settings.data.backup_export_hint'],
 			['settings.data.backup_restore', 'settings.data.backup_restore_hint'],
 			['settings.data.auto_backup', 'settings.data.auto_backup_hint']
@@ -403,7 +405,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		'about',
 		'settings.sections.support',
 		[
-			['settings.about.kofi', 'settings.about.kofi_hint']
+			['settings.about.github', 'settings.about.github_hint']
 		]
 	],
 	[

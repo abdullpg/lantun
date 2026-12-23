@@ -36,6 +36,7 @@
 		"button": {
 			"options": "Opsi karaoke",
 			"ready": "Karaoke aktif: vokal dihilangkan",
+			"ducked": "Vokal diredam",
 			"preparing": "Karaoke aktif: menyiapkan lagu ini",
 			"failed": "Karaoke tidak dapat menyiapkan lagu ini",
 			"too_long": "Karaoke aktif: lagu ini terlalu panjang"
@@ -373,6 +374,7 @@
 		"download": "Unduh",
 		"remove_download": "Hapus unduhan",
 		"downloaded_badge": "Terunduh",
+		"cached_badge": "Bisa diputar offline",
 		"download_needs_internet": "Sambungkan ke internet untuk mengunduh",
 		"open_player": "Buka pemutar",
 		"minimize_player": "Minimalkan pemutar",
@@ -966,6 +968,8 @@
 			"player_album": "Album dan tahun di bawah judul",
 			"player_album_hint": "Menampilkan album dan tahun rilis setelah nama artis. Klik album untuk membukanya. Hanya tata letak baru.",
 			"artwork_background": "Latar belakang sampul",
+			"vivid_background": "Latar penuh warna",
+			"vivid_background_hint": "Semua warna sampul yang diputar tampil di belakang jendela, bukan hanya satu cahaya tipis.",
 			"artwork_background_hint": "Beri warna pada tampilan pemutar dengan sampul trek yang sedang diputar (diburamkan). Mati: membiarkannya polos.",
 			"glass": "Efek kaca",
 			"glass_hint": "Tepi berkilap dan bayangan halus di panggung pemutar dan bilah atas. Mati: permukaan rata.",
@@ -1181,6 +1185,10 @@
 			"action_show_app_hint": "Bawa jendela Limusic ke latar depan."
 		},
 		"data": {
+			"keep_all": "Simpan semua untuk offline",
+			"keep_all_hint": "Mengambil playlist, sampul, dan lirik sekarang di belakang layar. Lagunya sendiri tersimpan saat diputar atau diunduh.",
+			"keep_all_button": "Simpan sekarang",
+			"keep_all_started": "Disimpan di belakang layar",
 			"offline_ready": "Siap offline",
 			"offline_ready_hint": "Yang tersimpan di komputer ini untuk didengar tanpa internet.",
 			"offline_ready_counts": "{songs} lagu tersimpan · {lyrics} punya lirik · {covers} punya sampul",
@@ -1248,7 +1256,10 @@
 			"discord_button": "Buka Discord",
 			"kofi": "Belikan saya kopi",
 			"kofi_hint": "Limusic gratis dan akan selalu gratis. Ko-fi tersedia jika Anda ingin memberikan dukungan donasi.",
-			"kofi_button": "Buka Ko-fi"
+			"kofi_button": "Buka Ko-fi",
+			"github": "GitHub",
+			"github_hint": "Kode sumber, rilis, dan laporan bug Lantun.",
+			"github_button": "Buka GitHub"
 		},
 		"discord": {
 			"enable": "Rich Presence",
@@ -1468,6 +1479,8 @@
 			"show_this_list": "Tampilkan daftar ini"
 		},
 		"tempo_pitch": {
+			"link": "Kaitkan kecepatan ke nada",
+			"link_hint": "Gaya piringan hitam: kecepatan ikut mengubah nada",
 			"title": "Tempo, nada & gema",
 			"desc": "Berlaku untuk semua yang Anda putar, hingga Anda mengembalikannya atau membuka ulang aplikasi.",
 			"presets": "Preset",

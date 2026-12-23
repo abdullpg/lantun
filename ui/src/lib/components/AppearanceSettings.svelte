@@ -13,6 +13,8 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { mode, setMode, userPrefersMode } from 'mode-watcher';
+	import { fly } from 'svelte/transition';
+	import { motionMs } from '$lib/theme.svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Cancel01Icon,
@@ -32,7 +34,6 @@
 	import * as Select from '$lib/components/ui/select';
 	import * as Popover from '$lib/components/ui/popover';
 	import ColorPicker from '$lib/components/ColorPicker.svelte';
-	import ThemeMock from '$lib/components/ThemeMock.svelte';
 	import Segmented from './Segmented.svelte';
 	import { slideMark } from '$lib/slidemark';
 	import { LEVELS as ZOOM_LEVELS, setZoom, zoom } from '$lib/zoom.svelte';
@@ -71,7 +72,7 @@
 
 	// One component, four small tabs: they share the preview, the font state and the row shape.
 	let { view }: { view: 'themes' | 'layout' | 'player' | 'motion' } = $props();
-	const preview = $derived(view === 'themes' || view === 'layout');
+
 
 	const GROUP = 'mb-5 last:mb-1';
 	const LABEL =
@@ -79,6 +80,13 @@
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 
 	const isDark = $derived(mode.current === 'dark');
+
+	// "System" while the system is already dark changes nothing to look at: no reveal for that.
+	function pickMode(e: MouseEvent, id: Parameters<typeof setMode>[0]) {
+		const dark = id === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : id === 'dark';
+		if (dark === isDark) setMode(id);
+		else reveal(e, () => setMode(id));
+	}
 
 	// --- Live preview -----------------------------------------------------------------------------
 	// What a drag in progress would set. Empty between drags; the miniatures read it over `custom`.
@@ -104,26 +112,6 @@
 		clearTimeout(commitTimer);
 		commitTimer = setTimeout(() => commit(patch), 150);
 	}
-
-	// The playing track when there is one, so the preview is your app and not a sample of it. Same
-	// stand-in as the Discord tab's preview otherwise. The 120px cover is the one the player bar has
-	// already loaded.
-	const hour = new Date().getHours();
-	const daypart: TranslationKey =
-		hour < 5
-			? 'home.good_night'
-			: hour < 12
-				? 'home.good_morning'
-				: hour < 18
-					? 'home.good_afternoon'
-					: 'home.good_evening';
-	const detail = $derived({
-		heading: t(daypart),
-		title: playback.now?.title ?? 'Higher Ground',
-		artist: playback.now?.artists ?? 'Nova Sky',
-		play: t('common.play_all'),
-		cover: thumb(playback.now?.thumbnail, 120)
-	});
 
 	// --- Colours ----------------------------------------------------------------------------------
 	// Picked to hold up as a fill under white text in both modes (all of them get the light
@@ -334,7 +322,7 @@
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
-							onclick={(e) => reveal(e, () => applyTheme(th.id))}
+							onclick={(e) => th.id !== theme.id && reveal(e, () => applyTheme(th.id))}
 							aria-pressed={theme.id === th.id}
 							class="flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-2 text-sm transition-colors {theme.id ===
 							th.id
@@ -399,6 +387,7 @@
 					desc: t('settings.themes.matugen_hint'),
 					control: matugenSwitch
 				})}
+				{@render resetRow()}
 			</div>
 		</section>
 
@@ -460,6 +449,7 @@
 					control: addFontButton,
 					below: custom.fontFiles.length ? fontFileList : undefined
 				})}
+				{@render resetRow()}
 			</div>
 		</section>
 
@@ -491,6 +481,11 @@
 					title: t('settings.themes.artwork_background'),
 					desc: t('settings.themes.artwork_background_hint'),
 					control: artworkBgSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.vivid_background'),
+					desc: t('settings.themes.vivid_background_hint'),
+					control: vividBgSwitch
 				})}
 				{@render row({
 					title: t('settings.themes.vinyl'),
@@ -582,30 +577,22 @@
 		{/if}
 	</div>
 
-	{#if preview}
-	<aside
-		data-settings-aside
-		class="flex shrink-0 gap-3 px-4 py-4 lg:w-[17rem] lg:flex-col lg:border-l max-lg:items-center max-lg:border-b max-lg:py-3"
-	>
-		<h3 class="{LABEL} max-lg:hidden">{t('settings.themes.preview')}</h3>
-		<div class="max-lg:w-52 max-lg:shrink-0">
-			<ThemeMock id={theme.id} dark={isDark} overrides={live} {detail} />
-		</div>
-		<div class="flex min-w-0 flex-col gap-3 lg:flex-1">
-			<p class="text-xs leading-relaxed text-muted-foreground">{t('settings.themes.preview_hint')}</p>
-			<div class="flex flex-col items-start gap-1.5 lg:mt-auto">
-				<Button variant="outline" size="sm" disabled={isDefaultCustom()} onclick={resetAll}>
-					<HugeiconsIcon icon={ArrowTurnBackwardIcon} size={15} strokeWidth={2} />
-					{t('common.reset')}
-				</Button>
-				<p class="text-xs leading-relaxed text-muted-foreground max-lg:hidden">
-					{t('settings.themes.reset_theme_hint')}
-				</p>
-			</div>
-		</div>
-	</aside>
-	{/if}
 </div>
+
+{#snippet resetRow()}
+	{@render row({
+		title: t('common.reset'),
+		desc: t('settings.themes.reset_theme_hint'),
+		control: resetButton
+	})}
+{/snippet}
+
+{#snippet resetButton()}
+	<Button variant="outline" size="sm" disabled={isDefaultCustom()} onclick={resetAll}>
+		<HugeiconsIcon icon={ArrowTurnBackwardIcon} size={15} strokeWidth={2} />
+		{t('common.reset')}
+	</Button>
+{/snippet}
 
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
      the title, so a wide font or a long translation doesn't squeeze the title onto two lines. -->
@@ -614,7 +601,7 @@
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
-				onclick={(e) => reveal(e, () => setMode(m.id))}
+				onclick={(e) => pickMode(e, m.id)}
 				aria-pressed={userPrefersMode.current === m.id}
 				class="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {userPrefersMode.current ===
 				m.id
@@ -730,7 +717,11 @@
 {#snippet radiusValue()}
 	<div class="flex items-center gap-1">
 		<span class="font-mono text-xs text-muted-foreground tabular-nums">
-			{Math.round((draft.radius ?? effective.radius) * 16)}px
+			{#key Math.round((draft.radius ?? effective.radius) * 16)}
+				<span class="inline-block" in:fly={{ y: 6, duration: motionMs(180) }}>
+					{Math.round((draft.radius ?? effective.radius) * 16)}px
+				</span>
+			{/key}
 		</span>
 		{@render resetIcon(custom.radius !== null, () => commit({ radius: null }))}
 	</div>
@@ -768,7 +759,7 @@
 			title={t('dialogs.shortcuts.reset_zoom')}
 			class="h-7 w-14 cursor-pointer rounded-md text-xs font-medium tabular-nums transition-colors hover:bg-background"
 		>
-			{pct(zoom.level)}
+			{#key zoom.level}<span class="inline-block" in:fly={{ y: 6, duration: motionMs(180) }}>{pct(zoom.level)}</span>{/key}
 		</button>
 		<button
 			type="button"
@@ -973,6 +964,11 @@
 {#snippet artworkBgSwitch()}<Switch
 		checked={appearance.artworkBackground}
 		onCheckedChange={(on) => setAppearance({ artworkBackground: on })}
+	/>{/snippet}
+{#snippet vividBgSwitch()}<Switch
+		checked={appearance.vividBackground}
+		disabled={!appearance.artworkBackground}
+		onCheckedChange={(on) => setAppearance({ vividBackground: on })}
 	/>{/snippet}
 {#snippet fontSelect(key: FontKey, label: string)}
 	<Select.Root

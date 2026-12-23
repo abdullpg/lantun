@@ -581,6 +581,15 @@ const GIVE_UP_AFTER: u32 = 5;
 
 static KEEPING: AtomicBool = AtomicBool::new(false);
 
+/// Set by "save everything for offline": the running pass, or the next, takes every song the app
+/// knows and looks again for timed lyrics where only untimed ones are stored.
+static EVERYTHING: AtomicBool = AtomicBool::new(false);
+
+pub fn keep_everything(state: &Arc<AppState>) {
+    EVERYTHING.store(true, Ordering::SeqCst);
+    keep_offline(state);
+}
+
 /// Whether a `keep_offline` pass is running.
 pub fn keeping() -> bool {
     KEEPING.load(Ordering::SeqCst)
@@ -599,7 +608,8 @@ pub fn keep_offline(state: &Arc<AppState>) {
         let mut tried = HashSet::new();
         let mut unanswered = 0;
         while !offline(&state) && unanswered < GIVE_UP_AFTER {
-            let wanted = state.db.missing_offline_lyrics(now_secs(), MISS_TTL_SECS);
+            let everything = EVERYTHING.load(Ordering::SeqCst);
+            let wanted = state.db.offline_lyrics(now_secs(), MISS_TTL_SECS, everything);
             let Some(w) = wanted.into_iter().find(|w| !tried.contains(&w.video_id)) else { break };
             tried.insert(w.video_id.clone());
             let req = LyricsRequest {
@@ -615,7 +625,11 @@ pub fn keep_offline(state: &Arc<AppState>) {
             };
             let song =
                 crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
+            let again = everything.then(|| req.clone());
             let found = cached_or_fetched(&state, req).await.is_some();
+            if let Some(again) = again {
+                upgrade(&state, again, 0).await;
+            }
             // No row written: every provider errored.
             let stored = state.db.get_lyrics_row(&w.video_id, now_secs(), MISS_TTL_SECS).is_some();
             unanswered = if stored || found { 0 } else { unanswered + 1 };
@@ -629,6 +643,7 @@ pub fn keep_offline(state: &Arc<AppState>) {
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
+        EVERYTHING.store(false, Ordering::SeqCst);
         KEEPING.store(false, Ordering::SeqCst);
     });
 }
@@ -639,6 +654,10 @@ const RECHECK_PLAIN_SECS: i64 = 3 * 24 * 3600;
 /// A song cached with an untimed lyric is walked again now and then, and takes the answer only if
 /// it is timed. Never one picked by hand. ("No lyrics" already expires on its own.)
 pub async fn upgrade_plain(state: &AppState, req: LyricsRequest) {
+    upgrade(state, req, RECHECK_PLAIN_SECS).await
+}
+
+async fn upgrade(state: &AppState, req: LyricsRequest, age_secs: i64) {
     if state.db.get_setting("offline_mode").as_deref() == Some("true") {
         return;
     }
@@ -650,7 +669,7 @@ pub async fn upgrade_plain(state: &AppState, req: LyricsRequest) {
         return;
     };
     let Ok(old) = serde_json::from_str::<Lyrics>(&json) else { return };
-    if old.synced || old.instrumental || old.pinned || now - at < RECHECK_PLAIN_SECS {
+    if old.synced || old.instrumental || old.pinned || now - at < age_secs {
         return;
     }
     // Stamped first: whatever comes back, the next look is days away.

@@ -132,6 +132,8 @@ export const LYRICS_DEFAULTS = {
 export const appearance = $state({
 	/** Blur the playing track's artwork behind the now-playing view. */
 	artworkBackground: true,
+	/** That background in all the cover's colours, rather than one faint light. */
+	vividBackground: true,
 	/** Popups carry the cover's light at their top left, like the stage does (layout.css). */
 	popupLight: true,
 	/** The stage's glass surfaces have a lit top edge and a soft shadow. Off, they are flat. */
@@ -738,6 +740,7 @@ function readStored(): void {
 		const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}');
 		for (const k of [
 			'artworkBackground',
+			'vividBackground',
 			'popupLight',
 			'blurPlaylistHeader',
 			'nowPlayingPill',

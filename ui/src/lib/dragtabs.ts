@@ -69,6 +69,7 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 	let swipe: { id: number; x: number; left: number } | null = null;
 	const swiping = (e: PointerEvent) => {
 		if (e.pointerId !== swipe?.id) return;
+		if (!e.buttons) return swiped();
 		if (!dragged && Math.abs(e.clientX - swipe.x) < 4) return;
 		dragged = true;
 		node.dataset.tabdrag = '';
@@ -78,6 +79,7 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 		window.removeEventListener('pointermove', swiping);
 		window.removeEventListener('pointerup', swiped);
 		window.removeEventListener('pointercancel', swiped);
+		window.removeEventListener('blur', swiped);
 		if (swipe) delete node.dataset.tabdrag;
 		swipe = null;
 	};
@@ -101,6 +103,7 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 			window.addEventListener('pointermove', swiping);
 			window.addEventListener('pointerup', swiped);
 			window.addEventListener('pointercancel', swiped);
+			window.addEventListener('blur', swiped);
 			return;
 		}
 		const style = getComputedStyle(node);
@@ -127,9 +130,11 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
 		window.addEventListener('pointercancel', cancel);
+		window.addEventListener('blur', cancel);
 	};
 	const move = (e: PointerEvent) => {
 		if (e.pointerId !== id) return;
+		if (!e.buttons) return cancel();
 		const dx = e.clientX - start.x;
 		const dy = e.clientY - start.y;
 		if (!dragged && Math.hypot(dx, dy) < 4) return;
@@ -168,6 +173,7 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 		window.removeEventListener('pointermove', move);
 		window.removeEventListener('pointerup', up);
 		window.removeEventListener('pointercancel', cancel);
+		window.removeEventListener('blur', cancel);
 		id = null;
 		delete node.dataset.tabdrag;
 		for (const el of items()) el.removeAttribute('data-dragover');

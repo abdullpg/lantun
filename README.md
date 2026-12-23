@@ -43,7 +43,7 @@ Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komen
 
 ### Settings
 
-Setelan berkelompok dengan kotak cari.
+Setelan berkelompok dengan kotak cari. Latar jendela bisa memakai seluruh warna sampul yang diputar ("Latar penuh warna"), atau satu cahaya tipis.
 
 ![Settings](assets/docs/lantun-settings.png)
 
@@ -102,6 +102,8 @@ Dari Limusic:
 - Memutar langsung dari YouTube Music lewat libmpv, gapless, dengan normalisasi volume
 - Lirik sinkron dari beberapa sumber, terjemahan, lirik mengambang, dan karaoke di komputer sendiri
 - Unduhan dan mode offline, lengkap dengan lirik tersimpan dan panel Siap offline
+- Lagu yang pernah diputar tersimpan otomatis (ditandai titik di sampulnya), dan "Simpan semua untuk offline" mengambil playlist, sampul, serta lirik sekaligus
+- Karaoke meredam vokal sementara selagi instrumentalnya dibuat
 - Latar pemutar bergerak dan efek baris lirik
 - Login dengan beberapa akun, playlist, riwayat (pemutaran yang gagal terkirim dicoba lagi)
 - Mini player, Listen Together, Last.fm, ListenBrainz, Discord Rich Presence

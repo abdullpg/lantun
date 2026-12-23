@@ -16,7 +16,6 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as api from '$lib/api';
 	import { toggleMode } from 'mode-watcher';
-	import DiscordIcon from './DiscordIcon.svelte';
 	import { auth, openChannelPicker, toast } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
@@ -272,18 +271,6 @@
 				<HugeiconsIcon icon={Sun01Icon} class="size-4 shrink-0 dark:hidden" />
 				<HugeiconsIcon icon={Moon02Icon} class="hidden size-4 shrink-0 dark:block" />
 				{t('a11y.toggle_theme')}
-			</Button>
-			<Button
-				variant="ghost"
-				size="sm"
-				class="w-full justify-start gap-2"
-				onclick={() => {
-					menuOpen = false;
-					api.openExternal(api.DISCORD_URL).catch((e) => toast.error(t('toasts.browser_failed', { error: String(e) })));
-				}}
-			>
-				<DiscordIcon class="size-4 shrink-0" />
-				{t('nav.discord')}
 			</Button>
 		</div>
 	</div>

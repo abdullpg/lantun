@@ -1529,7 +1529,7 @@ img[data-broken] {
    aside then, since everything around the picture is painted by +layout. */
 :root {
 	/* The capsule and its gap above: dialog backdrops and Recap start below it. */
-	--capsule-h: 5rem;
+	--capsule-h: 4rem;
 }
 @media (max-height: 699px) {
 	:root {
@@ -1863,20 +1863,12 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	/* Movement is a separate set, so "off" and reduced motion keep only the shade. */
 	@media (prefers-reduced-motion: no-preference) {
 		@media (hover: hover) {
-			html:not([data-motion='off']) :where(button[data-slot='button']:not(.w-full, [data-size='link']), [data-play-button], [data-theater-play]):where(:hover:not(:disabled)) {
+			html:not([data-motion='off']) :where([data-play-button], [data-theater-play]):where(:hover:not(:disabled)) {
 				scale: var(--ios-scale-hover);
 			}
 		}
-		html:not([data-motion='off']) :where(button, [role='tab'], a[data-slot='button']):where(:active:not(:disabled)) {
-			scale: var(--ios-scale-press);
-		}
 		html:not([data-motion='off']) :is([data-play-button], [data-theater-play], [data-lacquer]):active:not(:disabled) {
 			scale: var(--ios-scale-press);
-		}
-		/* Rows and other full-width targets barely give. */
-		html:not([data-motion='off']) :is(button.w-full, [role='button'][data-ctx]:not(:has(button:active))):active:not(:disabled) {
-			scale: 0.98;
-			translate: none;
 		}
 	}
 }
@@ -2213,14 +2205,8 @@ html .hover-pill {
 		height var(--dur-base) var(--ease-out),
 		scale var(--dur-fast) var(--ease-out);
 }
-html [data-pill]:active > .hover-pill {
-	scale: 0.98;
-}
 html [data-pill] :is(button, a, [role^='menuitem'], [role='option']):hover {
 	background-color: transparent;
-}
-html [data-pill] :is(button, a, [role^='menuitem'], [role='option']):active {
-	scale: 0.98;
 }
 html :is(.bg-popover, [data-slot='popover-content']) :is(button, a, [role='menuitem'], [role='option']):not([role='switch'], [data-slot='button'], [class*='rounded-full']) {
 	border-radius: 0.5rem;
@@ -2354,8 +2340,9 @@ html[data-glass='off'] .lyric-line[data-line] {
 
 /* Frosted material, as on iOS, for what really has content under it: menus, popups and the pinned
    bar. Chromium only (WebKitGTK re-runs it on the CPU), and off with the Glass switch. The capsule
-   and the stage have only the backdrop behind them, so a blur there would show nothing. */
-html.chromium:not([data-glass='off']) :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content']) {
+   and the stage have only the backdrop behind them, so a blur there would show nothing. Not dialogs:
+   they are large and the page moves under them, so the blur ran again on every frame. */
+html.chromium:not([data-glass='off']) :is(.bg-popover:not([data-slot='dialog-content']), [data-slot='popover-content'], [data-slot='select-content']) {
 	background-color: var(--ios-glass-thick);
 	backdrop-filter: var(--ios-blur-lg);
 }
@@ -3007,4 +2994,164 @@ html[data-lyric-align='right'] [data-line][data-duet][data-far] {
 }
 html[data-lyric-align='center'] [data-line] {
 	padding-inline: 0;
+}
+
+/* --- Corners and type -----------------------------------------------------------------------------
+   Rounded corners, not pills, on chips, segmented controls, pinned bars and the settings sheet.
+   Round things (play, avatars, switches) stay round. */
+html .seg,
+html .seg :is(button, a, [role='tab']),
+html [data-marks] > :is(button, a, [role='tab']).rounded-full,
+html .float-bar,
+html [data-stuck] {
+	border-radius: 0.625rem;
+}
+html [data-slot='dialog-content'] {
+	border-radius: 1rem;
+}
+html [data-slot='dialog-content'] section > [data-settings-card] {
+	border-radius: 0.875rem;
+}
+html [data-settings-nav] button {
+	border-radius: 0.625rem;
+}
+/* Headings sit tighter and heavier; figures share one width, so times and counts don't jitter. */
+html {
+	font-variant-numeric: tabular-nums;
+}
+html :is(h1, h2) {
+	letter-spacing: -0.02em;
+}
+
+/* A slider glides to a clicked, keyed or wheeled value; while held it stays under the pointer. */
+[data-slot='slider']:not([data-dragging]) :is([data-slot='slider-thumb'], [data-slot='slider-range']) {
+	transition:
+		left var(--dur-base) var(--ease-out),
+		right var(--dur-base) var(--ease-out),
+		scale var(--dur-fast) var(--ease-out);
+}
+
+/* The native dropdowns drawn like the app's own menus (WebView2; other engines keep the system
+   list, which ignores this). */
+@supports (appearance: base-select) {
+	html select,
+	html ::picker(select) {
+		appearance: base-select;
+	}
+	html select {
+		align-items: center;
+		justify-content: space-between;
+	}
+	html ::picker(select) {
+		margin-block: 0.25rem;
+		max-height: 18rem;
+		padding: 0.375rem;
+		border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+		border-radius: 0.875rem;
+		background: var(--popover);
+		color: var(--popover-foreground);
+		box-shadow: var(--ios-shadow-lg);
+	}
+	html select option {
+		padding: 0.4rem 0.625rem;
+		border-radius: 0.5rem;
+	}
+	html select option:is(:hover, :focus-visible) {
+		background: color-mix(in oklab, var(--foreground) 10%, transparent);
+	}
+	html select option:checked {
+		background: color-mix(in oklab, var(--primary) 16%, transparent);
+	}
+}
+
+/* Held, the switch's knob turns to a drop of clear glass, larger than the track, and settles back
+   to solid on release. Drawn on a pseudo-element: the knob keeps its box, so the drag is unchanged.
+   No backdrop-filter: the rim and the sheen carry it over a flat track. */
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
+	position: relative;
+	transition:
+		transform var(--dur-base) cubic-bezier(0.3, 1.3, 0.5, 1),
+		width var(--dur-fast) var(--ease-out),
+		background-color var(--dur-fast) linear,
+		box-shadow var(--dur-fast) linear;
+}
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default'] [data-slot='switch-thumb']::before {
+	content: '';
+	position: absolute;
+	inset: -4px;
+	border-radius: 9999px;
+	pointer-events: none;
+	opacity: 0;
+	scale: 0.7;
+	background: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08) 48%, rgb(255 255 255 / 0.32));
+	box-shadow:
+		inset 0 1px 1px rgb(255 255 255 / 0.9),
+		inset 0 -1px 1px rgb(255 255 255 / 0.55),
+		inset 0 0 0 1px rgb(255 255 255 / 0.28),
+		inset 0 0 8px rgb(255 255 255 / 0.22),
+		0 4px 14px rgb(0 0 0 / 0.32);
+	transition:
+		opacity var(--dur-fast) linear,
+		scale var(--dur-base) var(--ease-spring);
+}
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb'] {
+	width: 22px;
+	background: transparent;
+	box-shadow: none;
+}
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb']::before {
+	opacity: 1;
+	scale: 1;
+}
+
+/* A hovered notice holds, and its life line with it (toaststack.ts). */
+[data-toasts] .toast-island:hover .toast-life {
+	animation-play-state: paused;
+}
+
+/* Chip groups with a sliding marker (data-chips): the marker is the picked chip's background. */
+html [data-chips] > [aria-pressed='true'] {
+	background-color: transparent;
+	border-color: transparent;
+}
+
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default'][data-state='checked']:not([data-disabled]):active [data-slot='switch-thumb'] {
+	transform: translateX(20px);
+}
+
+/* Secondary actions are a soft fill, not a white outline. */
+html:not(.theme-material) [data-slot='button'][data-variant='outline'] {
+	border-color: transparent;
+	background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+html:not(.theme-material) [data-slot='button'][data-variant='outline']:hover {
+	background: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+/* In menus and popovers the hover and picked fills are a sheet of light, not a darker patch. */
+html:not([data-glass='off']) :is([data-slot='popover-content'], [data-slot='select-content'], [data-slot='dropdown-menu-content'], [data-slot='context-menu-content']) {
+	--muted: color-mix(in oklab, var(--foreground) 14%, transparent);
+	--accent: color-mix(in oklab, var(--foreground) 14%, transparent);
+	--accent-foreground: var(--foreground);
+}
+
+/* A settings tab rises in, clearly enough to read as a change of page. */
+[data-slot='dialog-content'] .tab-in {
+	animation: settings-tab calc(var(--dur-base) * 1.75) var(--ease-out) backwards;
+}
+@keyframes settings-tab {
+	from {
+		opacity: 0;
+		translate: 0 calc(16px * var(--motion-k, 1));
+	}
+}
+
+/* Dragged, the colour follows the finger rather than waiting for the release. */
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-dragging][data-state] {
+	background: linear-gradient(to right, var(--primary) var(--fill), rgb(120 120 128 / 0.32) var(--fill));
+}
+/* The glass bends what is under it: the track's colour shows through, softened and richer. Only
+   while held, so nothing is filtered at rest. */
+html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb']::before {
+	backdrop-filter: blur(2px) saturate(1.9);
 }

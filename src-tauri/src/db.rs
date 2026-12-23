@@ -1120,7 +1120,8 @@ impl Db {
 
     pub fn retry_pending_history(&self, id: i64) {
         let conn = self.0.lock().unwrap();
-        let _ = conn.execute("UPDATE pending_history SET attempts = attempts + 1 WHERE id = ?1", [id]);
+        let _ =
+            conn.execute("UPDATE pending_history SET attempts = attempts + 1 WHERE id = ?1", [id]);
     }
 
     pub fn remove_pending_history(&self, id: i64) {
@@ -1272,6 +1273,12 @@ impl Db {
     /// The kept songs ([`Db::playable_ids`]) with no lyrics row, or a "no lyrics" one older than
     /// `miss_ttl`. Shuffled, so songs that never get an answer can't hold the rest back.
     pub fn missing_offline_lyrics(&self, now: i64, miss_ttl: i64) -> Vec<WantedLyrics> {
+        self.offline_lyrics(now, miss_ttl, false)
+    }
+
+    /// [`Db::missing_offline_lyrics`], or with `everything` every song the app knows, its lyrics
+    /// stored or not.
+    pub fn offline_lyrics(&self, now: i64, miss_ttl: i64, everything: bool) -> Vec<WantedLyrics> {
         let conn = self.0.lock().unwrap();
         let sql = "SELECT p.video_id,
                        COALESCE(d.title, json_extract(m.song_json, '$.title')),
@@ -1280,17 +1287,19 @@ impl Db {
                        NULLIF(d.duration_secs, 0),
                        json_extract(m.song_json, '$.duration')
                    FROM (SELECT video_id FROM downloads WHERE state = 'done'
-                         UNION SELECT video_id FROM audio_cache) p
+                         UNION SELECT video_id FROM audio_cache
+                         UNION SELECT video_id FROM song_meta WHERE ?3
+                         UNION SELECT video_id FROM listen_songs WHERE ?3) p
                    LEFT JOIN downloads d USING (video_id)
                    LEFT JOIN (SELECT video_id, song_json FROM song_meta
                        UNION ALL SELECT video_id, song_json FROM listen_songs
                        WHERE video_id NOT IN (SELECT video_id FROM song_meta)) m USING (video_id)
                    LEFT JOIN lyrics_cache l USING (video_id)
-                   WHERE (l.video_id IS NULL OR (l.lyrics IS NULL AND ?1 - l.fetched_at > ?2))
+                   WHERE (?3 OR l.video_id IS NULL OR (l.lyrics IS NULL AND ?1 - l.fetched_at > ?2))
                        AND COALESCE(json_extract(m.song_json, '$.is_episode'), 0) = 0
                    ORDER BY RANDOM()";
         let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
-        stmt.query_map([now, miss_ttl], |r| {
+        stmt.query_map([now, miss_ttl, everything as i64], |r| {
             Ok(WantedLyrics {
                 video_id: r.get(0)?,
                 title: r.get(1)?,

@@ -67,7 +67,8 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { auth, dismissToast, holdToasts, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { flip } from 'svelte/animate';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { installPressFx } from '$lib/pressfx';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
@@ -366,10 +367,10 @@
 		{/if}
 		<ResizeBorders />
 		<!-- Before the capsule and the row, so both paint over it. -->
-		{#if appearance.artworkBackground && !np.open && !video.hole}<CoverLight ambient /><CoverLight corner />{/if}
+		{#if appearance.artworkBackground && !video.hole}<CoverLight ambient={!appearance.vividBackground} /><CoverLight corner />{#if appearance.vividBackground}<CoverLight />{/if}{/if}
 		<Titlebar />
 		<!-- relative: the player view is an absolute overlay inside it. -->
-		<div data-shell-row class="relative flex min-h-0 flex-1 gap-6 overflow-hidden p-4">
+		<div data-shell-row class="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-2">
 			<!-- Taken down, not hidden, under the player view and theater: they show their own cover
 			     and lyrics. -->
 			{#if !ui.theaterOpen}<Stage covered={pageCover.player} />{/if}
@@ -503,15 +504,22 @@
 		</div>
 	{/if}
 
-	{#if ui.toast}
-		{@const t = ui.toast}
-		{#key t.id}
+	<!-- Newest last, under the ones it follows. The hovered one stays while it is hovered. -->
+	<div
+		data-toasts
+		role="status"
+		class="pointer-events-none fixed inset-x-0 top-[calc(var(--capsule-h,3.5rem)+0.375rem)] z-[100] flex flex-col items-center gap-2 px-4"
+	>
+		{#each ui.toasts as t (t.id)}
 		<div
 			in:island={{ ms: motionMs(420) }}
 			out:island={{ ms: motionMs(260) }}
-			class="pointer-events-none fixed inset-x-0 top-[calc(var(--capsule-h,3.5rem)+0.375rem)] z-[100] flex justify-center px-4"
+			animate:flip={{ duration: motionMs(260) }}
 		>
 			<div
+				role="group"
+				onpointerenter={() => holdToasts(t.id, true)}
+				onpointerleave={() => holdToasts(t.id, false)}
 				class="toast-island pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-medium"
 				style="--toast-ms:{t.ms}ms"
 			>
@@ -528,7 +536,7 @@
 						class="h-4 w-4 shrink-0 text-muted-foreground"
 					/>
 				{/if}
-				<button type="button" class="cursor-pointer text-left" onclick={() => (ui.toast = null)}>{t.msg}</button>
+				<button type="button" class="cursor-pointer text-left" onclick={() => dismissToast(t.id)}>{t.msg}</button>
 				{#if t.action}
 					{@const action = t.action}
 					<Button
@@ -536,7 +544,7 @@
 						variant="outline"
 						class="-my-1 ml-1 h-7"
 						onclick={() => {
-							ui.toast = null;
+							dismissToast(t.id);
 							action.run();
 						}}
 					>
@@ -545,6 +553,6 @@
 				{/if}
 			</div>
 		</div>
-		{/key}
-	{/if}
+		{/each}
+	</div>
 {/if}

@@ -36,6 +36,7 @@
 		"button": {
 			"options": "Karaoke options",
 			"ready": "Karaoke on: vocals removed",
+			"ducked": "Vocals lowered",
 			"preparing": "Karaoke on: getting this song ready",
 			"failed": "Karaoke couldn't prepare this song",
 			"too_long": "Karaoke on: this song is too long"
@@ -373,6 +374,7 @@
 		"download": "Download",
 		"remove_download": "Remove download",
 		"downloaded_badge": "Downloaded",
+		"cached_badge": "Plays offline",
 		"download_needs_internet": "Connect to the internet to download",
 		"open_player": "Open player",
 		"minimize_player": "Minimise player",
@@ -966,6 +968,8 @@
 			"player_album": "Album and year under the title",
 			"player_album_hint": "Shows the song's album and release year after the artists. Clicking the album opens it. New layout only.",
 			"artwork_background": "Artwork background",
+			"vivid_background": "Colourful background",
+			"vivid_background_hint": "All of the playing cover's colours behind the window, instead of one faint light.",
 			"artwork_background_hint": "Tint the player view with the playing track's cover, blurred. Off leaves it plain.",
 			"glass": "Glass surfaces",
 			"glass_hint": "A lit edge and soft shadow on the player stage and the top bar. Off makes them flat.",
@@ -1185,6 +1189,10 @@
 			"action_show_app_hint": "Bring the Limusic window to the foreground."
 		},
 		"data": {
+			"keep_all": "Save everything for offline",
+			"keep_all_hint": "Fetches your playlists, their covers and lyrics now, in the background. Songs themselves are kept as you play or download them.",
+			"keep_all_button": "Save now",
+			"keep_all_started": "Saving in the background",
 			"offline_ready": "Ready for offline",
 			"offline_ready_hint": "What is saved on this computer for listening without internet.",
 			"offline_ready_counts": "{songs} songs saved · {lyrics} with lyrics · {covers} with cover art",
@@ -1269,7 +1277,10 @@
 			"discord_button": "Open Discord",
 			"kofi": "Buy me a coffee",
 			"kofi_hint": "Limusic is free and stays free. Ko-fi is there if you feel like chipping in.",
-			"kofi_button": "Open Ko-fi"
+			"kofi_button": "Open Ko-fi",
+			"github": "GitHub",
+			"github_hint": "Source code, releases and bug reports for Lantun.",
+			"github_button": "Open GitHub"
 		},
 		"discord": {
 			"enable": "Rich Presence",
@@ -1489,6 +1500,8 @@
 			"show_this_list": "Show this list"
 		},
 		"tempo_pitch": {
+			"link": "Link speed to pitch",
+			"link_hint": "Vinyl and tape style: speed changes the pitch",
 			"title": "Tempo, Pitch & Reverb",
 			"desc": "Applies to everything you play, until you change it back or restart the app.",
 			"presets": "Presets",

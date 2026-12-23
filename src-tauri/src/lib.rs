@@ -1736,6 +1736,8 @@ pub fn run() {
             commands::cancel_download,
             commands::remove_download,
             commands::list_downloads,
+            commands::cached_ids,
+            commands::keep_all_offline,
             commands::is_downloaded,
             commands::storage_usage,
             commands::offline_ready,

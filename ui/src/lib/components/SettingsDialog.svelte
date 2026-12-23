@@ -16,7 +16,7 @@
 		KeyboardIcon,
 		Cancel01Icon as RemoveIcon,
 		Copy01Icon,
-		Coffee02Icon,
+		GithubIcon,
 		DiscordIcon,
 		LastFmIcon,
 		Globe02Icon,
@@ -278,7 +278,7 @@
 				version,
 				system
 			});
-			await api.openExternal(`https://github.com/SimoHypers/limusic/issues/new?${q}`);
+			await api.openExternal(`${api.REPO_URL}/issues/new?${q}`);
 		} catch (e) {
 			diagError = String(e);
 		}
@@ -296,6 +296,8 @@
 	// default (kept in sync with `playcache::DEFAULT_LIMIT_MB`) ever changes.
 	let longCacheLimit = $state(1024);
 	let clearingLongCache = $state(false);
+	let longCacheConfirm = $state(false);
+	let longCacheTimeout: ReturnType<typeof setTimeout> | undefined;
 	const longCacheOptions = $derived.by(() => {
 		const base = [
 			{ value: '512', label: '512 MB' },
@@ -314,7 +316,15 @@
 		settings.audio_cache_limit_mb = v;
 		await api.setSetting('audio_cache_limit_mb', v);
 	}
+	// These are the songs that play offline, so one stray click must not delete them.
 	async function clearLongCache() {
+		clearTimeout(longCacheTimeout);
+		if (!longCacheConfirm) {
+			longCacheConfirm = true;
+			longCacheTimeout = setTimeout(() => (longCacheConfirm = false), 3000);
+			return;
+		}
+		longCacheConfirm = false;
 		clearingLongCache = true;
 		try {
 			await api.clearAudioLongCache();
@@ -711,8 +721,6 @@
 	async function setQuality(q: string) {
 		settings.quality = q;
 		await api.setSetting('quality', q);
-		// Cached URLs are keyed by video only, so clear them to apply the new quality everywhere.
-		await api.clearCaches();
 		toast.success(t('toasts.quality_updated'));
 	}
 
@@ -1491,6 +1499,12 @@
 									desc: t('settings.data.offline_mode_hint'),
 									control: offlineSwitch
 								})}
+								{@render row({
+									title: t('settings.data.keep_all'),
+									desc: t('settings.data.keep_all_hint'),
+									control: keepAllButton,
+									tall: true
+								})}
 							</div>
 							<div data-settings-card class="mt-3 {CARD}">
 								<OfflineReady offline={offlineOn} />
@@ -1597,12 +1611,6 @@
 										desc: shortcutsHint.join(HELP_COMBO),
 										control: shortcutsButton
 									})}
-								{@render row({
-									title: t('settings.about.discord'),
-									desc: t('settings.about.discord_hint'),
-									control: discordButton,
-									tall: true
-								})}
 							</div>
 							</section>
 							<section class={GROUP}>
@@ -1649,9 +1657,9 @@
 						<section class={GROUP}>
 							<div data-settings-card class={CARD}>
 								{@render row({
-									title: t('settings.about.kofi'),
-									desc: t('settings.about.kofi_hint'),
-									control: kofiButton,
+									title: t('settings.about.github'),
+									desc: t('settings.about.github_hint'),
+									control: githubButton,
 									tall: true
 								})}
 							</div>
@@ -2005,13 +2013,17 @@
 
 {#snippet clearLongCacheButton()}
 	<Button
-		variant="outline"
+		variant={longCacheConfirm ? 'destructive' : 'outline'}
 		size="xs"
 		class="h-5 px-2"
 		onclick={clearLongCache}
 		disabled={clearingLongCache}
 	>
-		{clearingLongCache ? t('common.loading') : t('settings.data.clear_cache_button')}
+		{clearingLongCache
+			? t('common.loading')
+			: longCacheConfirm
+				? t('karaoke.settings.clear_confirm')
+				: t('settings.data.clear_cache_button')}
 	</Button>
 {/snippet}
 
@@ -2058,17 +2070,25 @@
 	<Button size="sm" onclick={openBugForm}>{t('settings.about.report_issue_button')}</Button>
 {/snippet}
 
-{#snippet discordButton()}
-	<Button variant="secondary" size="sm" onclick={() => api.openExternal(api.DISCORD_URL)}>
-		<HugeiconsIcon icon={DiscordIcon} size={15} strokeWidth={1.8} />
-		{t('settings.about.discord_button')}
+{#snippet keepAllButton()}
+	<Button
+		variant="secondary"
+		size="sm"
+		disabled={offlineOn}
+		onclick={() =>
+			api.keepAllOffline().then(
+				() => toast.success(t('settings.data.keep_all_started')),
+				(e) => toast.error(String(e))
+			)}
+	>
+		{t('settings.data.keep_all_button')}
 	</Button>
 {/snippet}
 
-{#snippet kofiButton()}
-	<Button variant="secondary" size="sm" onclick={() => api.openExternal('https://ko-fi.com/simohypers')}>
-		<HugeiconsIcon icon={Coffee02Icon} size={15} strokeWidth={1.8} />
-		{t('settings.about.kofi_button')}
+{#snippet githubButton()}
+	<Button variant="secondary" size="sm" onclick={() => api.openExternal(api.REPO_URL)}>
+		<HugeiconsIcon icon={GithubIcon} size={15} strokeWidth={1.8} />
+		{t('settings.about.github_button')}
 	</Button>
 {/snippet}
 

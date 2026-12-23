@@ -1139,7 +1139,7 @@ pub async fn app_icon_path(app: tauri::AppHandle) -> Result<Option<String>, Stri
     Ok(Some(p.to_string_lossy().into_owned()))
 }
 
-/// Wipe every cache tier (URL cache + long-term audio cache + mpv's on-disk audio cache). context/14.
+/// Wipe the streaming caches (URL cache + mpv's on-disk audio cache), not offline songs. context/14.
 #[tauri::command]
 pub async fn clear_caches(state: St<'_>) -> Result<(), String> {
     state.clear_caches();
@@ -1205,6 +1205,24 @@ pub async fn remove_download(state: St<'_>, video_id: String) -> Result<(), Stri
 }
 
 /// Every download, for the Downloads page. Newest-queued first.
+/// Playlists with their covers, and lyrics for every song the app knows, fetched now in the
+/// background instead of as each is visited or played.
+#[tauri::command]
+pub async fn keep_all_offline(state: St<'_>) -> Result<(), String> {
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return Err("offline".into());
+    }
+    crate::offline::sync(state.inner().clone());
+    crate::lyrics::keep_everything(state.inner());
+    Ok(())
+}
+
+/// Tracks the long-term cache holds, so their rows can say they play offline.
+#[tauri::command]
+pub async fn cached_ids(state: St<'_>) -> Result<Vec<String>, String> {
+    Ok(state.db.audio_cache_entries().into_iter().map(|(id, _)| id).collect())
+}
+
 #[tauri::command]
 pub async fn list_downloads(state: St<'_>) -> Result<Vec<crate::db::DownloadRow>, String> {
     Ok(state.db.list_downloads())

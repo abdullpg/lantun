@@ -1,6 +1,7 @@
 // Shared reactive app state (playback + auth), set up ONCE by the root layout. Components import
 // `playback`/`auth` and read them reactively; the Rust side drives them via Tauri events.
 // context/11 UI contract — this module only calls commands / subscribes to events.
+import { toastStack } from './toaststack';
 import { clampSidebar } from './sidebar';
 import { setWebPref } from './webprefs';
 import { browser } from '$app/env';
@@ -105,12 +106,13 @@ api.setOfflineReason(() => (net.online ? null : t('errors.offline_write')));
 /** Every videoId with a finished download, kept in sync with the `downloads` table instead of
  *  asking `api.isDownloaded` per row — a list of hundreds of tracks would otherwise fire hundreds
  *  of IPC calls just to paint a small thumbnail badge (`TrackRow.svelte`). */
-export const downloadedIds = $state({ ids: new Set<string>() });
+export const downloadedIds = $state({ ids: new Set<string>(), cached: new Set<string>() });
 
 async function refreshDownloadedIds() {
 	try {
 		const rows = await api.listDownloads();
 		downloadedIds.ids = new Set(rows.filter((r) => r.state === 'done').map((r) => r.videoId));
+		downloadedIds.cached = new Set(await api.cachedIds());
 	} catch {
 		// Left as it was: a stale badge is harmless, unlike clearing it out from under a real download.
 	}
@@ -1725,7 +1727,7 @@ export const ui = $state({
 	newPlaylist: null as { songs: SongItem[]; title?: string } | null, // the create-playlist dialog, what to add to it, a name to start from
 	addPending: false, // one playlist batch at a time, even after the picker closes
 	share: null as BrowseItem | null, // the share modal's target
-	toast: null as Toast | null,
+	toasts: [] as Toast[],
 	settingsOpen: false, // the settings modal
 	tempoPitchOpen: false, // playback effects stay open when the current track menu is replaced
 	settingsFocus: null as 'lyrics' | 'limusic' | 'scrobbling' | 'devices' | 'karaoke' | null, // a section to open settings on, once
@@ -1813,9 +1815,13 @@ export function toggleSidebar() {
 export type Toast = { id: number; ms: number; msg: string; kind: 'info' | 'success' | 'error'; action?: ToastAction };
 export type ToastAction = { label: string; run: () => void };
 
-// A counter, not the toast itself: $state proxies the stored object, so `ui.toast === t` is never
-// true and the toast would never clear. It also means a repeated message can't cut its own retry short.
 let seq = 0;
+const stack = toastStack<Toast>(
+	() => ui.toasts,
+	(list) => (ui.toasts = list)
+);
+export const dismissToast = stack.drop;
+export const holdToasts = stack.hold;
 
 function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	const id = ++seq;
@@ -1824,13 +1830,7 @@ function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	// that isn't a network failure (including every `t()` string passing through) is untouched.
 	// One with a button stays long enough to reach it, and an error long enough to read.
 	const ms = action ? 8000 : kind === 'error' ? 5000 : 2500;
-	ui.toast = { id, ms, msg: friendlyNetError(msg, t('errors.unreachable')), kind, action };
-	setTimeout(
-		() => {
-			if (seq === id) ui.toast = null;
-		},
-		ms
-	);
+	stack.push({ id, ms, msg: friendlyNetError(msg, t('errors.unreachable')), kind, action });
 }
 
 /** Sonner-shaped. Bare `toast(msg)` is a neutral notice; .success/.error pick the icon. */

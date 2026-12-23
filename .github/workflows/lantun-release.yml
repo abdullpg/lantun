@@ -823,7 +823,7 @@ jobs:
 
   publish:
     # The AppImage and rpm are extras: a failure there must not hold back the other installers.
-    if: always() && startsWith(github.ref, 'refs/tags/') && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.linux.result == 'success' && needs.windows.result == 'success'
     needs: [linux, windows, macos, appimage, rpm]
     runs-on: ubuntu-24.04
     permissions:

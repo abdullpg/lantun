@@ -204,14 +204,14 @@
 
 <header
 	data-tauri-drag-region
-	class="pointer-events-auto relative {ui.theaterOpen ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-4 pt-4 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
+	class="pointer-events-auto relative {ui.theaterOpen ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-2 pt-2 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
 >
 	<!-- macOS overlay style floats the traffic lights over the top-left of the webview, so the row
 	     starts clear of them. That 70px is an on-screen measurement: the lights are native and do not
 	     zoom with the webview, so it is divided by the zoom level (#778). -->
 	<div
 		data-tauri-drag-region
-		class="glass flex h-full items-center gap-1 rounded-full pr-3"
+		class="glass flex h-full items-center gap-1 rounded-2xl pr-3"
 		style="padding-left:calc(0.5rem + {overlayInset}px)"
 	>
 		<!-- pointer-events-none: the logo is decoration; clicks on it should drag the window. -->
@@ -238,7 +238,7 @@
 					title={n.label}
 					aria-label={n.label}
 					aria-current={isActive(n.href) ? 'page' : undefined}
-					class="flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium transition-colors min-[960px]:px-3.5 {isActive(n.href)
+					class="flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium transition-colors min-[960px]:px-3.5 {isActive(n.href)
 						? 'text-foreground'
 						: 'text-muted-foreground hover:text-foreground'}"
 				>
@@ -254,7 +254,7 @@
 				onclick={openSearch}
 				title={t('nav.search')}
 				aria-label={t('nav.search')}
-				class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+				class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 			>
 				<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
 				<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>

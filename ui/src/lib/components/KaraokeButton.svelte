@@ -70,6 +70,8 @@
 				></span>
 				<HugeiconsIcon icon={MicVocalIcon} class="ico-mic h-3 w-3 text-primary" />
 			</span>
+			<!-- Meanwhile the vocals are only turned down: said, so it doesn't read as a poor result. -->
+			<span class="ml-1.5 hidden text-[11px] font-medium text-primary min-[1100px]:inline">{t('karaoke.button.ducked')}</span>
 		{:else}
 			<HugeiconsIcon icon={MicVocalIcon} class="ico-mic h-3.5 w-3.5" />
 		{/if}

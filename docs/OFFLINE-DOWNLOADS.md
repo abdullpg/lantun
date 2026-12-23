@@ -108,8 +108,9 @@ deleted by hand) is dropped and resolution falls through to streaming, the same 
 capped by `audio_cache_limit_mb` (Settings ▸ Data & storage, default 1024 = 1 GiB).
 `Db::evict_audio_cache_lru` drops the least-recently-*played* rows (touched on every cache hit, not
 just on write) until the total fits; lowering the limit in Settings re-runs this immediately
-(`playcache::apply_new_limit`) rather than waiting for the next fetch. "Clear caches" wipes it
-outright (`playcache::clear`), as does its own button in the Storage tab.
+(`playcache::apply_new_limit`) rather than waiting for the next fetch. Only its own button in the
+Storage tab wipes it (`playcache::clear`), after a second click; the streaming "Clear cache" button
+and a quality change leave it alone.
 
 **Promotion.** `download::enqueue` checks `audio_cache` before queuing anything: if the track is
 already cached, the file is *renamed* into `downloads/` and the row marked `done` on the spot — no
@@ -170,6 +171,16 @@ A saved page lists web cover addresses, which show nothing offline. So when a pa
 - Each is saved as `covers/web-<sha256 of the address>.jpg` (the covers directory the asset protocol already allows) and noted in `thumb_cache(url, path, bytes, used_at)`. Over 60 KB: skipped, nothing written. A cut-off file is never kept.
 - A page served from its copy (`snapshot::playable`) swaps each address that has a file for its path. Others stay addresses, so the UI shows the stand-in tile: a cover never seen online has no copy.
 - Pruned oldest-used first past 3000 files or 150 MB. "Clear caches" deletes every copy.
+
+## Save everything for offline (Lantun 2.2.0)
+
+Settings > Data. `commands::keep_all_offline` runs the playlist sync (`offline::sync`, with covers) and
+`lyrics::keep_everything`: the background lyrics pass over every song the app knows, not only the
+kept ones, which also looks again for timed lyrics where only untimed ones are stored. Songs' audio
+is not fetched.
+
+Rows mark a track the long-term cache holds with a dot (`commands::cached_ids`), refreshed on the
+`downloads-changed` event, which `playcache` emits after each song it keeps.
 
 ## Not done yet
 

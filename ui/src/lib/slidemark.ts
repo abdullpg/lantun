@@ -30,6 +30,29 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 	let frame = 0;
 	let lastEl: Element | undefined;
 	let at = '';
+	let box = { x: 0, y: 0, w: 0, h: 0 };
+	let pull: Animation | undefined;
+	// A jump past a neighbour is pulled there: the pill stretches from where it was to where it is
+	// going, then lets go of the start. Takes the glide's own duration, so the motion setting holds.
+	const stretch = (from: typeof box, to: typeof box) => {
+		const gapX = Math.abs(to.x - from.x) - Math.max(from.w, to.w);
+		const gapY = Math.abs(to.y - from.y) - Math.max(from.h, to.h);
+		const ms = parseFloat(getComputedStyle(mark).transitionDuration) * 1000;
+		if (Math.max(gapX, gapY) <= 8 || !(ms > 50)) return;
+		const x = Math.min(from.x, to.x);
+		const y = Math.min(from.y, to.y);
+		const span = {
+			x,
+			y,
+			w: Math.max(from.x + from.w, to.x + to.w) - x,
+			h: Math.max(from.y + from.h, to.y + to.h) - y
+		};
+		const frame = (b: typeof box) => ({ translate: `${b.x}px ${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+		pull = mark.animate([frame(from), { ...frame(span), offset: 0.4 }, frame(to)], {
+			duration: ms,
+			easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)'
+		});
+	};
 	const place = () => {
 		frame = 0;
 		const el = [...node.querySelectorAll<HTMLElement>(selector)].find((e) => e !== mark);
@@ -58,6 +81,11 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		const glides = dropped || (lastEl !== undefined && el !== lastEl);
 		lastEl = el;
 		at = next;
+		pull?.cancel();
+		const to = { x: l, y, w, h };
+		// A released drag is already at the finger: it settles, it is not pulled from the old pick.
+		if (glides && !dropped) stretch(box, to);
+		box = to;
 		if (!glides) mark.style.transition = 'none';
 		else mark.style.transition = '';
 		mark.style.scale = '1';
@@ -92,6 +120,7 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 					: 'left';
 		}
 		last = el ?? last;
+		watch();
 		later();
 	});
 	mo.observe(node, {
@@ -100,8 +129,14 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		attributes: true,
 		attributeFilter: ['data-active', 'aria-pressed', 'aria-selected', 'data-state', 'data-nav-active', 'aria-current']
 	});
+	// The items too, not just the group: a theme or a late font can change a chip's width and push
+	// the picked one along while the group stays the same size, leaving the marker behind.
 	const ro = new ResizeObserver(later);
+	const watch = () => {
+		for (const el of node.querySelectorAll('button, a[href], [role="tab"]')) ro.observe(el);
+	};
 	ro.observe(node);
+	watch();
 	later();
 
 	return {

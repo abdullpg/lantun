@@ -461,8 +461,7 @@ export const setVolume = (volume: number) => invoke<void>('set_volume', { volume
 export const setKaraoke = (enabled: boolean) => invoke<void>('set_karaoke', { enabled });
 /** Microsoft's permalink for the latest x64 VC++ runtime (karaoke's ONNX Runtime needs >= 14.44). */
 export const VC_REDIST_URL = 'https://aka.ms/vc14/vc_redist.x64.exe';
-/** The permanent invite: it hands out the User role, a member's own invite doesn't. */
-export const DISCORD_URL = 'https://discord.gg/jWWydPV3FF';
+export const REPO_URL = 'https://github.com/abdullpg/lantun';
 export type KaraokeDevice = 'auto' | 'cpu' | 'gpu';
 export type KaraokeModelId = 'light' | 'balanced' | 'best';
 
@@ -693,6 +692,8 @@ export const removeDownload = (videoId: string) => invoke<void>('remove_download
 export const listDownloads = () => invoke<DownloadRow[]>('list_downloads');
 export const isDownloaded = (videoId: string) => invoke<boolean>('is_downloaded', { videoId });
 /** A row changed state, or was added/removed — refetch `listDownloads`. */
+export const keepAllOffline = () => invoke<void>('keep_all_offline');
+export const cachedIds = () => invoke<string[]>('cached_ids');
 export const onDownloadsChanged = (cb: () => void): Promise<UnlistenFn> =>
 	listen('downloads-changed', () => cb());
 export const onDownloadProgress = (

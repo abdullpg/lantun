@@ -396,6 +396,12 @@
 						>
 							<HugeiconsIcon icon={Tick02Icon} class="h-2 w-2" />
 						</span>
+					{:else if downloadedIds.cached.has(song.video_id)}
+						<!-- Kept by the long-term cache: plays offline, though not in Downloads. -->
+						<span
+							class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-primary bg-background ring-2 ring-background"
+							title={t('player.cached_badge')}
+						></span>
 					{/if}
 				</div>
 			{/if}

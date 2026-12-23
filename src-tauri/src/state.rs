@@ -2541,6 +2541,7 @@ impl AppState {
             q.karaoke_next = q.karaoke_next2.take();
             q.karaoke_next2 = None;
             q.current_is_karaoke = q.lookahead_is_karaoke;
+            self.karaoke_duck(q.current_is_karaoke);
             q.current_karaoke_model = q.lookahead_karaoke_model.take();
             // What was queued next is playing now: move its cache pin with it.
             if let Some(engine) = self.karaoke_engine() {
@@ -2912,6 +2913,7 @@ impl AppState {
         );
         let play_u = self.play_url(PinSlot::Current, &item.video_id, &stream_url);
         let is_karaoke = play_u != stream_url;
+        self.karaoke_duck(is_karaoke);
         // `load` replaces mpv's playlist: nothing is queued next any more. A marker left behind
         // the old track must not outlive the playlist this load wipes, hence the guard (the one
         // `enqueue_lookahead` records under) and `loaded` right after it.
@@ -3347,6 +3349,15 @@ impl AppState {
         self.app.try_state::<Arc<crate::karaoke::KaraokeEngine>>().map(|s| s.inner().clone())
     }
 
+    /// While karaoke is on and what plays still has its vocals, turn them down until the
+    /// instrumental takes over.
+    fn karaoke_duck(&self, instrumental: bool) {
+        let on = self.karaoke_active() && !instrumental;
+        if let Err(e) = self.player.set_vocal_cut(on) {
+            tracing::warn!(target: "app_lib::karaoke", error = %e, on, "vocal cut unavailable");
+        }
+    }
+
     fn karaoke_active(&self) -> bool {
         self.karaoke_engine().map_or(false, |e| e.is_enabled()) && !crate::http::has_proxy()
     }
@@ -3452,6 +3463,7 @@ impl AppState {
             q.karaoke_cur = Some(req);
             q.current_is_karaoke = is_karaoke;
             q.current_karaoke_model = if is_karaoke { engine_model } else { None };
+            self.karaoke_duck(is_karaoke);
             self.karaoke_push_wants(&q);
             drop(_guard);
             return;
@@ -3464,12 +3476,14 @@ impl AppState {
             q.karaoke_cur = Some(req);
             q.current_is_karaoke = is_karaoke;
             q.current_karaoke_model = if is_karaoke { engine_model } else { None };
+            self.karaoke_duck(is_karaoke);
             self.karaoke_push_wants(&q);
             drop(_guard);
             return;
         }
         // `load` replaces mpv's playlist; `prime_lookahead` below queues (and pins) the next again.
         self.unpin_karaoke(PinSlot::Next);
+        self.karaoke_duck(is_karaoke);
         if let Err(e) = self.player.load(
             &play_u,
             &data.headers,
@@ -3523,6 +3537,8 @@ impl AppState {
                 .await
                 .map_err(|e| e.to_string())??;
             engine.set_enabled(true)?;
+            let instrumental = self.queue.lock().await.current_is_karaoke;
+            self.karaoke_duck(instrumental);
             self.karaoke_refresh_slots(true).await;
             let should_reload = {
                 let q = self.queue.lock().await;
@@ -3537,6 +3553,7 @@ impl AppState {
             }
         } else {
             engine.set_enabled(false)?;
+            self.karaoke_duck(false);
             let (current_was, next_was) = {
                 let mut q = self.queue.lock().await;
                 q.karaoke_cur = None;
@@ -3749,8 +3766,10 @@ impl AppState {
         let was_paused = self.player.is_paused();
         // `load` replaces mpv's playlist; `prime_lookahead` below queues the next again.
         self.unpin_karaoke(PinSlot::Next);
+        self.karaoke_duck(true);
         if let Err(e) = self.player.load_wav_stream(url, self.track_gain(loudness), Some(pos)) {
             tracing::warn!(target: "app_lib::karaoke", error = %e, "karaoke stream load failed");
+            self.karaoke_duck(false);
             return;
         }
         self.attach_video(video_id, is_video, url);
@@ -3795,6 +3814,7 @@ impl AppState {
             if current && q.current_is_karaoke {
                 q.current_is_karaoke = false;
                 q.current_karaoke_model = None;
+                self.karaoke_duck(false);
             }
             current
         };
@@ -4767,8 +4787,7 @@ impl AppState {
                 return;
             };
             let cpn = innertube::generate_cpn();
-            let ping =
-                self.orchestrator.fresh_ping(&video_id, &self.disabled_clients()).await;
+            let ping = self.orchestrator.fresh_ping(&video_id, &self.disabled_clients()).await;
             // Looking the ping up takes a while: the switch or the account may have changed.
             if !self.history_enabled() || self.history_account().as_ref() != Some(&account) {
                 return;
@@ -5412,12 +5431,12 @@ impl AppState {
         *l = Listen::default();
     }
 
-    /// Clear every cache tier (settings "Clear caches"): the SQLite URL cache, the automatic
-    /// long-term audio cache, + mpv's on-disk audio bytes. Best-effort on the files — the current
-    /// track may re-buffer. context/14. Never touches `downloads`, which is the user's own data.
+    /// Clear the streaming caches (settings "Clear cache"): the SQLite URL cache, lyrics of songs not
+    /// kept, page covers, + mpv's on-disk audio bytes. Best-effort on the files — the current
+    /// track may re-buffer. context/14. Never touches `downloads` or the long-term audio cache:
+    /// those play offline, and the latter has its own button (`clear_audio_long_cache`).
     pub fn clear_caches(&self) {
         self.db.clear_stream_cache();
-        crate::playcache::clear(self);
         crate::thumbcache::clear(&self.db);
         // The stored PoToken is a cache too, and "clear caches" is where someone goes when
         // playback has started behaving oddly. Dropping it costs one BotGuard bootstrap.

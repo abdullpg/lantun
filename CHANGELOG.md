@@ -2,6 +2,37 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2.0 (2026-12-23)
+
+Offline lebih bisa diandalkan, karaoke tidak lagi membocorkan vokal saat ganti lagu, dan satu putaran perbaikan tampilan.
+
+**Offline**
+- Mengganti kualitas audio tidak lagi menghapus simpanan offline
+- "Hapus cache" tidak menyentuh simpanan jangka panjang; menghapusnya perlu dua kali klik
+- Lagu yang tersimpan otomatis diberi titik di pojok sampulnya
+- "Simpan semua untuk offline" di Settings: playlist, sampul, dan lirik diambil sekaligus
+
+**Karaoke**
+- Selama instrumental belum siap, vokal diredam (bass dipertahankan), dengan tanda "Vokal diredam"
+
+**Tampilan**
+- Latar penuh warna sampul (bisa dimatikan), juga di belakang titlebar saat pemutar dibuka
+- Panel Tempo, Nada & Reverb baru: di tengah, dua kolom, penggaris geser, dan chip kecepatan
+- Titlebar lebih rapat, sudut tidak terlalu bulat, judul lebih rapat, angka sama lebar
+- Saklar gaya iOS: warna mengikuti jari dan bulatannya menjadi kaca saat ditekan
+- Pil pilihan tertarik ke tujuan; slider meluncur dan bisa digulir; angka bergulir saat berubah
+- Notifikasi bertumpuk dengan animasi masuk dan keluar; yang di-hover tidak hilang
+- Hover di menu jadi terang seperti kaca, tombol kedua tidak lagi bergaris putih, tombol tidak lagi terangkat
+
+**Perbaikan**
+- Penanda tema tertinggal di posisi lama
+- Geseran tertahan setelah jendela kehilangan fokus (misalnya saat screenshot)
+- Dialog besar berat saat halaman di belakangnya bergerak
+- Animasi ganti tema diputar walau tampilannya sama
+
+**Lain**
+- Tautan Discord dan Ko-fi upstream diganti tautan GitHub Lantun; laporan bug masuk ke repo Lantun
+
 ## 2.1.1-beta.1 (2026-12-22)
 
 Perbaikan setelah 2.0.0, tarik dan geser di semua pilihan, dan satu putaran gaya iOS/macOS.

@@ -118,6 +118,10 @@ anything under it repaints. Over the whole window that means four times a second
 which is why dialog overlays are plain `bg-black/80` (#341: Settings, idle with a song playing, from
 15% of frames over 20 ms to 0%). A sticky header over scrolling content turns opaque when pinned (`routes/+page.svelte`).
 
+The same goes for large dialogs: `dialog-content` carries `bg-popover` and must not get the frosted
+popover rule, or its blur runs on every frame the page under it moves (Lantun 2.2.0). A held
+switch's knob does blur: it is tiny, over a flat track, and only while pressed.
+
 **Shadows on repeated cards fade in as a layer.** Cards have no resting shadow, and the hover shadow
 is a pre-blurred element whose opacity changes (`MediaCard.svelte`). WebKit rasterizes in tiles and
 re-blurs every shadow in a tile when one card in it repaints; a resting `shadow-sm` was three

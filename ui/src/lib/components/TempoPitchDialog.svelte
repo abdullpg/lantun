@@ -5,7 +5,7 @@
 	// ready-made sound, or adjust one yourself. Every change applies on release, nothing waits for
 	// Done, and the reverb's engineering controls stay folded away until asked for.
 	import { tick, untrack } from 'svelte';
-	import { fly } from 'svelte/transition';
+	import { fly, slide } from 'svelte/transition';
 	import { RadioGroup } from 'bits-ui';
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import {
@@ -26,6 +26,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Slider } from '$lib/components/ui/slider';
+	import TickRuler from './TickRuler.svelte';
 	import type { Reverb } from '$lib/api';
 	import { inRoom } from '$lib/lt.svelte';
 	import { playback, setTempoPitch, ui } from '$lib/player.svelte';
@@ -161,6 +162,23 @@
 		hall: TheaterIcon
 	};
 	const TEMPO = { min: 0.5, max: 2, step: 0.05 };
+	const SPEEDS = [0.8, 0.9, 1, 1.15, 1.25, 1.35];
+	// Tape style: speed and pitch move together. Pitch comes in whole semitones, so it is the
+	// nearest one to what a record at that speed would give.
+	const LINK_KEY = 'effects_link_pitch';
+	let linked = $state(false);
+	const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+	const withSpeed = (speed: number) =>
+		linked ? { speed, semitones: clamp(Math.round(12 * Math.log2(speed)), -12, 12) } : { speed };
+	const withPitch = (semitones: number) =>
+		linked && !roomLocked
+			? { semitones, speed: clamp(Math.round(2 ** (semitones / 12) * 20) / 20, TEMPO.min, TEMPO.max) }
+			: { semitones };
+	function setLinked(on: boolean) {
+		linked = on;
+		setWebPref(LINK_KEY, String(on));
+		if (on) commit({ ...base, ...withSpeed(base.speed) });
+	}
 	const FINE = [
 		{ key: 'dry', min: 0, max: 100, step: 1 },
 		{ key: 'decay', min: 0.1, max: 10, step: 0.1 },
@@ -234,6 +252,7 @@
 		}
 		try {
 			presets = readEffectPresets(localStorage.getItem(EFFECT_PRESETS_KEY));
+			linked = localStorage.getItem(LINK_KEY) === 'true';
 			storageReady = true;
 			presetError = '';
 		} catch {
@@ -352,33 +371,70 @@
 	</button>
 {/snippet}
 
-<!-- A slider's plain words at both ends, and its normal value marked where it sits. -->
-{#snippet scale(low: string, high: string, normalAt: number)}
-	<div class="relative mt-2 h-5 text-[11px] text-muted-foreground">
-		<span class="absolute left-0 top-1">{low}</span>
-		<span class="absolute top-0 -translate-x-1/2 text-center" style="left:{normalAt}%">
-			<span class="mx-auto block h-1 w-px bg-muted-foreground/50"></span>
-			{t('dialogs.tempo_pitch.normal')}
-		</span>
-		<span class="absolute right-0 top-1">{high}</span>
+<!-- Speed or pitch: the ruler, with a step either way around the value. -->
+{#snippet stepper(
+	label: string,
+	value: number,
+	min: number,
+	max: number,
+	step: number,
+	normal: number,
+	format: (v: number) => string,
+	disabled: boolean,
+	change: (v: number) => Partial<EffectSettings>
+)}
+	<div class="mb-1 text-sm font-semibold">{label}</div>
+	<TickRuler
+		{label}
+		{value}
+		{min}
+		{max}
+		{step}
+		{normal}
+		{format}
+		{disabled}
+		oninput={(v) => (draft = change(v))}
+		oncommit={(v) => commit({ ...base, ...change(v) })}
+	/>
+	<div class="mt-2 flex items-center justify-between">
+		<Button
+			variant="secondary"
+			size="icon-sm"
+			aria-label="{label} −"
+			disabled={disabled || value <= min}
+			onclick={() => commit({ ...base, ...change(+Math.max(min, value - step).toFixed(2)) })}
+		>
+			−
+		</Button>
+		<button
+			type="button"
+			class="min-w-24 cursor-pointer rounded-lg bg-muted px-3 py-1 text-center text-sm font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default {value !==
+			normal
+				? 'text-primary'
+				: ''}"
+			title={t('common.reset')}
+			{disabled}
+			onclick={() => commit({ ...base, ...change(normal) })}
+		>
+			{#key value}
+				<span class="block animate-in fade-in-0 slide-in-from-bottom-1 duration-150">{format(value)}</span>
+			{/key}
+		</button>
+		<Button
+			variant="secondary"
+			size="icon-sm"
+			aria-label="{label} +"
+			disabled={disabled || value >= max}
+			onclick={() => commit({ ...base, ...change(+Math.min(max, value + step).toFixed(2)) })}
+		>
+			+
+		</Button>
 	</div>
 {/snippet}
 
-{#snippet valueRow(label: string, value: string, changed: boolean, reset?: () => void)}
+{#snippet valueRow(label: string, value: string)}
 	<div class="mb-3 flex items-center gap-2">
 		<span class="flex-1 text-sm font-medium">{label}</span>
-		{#if reset}
-			<!-- Kept in the layout when hidden, so the value beside it doesn't jump. -->
-			<button
-				type="button"
-				class="cursor-pointer rounded px-1 text-xs text-primary outline-none transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring {changed
-					? ''
-					: 'invisible'}"
-				onclick={reset}
-			>
-				{t('common.reset')}
-			</button>
-		{/if}
 		<span class="min-w-[4.5rem] rounded-md bg-muted px-2 py-0.5 text-center text-sm font-semibold">
 			{value}
 		</span>
@@ -396,8 +452,8 @@
 		aria-describedby="tempo-pitch-desc"
 		tabindex="-1"
 		out:fly={{ y: 8, duration: motionMs(150) }}
-		class="fixed {anchorLeft === null ? 'right-3' : ''} z-40 flex w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/5 outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-100"
-		style="{anchorLeft === null ? '' : `left:${anchorLeft}px;`}bottom:{barGap}px;max-height:calc(100dvh - {barGap}px - 0.75rem - {ui.theaterOpen ? '0px' : 'var(--capsule-h)'})"
+		class="fixed inset-x-0 z-40 mx-auto flex w-[46rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/10 outline-none animate-in fade-in-0 zoom-in-95 duration-200"
+		style="top:calc({ui.theaterOpen ? '0px' : 'var(--capsule-h)'} + 0.75rem);max-height:calc(100dvh - {ui.theaterOpen ? '0px' : 'var(--capsule-h)'} - 1.5rem)"
 		onkeydown={(e) => {
 			if (e.key !== 'Escape') return;
 			// The naming input stops its own Escape to back out of naming first.
@@ -406,14 +462,9 @@
 			open = false;
 		}}
 	>
-		<div class="flex items-start gap-3 px-6 pb-4 pr-14 pt-6">
-			<span
-				class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-			>
-				<HugeiconsIcon icon={PreferenceVerticalIcon} class="h-5 w-5" />
-			</span>
+		<div class="flex items-start gap-3 px-6 pb-4 pr-14 pt-5">
 			<div class="min-w-0">
-				<h2 id="tempo-pitch-title" class="font-heading text-base font-semibold">
+				<h2 id="tempo-pitch-title" class="font-heading text-xl font-bold tracking-tight">
 					{t('dialogs.tempo_pitch.title')}
 				</h2>
 				<p id="tempo-pitch-desc" class="text-xs leading-relaxed text-muted-foreground">
@@ -432,7 +483,71 @@
 			<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2} />
 		</Button>
 
-		<div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+		<div class="@container min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+			<div class="grid items-start gap-x-6 @[40rem]:grid-cols-2">
+			<div class="min-w-0">
+			<div data-settings-card class="rounded-2xl border bg-card p-4">
+			<div use:slideMark data-chips class="mb-3 flex gap-1 rounded-xl bg-muted p-1 [--mark-bg:var(--primary)]">
+				{#each SPEEDS as s (s)}
+					<button
+						type="button"
+						class="flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-bold tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 {view.speed ===
+						s
+							? 'text-primary-foreground'
+							: 'text-muted-foreground enabled:hover:text-foreground'}"
+						aria-pressed={view.speed === s}
+						disabled={roomLocked}
+						onclick={() => commit({ ...base, ...withSpeed(s) })}
+					>
+						x{s === 1 ? '1.0' : s}
+					</button>
+				{/each}
+			</div>
+			<div class="mb-3">
+				{@render stepper(
+					t('dialogs.tempo_pitch.tempo'),
+					view.speed,
+					TEMPO.min,
+					TEMPO.max,
+					TEMPO.step,
+					1,
+					(v) => `x${v.toFixed(2)}`,
+					roomLocked,
+					withSpeed
+				)}
+				{#if tempoNote}
+					<p transition:slide={{ duration: motionMs(180) }} class="mt-2 text-xs leading-relaxed text-muted-foreground">{tempoNote}</p>
+				{/if}
+			</div>
+			<div class="mb-4">
+				{@render stepper(
+					t('dialogs.tempo_pitch.pitch'),
+					view.semitones,
+					-12,
+					12,
+					1,
+					0,
+					(v) => `${signed(v)} st`,
+					false,
+					withPitch
+				)}
+			</div>
+			<div class="flex items-center justify-between gap-4">
+				<div class="min-w-0">
+					<div class="text-sm font-semibold">{t('dialogs.tempo_pitch.link')}</div>
+					<p class="mt-0.5 text-xs text-muted-foreground">{t('dialogs.tempo_pitch.link_hint')}</p>
+				</div>
+				<Switch
+					checked={linked}
+					disabled={roomLocked}
+					onCheckedChange={setLinked}
+					aria-label={t('dialogs.tempo_pitch.link')}
+				/>
+			</div>
+
+			</div>
+			</div>
+			<div class="min-w-0">
 			<h3 class={LABEL}>{t('dialogs.tempo_pitch.presets')}</h3>
 			<div class="mb-6">
 				<div use:slideMark={{ pull: false }} class="grid grid-cols-3 gap-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
@@ -531,56 +646,7 @@
 				{/if}
 			</div>
 
-			<h3 class={LABEL}>{t('dialogs.tempo_pitch.adjust')}</h3>
 			<div class="divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
-				<div class="px-4 py-4">
-					{@render valueRow(
-						t('dialogs.tempo_pitch.tempo'),
-						view.speed === 1 ? t('dialogs.tempo_pitch.normal') : `${view.speed.toFixed(2)}×`,
-						view.speed !== 1 && !roomLocked,
-						() => commit({ ...base, speed: 1 })
-					)}
-					<Slider
-						type="single"
-						min={TEMPO.min}
-						max={TEMPO.max}
-						step={TEMPO.step}
-						value={view.speed}
-						disabled={roomLocked}
-						onValueChange={(v) => (draft = { speed: Math.round(v * 20) / 20 })}
-						onValueCommit={(v) => commit({ ...base, speed: Math.round(v * 20) / 20 })}
-						aria-label={t('dialogs.tempo_pitch.tempo')}
-					/>
-					{@render scale(
-						t('dialogs.tempo_pitch.slower'),
-						t('dialogs.tempo_pitch.faster'),
-						((1 - TEMPO.min) / (TEMPO.max - TEMPO.min)) * 100
-					)}
-					{#if tempoNote}
-						<p class="mt-2 text-xs leading-relaxed text-muted-foreground">{tempoNote}</p>
-					{/if}
-				</div>
-
-				<div class="px-4 py-4">
-					{@render valueRow(
-						t('dialogs.tempo_pitch.pitch'),
-						view.semitones === 0 ? t('dialogs.tempo_pitch.normal') : signed(view.semitones),
-						view.semitones !== 0,
-						() => commit({ ...base, semitones: 0 })
-					)}
-					<Slider
-						type="single"
-						min={-12}
-						max={12}
-						step={1}
-						value={view.semitones}
-						onValueChange={(v) => (draft = { semitones: v })}
-						onValueCommit={(v) => commit({ ...base, semitones: v })}
-						aria-label={t('dialogs.tempo_pitch.pitch')}
-					/>
-					{@render scale(t('dialogs.tempo_pitch.lower'), t('dialogs.tempo_pitch.higher'), 50)}
-				</div>
-
 				<div class="px-4 py-4">
 					<div class="flex items-center justify-between gap-4">
 						<div class="min-w-0">
@@ -596,6 +662,7 @@
 						/>
 					</div>
 					{#if view.reverb.enabled}
+						<div transition:slide={{ duration: motionMs(240) }}>
 						<div class="mt-4 text-xs font-medium text-muted-foreground">
 							{t('dialogs.tempo_pitch.reverb_room')}
 						</div>
@@ -609,7 +676,7 @@
 							{#each ROOMS as room, i (room)}
 								<RadioGroup.Item
 									value={String(i + 1)}
-									class="group flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-transparent data-checked:text-foreground"
+									class="group flex cursor-pointer flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-transparent data-checked:text-foreground"
 								>
 									<span class="flex h-4 shrink-0 items-end gap-[2px]" aria-hidden="true">
 										{#each TAILS[i] as height, j (j)}
@@ -626,7 +693,7 @@
 					</div>
 
 						<div class="mt-4">
-							{@render valueRow(t('dialogs.tempo_pitch.reverb_amount'), `${view.reverb.wet}%`, false)}
+							{@render valueRow(t('dialogs.tempo_pitch.reverb_amount'), `${view.reverb.wet}%`)}
 							<Slider
 								type="single"
 								min={0}
@@ -655,7 +722,7 @@
 							/>
 						</button>
 						{#if fineOpen}
-							<div class="mt-3 grid gap-5 rounded-lg bg-muted/40 p-3">
+							<div transition:slide={{ duration: motionMs(220) }} class="mt-3 grid gap-5 rounded-lg bg-muted/40 p-3">
 								{#each FINE as control (control.key)}
 									<div>
 										<div class="mb-2.5 flex items-baseline justify-between gap-3">
@@ -684,8 +751,11 @@
 								{/each}
 							</div>
 						{/if}
+					</div>
 					{/if}
 				</div>
+			</div>
+			</div>
 			</div>
 		</div>
 

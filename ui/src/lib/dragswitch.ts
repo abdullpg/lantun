@@ -25,6 +25,8 @@ export function dragSwitch(root: HTMLElement): () => void {
 	const move = (e: PointerEvent) => {
 		const el = knob();
 		if (e.pointerId !== id || !el) return;
+		// The release happened where we could not see it.
+		if (!e.buttons) return release();
 		const dx = e.clientX - startX;
 		if (!dragged && Math.abs(dx) < 3) return;
 		if (!dragged) {
@@ -35,11 +37,16 @@ export function dragSwitch(root: HTMLElement): () => void {
 		}
 		x = Math.min(max, Math.max(INSET, from + dx));
 		el.style.transform = `translateX(${x}px)`;
+		// The colour comes along, up to the middle of the knob (layout.css).
+		root.style.setProperty('--fill', `${x + el.offsetWidth / 2}px`);
+		root.dataset.dragging = '';
 	};
 	const release = () => {
 		id = null;
 		const el = knob();
 		if (el) el.style.transition = el.style.transform = '';
+		root.style.removeProperty('--fill');
+		delete root.dataset.dragging;
 	};
 	const up = (e: PointerEvent) => e.pointerId === id && release();
 	// A drag that ends on the side it started from changes nothing.
@@ -55,6 +62,9 @@ export function dragSwitch(root: HTMLElement): () => void {
 	root.addEventListener('pointermove', move);
 	root.addEventListener('pointerup', up);
 	root.addEventListener('pointercancel', up);
+	root.addEventListener('lostpointercapture', up);
+	// A screenshot tool or another window takes over mid-drag: no release ever arrives.
+	window.addEventListener('blur', release);
 	root.addEventListener('click', click, true);
 	return () => {
 		release();
@@ -62,6 +72,8 @@ export function dragSwitch(root: HTMLElement): () => void {
 		root.removeEventListener('pointermove', move);
 		root.removeEventListener('pointerup', up);
 		root.removeEventListener('pointercancel', up);
+		root.removeEventListener('lostpointercapture', up);
+		window.removeEventListener('blur', release);
 		root.removeEventListener('click', click, true);
 	};
 }

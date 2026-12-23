@@ -3,6 +3,7 @@
 	// about 30 times a second, and runs no frame loop of its own: nothing happens while the music is
 	// silent or paused, or while nobody can see it (`active`).
 	import { onMount, untrack } from 'svelte';
+	import { slideMark } from '$lib/slidemark';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Settings01Icon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 	import * as Popover from '$lib/components/ui/popover';
@@ -224,7 +225,7 @@
 		<Popover.Content align="end" class="max-h-[var(--bits-popover-content-available-height)] w-72 gap-3 overflow-y-auto" data-keeps-focus>
 			<div class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-muted-foreground">{t('audio.viz.style')}</span>
-				<div class="flex flex-wrap gap-1" role="group" aria-label={t('audio.viz.style')}>
+				<div use:slideMark data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.style')}>
 					{#each VIZ_STYLES as style (style)}
 						<button type="button" class={chip(s.style === style)} aria-pressed={s.style === style} onclick={() => set({ style })}>
 							{t(`audio.viz.styles.${style}`)}
@@ -262,7 +263,7 @@
 			</div>
 			<div class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-muted-foreground">{t('audio.viz.detail')}</span>
-				<div class="flex flex-wrap gap-1" role="group" aria-label={t('audio.viz.detail')}>
+				<div use:slideMark data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.detail')}>
 					{#each [false, true] as fine (fine)}
 						<button type="button" class={chip(detail.fine === fine)} aria-pressed={detail.fine === fine} onclick={() => setSpectrumDetail(fine)}>
 							{t(fine ? 'audio.viz.fine' : 'audio.viz.coarse')}
@@ -273,7 +274,7 @@
 			</div>
 			<div class="flex items-center justify-between gap-2 text-xs font-medium">
 				<span class="text-muted-foreground">{t('audio.viz.floor')}</span>
-				<div class="flex gap-1" role="group" aria-label={t('audio.viz.floor')}>
+				<div use:slideMark data-chips class="flex gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.floor')}>
 					{#each VIZ_FLOORS as floor (floor)}
 						<button type="button" class={chip(s.floor === floor)} aria-pressed={s.floor === floor} onclick={() => set({ floor })}>{floor} dB</button>
 					{/each}
