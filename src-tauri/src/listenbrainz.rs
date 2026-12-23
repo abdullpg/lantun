@@ -23,7 +23,8 @@ use crate::state::AppState;
 const DEFAULT_ROOT: &str = "https://api.listenbrainz.org";
 
 /// Trimmed, no trailing slash, http(s) with a host and no query or fragment (endpoints are
-/// appended as `{root}/1/...`). Empty = official server.
+/// appended as `{root}/1/...`). Empty = official server. Plain http only to a server on this
+/// machine or network: every submit carries the user token.
 fn clean_root(url: &str) -> Result<String, String> {
     // Empty before trimming slashes: a lone `/` is a typo, not a request for the official server.
     let url = url.trim();
@@ -32,15 +33,39 @@ fn clean_root(url: &str) -> Result<String, String> {
     }
     let url = url.trim_end_matches('/');
     let ok = reqwest::Url::parse(url).is_ok_and(|u| {
-        matches!(u.scheme(), "http" | "https")
+        (u.scheme() == "https" || u.scheme() == "http" && u.host_str().is_some_and(is_local))
             && u.host_str().is_some()
             && u.query().is_none()
             && u.fragment().is_none()
     });
     if !ok {
-        return Err("ListenBrainz: server URL must be http(s)://host[/path], without ? or #".into());
+        return Err(
+            "ListenBrainz: server URL must be https://host[/path] (http only for a local server), \
+             without ? or #"
+                .into(),
+        );
     }
     Ok(url.to_owned())
+}
+
+/// Loopback, private, link-local and Tailscale addresses, and names only a LAN resolves.
+fn is_local(host: &str) -> bool {
+    use std::net::IpAddr;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_loopback()
+                || ip.is_private()
+                || ip.is_link_local()
+                || a == 100 && (64..128).contains(&b)
+        }
+        Ok(IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            ip.is_loopback() || first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80
+        }
+        Err(_) => !host.contains('.') || host.ends_with(".local") || host.ends_with(".lan"),
+    }
 }
 
 fn root_or_default(root: &str) -> String {
@@ -335,6 +360,13 @@ mod tests {
         assert_eq!(clean_root(" https://lb.example.com/ ").unwrap(), "https://lb.example.com");
         assert_eq!(clean_root("").unwrap(), "");
         assert_eq!(clean_root("http://10.0.0.2:8080/lb/").unwrap(), "http://10.0.0.2:8080/lb");
+        for local in
+            ["http://localhost:8100", "http://[::1]:8100", "http://nas.local", "http://100.100.1.2"]
+        {
+            assert!(clean_root(local).is_ok(), "{local}");
+        }
+        assert!(clean_root("http://lb.example.com").is_err());
+        assert!(clean_root("http://8.8.8.8").is_err());
         for bad in
             ["lb.example.com", "https://", "https://h/p?x=1", "https://h/#f", "ftp://h", "/", "//"]
         {

@@ -345,7 +345,7 @@ mod tests {
             format!("{page:?}"),
             format!("{:#?}", page.threads[0].comment),
         ] {
-            assert!(!shown.contains(WHO), "the identity reached Debug output: {shown}");
+            assert!(!shown.contains(WHO), "the identity reached Debug output");
             assert!(!shown.contains("fixture-token"), "a token reached Debug output");
         }
         assert_eq!(

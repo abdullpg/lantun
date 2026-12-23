@@ -1102,8 +1102,8 @@ pub(crate) mod tests {
             "fixture-delete",
             "fixture-create-params",
         ] {
-            assert!(!sent.contains(secret), "`{secret}` reached the serialized page");
-            assert!(!format!("{page:?}").contains(secret), "`{secret}` reached Debug output");
+            assert!(!sent.contains(secret), "a write param reached the serialized page");
+            assert!(!format!("{page:?}").contains(secret), "a write param reached Debug output");
         }
         assert!(!sent.contains("update_comment") && !sent.contains("create_comment"));
     }
