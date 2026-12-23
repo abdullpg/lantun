@@ -254,6 +254,8 @@ jobs:
             target/release/bundle/msi/*.msi
 
   macos:
+    # Betas ship without a .dmg for now: the hosted macOS runner was never acquired for 2.1.1-beta.1.
+    if: ${{ !contains(github.ref_name, '-beta') }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -821,7 +823,7 @@ jobs:
 
   publish:
     # The AppImage and rpm are extras: a failure there must not hold back the other installers.
-    if: always() && startsWith(github.ref, 'refs/tags/') && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success'
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     needs: [linux, windows, macos, appimage, rpm]
     runs-on: ubuntu-24.04
     permissions:
@@ -834,10 +836,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          MACOS: ${{ needs.macos.result }}
         run: |
           gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_REF_NAME" -H 'Accept: application/vnd.github.raw' \
             | awk -v v="## ${GITHUB_REF_NAME#lantun-v} " 'index($0,v)==1{p=1;next} /^## /{p=0} p' > notes.md
-          printf '\nPasang: Ubuntu/Debian `.deb`, Fedora `.rpm`, distro lain `.AppImage`, Windows `-setup.exe`/`.msi`, macOS 15+ `.dmg`. Installer belum ditandatangani.\n' >> notes.md
+          dmg=', macOS 15+ `.dmg`'
+          if [ "$MACOS" != success ]; then
+            dmg=''
+            printf '\n**macOS:** `.dmg` belum tersedia untuk rilis ini karena ada kesalahan di sistem.\n' >> notes.md
+          fi
+          printf '\nPasang: Ubuntu/Debian `.deb`, Fedora `.rpm`, distro lain `.AppImage`, Windows `-setup.exe`/`.msi`%s. Installer belum ditandatangani.\n' "$dmg" >> notes.md
           mapfile -t files < <(find dist -type f)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
