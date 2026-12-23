@@ -3,7 +3,7 @@
 // context/11 UI contract — this module only calls commands / subscribes to events.
 import { clampSidebar } from './sidebar';
 import { setWebPref } from './webprefs';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { sameAccount } from './account';
 import * as api from './api';
 import type {

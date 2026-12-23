@@ -2,7 +2,7 @@
 // typing target first, everything else is gated on Ctrl/Cmd, so a key typed into a field costs a
 // couple of cheap checks and falls straight through. Zoom keeps its own listener (zoom.ts) because
 // it also owns the ctrl+wheel gesture.
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import * as api from './api';
 import {
 	cycleRepeat,

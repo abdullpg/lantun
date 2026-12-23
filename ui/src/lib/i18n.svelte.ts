@@ -3,7 +3,7 @@
 // later. Rust gets a copy too, because YouTube's own text is part of the language: see
 // `pushLocaleToRust`.
 import { setWebPref } from './webprefs';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { invoke } from '@tauri-apps/api/core';
 import { translations, LOCALES, type LocaleId, type Translations } from './locales';
 import { coverage, pickLocale } from './langlist';

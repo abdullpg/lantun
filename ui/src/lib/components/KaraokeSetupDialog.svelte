@@ -28,7 +28,7 @@
 	import ExperimentalBadge from './ExperimentalBadge.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { openExternal } from '$lib/api';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 
 	/** The UVR project, credited as its README asks ("providing credit to UVR and its developers"). */
 	const UVR_URL = 'https://github.com/Anjok07/ultimatevocalremovergui';

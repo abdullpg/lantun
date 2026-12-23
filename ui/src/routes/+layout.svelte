@@ -11,7 +11,7 @@
 		InformationCircleIcon,
 		Cancel01Icon
 	} from '@hugeicons/core-free-icons';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { routeTransition, routing } from '$lib/routetransition';
 	import { cardTilt } from '$lib/tilt';

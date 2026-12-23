@@ -157,7 +157,7 @@ import { slideMark } from '$lib/slidemark';
 		const params = new URLSearchParams({ q: query });
 		if (cat !== 'all') params.set('cat', cat);
 		const href = `/search?${params}`;
-		goto(href, { keepFocus: true, replaceState: href === page.url.pathname + page.url.search });
+		goto(href, { reset: false, replace: href === page.url.pathname + page.url.search });
 	}
 
 	/** Back to the browse page. `latest` is reset too, so a search still in flight lands nowhere. */
@@ -183,7 +183,7 @@ import { slideMark } from '$lib/slidemark';
 		if (query || !(res || searching || error || offline)) return;
 		untrack(() => {
 			clearSearch();
-			goto('/search', { keepFocus: true });
+			goto('/search', { reset: false });
 		});
 	});
 
@@ -199,7 +199,7 @@ import { slideMark } from '$lib/slidemark';
 		// still the previous query (or empty) until its results land.
 		const params = new URLSearchParams({ q: latest });
 		if (c !== 'all') params.set('cat', c);
-		goto(`/search?${params}`, { keepFocus: true });
+		goto(`/search?${params}`, { reset: false });
 		root?.closest('main')?.scrollTo({ top: 0 });
 	}
 
@@ -211,7 +211,7 @@ import { slideMark } from '$lib/slidemark';
 		if (!q && type !== 'popstate' && lastQuery && !page.url.searchParams.has('browse')) {
 			const params = new URLSearchParams({ q: lastQuery });
 			if (lastCat !== 'all') params.set('cat', lastCat);
-			goto(`/search?${params}`, { replaceState: true, keepFocus: true });
+			goto(`/search?${params}`, { replace: true, reset: false });
 			return;
 		}
 		if (!q) {
@@ -517,7 +517,7 @@ import { slideMark } from '$lib/slidemark';
 					title={t('a11y.clear_search')}
 					onclick={(e) => {
 						clearSearch(e.currentTarget.form?.querySelector('input'));
-						goto('/search', { keepFocus: true });
+						goto('/search', { reset: false });
 					}}
 				>
 					<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />

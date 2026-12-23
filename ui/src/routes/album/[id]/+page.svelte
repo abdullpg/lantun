@@ -105,7 +105,7 @@
             // address, so saving, sharing and Recently played all get the id that still works.
             if (fresh.movedTo) {
                 putCached(`album:${fresh.movedTo}`, fresh);
-                await goto(`/album/${encodeURIComponent(fresh.movedTo)}`, { replaceState: true });
+                await goto(`/album/${encodeURIComponent(fresh.movedTo)}`, { replace: true });
                 return;
             }
             album = fresh;

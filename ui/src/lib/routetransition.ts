@@ -2,7 +2,7 @@
 // slide. The old page softens backward as the next comes in from the front, mirrored on the way
 // back. The keyframes are in layout.css.
 import { tick } from 'svelte';
-import type { OnNavigate } from '@sveltejs/kit';
+import type { OnNavigate } from '$app/navigation';
 import { motionMs } from './theme.svelte';
 
 let run = 0;

@@ -66,7 +66,7 @@
 		if (!isActive('/search')) return void (ui.paletteOpen = !ui.paletteOpen);
 		ui.paletteOpen = false;
 		// Run navigation hooks to dismiss the player before focusing the search field.
-		await goto(page.url, { keepFocus: true, replaceState: true });
+		await goto(page.url.href, { reset: false, replace: true });
 		const input = document.querySelector<HTMLInputElement>('#search-form input');
 		input?.focus();
 		input?.select();
@@ -116,7 +116,7 @@
 	let deepest = $state(0);
 	afterNavigate((nav) => {
 		if (nav.type === 'enter') depth = deepest = 0;
-		else if (nav.delta !== undefined) depth = Math.max(0, depth + nav.delta);
+		else if (nav.type === 'popstate' && nav.delta !== undefined) depth = Math.max(0, depth + nav.delta);
 		else deepest = depth += 1;
 	});
 
