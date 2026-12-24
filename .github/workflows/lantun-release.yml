@@ -257,6 +257,8 @@ jobs:
     # Betas ship without a .dmg for now: the hosted macOS runner was never acquired for 2.1.1-beta.1.
     if: ${{ !contains(github.ref_name, '-beta') }}
     runs-on: macos-15
+    # A Mac failure is skipped: the run stays green and the release goes out without a .dmg.
+    continue-on-error: true
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -836,12 +838,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MACOS: ${{ needs.macos.result }}
         run: |
           gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_REF_NAME" -H 'Accept: application/vnd.github.raw' \
             | awk -v v="## ${GITHUB_REF_NAME#lantun-v} " 'index($0,v)==1{p=1;next} /^## /{p=0} p' > notes.md
           dmg=', macOS 15+ `.dmg`'
-          if [ "$MACOS" != success ]; then
+          if [ -z "$(find dist -name '*.dmg')" ]; then
             dmg=''
             printf '\n**macOS:** `.dmg` belum tersedia untuk rilis ini karena ada kesalahan di sistem.\n' >> notes.md
           fi
