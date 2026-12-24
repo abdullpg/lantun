@@ -42,7 +42,7 @@
 	import { appIcon } from '$lib/appicon.svelte';
 	import * as api from '$lib/api';
 	import { leaveWindow } from '$lib/winfx';
-	import { net, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
+	import { net, np, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { zoom } from '$lib/zoom.svelte';
 	import { lt } from '$lib/lt.svelte';
@@ -211,6 +211,9 @@
 	     zoom with the webview, so it is divided by the zoom level (#778). -->
 	<div
 		data-tauri-drag-region
+		data-titlebar-row
+		data-behind-palette={ui.paletteOpen || undefined}
+		data-quiet={(ui.pinnedTitle && !np.open) || undefined}
 		class="glass flex h-full items-center gap-1 rounded-2xl pr-3"
 		style="padding-left:calc(0.5rem + {overlayInset}px)"
 	>
@@ -249,17 +252,20 @@
 		</nav>
 
 		<div data-tauri-drag-region class="flex min-w-0 flex-1 justify-center px-1">
-			<button
-				data-dialog-toggle
-				onclick={openSearch}
-				title={t('nav.search')}
-				aria-label={t('nav.search')}
-				class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-			>
-				<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
-				<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
-				<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">Ctrl K</kbd>
-			</button>
+			<!-- The search page has its own field; Ctrl+K still lands in it (`openSearch`). -->
+			{#if !isActive('/search')}
+				<button
+					data-dialog-toggle
+					onclick={openSearch}
+					title={t('nav.search')}
+					aria-label={t('nav.search')}
+					class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+				>
+					<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
+					<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
+					<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">Ctrl K</kbd>
+				</button>
+			{/if}
 		</div>
 
 		<!-- No network: the pages are their saved copies (snapshot.rs). A note, not an error; it goes

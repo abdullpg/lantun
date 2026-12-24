@@ -274,6 +274,15 @@ impl Db {
                 lyrics     TEXT,
                 fetched_at INTEGER NOT NULL
             );
+            -- What each provider answered for a song, so the source picker works with no network.
+            -- NULL lyrics: that provider has none.
+            CREATE TABLE IF NOT EXISTS lyrics_sources (
+                video_id   TEXT NOT NULL,
+                provider   TEXT NOT NULL,
+                lyrics     TEXT,
+                fetched_at INTEGER NOT NULL,
+                PRIMARY KEY (video_id, provider)
+            );
             -- Watch-history pings that could not be sent (offline, YouTube refusing), waiting to be
             -- sent again. `account` is who played it: a play is never sent as anyone else.
             CREATE TABLE IF NOT EXISTS pending_history (
@@ -1175,6 +1184,7 @@ impl Db {
         // Before taking the lock: it takes it itself.
         self.clear_lyrics_cache();
         let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM lyrics_sources", []);
         // Spared like a pinned lyrics source: a pick made by hand is the user's, not a cache.
         let _ = conn.execute("DELETE FROM import_matches WHERE manual = 0", []);
     }
@@ -1842,6 +1852,29 @@ impl Db {
             "UPDATE lyrics_cache SET fetched_at = ?2 WHERE video_id = ?1 AND lyrics IS NOT NULL",
             rusqlite::params![video_id, at],
         );
+    }
+
+    /// One provider's own answer for a song. `lyrics = None`: it has none.
+    pub fn put_lyrics_source(&self, video_id: &str, provider: &str, lyrics: Option<&str>, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO lyrics_sources(video_id, provider, lyrics, fetched_at) VALUES(?1, ?2, ?3, ?4)
+             ON CONFLICT(video_id, provider) DO UPDATE SET lyrics = excluded.lyrics, fetched_at = excluded.fetched_at",
+            rusqlite::params![video_id, provider, lyrics, now],
+        );
+    }
+
+    /// Every saved answer for a song, as `(provider, lyrics)`.
+    pub fn lyrics_sources(&self, video_id: &str) -> Vec<(String, Option<String>)> {
+        let conn = self.0.lock().unwrap();
+        let Ok(mut stmt) =
+            conn.prepare("SELECT provider, lyrics FROM lyrics_sources WHERE video_id = ?1")
+        else {
+            return Vec::new();
+        };
+        stmt.query_map([video_id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
     }
 
     /// `lyrics = None` records a "no lyrics found" verdict.

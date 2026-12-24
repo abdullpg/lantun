@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DetailCover from '$lib/components/DetailCover.svelte';
+	import PinnedTitle, { watchHeader } from '$lib/components/PinnedTitle.svelte';
 	import { setWebPref } from '$lib/webprefs';
 	import { untrack, tick } from 'svelte';
 	import { page } from '$app/state';
@@ -811,6 +812,8 @@
 	);
 
 	let scrollerEl = $state<HTMLElement | null>(null);
+	let headerShown = $state(true);
+	const header = watchHeader((v) => (headerShown = v));
 	let scrollingToEnd = $state(false);
 
 	// Pull the rest of the playlist in before scrolling, so the end of the whole list is reached
@@ -1243,7 +1246,20 @@
 			{@attach sc.attach}
 			{@attach (node) => dragScroll(node, PLAYLIST_ROW_MIME)}
 		>
-			<div class="relative flex shrink-0 items-end gap-6 overflow-hidden p-6 {appearance.blurPlaylistHeader ? 'min-h-[38vh] max-lg:pt-20' : 'pt-14'}">
+			{#if !headerShown}
+				<PinnedTitle title={pl.title ?? t('common.playlist_singular')} image={isOnRepeat ? null : art}>
+					<button
+						class="flex size-9 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50"
+						onclick={() => playAll(null)}
+						disabled={!pl.items.length || preparing || resorting}
+						aria-label={t('player.play')}
+						title={t('player.play')}
+					>
+						<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
+					</button>
+				</PinnedTitle>
+			{/if}
+			<div {@attach header} class="relative flex shrink-0 items-end gap-6 overflow-hidden p-6 {appearance.blurPlaylistHeader ? 'min-h-[38vh] max-lg:pt-20' : 'pt-14'}">
 				<!-- Off by default: the playing song's light is the page's wash. -->
 				{#if appearance.blurPlaylistHeader}
 					<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->

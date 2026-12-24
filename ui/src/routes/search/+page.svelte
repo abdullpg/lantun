@@ -296,6 +296,16 @@ import { slideMark } from '$lib/slidemark';
 	type MoodKind = 'for-you' | 'moods' | 'genres';
 	const moodKind = (i: number, n: number): MoodKind =>
 		i === n - 1 ? 'genres' : i === n - 2 ? 'moods' : 'for-you';
+	const shownMoods = $derived.by(() => {
+		if (!moods) return null;
+		const all = moods.map((sec, i) => ({ ...sec, kind: moodKind(i, moods!.length) }));
+		const mine = new Set(
+			all.filter((s) => s.kind === 'for-you').flatMap((s) => s.items.map((m) => m.title.toLowerCase()))
+		);
+		return all
+			.map((s) => (s.kind === 'for-you' ? s : { ...s, items: s.items.filter((m) => !mine.has(m.title.toLowerCase())) }))
+			.filter((s) => s.items.length);
+	});
 	const MOOD_ICON = { 'for-you': StarAward02Icon, moods: SmileIcon, genres: GuitarIcon };
 
 	// Tile covers. localStorage rather than SQLite, like `personal`: only the webview reads them.
@@ -498,7 +508,7 @@ import { slideMark } from '$lib/slidemark';
 		>
 			<HugeiconsIcon
 				icon={Search01Icon}
-				class="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+				class="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-[rotate,scale] duration-[var(--dur-base)] [form:focus-within_&]:-rotate-8 [form:focus-within_&]:scale-110"
 			/>
 			<SearchSuggest
 				bind:value={query}
@@ -703,8 +713,8 @@ import { slideMark } from '$lib/slidemark';
 						</div>
 					</section>
 				{:else}
-					{#each moods as sec, i (sec.title)}
-						{@const kind = moodKind(i, moods.length)}
+					{#each shownMoods ?? [] as sec (sec.title)}
+						{@const kind = sec.kind}
 						<section>
 							<SectionHeading title={sec.title} />
 							<div class="mood-grid {kind}">

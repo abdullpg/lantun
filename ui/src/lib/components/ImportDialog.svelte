@@ -269,7 +269,7 @@
 
 {#snippet art(url: string | null | undefined, cls: string)}
 	{#if url}
-		<img src={thumb(url, 96)} alt="" class="{cls} shrink-0 rounded-md object-cover" loading="lazy" />
+		<img data-fallback src={thumb(url, 96)} alt="" class="{cls} shrink-0 rounded-md object-cover" loading="lazy" />
 	{:else}
 		<div class="{cls} flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
 			<HugeiconsIcon icon={MusicNote01Icon} class="h-4 w-4" />

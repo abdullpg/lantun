@@ -24,7 +24,8 @@
 	import { t } from '$lib/i18n.svelte';
 	import ItemMenu from './ItemMenu.svelte';
 
-	let { items }: { items: BrowseItem[] } = $props();
+	/** `single` keeps one column, for when the list only gets half the page. */
+	let { items, single = false }: { items: BrowseItem[]; single?: boolean } = $props();
 
 	// Which row's fetch-then-play is in flight (playlists/albums have to be loaded before they can
 	// play). One at a time: a second click while the first resolves is a mis-click, not a request.
@@ -50,7 +51,7 @@
 	<SectionHeading title={t('home.jump_back_in')} />
 	<!-- CSS columns, same idiom as Forgotten favourites: fills top-to-bottom, balances the last
 	     column itself, and needs no row count per breakpoint. -->
-	<div class="columns-1 gap-x-6 md:columns-2 xl:columns-3">
+	<div class="columns-1 gap-x-6 {single ? '' : 'md:columns-2 xl:columns-3'}">
 		{#each items as item (item.id)}
 			{@const round = item.kind === 'artist'}
 			<div

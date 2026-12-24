@@ -157,6 +157,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.open_player', 'settings.themes.open_player_hint'],
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
 			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
+			['settings.themes.moving_background', 'settings.themes.moving_background_hint'],
 			['settings.themes.popup_light', 'settings.themes.popup_light_hint'],
 			['settings.themes.glass', 'settings.themes.glass_hint'],
 			['settings.themes.vinyl', 'settings.themes.vinyl_hint'],

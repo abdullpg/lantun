@@ -354,7 +354,7 @@
 				{#if lt.currentTrack}
 					<div class="flex min-w-0 items-center gap-3 px-1">
 						{#if lt.currentTrack.thumbnail}
-							<img
+							<img data-fallback
 								src={lt.currentTrack.thumbnail}
 								alt=""
 								class="h-10 w-10 shrink-0 rounded-lg object-cover"

@@ -173,7 +173,7 @@
 
 			<div class="flex items-center gap-4">
 				{#if ui.share.thumbnail}
-					<img
+					<img data-fallback
 						src={thumb(ui.share.thumbnail, 400)}
 						alt=""
 						class="h-20 w-20 shrink-0 object-cover {ui.share.kind === 'artist'

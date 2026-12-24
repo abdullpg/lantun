@@ -13,7 +13,9 @@
 		Search01Icon,
 		HistoryIcon,
 		Delete02Icon,
-		DashboardSquare02Icon
+		DashboardSquare02Icon,
+		PlayIcon,
+		ArrowRight01Icon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
 	import * as Command from '$lib/components/ui/command/index.js';
@@ -117,6 +119,7 @@
 		// data-ctx: right-clicking a row opens that item's menu at the pointer (see `ctxHost`). The
 		// input keeps WebKit's own menu (`wantsNative`).
 		'data-ctx': '',
+		'data-palette': '',
 		// Closing hands focus back to whatever held it before Ctrl+K, which would take it off the
 		// modal that just replaced the palette (see the effect above).
 		onCloseAutoFocus: (e: Event) => {
@@ -133,7 +136,7 @@
 	<Command.Input
 		bind:value={query}
 		placeholder={t('common.search_placeholder')}
-		class="pr-8 text-center text-base"
+		class="pr-8 text-base"
 	/>
 	<Command.List class="max-h-[min(30rem,62vh)] p-1">
 		{#if loading}
@@ -209,13 +212,13 @@
 							value={item.id}
 							onSelect={() => choose(item)}
 							onmouseenter={() => (ctxItem = item)}
-							class="gap-3 px-2 py-1.5"
+							class="gap-3 px-2 py-1.5 data-selected:bg-primary/15 [&>.cn-command-item-indicator]:hidden"
 						>
 							{#if item.thumbnail}
 								<!-- 400, the same size the cards ask for: the CDN doesn't serve every rewritten
 								     size, that one is verified, and the row lands on an image the grid already
 								     fetched. -->
-								<img
+								<img data-fallback
 									src={thumb(item.thumbnail, 400)}
 									alt=""
 									class="h-10 w-10 shrink-0 object-cover {item.kind === 'artist'
@@ -241,6 +244,10 @@
 									<span class="truncate">{rowMeta(item)}</span>
 								</div>
 							</div>
+							<!-- What Enter does to the highlighted row: play a song, open anything else. -->
+							<span class="mr-1 shrink-0 text-primary opacity-0 group-data-selected/command-item:opacity-100" aria-hidden="true">
+								<HugeiconsIcon icon={PlayIcon} altIcon={ArrowRight01Icon} showAlt={item.kind !== 'song'} class="size-4" />
+							</span>
 						</Command.Item>
 					{/each}
 				</Command.Group>

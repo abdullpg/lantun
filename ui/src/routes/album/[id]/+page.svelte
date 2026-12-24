@@ -20,6 +20,7 @@
     } from "@hugeicons/core-free-icons";
     import TrackRow from "$lib/components/TrackRow.svelte";
     import TrackColumns, { chosen } from "$lib/components/TrackColumns.svelte";
+    import PinnedTitle, { watchHeader } from "$lib/components/PinnedTitle.svelte";
     import { availableColumns, fitColumns } from "$lib/trackcolumns";
     import TrackSelectionBar from "$lib/components/TrackSelectionBar.svelte";
     import TrackSelectButton from "$lib/components/TrackSelectButton.svelte";
@@ -76,6 +77,9 @@
     // The rows actually on screen. Identical to `album.items` with no query typed.
     const shown = $derived(filterTracks(album?.items ?? [], query));
     const selection = trackSelection(() => album?.items ?? [], () => shown, () => `${auth.epoch}:${id}`);
+    let headerShown = $state(true);
+    const header = watchHeader((v) => (headerShown = v));
+
     // The optional columns (`TrackColumns`). Album is never one here: every row would repeat the title.
     const availCols = $derived(availableColumns(album?.items ?? [], true));
     let listPx = $state(0);
@@ -243,8 +247,21 @@
 {:else if error}
     <div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if album}
+    {#if !headerShown}
+        <PinnedTitle title={album.title ?? "Album"} image={album.thumbnail ? thumb(album.thumbnail, 96) : null}>
+            <button
+                class="flex size-9 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50"
+                onclick={() => playAll(null)}
+                disabled={!album.items.length}
+                aria-label={t("player.play")}
+                title={t("player.play")}
+            >
+                <HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
+            </button>
+        </PinnedTitle>
+    {/if}
     <!-- Header with the blurred album cover as a hero backdrop -->
-    <div class="content-in relative overflow-hidden">
+    <div {@attach header} class="content-in relative overflow-hidden">
         <!-- Off by default: the playing song's light is the page's wash. -->
         {#if appearance.blurPlaylistHeader}
             <!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
@@ -291,7 +308,7 @@
                                 class="flex items-center gap-1.5 font-medium text-foreground"
                             >
                                 {#if album.artistThumbnail}
-                                    <img
+                                    <img data-fallback
                                         src={album.artistThumbnail}
                                         alt=""
                                         class="h-5 w-5 rounded-full object-cover"

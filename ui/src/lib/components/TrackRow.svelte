@@ -163,6 +163,28 @@
 	// A dead or expired thumbnail URL must fall back to the plain logo tile, same as a song with no
 	// artwork at all, never the browser's broken-image icon. Re-arms whenever the row is reused for
 	// a different song (list virtualization, a refetch).
+	// The offline mark's tooltip beyond its first words. Read on hover, so it is never stale and a
+	// long list costs nothing.
+	let kept = $state<string[]>([]);
+	async function describeKept() {
+		const id = song.video_id;
+		const m = await api.offlineMark(id).catch(() => null);
+		if (!m || id !== song.video_id) return;
+		const words =
+			m.sources > 1
+				? t('player.offline_lyrics_sources', { n: m.sources })
+				: m.lyrics === null
+					? t('player.offline_lyrics_pending')
+					: m.lyrics
+						? t('player.offline_lyrics_saved')
+						: t('player.offline_lyrics_none');
+		kept = m.cover ? [words] : [words, t('player.offline_cover_missing')];
+	}
+	$effect(() => {
+		song.video_id;
+		kept = [];
+	});
+
 	let thumbFailed = $state(false);
 	$effect(() => {
 		song.thumbnail;
@@ -290,7 +312,7 @@
 		.filter(Boolean)
 		.join(' ') || undefined}
 	aria-label={selectable ? t(guestAdd ? 'selection.track_guest' : 'selection.track', { title: song.title }) : togglesPause ? `${playback.paused ? 'Play' : 'Pause'} ${song.title}` : guestAdd ? `Add ${song.title} to the session queue` : `Play ${song.title}`}
-	class="group flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors duration-200 hover:bg-accent/10 {selected
+	class="group flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors duration-200 hover:bg-accent/10 [&:active:not(:has(button:active))]:bg-primary/15 {selected
 		? 'bg-primary/15'
 		: active
 		? 'bg-accent/10'
@@ -347,24 +369,21 @@
 								class="absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:invisible'}"
 							/>
 						{/if}
-						<HugeiconsIcon
-							icon={guestAdd ? PlayListAddIcon : PlayIcon}
-							class="invisible absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:visible'}"
-						/>
-					{/if}
-					{#if togglesPause}
-						<!-- Same slot, but a pause mark: this row pauses the track instead of restarting it. -->
-						<HugeiconsIcon
-							icon={PauseIcon}
-							altIcon={PlayIcon}
-							showAlt={playback.paused}
-							class="invisible absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:visible'}"
-						/>
-					{:else}
-						<HugeiconsIcon
-							icon={guestAdd ? PlayListAddIcon : PlayIcon}
-							class="invisible absolute inset-0 m-auto h-3.5 w-3.5 {selectable ? '' : 'group-hover:visible'}"
-						/>
+						<!-- One hover mark per row, in the number's slot: pause on a row that pauses the
+						     track instead of restarting it, play (or add, for a guest) on every other. -->
+						{#if togglesPause}
+							<HugeiconsIcon
+								icon={PauseIcon}
+								altIcon={PlayIcon}
+								showAlt={playback.paused}
+								class="invisible absolute inset-0 m-auto h-3.5 w-3.5 scale-75 transition-[scale] duration-[var(--dur-base)] group-hover:scale-100 {selectable ? '' : 'group-hover:visible'}"
+							/>
+						{:else}
+							<HugeiconsIcon
+								icon={guestAdd ? PlayListAddIcon : PlayIcon}
+								class="invisible absolute inset-0 m-auto h-3.5 w-3.5 scale-75 transition-[scale] duration-[var(--dur-base)] group-hover:scale-100 {selectable ? '' : 'group-hover:visible'}"
+							/>
+						{/if}
 					{/if}
 				</span>
 			{/if}
@@ -387,12 +406,15 @@
 							<LogoMark class="size-3/4" />
 						</div>
 					{/if}
-					{#if downloadedIds.ids.has(song.video_id)}
+					<!-- What else the kept song has, asked for when the pointer reaches the mark. -->
+				{#if downloadedIds.ids.has(song.video_id)}
 						<!-- Downloaded tracks never need the ⋯ menu to find out: the dot is always on, not
 						     hover-only — it's a property of the track, same reasoning as the explicit mark. -->
 						<span
 							class="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
-							title={t('player.downloaded_badge')}
+							role="img"
+						title={[t('player.downloaded_badge'), ...kept].join(' · ')}
+						onpointerenter={describeKept}
 						>
 							<HugeiconsIcon icon={Tick02Icon} class="h-2 w-2" />
 						</span>
@@ -400,7 +422,9 @@
 						<!-- Kept by the long-term cache: plays offline, though not in Downloads. -->
 						<span
 							class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-primary bg-background ring-2 ring-background"
-							title={t('player.cached_badge')}
+							role="img"
+						title={[t('player.cached_badge'), ...kept].join(' · ')}
+						onpointerenter={describeKept}
 						></span>
 					{/if}
 				</div>

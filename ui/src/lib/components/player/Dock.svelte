@@ -33,6 +33,7 @@
 	<div class="flex w-full [&>*]:max-w-none"><SeekBar /></div>
 	<div class="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
 		<div class="flex items-center gap-1">
+			<EffectsButton />
 			<KaraokeButton />
 			<Button variant={queueOpen ? 'secondary' : 'ghost'} size="icon" onclick={toggleQueue} aria-label={t('player.queue')} title={t('player.queue')} aria-pressed={queueOpen}>
 				<HugeiconsIcon icon={Queue01Icon} class="ico-queue size-[1.125rem]" />
@@ -40,9 +41,10 @@
 			<Indicators />
 		</div>
 		<Transport />
-		<div class="flex items-center justify-end gap-1">
-			<EffectsButton label />
+		<div class="flex items-center justify-end gap-1 xl:gap-2.5">
 			{#if !link.remote}<Volume class="hidden md:flex" />{/if}
+			<!-- Sound on one side of the rule, window modes on the other. -->
+			<span class="mx-1 hidden h-5 w-px shrink-0 bg-foreground/15 lg:block" aria-hidden="true"></span>
 			<Button variant="ghost" size="icon" onclick={() => (ui.theaterOpen = true)} aria-label={t('player.theater_mode')} title="{t('player.theater_mode')} (T)">
 				<HugeiconsIcon icon={Presentation01Icon} class="size-[1.125rem]" />
 			</Button>

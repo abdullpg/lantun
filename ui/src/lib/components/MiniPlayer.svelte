@@ -284,8 +284,8 @@
 	{/if}
 {/snippet}
 
-<!-- Behind one "..." button: volume, dislike, resize, back to the app, and on the compact card the
-     shuffle and repeat it has no room for. -->
+<!-- Behind one "..." button: volume, dislike, resize, and on the compact card back to the app and
+     the shuffle and repeat it has no room for. -->
 {#snippet more()}
 	<Popover.Root bind:open={menuOpen}>
 		<Popover.Trigger
@@ -351,9 +351,11 @@
 				>
 					<HugeiconsIcon icon={compact ? ArrowExpand01Icon : MinimizeIcon} class="ico-{compact ? 'grow' : 'shrink'} h-4 w-4" />
 				</button>
-				<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
-					<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow h-4 w-4" />
-				</button>
+				{#if compact}
+					<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
+						<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow h-4 w-4" />
+					</button>
+				{/if}
 			</div>
 		</Popover.Content>
 	</Popover.Root>
@@ -367,17 +369,17 @@
 	class="card-in relative flex h-screen w-screen select-none flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground"
 >
 	{#if compact}
-		<div class="flex min-h-0 flex-1 items-center gap-3 p-4">
-			{@render coverButton('size-[72px]', 'rounded-lg')}
-			<div class="enter flex h-[72px] min-w-0 flex-1 flex-col justify-between" style="--i:1">
+		<div class="flex min-h-0 flex-1 items-center gap-3 p-3">
+			{@render coverButton('size-20', 'rounded-lg')}
+			<div class="enter flex h-20 min-w-0 flex-1 flex-col justify-between" style="--i:1">
 				{#key now?.videoId}<div class="enter min-w-0" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
 					<Marquee
 						text={now?.title ?? t('player.not_playing')}
-						class="font-heading text-sm font-semibold leading-5"
+						class="focus-in font-heading text-sm font-semibold leading-5"
 					/>
 					<Marquee text={now?.artists ?? ''} class="text-xs leading-4 text-muted-foreground" />
 				</div>{/key}
-				<div class="flex items-center gap-0.5">
+				<div class="-ms-2 flex items-center gap-0.5">
 					{@render transport('size-9')}
 					{@render like()}
 					<span class="ms-auto">{@render more()}</span>
@@ -400,7 +402,7 @@
 					{#key now?.videoId}<div class="enter min-w-0" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
 						<Marquee
 							text={now?.title ?? t('player.not_playing')}
-							class="font-heading text-base font-semibold leading-5"
+							class="focus-in font-heading text-base font-semibold leading-5"
 						/>
 						<Marquee text={now?.artists ?? ''} class="text-sm leading-[1.125rem] text-muted-foreground" />
 						{#if playback.queue.sourceName}
@@ -419,19 +421,19 @@
 			</div>
 
 			<!-- Right: queue or lyrics, one at a time. A hairline, not a different surface. -->
-			<div class="enter flex w-56 shrink-0 flex-col gap-1 border-s border-border pt-3 ps-3 pe-3" style="--i:3">
+			<div class="enter flex w-56 shrink-0 flex-col gap-1 border-s border-foreground/15 pt-3 ps-3 pe-3" style="--i:3">
 				<div class="flex items-center justify-between gap-2">
 					<div
 						use:slideMark
 						role="tablist"
-						class="flex items-center gap-0.5 rounded-full bg-foreground/5 p-0.5"
+						class="flex min-w-0 items-center gap-0.5 rounded-full bg-foreground/5 p-0.5"
 						style="--mark-bg:color-mix(in oklab, var(--foreground) 14%, transparent)"
 					>
 						{#each ['queue', 'lyrics'] as const as id (id)}
 							<button
 								role="tab"
 								aria-selected={tab === id}
-								class="h-7 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
+								class="h-7 min-w-0 cursor-pointer truncate rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
 									? 'text-foreground'
 									: 'text-muted-foreground hover:text-foreground'}"
 								onclick={() => (tab = id)}
@@ -440,7 +442,12 @@
 							</button>
 						{/each}
 					</div>
-					{@render more()}
+					<div class="flex shrink-0 items-center">
+						<button class={iconBtn} onclick={openApp} title={t('player.mini_back')} aria-label={t('player.mini_back')}>
+							<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow h-4 w-4" />
+						</button>
+						{@render more()}
+					</div>
 				</div>
 
 				<!-- The two views overlap while one fades out and the other in. -->
@@ -459,7 +466,7 @@
 									title="{item.title} · {item.artists}"
 								>
 									{#if item.thumbnail && !queueThumbFailed.has(item.video_id + index)}
-										<img
+										<img data-fallback
 											src={thumb(item.thumbnail, 64)}
 											alt=""
 											style="max-width:none"

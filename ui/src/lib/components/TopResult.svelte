@@ -117,7 +117,7 @@
 				{#if subtitle || item.explicit}
 					<div class="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
 						{#if item.explicit}<ExplicitIcon class="h-3.5 w-3.5 shrink-0" />{/if}
-						<span class="truncate">{subtitle}</span>
+						<span class="line-clamp-2 min-w-0">{subtitle}</span>
 					</div>
 				{/if}
 			</div>

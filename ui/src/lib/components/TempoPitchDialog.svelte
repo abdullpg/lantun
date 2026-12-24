@@ -99,7 +99,7 @@
 		if (!open) return;
 		const onDown = (e: PointerEvent) => {
 			const target = e.target instanceof Element ? e.target : null;
-			if (!target || panelEl?.contains(target) || target.closest('[data-player-bar], [data-stage-foot]')) return;
+			if (!target || panelEl?.contains(target) || target.closest('[data-player-bar], [data-stage-foot], [data-effects-toggle]')) return;
 			// Focus goes to what was pressed, not back to the opener.
 			(document.activeElement as HTMLElement | null)?.blur();
 			open = false;

@@ -81,7 +81,9 @@ export function unfold(node: Element, { ms, closing = false }: { ms: number; clo
 		const stage = closing ? document.querySelector('[data-stage]') : null;
 		if (stage) {
 			if (box?.cover && at?.width)
-				run(stage.querySelector('[data-stage-cover]'), [{ opacity: 0 }, { opacity: 0 }], { duration: ms });
+				// Back before the view starts to fade (past 0.72 of the way out): held to the very end, the
+				// flying cover had faded with nothing under it, and the sleeve blinked in afterwards.
+				run(stage.querySelector('[data-stage-cover]'), [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }], { duration: ms, easing: 'linear' });
 			run(stage.querySelector('.stage-vinyl'), [{ opacity: 0, translate: '-3.5rem 0' }, {}], { duration: ms * 0.8, delay: ms * 0.85, fill: 'backwards' });
 			let row = 0;
 			for (const el of stage.children)

@@ -59,6 +59,7 @@
 	import NowPlaying from '$lib/components/NowPlaying.svelte';
 	import Stage from '$lib/components/Stage.svelte';
 	import CoverLight from '$lib/components/CoverLight.svelte';
+	import RainGlass from '$lib/components/RainGlass.svelte';
 	import Welcome from '$lib/components/Welcome.svelte';
 	import TheaterMode from '$lib/components/TheaterMode.svelte';
 	import Recap from '$lib/components/Recap.svelte';
@@ -71,6 +72,7 @@
 	import { flip } from 'svelte/animate';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { installPressFx } from '$lib/pressfx';
+	import { swipeAway } from '$lib/swipeaway';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
 	import { syncBackupWebPrefs } from '$lib/automatic-backup';
 	import { watchWebPrefs } from '$lib/webprefs';
@@ -367,7 +369,13 @@
 		{/if}
 		<ResizeBorders />
 		<!-- Before the capsule and the row, so both paint over it. -->
-		{#if appearance.artworkBackground && !video.hole}<CoverLight ambient={!appearance.vividBackground} /><CoverLight corner />{#if appearance.vividBackground}<CoverLight />{/if}{/if}
+		{#if appearance.artworkBackground && !video.hole}<CoverLight ambient={!appearance.vividBackground} /><CoverLight corner />{#if appearance.vividBackground}<CoverLight flip />{/if}{/if}
+		<!-- The rain behind every page, if asked for. The player view and theater draw their own. -->
+		{#if appearance.rainEverywhere && appearance.backdrop === 'rain' && !video.hole && !ui.theaterOpen && !(np.open && playback.now)}
+			<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+				<RainGlass live={!playback.paused} pages />
+			</div>
+		{/if}
 		<Titlebar />
 		<!-- relative: the player view is an absolute overlay inside it. -->
 		<div data-shell-row class="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-2">
@@ -518,6 +526,7 @@
 		>
 			<div
 				role="group"
+				use:swipeAway={() => dismissToast(t.id)}
 				onpointerenter={() => holdToasts(t.id, true)}
 				onpointerleave={() => holdToasts(t.id, false)}
 				class="toast-island pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-medium"

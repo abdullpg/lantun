@@ -141,6 +141,10 @@
 		if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
 	}}
 >
+	{#if open}
+		<!-- Under the field and its list, over the page (both live in the sticky row's layer). -->
+		<div class="pointer-events-none fixed inset-0 -z-10 bg-black/45" aria-hidden="true"></div>
+	{/if}
 	<Input
 		bind:value
 		{placeholder}
@@ -208,7 +212,7 @@
 						{#if item.thumbnail}
 							<!-- 400, the same size the cards ask for: the CDN doesn't serve every rewritten size,
 							     that one is verified, and the row lands on an image the grid already fetched. -->
-							<img
+							<img data-fallback
 								src={thumb(item.thumbnail, 400)}
 								alt=""
 								class="h-10 w-10 shrink-0 object-cover {item.kind === 'artist'

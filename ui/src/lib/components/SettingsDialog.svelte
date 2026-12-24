@@ -1051,7 +1051,7 @@
 					class="mt-2 flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl bg-muted/50 p-2 text-left transition-colors hover:bg-muted"
 				>
 					{#if auth.account?.signedIn && auth.account.thumbnail}
-						<img
+						<img data-fallback
 							src={thumb(auth.account.localThumbnail ?? auth.account.thumbnail, 64)}
 							alt=""
 							style="width:2rem;height:2rem;max-width:none"

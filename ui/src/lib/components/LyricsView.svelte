@@ -627,16 +627,16 @@
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{!isActive ? depth : ''}
 						{!isActive && dd <= 12
-							? `${dd === 1 ? 'blur-[0.03em]' : dd === 2 ? 'blur-[0.055em]' : 'blur-[0.08em]'} hover:blur-none`
+							? `${dd === 1 ? 'blur-[0.025em]' : dd === 2 ? 'blur-[0.045em]' : 'blur-[0.065em]'} hover:blur-none`
 							: ''}
 						{expanded ? 'py-3 text-[1.875em]' : compact ? 'py-1 text-[0.875em]' : 'py-2 text-[1.25em]'}
 						{isActive
 						? 'on text-foreground motion-safe:scale-[1.03]'
 						: isPast
-							? 'text-muted-foreground opacity-45 dark:opacity-35'
+							? `text-muted-foreground ${i === activeIndex - 1 ? 'opacity-55 dark:opacity-45' : 'opacity-45 dark:opacity-35'}`
 							: i === activeIndex + 1
-								? 'text-muted-foreground opacity-85 dark:opacity-55'
-								: 'text-muted-foreground opacity-70 dark:opacity-45'}"
+								? 'text-muted-foreground opacity-85 dark:opacity-65'
+								: 'text-muted-foreground opacity-70 dark:opacity-55'}"
 				>
 					{#if turn?.[i]}
 						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
@@ -918,6 +918,7 @@
      Both colours are theme tokens: the sung half was hardcoded white once, invisible on every
      light theme. -->
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
+		data-singing={(active && posMs >= word.start_ms && posMs < word.end_ms) || undefined}
 		class="inline-block max-w-full whitespace-normal {extra} {active
 			? `bg-clip-text text-transparent [-webkit-text-fill-color:transparent] ${extra === 'lyric-held' && posMs >= word.start_ms ? 'sung' : ''}`
 			: ''}"

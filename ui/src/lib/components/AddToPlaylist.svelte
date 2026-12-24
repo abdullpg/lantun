@@ -225,7 +225,7 @@
 								</span>
 								{#if pl.thumbnail}
 									<!-- thumb(): a playlist on this machine can wear a local file's art, a path. -->
-									<img src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
+									<img data-fallback src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
 								{:else}
 									<div class="h-10 w-10 rounded-md bg-muted"></div>
 								{/if}
@@ -280,7 +280,7 @@
 						{#each dupeRows as { pl, n } (pl.id)}
 							<div class="flex items-center gap-3 rounded-lg p-2">
 								{#if pl.thumbnail}
-									<img src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
+									<img data-fallback src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
 								{:else}
 									<div class="h-10 w-10 rounded-md bg-muted"></div>
 								{/if}

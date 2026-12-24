@@ -6,11 +6,13 @@
 import { motionMs } from './theme.svelte';
 
 export function spin(node: HTMLElement, playing: boolean) {
-	const turn = node.animate([{ transform: 'rotate(0turn)' }, { transform: 'rotate(1turn)' }], {
-		duration: 12000,
-		iterations: Infinity
-	});
-	turn.pause();
+	const timing = { duration: 12000, iterations: Infinity };
+	// The disc one way, its sheen (`::after`) the other at the same speed: the light stands still.
+	const turns = [
+		node.animate([{ transform: 'rotate(0turn)' }, { transform: 'rotate(1turn)' }], timing),
+		node.animate([{ transform: 'rotate(0turn)' }, { transform: 'rotate(-1turn)' }], { ...timing, pseudoElement: '::after' })
+	];
+	for (const turn of turns) turn.pause();
 	let rate = 0;
 	let frame = 0;
 
@@ -20,14 +22,14 @@ export function spin(node: HTMLElement, playing: boolean) {
 		const from = rate;
 		const ms = target ? 900 : 400;
 		let start: number | undefined;
-		if (target) turn.play();
+		if (target) for (const turn of turns) turn.play();
 		const step = (now: number) => {
 			start ??= now;
 			const k = Math.min(1, (now - start) / ms);
 			rate = from + (target - from) * k;
-			turn.updatePlaybackRate(rate);
+			for (const turn of turns) turn.updatePlaybackRate(rate);
 			if (k < 1) frame = requestAnimationFrame(step);
-			else if (!target) turn.pause();
+			else if (!target) for (const turn of turns) turn.pause();
 		};
 		frame = requestAnimationFrame(step);
 	}
@@ -37,7 +39,23 @@ export function spin(node: HTMLElement, playing: boolean) {
 		update: set,
 		destroy() {
 			cancelAnimationFrame(frame);
-			turn.cancel();
+			for (const turn of turns) turn.cancel();
+		}
+	};
+}
+
+/** The record ducks behind the sleeve while the covers change hands, then comes back out. */
+export function tuck(node: HTMLElement, id: string | undefined) {
+	return {
+		update(next: string | undefined) {
+			const ms = motionMs(650);
+			if (id && next && next !== id && ms)
+				node.animate(
+					[{ translate: '0 0' }, { translate: '-3.5rem 0', offset: 0.28 }, { translate: '-3.5rem 0', offset: 0.5 }, { translate: '0 0' }],
+					// Added to where the record already sits, out or tucked in.
+					{ duration: ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'add' }
+				);
+			id = next;
 		}
 	};
 }

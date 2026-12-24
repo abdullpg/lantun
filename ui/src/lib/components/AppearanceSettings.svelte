@@ -488,6 +488,11 @@
 					control: vividBgSwitch
 				})}
 				{@render row({
+					title: t('settings.themes.moving_background'),
+					desc: t('settings.themes.moving_background_hint'),
+					control: livingBgSwitch
+				})}
+				{@render row({
 					title: t('settings.themes.vinyl'),
 					desc: t('settings.themes.vinyl_hint'),
 					control: vinylSwitch
@@ -882,8 +887,50 @@
 			</button>
 		{/each}
 	</div>
-	{#if (SCENE_IDS as readonly string[]).includes(appearance.backdrop)}
+	{#if (SCENE_IDS as readonly string[]).includes(appearance.backdrop) || appearance.backdrop === 'rain'}
 		<div class="mt-3 grid max-w-sm gap-2">
+			{#if appearance.backdrop === 'rain'}
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t('settings.themes.rain_resolution')}</span>
+					<select
+						class="min-w-0 flex-1 rounded-md bg-foreground/[0.07] px-2 py-1.5 text-foreground"
+						value={appearance.rainHeight}
+						onchange={(e) => setAppearance({ rainHeight: +e.currentTarget.value as typeof appearance.rainHeight })}
+					>
+						<option value={0}>{t('settings.themes.rain_native')}</option>
+						{#each [720, 1080, 1440, 2160] as p (p)}<option value={p}>{p}p</option>{/each}
+					</select>
+				</label>
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t('settings.themes.rain_fps')}</span>
+					<select
+						class="min-w-0 flex-1 rounded-md bg-foreground/[0.07] px-2 py-1.5 text-foreground"
+						value={appearance.rainFps}
+						onchange={(e) => setAppearance({ rainFps: +e.currentTarget.value as 30 | 60 })}
+					>
+						<option value={30}>30 fps</option>
+						<option value={60}>60 fps</option>
+					</select>
+				</label>
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t('settings.themes.rain_bars')}</span>
+					<input type="checkbox" checked={appearance.rainBars} onchange={(e) => setAppearance({ rainBars: e.currentTarget.checked })} />
+				</label>
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t('settings.themes.rain_everywhere')}</span>
+					<input type="checkbox" checked={appearance.rainEverywhere} onchange={(e) => setAppearance({ rainEverywhere: e.currentTarget.checked })} />
+				</label>
+				<label class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="w-24 shrink-0">{t('settings.themes.rain_volume')}</span>
+					<input type="range" class="range min-w-0 flex-1" min="0" max="100" value={appearance.rainVolume} oninput={(e) => setAppearance({ rainVolume: +e.currentTarget.value })} />
+				</label>
+				{#each ['rainLightning', 'rainClock', 'rainAuto'] as const as key (key)}
+					<label class="flex items-center gap-3 text-xs text-muted-foreground">
+						<span class="w-24 shrink-0">{t(`settings.themes.${key}`)}</span>
+						<input type="checkbox" checked={appearance[key]} onchange={(e) => setAppearance({ [key]: e.currentTarget.checked })} />
+					</label>
+				{/each}
+			{/if}
 			{#each SCENE_SLIDERS as key (key)}
 				<label class="flex items-center gap-3 text-xs text-muted-foreground">
 					<span class="w-24 shrink-0">{t(`settings.themes.${key}`)}</span>
@@ -964,6 +1011,11 @@
 {#snippet artworkBgSwitch()}<Switch
 		checked={appearance.artworkBackground}
 		onCheckedChange={(on) => setAppearance({ artworkBackground: on })}
+	/>{/snippet}
+{#snippet livingBgSwitch()}<Switch
+		checked={appearance.livingBackground}
+		disabled={!appearance.artworkBackground}
+		onCheckedChange={(on) => setAppearance({ livingBackground: on })}
 	/>{/snippet}
 {#snippet vividBgSwitch()}<Switch
 		checked={appearance.vividBackground}

@@ -18,7 +18,11 @@
 		HeadphonesIcon,
 		SolidLine01Icon,
 		ViewIcon,
-		SortByUp01Icon
+		SortByUp01Icon,
+		SlidersHorizontalIcon,
+		Speaker01Icon,
+		Home01Icon,
+		Activity01Icon
 	} from '@hugeicons/core-free-icons';
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
 	import { rackEdited } from '$lib/components/player/EqPopover.svelte';
@@ -279,6 +283,21 @@
 	function addModule(kind: Kind) {
 		if (!rack) return;
 		const added = newModule(kind, nextId(rack.modules, kind));
+		rack.modules.push(added);
+		select(added.id);
+		send();
+	}
+	// The empty page's one-click starts. Bass arrives turned up: at 0 dB it would sound like nothing.
+	const STARTERS = [
+		{ kind: 'equalizer', icon: SlidersHorizontalIcon, label: 'audio.modules.equalizer', hint: 'audio.simple_hint' },
+		{ kind: 'bass', icon: Speaker01Icon, label: 'audio.preset.bass_boost', hint: 'audio.hints.bass', gain: 6 },
+		{ kind: 'room', icon: Home01Icon, label: 'audio.modules.room', hint: 'audio.hints.room' },
+		{ kind: 'autogain', icon: Activity01Icon, label: 'audio.modules.autogain', hint: 'audio.hints.autogain' }
+	] as const;
+	function start(kind: Kind, gain?: number) {
+		if (!rack) return;
+		const added = newModule(kind, nextId(rack.modules, kind));
+		if (gain) (added.params as unknown as Record<string, number>).gain = gain;
 		rack.modules.push(added);
 		select(added.id);
 		send();
@@ -632,7 +651,6 @@
 						<span class="block text-xs font-normal text-muted-foreground">{t('audio.loud_hint')}</span>
 					</span>
 					<Switch
-						size="sm"
 						checked={rack.loud ?? false}
 						onCheckedChange={(on) => {
 							if (!rack) return;
@@ -646,7 +664,24 @@
 			<section class="scroll-layers @container flex min-w-0 flex-1 flex-col overflow-y-auto">
 
 				{#if !module}
-					<p class="m-auto p-6 text-sm text-muted-foreground">{t('audio.no_modules')}</p>
+					<div class="m-auto flex w-full max-w-2xl flex-col items-center gap-4 p-6">
+						<p class="text-sm text-muted-foreground">{t('audio.no_modules')}</p>
+						<div class="grid w-full gap-3 @md:grid-cols-2">
+							{#each STARTERS as s (s.kind)}
+								<button
+									type="button"
+									class="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
+									onclick={() => start(s.kind, 'gain' in s ? s.gain : undefined)}
+								>
+									<HugeiconsIcon icon={s.icon} class="mt-0.5 size-5 shrink-0 text-primary" />
+									<span class="min-w-0">
+										<span class="block text-sm font-medium">{t(s.label)}</span>
+										<span class="block text-xs text-muted-foreground">{t(s.hint)}</span>
+									</span>
+								</button>
+							{/each}
+						</div>
+					</div>
 				{:else}
 					<div class="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-2 px-4 pt-3" data-keeps-focus>
 						<h2 class="mr-auto flex h-10 items-center gap-3 font-heading text-[1.75rem] leading-tight font-semibold tracking-tight">

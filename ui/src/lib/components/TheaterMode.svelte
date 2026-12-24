@@ -65,7 +65,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { openMiniPlayer } from '$lib/player.svelte';
 	import { leaveWindow } from '$lib/winfx';
-	import { spin } from '$lib/spin';
+	import { spin, tuck } from '$lib/spin';
 	import {
 		commitVolume,
 		cycleRepeat,
@@ -106,6 +106,7 @@
 	import M3SeekWave from './M3SeekWave.svelte';
 	import QueueList from './QueueList.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
+	import EffectsButton from './player/EffectsButton.svelte';
 	import TrackMenu from './TrackMenu.svelte';
 	import Ambient from './Ambient.svelte';
 	import TheaterClock from './TheaterClock.svelte';
@@ -901,7 +902,7 @@
 				<!-- The lyrics' source and switches, seated here as an island by LyricsView (`footerHost`):
 				     glass, rounded, attached to the corner like the rest of the chrome. Empty while there
 				     is nothing to show, and then it is not drawn. -->
-				<div bind:this={footerHost} class="glass flex w-fit max-w-full items-center rounded-full px-4 py-1.5 empty:hidden"></div>
+				<div bind:this={footerHost} class="glass flex w-fit max-w-full items-center rounded-full px-5 py-1.5 empty:hidden"></div>
 			{:else if !queueShown}
 				<p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
 					{playback.queue.sourceName ? t('player.playing_from') : t('player.now_playing')}
@@ -925,7 +926,7 @@
 		<button
 			type="button"
 			onclick={close}
-			class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			class="-mr-2.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 			title="{t('player.exit_theater')} (Esc)"
 			aria-label={t('player.exit_theater')}
 		>
@@ -970,7 +971,7 @@
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 					<div bind:this={picBox} class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
 						{#if centered && appearance.vinyl}
-							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 						{/if}
 						{#if !showVideo()}
 							<!-- The light the cover sits in: bigger than it and behind it, so it reads as a
@@ -1075,7 +1076,7 @@
 						>
 							<h1
 								bind:this={titleEl}
-								class="lyric-font font-heading leading-[1.15] font-bold tracking-tight {twoLines && !centered
+								class="focus-in lyric-font font-heading leading-[1.15] font-bold tracking-tight {twoLines && !centered
 									? 'line-clamp-2 [overflow-wrap:anywhere]'
 									: 'truncate'}"
 								style="font-size:{centered ? '1rem' : `clamp(1.5rem, var(--side) * ${titleScale}, ${titleMax})`}"
@@ -1096,22 +1097,22 @@
 									class="text-foreground/75"
 								/>
 								{#if album && !centered}
-									<span class="shrink-0 text-muted-foreground/60" aria-hidden="true">•</span>
+									<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
 									<!-- There is no page per song, so the album is where "more about this" goes. -->
 									{#if albumId}
 										<button
 											type="button"
 											onclick={() => goto(`/album/${encodeURIComponent(albumId)}`)}
-											class="min-w-0 cursor-pointer truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
+											class="min-w-0 cursor-pointer truncate text-foreground/70 transition-colors hover:text-foreground hover:underline"
 										>
 											{album}
 										</button>
 									{:else}
-										<span class="min-w-0 truncate text-muted-foreground">{album}</span>
+										<span class="min-w-0 truncate text-foreground/70">{album}</span>
 									{/if}
 									{#if year}
-										<span class="shrink-0 text-muted-foreground/60" aria-hidden="true">•</span>
-										<span class="shrink-0 text-muted-foreground">{year}</span>
+										<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
+										<span class="shrink-0 text-foreground/70">{year}</span>
 									{/if}
 								{/if}
 							</p>
@@ -1183,7 +1184,7 @@
 					aria-label="{t('player.up_next')}: {upNext.title}"
 				>
 					{#if upNext.thumbnail}
-						<img
+						<img data-fallback
 							src={thumb(upNext.thumbnail, 120)}
 							alt=""
 							class="size-12 shrink-0 rounded-lg bg-muted object-cover"
@@ -1297,7 +1298,7 @@
 						<span class="seek-bubble" style="left:{pct}%" aria-hidden="true">{fmt(shownPosition)}</span>
 					{/if}
 				</div>
-				<span class="min-w-[5ch]">{fmt(shownDuration)}</span>
+				<span class="min-w-[5ch] text-right">{fmt(shownDuration)}</span>
 			</div>
 		{/if}
 
@@ -1324,6 +1325,7 @@
 					)}
 					{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
 				</div>
+				<span class="contents" data-effects-toggle><EffectsButton /></span>
 				{#if !centered}{@render likeAndMenu()}{/if}
 				{#if canSwitch()}
 					<div class="ml-2 flex rounded-full bg-foreground/[0.07] p-1" role="group">
@@ -1441,7 +1443,7 @@
 			</div>
 
 			<!-- What the stage shows, and the volume. -->
-			<div class="flex min-w-0 items-center justify-end gap-3">
+			<div class="-mr-2.5 flex min-w-0 items-center justify-end gap-3">
 				<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 				<div class="flex items-center gap-1" onwheel={wheelVolume}>
 					<button

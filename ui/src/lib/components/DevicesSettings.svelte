@@ -122,7 +122,7 @@
 {#snippet nowPlaying(cover: string | null | undefined, title: string, artist: string, line: string)}
 	<div class="mt-3 flex items-center gap-3 rounded-lg bg-muted/50 p-2">
 		{#if cover}
-			<img src={thumb(cover, 80)} alt="" class="size-10 shrink-0 rounded-md object-cover" />
+			<img data-fallback src={thumb(cover, 80)} alt="" class="size-10 shrink-0 rounded-md object-cover" />
 		{:else}
 			<span
 				class="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground/60"

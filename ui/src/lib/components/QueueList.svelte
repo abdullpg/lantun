@@ -265,7 +265,9 @@
 				data-row
 				data-i={i}
 				role="listitem"
-				class="{windowed ? 'relative!' : 'relative'} {dragFrom === i ? 'opacity-40' : ''}"
+				class="{windowed ? 'relative!' : 'relative'} {dragFrom === i ? 'opacity-40' : ''} {i === playback.queue.currentIndex
+					? '[&>[role=button]]:ring-1 [&>[role=button]]:ring-inset [&>[role=button]]:ring-foreground/20'
+					: ''}"
 				animate:flip={{ duration: motion.flip, easing: cubicOut }}
 				in:arrive={motion.rows}
 				out:leave={motion.rows}

@@ -16,6 +16,25 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2.2',
+		date: '2026-12-24',
+		body: `- **Rain on glass:** a new background. Drops bend the cover, rain lands on buttons and on the letters of the lyrics, and each sung word shakes it off
+- The new song's title is written in the fog; distant lightning, time-of-day colour and an optional rain sound
+- Aurora and the blob backgrounds are replaced by Ridges, Halftone, Record groove and Sand plate
+- **Lyrics offline:** downloads keep every source's lyrics; Automatic now picks by measuring them
+- Storage: the web engine's cache is capped and cleaned up
+- Fixed: stacked play/pause icons and a cover blink`
+	},
+	{
+		version: '2.2.1',
+		date: '2026-12-23',
+		body: `- **Moving background:** the cover's colours drift while music plays (Settings > Appearance to turn it off)
+- Album and playlist pages keep their name pinned while you scroll, like artist pages
+- Mini player and floating lyrics: a direct way back to the app, darker hover glass, controls reachable in click-through
+- Vinyl light stays still as the record turns; flick notifications away; missing covers get a placeholder
+- Cleaner search, library, audio page and collapsed side rail`
+	},
+	{
 		version: '2.2.0',
 		date: '2026-12-23',
 		body: `- **Offline:** changing audio quality no longer wipes what was saved; saved songs carry a dot; "Save everything for offline" in Settings

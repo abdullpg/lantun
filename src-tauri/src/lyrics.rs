@@ -48,7 +48,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::stream::{FuturesOrdered, StreamExt};
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use innertube::NextResult;
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
@@ -82,11 +82,13 @@ const RECHECK_OTHER_SECS: i64 = 7 * 24 * 3600;
 /// everywhere costs about the slowest provider plus 7 × this instead of all of them added up.
 const STAGGER: Duration = Duration::from_millis(300);
 
-/// After an answer settles the walk (`settles`), how long already-running providers get to beat
-/// it on fit before the pick is final (`better`). Under one `STAGGER` slot on purpose: long enough
-/// to catch a provider that was already in flight, never long enough to wait on one that has not
-/// started yet.
+/// After an answer nothing needs comparing with (`sure`), how long already-running providers get
+/// all the same. Under one `STAGGER` slot: long enough to catch one in flight.
 const GRACE: Duration = Duration::from_millis(220);
+
+/// After any other answer the walk could stop at (`settles`), how long the rest get to answer
+/// before the best one is picked (`pick_best`).
+const COMPARE: Duration = Duration::from_millis(1500);
 
 /// The most one provider may take in `fetch`, all of its requests together. Reading in order means
 /// a stalled provider holds back every answer below it; LRCLIB alone could sit for 2 × 15s.
@@ -606,23 +608,24 @@ pub fn keep_offline(state: &Arc<AppState>) {
     let state = state.clone();
     tauri::async_runtime::spawn(async move {
         let mut tried = HashSet::new();
+        let mut sourced = HashSet::new();
         let mut unanswered = 0;
         while !offline(&state) && unanswered < GIVE_UP_AFTER {
             let everything = EVERYTHING.load(Ordering::SeqCst);
             let wanted = state.db.offline_lyrics(now_secs(), MISS_TTL_SECS, everything);
-            let Some(w) = wanted.into_iter().find(|w| !tried.contains(&w.video_id)) else { break };
-            tried.insert(w.video_id.clone());
-            let req = LyricsRequest {
-                video_id: w.video_id.clone(),
-                duration: w
-                    .duration_secs
-                    .map(|s| s as f64)
-                    .or_else(|| duration_str_secs(w.clock.as_deref()?)),
-                title: w.title,
-                artists: w.artists,
-                album: w.album,
-                searched: false,
+            let Some(w) = wanted.into_iter().find(|w| !tried.contains(&w.video_id)) else {
+                // Every kept song has its lyrics: now each download gets every source's answer.
+                match save_next_download(&state, &mut sourced).await {
+                    Some(answered) => {
+                        unanswered = if answered { 0 } else { unanswered + 1 };
+                        continue;
+                    }
+                    None => break,
+                }
             };
+            tried.insert(w.video_id.clone());
+            let req = offline_request(w);
+            let video_id = req.video_id.clone();
             let song =
                 crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
             let again = everything.then(|| req.clone());
@@ -631,21 +634,119 @@ pub fn keep_offline(state: &Arc<AppState>) {
                 upgrade(&state, again, 0).await;
             }
             // No row written: every provider errored.
-            let stored = state.db.get_lyrics_row(&w.video_id, now_secs(), MISS_TTL_SECS).is_some();
+            let stored = state.db.get_lyrics_row(&video_id, now_secs(), MISS_TTL_SECS).is_some();
             unanswered = if stored || found { 0 } else { unanswered + 1 };
             if found {
                 if state.db.get_setting("lyrics_translate").as_deref() == Some("true") {
                     let _ =
-                        crate::translate::translate_cached_lyrics(&state, &w.video_id, Some(song))
+                        crate::translate::translate_cached_lyrics(&state, &video_id, Some(song))
                             .await;
                 }
-                let _ = state.app.emit("lyrics-updated", &w.video_id);
+                let _ = state.app.emit("lyrics-updated", &video_id);
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         EVERYTHING.store(false, Ordering::SeqCst);
         KEEPING.store(false, Ordering::SeqCst);
     });
+}
+
+fn offline_request(w: crate::db::WantedLyrics) -> LyricsRequest {
+    LyricsRequest {
+        video_id: w.video_id,
+        duration: w
+            .duration_secs
+            .map(|s| s as f64)
+            .or_else(|| duration_str_secs(w.clock.as_deref()?)),
+        title: w.title,
+        artists: w.artists,
+        album: w.album,
+        searched: false,
+    }
+}
+
+/// Asks every switched-on source not saved yet about the next download, so the source picker can
+/// switch between them with no network, then moves the song to the best of them. `None` when no
+/// download is left, else whether any source answered.
+// ponytail: downloads only. Every known song times every source is thousands of requests to free
+// services; widen it if the long-term cache turns out to need it too.
+async fn save_next_download(state: &AppState, sourced: &mut HashSet<String>) -> Option<bool> {
+    let downloaded: HashSet<String> = state
+        .db
+        .list_downloads()
+        .into_iter()
+        .filter(|d| d.state == "done")
+        .map(|d| d.video_id)
+        .collect();
+    let order: Vec<&str> = provider_order(state.db.get_setting("lyrics_providers").as_deref())
+        .into_iter()
+        .filter_map(|(id, on)| on.then_some(id))
+        .collect();
+    let missing = |video_id: &str| {
+        let saved = state.db.lyrics_sources(video_id);
+        order
+            .iter()
+            .copied()
+            .filter(|id| !saved.iter().any(|(p, _)| p == id))
+            .collect::<Vec<_>>()
+    };
+    // Songs a source failed on: asked again after a restart, not on every pass.
+    static FLAKY: std::sync::LazyLock<std::sync::Mutex<HashSet<String>>> =
+        std::sync::LazyLock::new(Default::default);
+    let w = state
+        .db
+        .offline_lyrics(now_secs(), MISS_TTL_SECS, true)
+        .into_iter()
+        .find(|w| {
+            downloaded.contains(&w.video_id)
+                && !sourced.contains(&w.video_id)
+                && !FLAKY.lock().unwrap().contains(&w.video_id)
+                && !missing(&w.video_id).is_empty()
+        })?;
+    sourced.insert(w.video_id.clone());
+    let req = offline_request(w);
+    let mut answered = false;
+    for id in missing(&req.video_id) {
+        let asked = tokio::time::timeout(PROVIDER_BUDGET, preview(state, req.clone(), id)).await;
+        answered |= matches!(asked, Ok(Ok(_)));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    if answered && !missing(&req.video_id).is_empty() {
+        FLAKY.lock().unwrap().insert(req.video_id.clone());
+    }
+    best_saved(state, &req, &order).await;
+    Some(answered)
+}
+
+/// Moves a song to the best of its saved sources. Never a pick made by hand.
+async fn best_saved(state: &AppState, req: &LyricsRequest, order: &[&str]) {
+    let lock = song_lock(&req.video_id);
+    let _one = lock.lock().await;
+    let current = state
+        .db
+        .get_lyrics(&req.video_id, now_secs(), MISS_TTL_SECS)
+        .flatten()
+        .and_then(|json| from_saved(&json));
+    if current.as_ref().is_some_and(|l| l.pinned) {
+        return;
+    }
+    let mut saved = state.db.lyrics_sources(&req.video_id);
+    saved.sort_by_key(|(p, _)| order.iter().position(|id| id == p).unwrap_or(order.len()));
+    let answers: Vec<Lyrics> = saved
+        .into_iter()
+        .filter_map(|(_, json)| from_saved(&json?))
+        .filter(|l| (l.synced || l.instrumental) && !overruns(l, req.duration))
+        .collect();
+    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() == Some("true");
+    let Some(best) = pick_best(&answers, req.duration, prefer_words) else { return };
+    let best = &answers[best];
+    if current.as_ref().is_some_and(|c| c.provider == best.provider) {
+        return;
+    }
+    if let Ok(json) = serde_json::to_string(best) {
+        state.db.put_lyrics(&req.video_id, Some(&json), now_secs());
+        let _ = state.app.emit("lyrics-updated", &req.video_id);
+    }
 }
 
 /// How long an untimed lyric stands before the sources are asked again for a timed one.
@@ -805,9 +906,50 @@ fn apply_recheck(
     }
 }
 
-/// One provider on its own, uncached. `next()` only when that provider needs it (YouTube's browseId)
-/// or the length is unknown: the picker previews every provider at once, and they'd all ask.
+/// What the source picker reads as "nothing saved for this source", with no network to ask.
+const NOT_SAVED: &str = "not_saved";
+
+/// One provider on its own. Its answer is saved beside the song's lyrics, and read back when the
+/// network can't be asked. A typed search is about another name, and is neither.
 async fn preview(state: &AppState, req: LyricsRequest, id: &str) -> Result<Option<Lyrics>, String> {
+    let (video_id, keep) = (req.video_id.clone(), !req.searched);
+    let saved = || {
+        let rows = keep.then(|| state.db.lyrics_sources(&video_id)).unwrap_or_default();
+        let (_, json) = rows.into_iter().find(|(p, _)| p == id)?;
+        Some(json.and_then(|j| from_saved(&j)))
+    };
+    let offline = state.db.get_setting("offline_mode").as_deref() == Some("true")
+        || (crate::http::network_down() && !crate::http::network_reachable().await);
+    if offline {
+        return saved().ok_or_else(|| NOT_SAVED.into());
+    }
+    match preview_live(state, req, id).await {
+        Ok(hit) => {
+            if keep {
+                save_source(&state.db, &video_id, id, hit.as_ref());
+            }
+            Ok(hit)
+        }
+        Err(e) => saved().ok_or(e),
+    }
+}
+
+fn from_saved(json: &str) -> Option<Lyrics> {
+    serde_json::from_str::<Lyrics>(json).ok().map(decode_cached).map(unsync_flat)
+}
+
+fn save_source(db: &Db, video_id: &str, provider: &str, lyrics: Option<&Lyrics>) {
+    let json = lyrics.and_then(|l| serde_json::to_string(l).ok());
+    db.put_lyrics_source(video_id, provider, json.as_deref(), now_secs());
+}
+
+/// `next()` only when that provider needs it (YouTube's browseId) or the length is unknown: the
+/// picker previews every provider at once, and they'd all ask.
+async fn preview_live(
+    state: &AppState,
+    req: LyricsRequest,
+    id: &str,
+) -> Result<Option<Lyrics>, String> {
     let Some((song, segments)) = song_of_video(state, &req).await else {
         return preview_as(state, req, id).await;
     };
@@ -1072,34 +1214,31 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
     let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() == Some("true");
 
     // Provider i starts at i × STAGGER instead of after provider i-1 answers (#482): a song with no
-    // synced lyrics anywhere used to wait on every provider in turn, ~10s. Answers are still read
-    // in the user's order, and dropping `answers` on a hit cancels whatever is in flight or unsent.
+    // synced lyrics anywhere used to wait on every provider in turn, ~10s. Answers are read as they
+    // land, and dropping `answers` once the wait is over cancels whatever is in flight or unsent.
     let started = std::time::Instant::now();
-    let mut answers: FuturesOrdered<_> =
+    let mut answers: FuturesUnordered<_> =
         start_slots(provider_order(state.db.get_setting("lyrics_providers").as_deref()))
             .into_iter()
-            .map(|(id, slot)| async move {
+            .enumerate()
+            .map(|(rank, (id, slot))| async move {
                 tokio::time::sleep(STAGGER * slot).await;
                 let answer = tokio::time::timeout(PROVIDER_BUDGET, ask(id, state, req, next))
                     .await
                     .unwrap_or_else(|_| Err("timed out".into()));
-                (id, answer)
+                (rank, id, answer)
             })
             .collect();
 
     let mut definitive = false;
     let mut errored = false;
-    // Line-synced, held while a source further down may have it word by word.
-    let mut lines: Option<Lyrics> = None;
-    let mut plain: Option<Lyrics> = None;
-    // Synced to something longer than this track: used only when nothing else answers.
-    let mut misfit: Option<Lyrics> = None;
-    // The answer that settled the walk, and until when providers already running may still
-    // beat it (`GRACE`). `None` before anything has settled.
-    let mut settled: Option<(tokio::time::Instant, &'static str, Lyrics)> = None;
+    // Every answer with its provider's place in the user's order, compared once the wait is over.
+    let mut hits: Vec<(usize, Lyrics)> = Vec::new();
+    // Set by the first answer good enough to stop at: how long the others have to beat it.
+    let mut until: Option<tokio::time::Instant> = None;
     loop {
-        let (id, answer) = match &settled {
-            Some((by, ..)) => match tokio::time::timeout_at(*by, answers.next()).await {
+        let (rank, id, answer) = match until {
+            Some(by) => match tokio::time::timeout_at(by, answers.next()).await {
                 Ok(Some(item)) => item,
                 Ok(None) | Err(_) => break,
             },
@@ -1114,26 +1253,15 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
             "lyrics: answered"
         );
         match answer {
-            Ok(Some(l)) if overruns(&l, req.duration) => {
-                definitive = true;
-                misfit = misfit.or(Some(l));
-            }
-            Ok(Some(l)) if l.synced || l.instrumental => match settled.take() {
-                Some((by, cur_id, cur)) => {
-                    settled =
-                        Some(if better(&l, &cur, req) { (by, id, l) } else { (by, cur_id, cur) });
-                }
-                None if settles(&l, prefer_words) => {
-                    settled = Some((tokio::time::Instant::now() + GRACE, id, l));
-                }
-                None => {
-                    definitive = true;
-                    lines = lines.or(Some(l));
-                }
-            },
             Ok(hit) => {
                 definitive = true;
-                plain = plain.or(hit);
+                let Some(l) = hit else { continue };
+                if settles(&l, prefer_words) && !overruns(&l, req.duration) {
+                    let wait = if sure(&l) { GRACE } else { COMPARE };
+                    let by = tokio::time::Instant::now() + wait;
+                    until = Some(until.map_or(by, |u| u.min(by)));
+                }
+                hits.push((rank, l));
             }
             Err(e) => {
                 errored = true;
@@ -1142,11 +1270,21 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
         }
     }
     let keep = |hit: bool| if hit { Cache::Yes } else { Cache::No };
-    if let Some((_, id, l)) = settled {
-        send_hint(state, req, &l);
-        return (Some(l), keep(cacheable(id)));
-    }
-    match lines.or(plain).or(misfit) {
+    hits.sort_by_key(|(rank, _)| *rank);
+    let (mut timed, rest): (Vec<Lyrics>, Vec<Lyrics>) = hits
+        .into_iter()
+        .map(|(_, l)| l)
+        .partition(|l| (l.synced || l.instrumental) && !overruns(l, req.duration));
+    let best = match pick_best(&timed, req.duration, prefer_words) {
+        Some(i) => Some(timed.swap_remove(i)),
+        // Nothing timed to this cut: plain text before lines timed to another one.
+        None => {
+            let (misfit, plain): (Vec<Lyrics>, Vec<Lyrics>) =
+                rest.into_iter().partition(|l| l.synced);
+            plain.into_iter().chain(misfit).next()
+        }
+    };
+    match best {
         Some(l) => {
             send_hint(state, req, &l);
             let cache = cacheable(&l.provider);
@@ -1157,24 +1295,150 @@ async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Lyrics>, Cach
     }
 }
 
-/// Whether `new`, landing within `GRACE` of `cur` already settling the walk, is the better pick —
-/// both came from providers already running before anything was decided, so this asks which one
-/// actually fits, not which happened to finish first.
-fn better(new: &Lyrics, cur: &Lyrics, req: &LyricsRequest) -> bool {
-    if new.instrumental != cur.instrumental {
-        return new.instrumental; // an instrumental verdict ends the question outright
+/// The best of several synced answers, as an index. They come in the user's order, which only
+/// breaks a tie: what decides is measured (`quality`). With `prefer_words`, line-synced answers
+/// stand aside whenever a word-timed one is there.
+fn pick_best(answers: &[Lyrics], duration: Option<f64>, prefer_words: bool) -> Option<usize> {
+    let words_only = prefer_words && answers.iter().any(word_timed);
+    let mut best: Option<(u32, usize)> = None;
+    for (i, l) in answers.iter().enumerate() {
+        if words_only && !word_timed(l) && !l.instrumental {
+            continue;
+        }
+        let score = quality(l, answers, duration);
+        if best.map_or(true, |(top, _)| score > top) {
+            best = Some((score, i));
+        }
     }
-    let fit = |l: &Lyrics| Some((req.duration.filter(|d| *d > 0.0)? - last_cue_secs(l)?).abs());
-    match (fit(new), fit(cur)) {
-        // A length that actually matches the track beats one that doesn't, outright: a durable
-        // sign of a different cut (a remix, a radio edit), which no amount of nicer timing undoes.
-        (Some(a), Some(b)) if (a - b).abs() > 1.5 => return a < b,
-        _ => {}
+    best.map(|(_, i)| i)
+}
+
+/// Why a lyric is a good or a poor one, for the source picker: the measures `quality` scores.
+#[derive(Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsFacts {
+    /// Of the `compared` other answers sharing lines with it, how many start them when it does.
+    pub agreed: usize,
+    pub compared: usize,
+    /// Its sung lines, and the most any answer has.
+    pub lines: usize,
+    pub most_lines: usize,
+    /// It carries word times, but they are only the line's length cut into equal parts.
+    pub even_words: bool,
+}
+
+fn measure(shown: &Lyrics, others: &[Lyrics]) -> LyricsFacts {
+    let sung = |l: &Lyrics| l.lines.iter().filter(|x| !x.text.trim().is_empty()).count();
+    let agreed: Vec<bool> = others
+        .iter()
+        .filter(|o| !std::ptr::eq(*o, shown))
+        .filter_map(|o| median_gap(shown, o).map(|gap| gap <= 1.0))
+        .collect();
+    LyricsFacts {
+        agreed: agreed.iter().filter(|a| **a).count(),
+        compared: agreed.len(),
+        lines: sung(shown),
+        most_lines: others.iter().map(sung).chain([sung(shown)]).max().unwrap_or(0),
+        even_words: word_timed(shown) && word_share(shown) == 0.0,
     }
-    // Fits are about equal, or not known for one of them: word timing beats line timing, and
-    // otherwise the first answer stays — merely arriving a few hundred ms later is not, on its
-    // own, a reason to prefer one synced answer over another.
-    word_timed(new) && !word_timed(cur)
+}
+
+/// `measure` for the lyrics a song shows now, against every other source saved for it.
+pub async fn facts(state: &AppState, video_id: &str) -> Option<LyricsFacts> {
+    let (_, shown, segments) = cached_row(state, video_id).await?;
+    let shown = if segments.is_empty() { shown } else { onto_video(shown, &segments) };
+    let shown = unsync_flat(decode_cached(shown));
+    let others: Vec<Lyrics> = state
+        .db
+        .lyrics_sources(video_id)
+        .into_iter()
+        .filter(|(provider, _)| *provider != shown.provider)
+        .filter_map(|(_, json)| from_saved(&json?))
+        .filter(|l| l.synced)
+        .collect();
+    shown.synced.then(|| measure(&shown, &others))
+}
+
+/// What can be measured about one answer against the track and the other answers:
+/// real word timing (40), no lines missing next to the fullest answer (30), starting its lines
+/// when the others do (30), ending where the track does (20), and being filed under this very
+/// upload (15). An instrumental verdict ends the question outright.
+fn quality(l: &Lyrics, answers: &[Lyrics], duration: Option<f64>) -> u32 {
+    if l.instrumental {
+        return u32::MAX;
+    }
+    let facts = measure(l, answers);
+    let most = facts.most_lines.max(1);
+    let mut score = (40.0 * word_share(l)) as u32 + (30 * facts.lines / most) as u32;
+    if facts.compared > 0 {
+        score += (30 * facts.agreed / facts.compared) as u32;
+    }
+    if duration
+        .filter(|d| *d > 0.0)
+        .zip(last_cue_secs(l))
+        .is_some_and(|(d, last)| last >= d * 0.5 && last <= d + 2.0)
+    {
+        score += 20;
+    }
+    if filed_by_video(l) {
+        score += 15;
+    }
+    score
+}
+
+fn filed_by_video(l: &Lyrics) -> bool {
+    matches!(l.provider.as_str(), "limusic" | "unison")
+}
+
+/// An answer not worth waiting to compare: real word timing, filed under this very upload.
+fn sure(l: &Lyrics) -> bool {
+    l.instrumental || (filed_by_video(l) && word_share(l) > 0.8)
+}
+
+/// The share of sung lines timed word by word, 0 when the word timings are made up: some sources
+/// cut each line's length into equal parts, which sweeps smoothly and matches nothing sung.
+fn word_share(l: &Lyrics) -> f64 {
+    let sung: Vec<&LyricLine> = l.lines.iter().filter(|x| !x.text.trim().is_empty()).collect();
+    let timed: Vec<&[LyricWord]> =
+        sung.iter().filter_map(|x| x.words.as_deref()).filter(|w| !w.is_empty()).collect();
+    let long: Vec<&&[LyricWord]> = timed.iter().filter(|w| w.len() >= 3).collect();
+    let even = long
+        .iter()
+        .filter(|w| {
+            let lengths = w.iter().map(|w| w.end_ms.saturating_sub(w.start_ms));
+            lengths.clone().max().unwrap_or(0) - lengths.min().unwrap_or(0) <= 10
+        })
+        .count();
+    if sung.is_empty() || (long.len() >= 3 && even * 5 >= long.len() * 4) {
+        return 0.0;
+    }
+    timed.len() as f64 / sung.len() as f64
+}
+
+/// The typical distance in seconds between where two answers start the same lines. `None` with
+/// fewer than three lines in common. A repeated line is matched to its nearest repeat.
+fn median_gap(a: &Lyrics, b: &Lyrics) -> Option<f64> {
+    let key = |t: &str| {
+        t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>()
+    };
+    let mut starts: std::collections::HashMap<String, Vec<u64>> = Default::default();
+    for line in &b.lines {
+        if let Some(at) = line.time_ms {
+            starts.entry(key(&line.text)).or_default().push(at);
+        }
+    }
+    let mut gaps: Vec<u64> = a
+        .lines
+        .iter()
+        .filter_map(|line| {
+            let at = line.time_ms?;
+            let k = key(&line.text);
+            (k.chars().count() >= 2).then_some(())?;
+            starts.get(&k)?.iter().map(|other| other.abs_diff(at)).min()
+        })
+        .collect();
+    gaps.sort_unstable();
+    (gaps.len() >= 3).then(|| gaps[gaps.len() / 2] as f64 / 1000.0)
 }
 
 /// Whether a synced lyric still has lines to sing well after the track is over, which means it was
@@ -3719,6 +3983,64 @@ mod tests {
         assert!(settles(&words, false) && settles(&words, true));
         let instrumental = Lyrics { instrumental: true, ..Default::default() };
         assert!(settles(&instrumental, true));
+    }
+
+    /// Four lines `gap` ms apart, `shift` ms late. `words`: each line's word lengths in ms.
+    fn answer(provider: &str, shift: u64, words: &[u64]) -> Lyrics {
+        let line = |i: u64| {
+            let start = 10_000 + i * 20_000 + shift;
+            let mut at = start;
+            let timed = words
+                .iter()
+                .map(|len| {
+                    at += len;
+                    LyricWord { text: "la ".into(), start_ms: at - len, end_ms: at, bg: false }
+                })
+                .collect::<Vec<_>>();
+            LyricLine {
+                words: (!timed.is_empty()).then_some(timed),
+                ..LyricLine::simple(Some(start), format!("line number {i}"))
+            }
+        };
+        Lyrics {
+            provider: provider.into(),
+            synced: true,
+            lines: (0..4).map(line).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_best_answer_is_measured_and_order_only_breaks_ties() {
+        let real: &[u64] = &[200, 650, 400];
+        let lines = answer("lrclib", 0, &[]);
+        let words = answer("kugou", 0, real);
+        let best = |all: &[Lyrics]| pick_best(all, Some(90.0), false).unwrap();
+        assert_eq!(best(&[lines.clone(), words.clone()]), 1, "words beat an earlier line-synced");
+        assert_eq!(best(&[words.clone(), words.clone()]), 0, "a tie goes to the user's order");
+
+        // Word-timed, but 4 s off what everyone else says: another cut.
+        let shifted = answer("qq", 4_000, real);
+        let all = [shifted, lines.clone(), answer("netease", 200, real)];
+        assert_eq!(best(&all), 2, "the one that agrees with the others wins");
+
+        // Equal slices are not word timing.
+        let faked = answer("qq", 0, &[300, 300, 300]);
+        assert_eq!(word_share(&faked), 0.0);
+        assert_eq!(word_share(&words), 1.0);
+        assert_eq!(best(&[faked, words.clone()]), 1);
+
+        let mut cut = answer("qq", 0, real);
+        cut.lines.truncate(2);
+        assert_eq!(best(&[cut, words.clone()]), 1, "half the song is not the best answer");
+
+        assert_eq!(median_gap(&lines, &answer("qq", 4_000, &[])), Some(4.0));
+        let others = [lines.clone(), answer("netease", 200, real), answer("qq", 4_000, real)];
+        let facts = measure(&words, &others);
+        assert_eq!((facts.agreed, facts.compared), (2, 3));
+        assert_eq!((facts.lines, facts.most_lines, facts.even_words), (4, 4, false));
+        assert!(measure(&answer("qq", 0, &[300, 300, 300]), &[]).even_words);
+        assert!(sure(&answer("unison", 0, real)) && !sure(&words) && !sure(&lines));
     }
 
     /// Unison's answer, trimmed from "Love Never Felt So Good" (FkxEE7wZ83c, 2026-11-02): the

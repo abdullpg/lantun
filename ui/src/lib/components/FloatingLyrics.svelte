@@ -8,7 +8,7 @@
 	// on any background, whatever the app's theme. It is never empty: with no line to show it says
 	// why, so there is always something to grab, and the close button shows on hover. Every part
 	// of it drags the window; the edges resize it, and the text follows the window's size.
-	import { getCurrentWindow } from '@tauri-apps/api/window';
+	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, CursorPointer02Icon, NextIcon, PreviousIcon } from '@hugeicons/core-free-icons';
 	import { fade } from 'svelte/transition';
@@ -68,16 +68,44 @@
 		return () => void (alive = false);
 	});
 
-	// Nothing in this window can be clicked once this is on, so it says how to undo it first. The
-	// app's own floating-lyrics switch closes the window, and a new one starts clickable.
+	// Click-through: the window stops taking the mouse except over its own controls, so there is a
+	// way back. A window ignoring the mouse hears no pointer events, hence asking where it is. Where
+	// the desktop won't say (Wayland) it stays click-through until closed from the app.
 	let passing = $state(false);
-	function clickThrough() {
-		passing = true;
-		setTimeout(() => {
+	$effect(() => {
+		if (!passing) return;
+		let alive = true;
+		let ignoring = false;
+		let poll: ReturnType<typeof setInterval> | undefined;
+		const ignore = (on: boolean) => {
+			ignoring = on;
+			win.setIgnoreCursorEvents(on).catch(() => (passing = false));
+		};
+		const check = async () => {
+			const [p, at, size, scale] = await Promise.all([cursorPosition(), win.outerPosition(), win.outerSize(), win.scaleFactor()]);
+			if (!alive) return;
+			const x = p.x - at.x;
+			const y = p.y - at.y;
+			const edge = 48 * scale;
+			const inside = x >= 0 && y >= 0 && x <= size.width && y <= size.height;
+			// The bottom strip (the controls) and the top right corner (close).
+			const onControls = inside && (y >= size.height - edge || (y <= edge && x >= size.width - edge));
+			if (onControls) wake();
+			if (onControls === ignoring) ignore(!onControls);
+		};
+		// Time to read the note before the window stops listening.
+		const start = setTimeout(() => {
 			rest();
-			win.setIgnoreCursorEvents(true).catch(() => (passing = false));
+			ignore(true);
+			poll = setInterval(() => check().catch(() => {}), 200);
 		}, 3500);
-	}
+		return () => {
+			alive = false;
+			clearTimeout(start);
+			clearInterval(poll);
+			win.setIgnoreCursorEvents(false).catch(() => {});
+		};
+	});
 	const CONTROL = 'flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-[background-color,scale] hover:bg-white/20';
 	// Not `:hover`: a small transparent window is not always told the pointer has left it, and the
 	// close button stayed. It shows while the pointer moves and goes on its own.
@@ -112,7 +140,7 @@
 <!-- The type size follows the window only, never the length of the line being sung. -->
 <div
 	class="relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-[1.375rem] px-5 transition-[background-color,box-shadow] duration-300 {near
-		? 'bg-black/45 shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.1)]'
+		? 'bg-[rgb(18_18_22/0.82)] shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.1)]'
 		: ''}"
 	onpointermove={wake}
 	style="--foreground:oklch(from var(--primary) 0.97 0.015 h);--background:oklch(from var(--primary) 0.2 0.02 h);--muted-foreground:#fff;color:var(--foreground);font-size:clamp(14px, min(15vh, 5vw), 56px)"
@@ -171,7 +199,7 @@
 		<button type="button" class={CONTROL} onclick={() => api.nextTrack()} aria-label={t('floating_lyrics.next')} title={t('floating_lyrics.next')}>
 			<HugeiconsIcon icon={NextIcon} class="ico-next size-4" />
 		</button>
-		<button type="button" class={CONTROL} onclick={clickThrough} aria-label={t('floating_lyrics.click_through')} title={t('floating_lyrics.click_through')}>
+		<button type="button" class="{CONTROL} aria-pressed:bg-white/25" aria-pressed={passing} onclick={() => (passing = !passing)} aria-label={t('floating_lyrics.click_through')} title={t('floating_lyrics.click_through')}>
 			<HugeiconsIcon icon={CursorPointer02Icon} class="size-4" />
 		</button>
 	</div>

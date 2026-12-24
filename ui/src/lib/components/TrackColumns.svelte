@@ -90,6 +90,7 @@
 
 <div
 	{@attach markStuck}
+	data-columns
 	class="sticky top-0 z-10 flex items-center gap-3 border-b px-2 py-1.5 text-xs font-medium text-muted-foreground"
 >
 	{#if selecting}

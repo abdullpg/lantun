@@ -134,6 +134,8 @@ export const appearance = $state({
 	artworkBackground: true,
 	/** That background in all the cover's colours, rather than one faint light. */
 	vividBackground: true,
+	/** The background's colours drift while music plays. Full motion only. */
+	livingBackground: true,
 	/** Popups carry the cover's light at their top left, like the stage does (layout.css). */
 	popupLight: true,
 	/** The stage's glass surfaces have a lit top edge and a soft shadow. Off, they are flat. */
@@ -152,6 +154,19 @@ export const appearance = $state({
 	sceneIntensity: 70,
 	sceneSpeed: 45,
 	sceneSize: 55,
+	/** The rain's render height in pixels; 0 follows the screen. */
+	rainHeight: 0 as 0 | 720 | 1080 | 1440 | 2160,
+	rainFps: 30 as 30 | 60,
+	rainBars: true,
+	/** The rain behind Home, Library and the other pages too. */
+	rainEverywhere: false,
+	/** The rain's own sound, 0..100; 0 is off. */
+	rainVolume: 0,
+	rainLightning: true,
+	/** Colour the window by the time of day. */
+	rainClock: true,
+	/** Lower the render resolution when frames fall behind. */
+	rainAuto: true,
 	/** Blur the cover behind a playlist's header. Sharp, a square cover stretched to the page's
 	 *  width is often too small for it and shows its pixels (#461). */
 	blurPlaylistHeader: false,
@@ -204,7 +219,7 @@ export const appearance = $state({
 export const LYRIC_ALIGNS = ['auto', 'left', 'center', 'right'] as const;
 export type LyricAlign = (typeof LYRIC_ALIGNS)[number];
 
-export const BACKDROPS = ['auto', ...SCENE_IDS, 'cover', 'off'] as const;
+export const BACKDROPS = ['auto', ...SCENE_IDS, 'rain', 'cover', 'off'] as const;
 export type Backdrop = (typeof BACKDROPS)[number];
 export const LYRIC_FX = ['none', 'focus', 'pop', 'wave', 'glitch', 'glow', 'neon'] as const;
 export type LyricFx = (typeof LYRIC_FX)[number];
@@ -741,6 +756,7 @@ function readStored(): void {
 		for (const k of [
 			'artworkBackground',
 			'vividBackground',
+			'livingBackground',
 			'popupLight',
 			'blurPlaylistHeader',
 			'nowPlayingPill',
@@ -771,9 +787,20 @@ function readStored(): void {
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
+		// The scenes that were replaced, to the one nearest each.
+		else if (saved?.backdrop === 'aurora') appearance.backdrop = 'ridges';
+		else if (saved?.backdrop === 'pulse') appearance.backdrop = 'groove';
+		else if (saved?.backdrop === 'orbs' || saved?.backdrop === 'blobs') appearance.backdrop = 'sand';
+		else if (saved?.backdrop === 'mesh') appearance.backdrop = 'halftone';
 		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
 		if (typeof saved?.lyricFont === 'string') appearance.lyricFont = saved.lyricFont;
 		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
+		if ([720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
+		if (saved?.rainFps === 60) appearance.rainFps = 60;
+		if (saved?.rainBars === false) appearance.rainBars = false;
+		if (saved?.rainEverywhere === true) appearance.rainEverywhere = true;
+		if (saved?.rainVolume > 0) appearance.rainVolume = Math.min(100, saved.rainVolume);
+		for (const k of ['rainLightning', 'rainClock', 'rainAuto'] as const) if (saved?.[k] === false) appearance[k] = false;
 		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
 			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
 		}

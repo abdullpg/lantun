@@ -885,6 +885,18 @@ pub fn run() {
     }
     std::env::set_var(RESTARTED_ENV, "1");
 
+    // Cap the webview's HTTP cache. The variable, not a window's own arguments: every webview on
+    // one profile must ask for the same ones, and the loader appends this to all of them.
+    #[cfg(windows)]
+    {
+        const WEBVIEW_ARGS: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+        let given = std::env::var(WEBVIEW_ARGS).unwrap_or_default();
+        if !given.contains("--disk-cache-size") {
+            let args = format!("{given} --disk-cache-size={}", 100 << 20);
+            std::env::set_var(WEBVIEW_ARGS, args.trim());
+        }
+    }
+
     // Two separate NVIDIA/WebKitGTK failures, two separate variables. Neither substitutes for
     // the other, which is the mistake ee48c55 made.
     #[cfg(target_os = "linux")]
@@ -1190,6 +1202,24 @@ pub fn run() {
                 });
             // Before the first fetch: the shared client builds itself on first use.
             http::set_proxy(proxy.as_deref());
+            // Before the first webview opens its profile.
+            #[cfg(windows)]
+            if let Ok(local) = app.path().app_local_data_dir() {
+                // The executable's own stamp: an update or a rebuild makes a new one.
+                let build = std::env::current_exe()
+                    .and_then(|exe| exe.metadata()?.modified())
+                    .ok()
+                    .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or_else(String::new, |at| at.as_secs().to_string());
+                let freed = commands::trim_web_caches(
+                    &local.join("EBWebView").join("Default"),
+                    250 << 20,
+                    &build,
+                );
+                if freed > 0 {
+                    tracing::info!(freed, "trimmed the webview's caches");
+                }
+            }
             // Built here instead of from the config (`create: false`), because WebView2 only takes
             // a proxy at creation and it isn't known until the database is open (#465).
             if let Some(config) = app.config().app.windows.first() {
@@ -1737,6 +1767,8 @@ pub fn run() {
             commands::remove_download,
             commands::list_downloads,
             commands::cached_ids,
+            commands::offline_mark,
+            commands::lyrics_facts,
             commands::keep_all_offline,
             commands::is_downloaded,
             commands::storage_usage,

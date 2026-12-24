@@ -2,6 +2,43 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2.2 (2026-12-24)
+
+**Hujan di kaca (background baru)**
+
+- Cover bergerak di balik kaca berembun, tetesan membiaskannya. Embun bisa diusap dengan mouse dan tersingkap di kata yang dinyanyikan.
+- Hujan mengenai cover, tombol, judul, angka waktu, dan lirik; air mengikuti lekuk tiap huruf. Kata yang dinyanyikan menghentaknya, baris yang bergeser melemparnya.
+- Judul lagu baru tertulis di embun, kilat jauh saat lagu meledak, warna kaca mengikuti jam, suara hujan (mati secara bawaan) yang mengecil saat ada vokal.
+- Bisa diatur: intensitas, ukuran tetes, kecepatan, resolusi (720p sampai 4K), 30/60 fps, bar air, petir, ikuti jam, resolusi otomatis, dan tampil di semua halaman.
+
+**Background lain**
+
+- Aurora, Orbs, Blobs, Mesh, dan Pulse diganti "Garis suara", "Titik cetak", "Alur piringan", dan "Pola pasir", digambar di resolusi layar dan mengikuti kerasnya tiap lagu. "Cover" memakai gambar ukuran penuh.
+
+**Lirik dan offline**
+
+- Lagu yang di-download menyimpan lirik dari semua sumber, jadi pilihan sumber tetap jalan tanpa internet.
+- Mode Otomatis membandingkan jawaban (word-by-word asli, baris tidak hilang, cocok dengan sumber lain, panjang lagu). Urutan sumbermu hanya jadi penentu saat seri.
+- Picker lirik menjelaskan sumber yang tampil. Tooltip tanda offline menyebut lirik dan sampulnya.
+
+**Storage (Windows)**
+
+- Cache mesin web dibatasi dan dipangkas saat aplikasi dibuka, cache skrip versi lama dibuang, dan "Hapus cache" ikut mengosongkannya.
+
+**Diperbaiki**
+
+- Ikon play dan pause menumpuk di baris yang sedang diputar, dan cover berkedip saat tampilan player ditutup.
+
+## 2.2.1 (2026-12-23)
+
+Satu putaran perbaikan tampilan dan animasi.
+
+- Latar belakang warna sampul bergerak saat musik diputar; bisa dimatikan di Pengaturan > Tampilan
+- Halaman Album dan Playlist punya judul menempel seperti halaman Artist
+- Mini-player: tombol langsung kembali ke aplikasi; lirik mengambang lebih gelap saat hover, kontrol tetap terjangkau saat tembus klik
+- Kilau vinyl diam saat piringan berputar; toast bisa digeser; sampul yang gagal dimuat punya pengganti
+- Rapikan pencarian, Library, halaman Audio, dan panel samping yang diciutkan
+
 ## 2.2.0 (2026-12-23)
 
 Offline lebih bisa diandalkan, karaoke tidak lagi membocorkan vokal saat ganti lagu, dan satu putaran perbaikan tampilan.

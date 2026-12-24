@@ -1,20 +1,27 @@
 <script lang="ts">
 	// The backgrounds picked in Settings > Themes, shared by the player view and theater mode ('auto'
-	// is each view's own wash and is drawn there, 'off' draws nothing). Scenes are painted on a canvas
-	// a quarter of the window wide, 30 times a second, and follow the bass of what plays.
-	// ponytail: no blur pass. WebKit's 2D canvas has no `filter`, and a CSS blur over the window is
-	// what theater mode bans; the upscaled small canvas is soft enough.
+	// is each view's own wash and is drawn there, 'off' draws nothing). The picked one sits on the
+	// cover's own wash, so it keeps that light. Scenes are painted 30 times a second, at the screen's
+	// own resolution, and follow what plays.
 	import { playback } from '$lib/player.svelte';
 	import { view } from '$lib/video.svelte';
 	import { appearance, motionMs, type Backdrop } from '$lib/theme.svelte';
-	import { SCENE_IDS, drawScene, newSceneState, type Rgb, type SceneId } from '$lib/scenes';
+	import { COVER_GRID, SCENE_IDS, drawScene, newSceneState, type Rgb, type SceneId } from '$lib/scenes';
+	import CoverLight from './CoverLight.svelte';
+	import RainGlass from './RainGlass.svelte';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
 	import { meanBetween } from '$lib/viz';
-	import { thumb } from '$lib/thumb';
+	import { isMissingThumb, thumb } from '$lib/thumb';
 
 	let { kind, aurora, live }: { kind: Backdrop; aurora: string[]; live: boolean } = $props();
 
-	const art = $derived(thumb(playback.now?.thumbnail, 720));
+	// The full-size cover, stepping down once for a video that has no large thumbnail.
+	let large = $state(true);
+	$effect(() => {
+		playback.now?.thumbnail;
+		large = true;
+	});
+	const art = $derived(large ? thumb(playback.now?.thumbnail, 1920) : playback.now?.thumbnail);
 	const scene = $derived(SCENE_IDS.includes(kind as SceneId) ? (kind as SceneId) : null);
 	let canvas: HTMLCanvasElement | undefined = $state();
 
@@ -44,6 +51,36 @@
 		if (scene && motionMs(1)) return subscribeSpectrum((bands) => (db = bands));
 	});
 
+	// The cover's pixels for `halftone`, read once per track.
+	let cover: Uint8ClampedArray | null = null;
+	let coverRead = $state(0);
+	$effect(() => {
+		const url = kind === 'halftone' ? thumb(playback.now?.thumbnail, 226) : undefined;
+		cover = null;
+		if (!url) return;
+		let alive = true;
+		const img = new Image();
+		img.crossOrigin = 'anonymous';
+		img.src = url;
+		img
+			.decode()
+			.then(() => {
+				const one = document.createElement('canvas');
+				one.width = one.height = COVER_GRID;
+				const ctx = one.getContext('2d', { willReadFrequently: true })!;
+				// The square in the middle of a wide video thumbnail.
+				const side = Math.min(img.naturalWidth, img.naturalHeight);
+				ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, COVER_GRID, COVER_GRID);
+				if (!alive) return;
+				cover = ctx.getImageData(0, 0, COVER_GRID, COVER_GRID).data;
+				coverRead++;
+			})
+			.catch(() => {}); // offline or tainted: the dots fall off from the middle instead
+		return () => {
+			alive = false;
+		};
+	});
+
 	// Kept across pauses and resumes, so the picture carries on instead of starting over.
 	const sceneState = newSceneState();
 	let clock = 0;
@@ -71,8 +108,9 @@
 			const all = heard ? unit((meanBetween(heard, 40, 12000) + 55) / 40) : 0;
 			bass += (low - bass) * (low > bass ? 0.6 : 0.15);
 			level += (all - level) * 0.2;
-			const w = Math.max(32, Math.round(el!.clientWidth / 4));
-			const h = Math.max(18, Math.round(el!.clientHeight / 4));
+			const scale = Math.min(2, window.devicePixelRatio || 1);
+			const w = Math.max(32, Math.round(el!.clientWidth * scale));
+			const h = Math.max(18, Math.round(el!.clientHeight * scale));
 			if (el!.width !== w || el!.height !== h) {
 				el!.width = w;
 				el!.height = h;
@@ -88,13 +126,17 @@
 				level,
 				size: 0.6 + appearance.sceneSize / 100,
 				intensity: 0.25 + (appearance.sceneIntensity / 100) * 0.75,
-				state: sceneState
+				state: sceneState,
+				bands: heard,
+				cover
 			});
 		}
 		function frame(now: number) {
 			raf = requestAnimationFrame(frame);
 			if (now - last >= 32 && !document.hidden && view.visible) paint(now);
 		}
+		// A still picture is painted again once the cover has been read.
+		void coverRead;
 		// Calm, off and reduced motion get one still picture.
 		if (motionMs(1) && appearance.motion === 'full') raf = requestAnimationFrame(frame);
 		else paint(performance.now());
@@ -103,9 +145,20 @@
 </script>
 
 <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+	{#if appearance.artworkBackground && (scene || kind === 'cover')}
+		<CoverLight />
+	{/if}
 	{#if kind === 'cover' && art}
-		<img src={art} alt="" class="h-full w-full object-cover opacity-30" />
+		<img
+			src={art}
+			alt=""
+			onerror={() => (large = false)}
+			onload={(e) => isMissingThumb(e) && (large = false)}
+			class="absolute inset-0 h-full w-full object-cover opacity-45"
+		/>
+	{:else if kind === 'rain'}
+		<RainGlass {live} />
 	{:else if scene}
-		<canvas bind:this={canvas} class="h-full w-full opacity-70"></canvas>
+		<canvas bind:this={canvas} class="absolute inset-0 h-full w-full opacity-80"></canvas>
 	{/if}
 </div>

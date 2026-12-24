@@ -57,7 +57,7 @@
 	const MAX_OFFSET_MS = 15_000;
 
 	type Result =
-		| { status: 'idle' | 'loading' | 'error' }
+		| { status: 'idle' | 'loading' | 'error' | 'unsaved' }
 		| { status: 'done'; lyrics: api.Lyrics | null };
 
 	let providers = $state<api.LyricsProvider[]>([]);
@@ -112,6 +112,30 @@
 		rating = null;
 	});
 
+	// Why the lyrics on screen: measured once every source has answered, since each answer is one
+	// more to compare against.
+	let facts = $state<api.LyricsFacts | null>(null);
+	const answered = $derived(Object.values(results).every((r) => r.status !== 'loading'));
+	$effect(() => {
+		const id = track.videoId;
+		const shown = lyrics?.provider;
+		facts = null;
+		if (!open || query || !shown || busy || !answered) return;
+		let alive = true;
+		api.lyricsFacts(id)
+			.then((f) => alive && (facts = f))
+			.catch(() => {});
+		return () => (alive = false);
+	});
+	const why = $derived.by(() => {
+		if (!facts) return '';
+		const parts: string[] = [];
+		if (facts.compared) parts.push(t('lyrics.facts_agree', { agreed: facts.agreed, compared: facts.compared }));
+		if (facts.lines < facts.mostLines * 0.9) parts.push(t('lyrics.facts_lines', { lines: facts.lines, most: facts.mostLines }));
+		if (facts.evenWords) parts.push(t('lyrics.facts_even'));
+		return parts.join(' · ');
+	});
+
 	// Opened on a song nothing was found for, every provider has already said no: the title
 	// search is the useful part, so it opens with it.
 	$effect(() => {
@@ -145,8 +169,10 @@
 			.then((l) => {
 				if (resultsFor === key) results[id] = { status: 'done', lyrics: l };
 			})
-			.catch(() => {
-				if (resultsFor === key) results[id] = { status: 'error' };
+			.catch((e) => {
+				// `not_saved`: no network, and this source's answer was never kept for the song.
+				if (resultsFor === key)
+					results[id] = { status: String(e) === 'not_saved' ? 'unsaved' : 'error' };
 			});
 	}
 
@@ -450,7 +476,7 @@
 						aria-disabled={dead || r.status === 'loading'}
 						title={!p.on && r.status === 'idle' ? t('lyrics.off_hint') : undefined}
 						onclick={() => {
-							if (r.status === 'idle' || r.status === 'error') check(p.id);
+							if (r.status === 'idle' || r.status === 'error' || r.status === 'unsaved') check(p.id);
 							else if (hit && !chosen) choose(p.id);
 						}}
 						class="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors {dead
@@ -467,14 +493,19 @@
 						>
 							{#if showing}<span class="h-1.5 w-1.5 rounded-full bg-primary"></span>{/if}
 						</span>
-						<span
-							class="min-w-0 flex-1 truncate text-sm {dead || !p.on
-								? 'text-muted-foreground'
-								: ''} {showing ? 'font-medium' : ''}"
-						>
-							{p.name}{#if via}<span class="ml-1.5 text-xs font-normal text-muted-foreground"
-									>· {t('lyrics.via', { source: via })}</span
-								>{/if}
+						<span class="min-w-0 flex-1">
+							<span
+								class="block truncate text-sm {dead || !p.on ? 'text-muted-foreground' : ''} {showing
+									? 'font-medium'
+									: ''}"
+							>
+								{p.name}{#if via}<span class="ml-1.5 text-xs font-normal text-muted-foreground"
+										>· {t('lyrics.via', { source: via })}</span
+									>{/if}
+							</span>
+							{#if showing && why}
+								<span class="block text-[11px] leading-snug text-muted-foreground">{why}</span>
+							{/if}
 						</span>
 						{#if busy === p.id}
 							<LimusicLoader class="size-4" />
@@ -488,6 +519,8 @@
 								{t('lyrics.off')} ·
 								<span class="font-medium text-primary group-hover:underline">{t('lyrics.check')}</span>
 							</span>
+						{:else if r.status === 'unsaved'}
+							<span class="shrink-0 text-[11px] text-muted-foreground">{t('lyrics.not_saved')}</span>
 						{:else if r.status === 'error'}
 							<span class="shrink-0 text-[11px] text-muted-foreground">
 								{t('lyrics.unreachable')} ·

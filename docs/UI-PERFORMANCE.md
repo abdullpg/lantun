@@ -315,6 +315,29 @@ Three loops, all `translate`/`scale` on one layer each, none measured on WebKitG
 
 The sidebar opens and closes by snapping its width once and animating `translate`/`opacity` only.
 
+## 2026-12-23, loops and timers added in 2.2.1
+
+None of these has been measured, on any webview.
+
+- **Moving background** (`[data-flow]`, on by default, Settings > Appearance): the window's cover light
+  drifts with `transform` only, stepped to about 15 frames a second. It runs only while music plays, at
+  full motion, with the window visible. This breaks the "nothing loops while a track plays" habit of
+  the queue rows on purpose (asked for). Measure it first if playback CPU or GPU goes up, above all on
+  WebKitGTK and under glass surfaces.
+- **Floating lyrics click-through** asks for the cursor position every 200 ms while it is on.
+- **One-shot blur:** a new track's title animates `filter: blur` once (`.focus-in`). Small text, one
+  element; keep it off rows and large areas.
+- **Vinyl sheen** is a second animation on the record's `::after`, turning with the first.
+
+## 2026-12-24, the rain background (2.2.2)
+
+Off by default, and **not measured on real hardware** (only software GL in headless Edge, which says
+nothing about a GPU). While it shows, per frame (30 or 60 fps): a full-window WebGL2 pass, two texture
+uploads (fog at half the window's size, drops at full), and a 2D canvas over the view. About every 30 ms
+it also reads the layout of what rain can land on (`querySelectorAll` plus rects, every 80 ms where no
+lyrics show). It stops while the window is hidden. "Auto resolution" drops the render scale after 3 s of
+late frames. Measure before making it anyone's default, above all on WebKitGTK.
+
 ## 2026-12-13, motion in 1.2.0
 
 Curves are Apple's sheet curve and a light spring (`--ease-spring`, a CSS `linear()`), set once in the

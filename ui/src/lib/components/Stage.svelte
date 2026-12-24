@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { backOut, cubicOut } from 'svelte/easing';
-	import { spin } from '$lib/spin';
+	import { spin, tuck } from '$lib/spin';
 	import { view } from '$lib/video.svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -11,6 +11,7 @@
 		ArrowLeft01Icon,
 		ArrowRight01Icon,
 		ArrowExpand01Icon,
+		FavouriteIcon,
 		VolumeHighIcon,
 		VolumeMute02Icon,
 		PlayIcon,
@@ -18,7 +19,10 @@
 	} from '@hugeicons/core-free-icons';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import { Button } from '$lib/components/ui/button';
-	import { np, openMiniPlayer, playback, toggleMute, wheelVolume } from '$lib/player.svelte';
+	import { np, openMiniPlayer, playback, toggleMute, toggleNowPlayingRating, wheelVolume } from '$lib/player.svelte';
+	import { fmtClock } from '$lib/clock';
+	import { MOD } from '$lib/shortcuts';
+	import ArtistLine from './ArtistLine.svelte';
 	import { leaveWindow } from '$lib/winfx';
 	import { link } from '$lib/link.svelte';
 	import { appearance, motionMs } from '$lib/theme.svelte';
@@ -111,21 +115,12 @@
 
 	$effect(() => watchCoverPress());
 
-	// The record ducks behind the sleeve while the covers change hands, then comes back out.
+	// The new cover flies in from wherever it was pressed.
 	let lastId: string | undefined;
 	$effect(() => {
 		const id = playback.now?.videoId;
-		const ms = untrack(() => motionMs(650));
 		// A frame later: on the first play the sleeve is only just being drawn.
 		if (id && id !== lastId) requestAnimationFrame(flyCover);
-		if (lastId && id !== lastId && ms)
-			document
-				.querySelector('[data-stage] .stage-vinyl')
-				?.animate(
-					[{ translate: '0 0' }, { translate: '-3.5rem 0', offset: 0.28 }, { translate: '-3.5rem 0', offset: 0.5 }, { translate: '0 0' }],
-					// Added to where the record already sits, out or tucked in.
-					{ duration: ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'add' }
-				);
 		lastId = id;
 	});
 
@@ -150,12 +145,32 @@
 {/snippet}
 
 {#snippet rail(on: boolean)}
-	<section data-stage={on ? 'rail' : undefined} inert={!on} style:content-visibility={covered ? 'hidden' : null} aria-label={t('player.now_playing')} class="glass flex w-22 shrink-0 flex-col items-center gap-3 rounded-[1.25rem] py-3 {on ? '' : off}">
-		<button data-stage-cover={on || undefined} class="size-14 shrink-0 cursor-pointer overflow-hidden rounded-xl" onclick={openRail} aria-label={t('player.open_player')}>
+	<section data-stage={on ? 'rail' : undefined} inert={!on} style:content-visibility={covered ? 'hidden' : null} aria-label={t('player.now_playing')} class="glass flex w-22 shrink-0 flex-col items-center gap-3 rounded-[1.25rem] py-3 {on ? 'relative z-30' : off}">
+		<button data-rail-info data-stage-cover={on || undefined} class="size-14 shrink-0 cursor-pointer overflow-hidden rounded-xl" onclick={openRail} aria-label={t('player.open_player')}>
 			{@render cover(160)}
 		</button>
-		<div class="flex min-h-0 flex-1 justify-center gap-2 self-stretch overflow-hidden py-1">
-			<p class="min-h-0 w-5 rotate-180 truncate text-sm font-medium text-muted-foreground [writing-mode:vertical-rl]">
+		{#if playback.now}
+			<!-- The whole song, for the rail that only has room for a sideways title. Shown from the
+			     cover or the title (layout.css); the padding bridges the way over to it. -->
+			<div data-rail-card class="absolute top-3 left-full z-10 pl-3">
+				<div class="bg-popover text-popover-foreground flex w-64 items-center gap-2 p-3">
+					<div class="min-w-0 flex-1">
+						<p class="line-clamp-3 text-sm font-semibold">{playback.now.title}</p>
+						<ArtistLine runs={playback.now.artistRuns} text={playback.now.artists ?? ''} class="block max-w-full text-xs text-muted-foreground" />
+						{#if !playback.now.live && playback.duration > 0}
+							<p class="mt-1 text-xs tabular-nums text-muted-foreground">{fmtClock(playback.duration / playback.speed)}</p>
+						{/if}
+					</div>
+					{#if !local}
+						<Button variant="ghost" size="icon-sm" onclick={() => toggleNowPlayingRating()} aria-label={t('common.like')} title={t('common.like')} aria-pressed={playback.rating === 'like'}>
+							<HugeiconsIcon icon={FavouriteIcon} class="ico-like size-4 {playback.rating === 'like' ? 'fill-current text-primary' : 'text-muted-foreground'}" />
+						</Button>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		<div class="flex min-h-0 flex-1 justify-center gap-2 self-stretch py-1">
+			<p data-rail-info class="min-h-0 w-5 rotate-180 truncate text-sm font-medium text-muted-foreground [writing-mode:vertical-rl]">
 				{playback.now?.title ?? t('player.not_playing')}
 			</p>
 			{#if playback.now}<SeekBar bare />{/if}
@@ -172,6 +187,8 @@
 				<HugeiconsIcon icon={PlayIcon} class="size-5" />
 			</Button>
 		{/if}
+		<!-- Apart from the transport, so a hurried Next doesn't open the panel. -->
+		<span class="my-1 h-px w-10 shrink-0 bg-foreground/15" aria-hidden="true"></span>
 		<Button variant="ghost" size="icon-sm" onclick={openRail} aria-label={t('player.show_stage')} title={t('player.show_stage')}>
 			<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-4" />
 		</Button>
@@ -215,7 +232,7 @@
 				<div class="stage-sleeve relative shrink-0 {appearance.vinyl ? 'with-vinyl' : ''}" data-ctx>
 					{#if appearance.vinyl}
 						<!-- Turns only while music plays and the window is on screen. -->
-						<div aria-hidden="true" use:spin={!playback.paused && view.visible} data-spinning={!playback.paused || undefined} class="stage-vinyl absolute top-2 right-0 rounded-full">
+						<div aria-hidden="true" use:spin={!playback.paused && view.visible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl absolute top-2 right-0 rounded-full">
 							<span class="absolute inset-[34%] overflow-hidden rounded-full">{@render cover(120)}</span>
 						</div>
 					{/if}
@@ -234,7 +251,7 @@
 				<div class="min-w-0 flex-1">
 					{#key playback.now.videoId}
 						<div in:fly={{ y: 14, duration: motionMs(500), easing: cubicOut }}>
-							<TrackInfo titleClass="font-heading text-[1.625rem] leading-tight font-semibold" artistClass="text-[0.9375rem]" />
+							<TrackInfo titleClass="focus-in font-heading text-[1.625rem] leading-tight font-semibold" artistClass="text-[0.9375rem]" />
 						</div>
 					{/key}
 				</div>
@@ -255,7 +272,8 @@
 			<div data-stage-foot={on || undefined} data-deck class="flex shrink-0 flex-col items-center gap-4 self-stretch [@media(max-height:699px)]:gap-2">
 				<SeekBar />
 				<Transport />
-				<div class="flex items-center justify-between self-stretch">
+				<!-- -mx-2: the glyphs, not the buttons' padding, line up with the seek row's ends. -->
+				<div class="-mx-2 flex items-center justify-between self-stretch">
 					<div class="flex items-center gap-1">
 						<EffectsButton />
 						<KaraokeButton />
@@ -266,7 +284,7 @@
 						<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
 							<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 						</Button>
-						<Button variant="ghost" size="icon" onclick={expand} aria-label={t('player.open_player')} title={t('player.open_player')}>
+						<Button variant="ghost" size="icon" onclick={expand} aria-label={t('player.open_player')} title="{t('player.open_player')} ({MOD}E)">
 							<HugeiconsIcon icon={ArrowExpand01Icon} class="ico-grow size-[1.125rem]" />
 						</Button>
 					</div>

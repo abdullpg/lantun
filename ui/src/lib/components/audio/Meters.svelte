@@ -24,6 +24,17 @@
 	let levels = still();
 	let read = still();
 	let clipped = $state({ input: [false, false], output: [false, false] });
+	// Red only while it is clipping: two safe seconds later the lamp dims to a grey memory of it.
+	let hot = $state({ input: [false, false], output: [false, false] });
+	const cool: Record<string, ReturnType<typeof setTimeout>> = {};
+	function clip(key: 'input' | 'output', ch: number) {
+		clipped[key][ch] = hot[key][ch] = true;
+		clearTimeout(cool[key + ch]);
+		cool[key + ch] = setTimeout(() => {
+			hot[key][ch] = false;
+			draw();
+		}, 2000);
+	}
 	// What a screen reader hears, once a second.
 	let said = $state.raw(still());
 
@@ -78,8 +89,10 @@
 				const peak = levels[key].peak[ch];
 				if (peak > FLOOR) ctx.fillRect(0, Math.min(h - 2, (1 - pct(peak)) * h), w, 2);
 				if (clipped[key][ch]) {
-					ctx.fillStyle = clip;
+					ctx.fillStyle = hot[key][ch] ? clip : ink;
+					ctx.globalAlpha = hot[key][ch] ? 1 : 0.3;
 					ctx.fillRect(0, 0, w, 4);
+					ctx.globalAlpha = 1;
 				}
 				ctx.fillStyle = ink;
 				ctx.font = `600 14px ${font}`;
@@ -141,7 +154,7 @@
 		let spoken = 0;
 		const unlisten = api.onMeters((m) => {
 			// A clip is noted even on a frame that is not drawn.
-			for (const { key } of SIDES) for (const ch of [0, 1]) if (m[key].peak[ch] >= -0.05 && !clipped[key][ch]) clipped[key][ch] = true;
+			for (const { key } of SIDES) for (const ch of [0, 1]) if (m[key].peak[ch] >= -0.05) clip(key, ch);
 			const now = performance.now();
 			if (now - drawn < redrawGap()) return;
 			drawn = now;
@@ -197,7 +210,11 @@
 				<div class="flex flex-col items-center gap-0.5">
 					<button
 						type="button"
-						class="h-16 w-11 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-ring {clipped[side.key][ch] ? 'ring-2 ring-destructive' : ''}"
+						class="h-16 w-11 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-ring {hot[side.key][ch]
+							? 'ring-2 ring-destructive'
+							: clipped[side.key][ch]
+								? 'ring-1 ring-foreground/25'
+								: ''}"
 						aria-label="{t(clipped[side.key][ch] ? 'audio.meters.clipped' : 'audio.meters.no_clip', { name: `${name} ${letter}` })}: {whole(said[side.key].peak[ch])} dB"
 						title={clipped[side.key][ch] ? t('audio.meters.reset_clip') : `${name} ${letter}`}
 						onclick={() => {
@@ -207,7 +224,7 @@
 					>
 						<canvas bind:this={boxes[`${side.key}${ch}`]} class="meter block h-full w-full text-foreground" aria-hidden="true"></canvas>
 					</button>
-					<span class="text-[10px] {clipped[side.key][ch] ? 'font-bold text-destructive' : 'text-muted-foreground'}" aria-hidden="true">{clipped[side.key][ch] ? 'CLIP' : letter}</span>
+					<span class="text-[10px] {hot[side.key][ch] ? 'font-bold text-destructive' : 'text-muted-foreground'}" aria-hidden="true">{clipped[side.key][ch] ? 'CLIP' : letter}</span>
 				</div>
 			{/each}
 		</div>
@@ -215,7 +232,7 @@
 
 	{#if detail}
 		<div
-			class="relative h-24 min-w-[20rem] flex-1 self-center rounded-xl border bg-card"
+			class="relative min-h-24 min-w-[20rem] flex-1 rounded-xl border bg-card"
 			role="img"
 			aria-label={ROWS.map((r) => `${t(`audio.meters.${r.key}` as TranslationKey)} ${said.loudness ? one(said.loudness[r.at]) : '–'} ${r.unit}`).join(', ')}
 		>

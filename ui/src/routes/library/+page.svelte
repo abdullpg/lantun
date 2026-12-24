@@ -6,7 +6,7 @@
 
 <script lang="ts">
 	import { scrollReveal } from '$lib/scrollreveal';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -137,13 +137,24 @@
 	}
 </script>
 
-{#snippet grid(items: BrowseItem[], empty: string, rv: ReturnType<typeof reveal>, nudge = false)}
+{#snippet newPlaylist()}
+	<!-- pt-4 and the square match the stacked playlist card beside it. -->
+	<button type="button" class="group/new block w-full cursor-pointer pt-4 text-left" onclick={() => openNewPlaylist()}>
+		<span class="flex aspect-square w-full items-center justify-center rounded-xl border-2 border-dashed border-foreground/20 text-muted-foreground transition-colors group-hover/new:border-primary group-hover/new:text-primary">
+			<HugeiconsIcon icon={Add01Icon} class="size-8" />
+		</span>
+		<span class="mt-2.5 block truncate text-sm font-medium">{t('nav.new_playlist')}</span>
+	</button>
+{/snippet}
+
+{#snippet grid(items: BrowseItem[], empty: string, rv: ReturnType<typeof reveal>, nudge = false, trailing?: Snippet)}
 	{#if items.length}
 		<Deferred>
 			<div use:scrollReveal class="card-grid content-in">
 				{#each items.slice(0, rv.count(items.length)) as item (item.kind + item.id)}
 					<MediaCard {item} />
 				{/each}
+				{#if trailing && !rv.more(items.length)}{@render trailing()}{/if}
 			</div>
 			<!-- Outside the grid, or it would be laid out as a cell. -->
 			{#if rv.more(items.length)}<div {@attach rv.sentinel}></div>{/if}
@@ -250,7 +261,7 @@
 					<a href={pinHref(item)} title={item.title} class="glass lib-pin flex w-56 items-center gap-3 rounded-2xl p-2.5 pr-9">
 						<span class="flex size-12 shrink-0 items-center justify-center overflow-hidden bg-muted shadow-md {item.kind === 'artist' ? 'rounded-full' : 'rounded-xl'}">
 							{#if item.thumbnail}
-								<img src={thumb(item.thumbnail, 96)} alt="" class="size-full object-cover" />
+								<img data-fallback src={thumb(item.thumbnail, 96)} alt="" class="size-full object-cover" />
 							{:else}
 								<LogoMark class="size-3/4 text-muted-foreground/30" />
 							{/if}
@@ -401,7 +412,7 @@
 					<div class="flex flex-col gap-8">
 						{#each shelves as s (s.tab)}
 							{#if s.items.length}
-								<Shelf title={s.title} items={s.items.slice(0, 30)} onMore={() => (tab = s.tab)} />
+								<Shelf title={s.title} items={s.items.slice(0, 30)} onMore={() => (tab = s.tab)} trailing={s.tab === 'playlists' ? newPlaylist : undefined} />
 							{/if}
 						{/each}
 					</div>
@@ -420,7 +431,8 @@
 						playlists,
 						t('library.no_saved_playlists'),
 						rvPlaylists,
-						true
+						true,
+						newPlaylist
 					)}
 				{/if}
 			</Tabs.Content>

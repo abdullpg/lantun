@@ -84,7 +84,7 @@
 		{#each visible as row (row.videoId)}
 			<div class="flex items-center gap-2.5 rounded-lg px-1 py-1.5">
 				{#if row.thumbnail && !failedThumbs.has(row.videoId)}
-					<img
+					<img data-fallback
 						src={thumb(row.thumbnail, 40)}
 						alt=""
 						class="h-9 w-9 shrink-0 rounded object-cover"

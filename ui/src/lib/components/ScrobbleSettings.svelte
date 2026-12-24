@@ -890,7 +890,7 @@
 				<div class="flex items-center gap-3">
 					<div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
 						{#if track.thumbnail}
-							<img src={thumb(track.thumbnail, 96)} alt="" class="size-full object-cover" draggable="false" />
+							<img data-fallback src={thumb(track.thumbnail, 96)} alt="" class="size-full object-cover" draggable="false" />
 						{:else}
 							<LogoMark class="size-3/4 text-muted-foreground/20" />
 						{/if}

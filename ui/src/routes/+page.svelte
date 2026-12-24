@@ -171,6 +171,15 @@
 		return selected ? shelves : arrangeSections([...local, ...shelves, live], personal);
 	});
 	const visible = $derived(selected ? blocks : blocks.filter((b) => !hidden.has(b.key)));
+	// A few shortcuts and a few recents each leave most of a row empty, so they share one. Only while
+	// they are neighbours (the hour shelf may sit between and is often empty).
+	const paired = $derived.by(() => {
+		const a = visible.findIndex((b) => b.key === SHORTCUTS);
+		const b = visible.findIndex((b) => b.key === RECENT);
+		const near = b - a === 1 || (b - a === 2 && visible[a + 1].key === HOUR);
+		const few = personal.picks.length <= 2 && recent.length > 0 && recent.length <= 4;
+		return a >= 0 && near && few;
+	});
 	/**
 	 * What Edit home lists: ours and every kind home knows, whether or not the feed has sent it yet
 	 * (it arrives a page at a time, and a section can be hidden or moved before the page gets to it).
@@ -492,12 +501,19 @@
 						community={block.shelf.kind === 'community'}
 						onMore={block.shelf.moreBrowseId ? () => showMore(block.shelf!) : undefined}
 					/>
+				{:else if block.key === SHORTCUTS && paired}
+					<div class="@container">
+						<div class="grid gap-x-6 gap-y-12 @2xl:grid-cols-2">
+							<Shortcuts />
+							<RecentRail items={recent} single />
+						</div>
+					</div>
 				{:else if block.key === SHORTCUTS}
 					<Shortcuts />
 				{:else if block.key === HOUR}
 					<HourShelf />
 				{:else if block.key === RECENT}
-					{#if recent.length}<RecentRail items={recent} />{/if}
+					{#if recent.length && !paired}<RecentRail items={recent} />{/if}
 				{:else if block.key === FAMILIAR}
 					<FamiliarArtists />
 				{:else if block.key === LIVE}

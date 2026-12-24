@@ -11,8 +11,8 @@
 	// Fixed at mount — a greeting that flips mid-session is uncanny.
 	const hour = new Date().getHours();
 	const daypartKey: TranslationKey =
-		hour < 5
-			? 'home.good_night'
+		hour < 5 || hour >= 23
+			? 'home.late_night'
 			: hour < 12
 				? 'home.good_morning'
 				: hour < 18

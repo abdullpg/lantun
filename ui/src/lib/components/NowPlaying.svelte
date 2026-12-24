@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { view as view_ } from '$lib/video.svelte';
-	import { spin } from '$lib/spin';
+	import { spin, tuck } from '$lib/spin';
 	import { unfold } from '$lib/np-motion';
 	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -551,7 +551,7 @@
 			<!-- The window's own light, the same two layers +layout paints behind the pages. -->
 			<CoverLight ambient={!appearance.vividBackground} />
 			<CoverLight corner />
-			{#if appearance.vividBackground}<CoverLight />{/if}
+			{#if appearance.vividBackground}<CoverLight flip />{/if}
 			{#key room.mesh}
 				<div
 					transition:fade={{ duration: motionMs(1100) }}
@@ -609,7 +609,7 @@
 								></div>
 							{/if}
 							{#if appearance.vinyl && !showVideo()}
-								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 							{/if}
 							{#if volFlash}{@render volPlate()}{/if}
 							{@render picture()}
@@ -637,7 +637,7 @@
 							{#key playback.now?.videoId}
 							<div data-np-row class="enter min-w-0 flex-1">
 								<h1
-									class="font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
+									class="focus-in font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
 									style="font-size:clamp(1.5rem, var(--side) * 0.09, 2rem)"
 									title={playback.now?.title}
 								>
@@ -675,16 +675,16 @@
 											<button
 												type="button"
 												onclick={() => goto(`/album/${encodeURIComponent(albumId)}`)}
-												class="min-w-0 cursor-pointer truncate text-muted-foreground/80 transition-colors hover:text-foreground hover:underline"
+												class="min-w-0 cursor-pointer truncate text-foreground/70 transition-colors hover:text-foreground hover:underline"
 											>
 												{album}
 											</button>
 										{:else}
-											<span class="min-w-0 truncate text-muted-foreground/80">{album}</span>
+											<span class="min-w-0 truncate text-foreground/70">{album}</span>
 										{/if}
 										{#if year}
-											<span class="shrink-0 text-muted-foreground/60" aria-hidden="true">•</span>
-											<span class="shrink-0 text-muted-foreground/80">{year}</span>
+											<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
+											<span class="shrink-0 text-foreground/70">{year}</span>
 										{/if}
 									</p>
 								{/if}

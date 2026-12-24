@@ -22,6 +22,7 @@
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
 	import ArtistYou from '$lib/components/ArtistYou.svelte';
+	import PinnedTitle from '$lib/components/PinnedTitle.svelte';
 	import { heroParallax } from '$lib/heroparallax';
 	import { artworkAccent, toAccent } from '$lib/artcolor';
 	import { thumb } from '$lib/thumb';
@@ -213,23 +214,17 @@
 {:else if artist}
 	{#if !heroShown}
 		<!-- The name stays once the picture has scrolled away. No height of its own. -->
-		<div class="sticky top-0 z-30 h-0">
-			<div class="bar-in mx-6 flex items-center gap-3 rounded-2xl border bg-background/95 px-3 py-2 shadow-lg">
-				{#if artist.avatar ?? artist.thumbnail}
-					<img src={artist.avatar ?? artist.thumbnail} alt="" class="size-9 rounded-full object-cover" />
-				{/if}
-				<p class="min-w-0 flex-1 truncate font-heading text-lg font-semibold">{artist.name}</p>
-				<button
-					class="flex size-9 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50"
-					onclick={shuffle}
-					disabled={!artist.topSongs.length || shuffleBusy}
-					aria-label={t('common.shuffle')}
-					title={t('common.shuffle')}
-				>
-					<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" />
-				</button>
-			</div>
-		</div>
+		<PinnedTitle title={artist.name ?? ''} image={artist.avatar ?? artist.thumbnail} round>
+			<button
+				class="flex size-9 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50"
+				onclick={shuffle}
+				disabled={!artist.topSongs.length || shuffleBusy}
+				aria-label={t('common.shuffle')}
+				title={t('common.shuffle')}
+			>
+				<HugeiconsIcon icon={ShuffleIcon} class="ico-flip h-4 w-4" />
+			</button>
+		</PinnedTitle>
 	{/if}
 	{#if tint}
 		<div aria-hidden="true" class="content-in pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]" style="background:linear-gradient(to bottom, color-mix(in oklab, {tint} 30%, transparent), transparent)"></div>

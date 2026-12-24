@@ -37,6 +37,8 @@ export function tooltips(): () => void {
 		text = '';
 	};
 	const show = () => {
+		// A title written during the wait (filled in once the pointer arrived) is the one to show.
+		if (host?.getAttribute('title')) hold(host);
 		if (!host?.isConnected || !text || alreadyShown(host, text)) return;
 		tip = document.createElement('div');
 		tip.className = 'tip';

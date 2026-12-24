@@ -35,6 +35,12 @@ Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komen
 
 ![Player dengan antrean](assets/docs/lantun-player.png)
 
+### Hujan di kaca
+
+Settings > Themes > Background > **Hujan di kaca**. Cover bergerak di balik kaca berembun; hujan mengenai cover, tombol, dan huruf-huruf lirik, lalu air terhentak di kata yang sedang dinyanyikan. Embun bisa diusap dengan mouse. Intensitas, resolusi (720p sampai 4K), 30/60 fps, suara hujan, petir, warna sesuai jam, dan tampil di semua halaman bisa diatur. Efek ini memakai GPU terus-menerus; "Resolusi otomatis" menurunkan resolusinya kalau frame tersendat.
+
+Pilihan latar bergerak lain: Garis suara, Titik cetak, Alur piringan, dan Pola pasir.
+
 ### Pencarian
 
 `Ctrl+K` membuka pencarian di atas halaman apa pun, dengan riwayat pencarian terakhir.
@@ -43,7 +49,7 @@ Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komen
 
 ### Settings
 
-Setelan berkelompok dengan kotak cari. Latar jendela bisa memakai seluruh warna sampul yang diputar ("Latar penuh warna"), atau satu cahaya tipis.
+Setelan berkelompok dengan kotak cari. Latar jendela bisa memakai seluruh warna sampul yang diputar ("Latar penuh warna"), atau satu cahaya tipis. Warnanya bergerak pelan selama musik diputar; matikan lewat "Latar bergerak".
 
 ![Settings](assets/docs/lantun-settings.png)
 
@@ -67,7 +73,7 @@ Halaman **Audio** punya tiga cara mengatur equalizer.
 
 ## Mini player
 
-Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. Klik sampulnya untuk kembali ke Lantun.
+Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. Klik sampulnya, atau tombol di sebelah menu `…`, untuk kembali ke Lantun.
 
 <img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
 
@@ -100,11 +106,11 @@ Di macOS, `Ctrl` diganti `⌘`.
 Dari Limusic:
 
 - Memutar langsung dari YouTube Music lewat libmpv, gapless, dengan normalisasi volume
-- Lirik sinkron dari beberapa sumber, terjemahan, lirik mengambang, dan karaoke di komputer sendiri
+- Lirik sinkron dari beberapa sumber (yang terbaik dipilih dengan diukur, dan tersimpan untuk offline), terjemahan, lirik mengambang, dan karaoke di komputer sendiri
 - Unduhan dan mode offline, lengkap dengan lirik tersimpan dan panel Siap offline
 - Lagu yang pernah diputar tersimpan otomatis (ditandai titik di sampulnya), dan "Simpan semua untuk offline" mengambil playlist, sampul, serta lirik sekaligus
 - Karaoke meredam vokal sementara selagi instrumentalnya dibuat
-- Latar pemutar bergerak dan efek baris lirik
+- Latar pemutar bergerak (termasuk hujan di kaca) dan efek baris lirik
 - Login dengan beberapa akun, playlist, riwayat (pemutaran yang gagal terkirim dicoba lagi)
 - Mini player, Listen Together, Last.fm, ListenBrainz, Discord Rich Presence
 
@@ -117,7 +123,7 @@ Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proye
 - Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS yang bisa dimatikan
 - Halaman Audio dan rak efek di atas
 - Charts YouTube Music di halaman Search
-- Lirik melayang tiga baris dengan cahaya sampul, kontrol putar, dan mode tembus klik; sampul hidup; Statistik dan Recap yang lebih lengkap
+- Lirik melayang tiga baris dengan cahaya sampul, kontrol putar, dan mode tembus klik (arahkan kursor ke tepi bawah jendela untuk memunculkan kontrolnya lagi); sampul hidup; Statistik dan Recap yang lebih lengkap
 - Halaman artis menunjukkan putaran dan lagu favoritmu untuk artis itu; beranda menyarankan lagu yang biasa kamu putar pada jam ini
 - Jeda instrumental ditandai, piringan keluar saat musik main, ikon bergerak sesuai aksinya, dan perpindahan halaman, tab, dan panel bergeser
 - Menu lagu ringkas dengan aksi cepat; tahan untuk membandingkan suara tanpa efek di halaman Audio

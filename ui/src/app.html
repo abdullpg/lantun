@@ -28,12 +28,24 @@
 				border-radius: 12px;
 				background: #0b0c0f;
 				color: #eef2f1;
-				transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+				transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.12s;
+			}
+			/* A bloom in the colour of the song you left on. */
+			#splash::before {
+				content: '';
+				position: absolute;
+				inset: 0;
+				background: radial-gradient(38% 42% at 50% 46%, color-mix(in oklab, var(--glow, #7fe0c6) 26%, transparent), transparent);
+				animation: splash-bloom 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+			}
+			#splash svg,
+			#splash .line {
+				position: relative;
 			}
 			#splash svg {
 				width: 4.5rem;
 				height: 4.5rem;
-				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 				transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 			}
 			#splash .line {
@@ -49,20 +61,23 @@
 				width: 40%;
 				height: 100%;
 				border-radius: inherit;
-				background: #7fe0c6;
+				background: var(--glow, #7fe0c6);
 				animation: splash-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 			}
 			#splash.done {
 				pointer-events: none;
 				opacity: 0;
 			}
-			#splash.done svg {
-				transform: scale(1.6);
-			}
 			@keyframes splash-in {
 				from {
 					opacity: 0;
 					transform: translateY(6px);
+				}
+			}
+			@keyframes splash-bloom {
+				from {
+					opacity: 0;
+					transform: scale(0.7);
 				}
 			}
 			@keyframes splash-run {
@@ -75,6 +90,7 @@
 			}
 			@media (prefers-reduced-motion: reduce) {
 				#splash,
+				#splash::before,
 				#splash * {
 					animation: none !important;
 					transition: none !important;
@@ -93,10 +109,18 @@
 				const tauri = window.__TAURI_INTERNALS__;
 				// The mini player is this same page in a small window: no loading screen there.
 				if (tauri && tauri.metadata.currentWindow.label !== 'main') return el.remove();
+				try {
+					const glow = localStorage.getItem('splash_glow');
+					if (glow) el.style.setProperty('--glow', glow);
+				} catch {}
 				// Called once the app is mounted and the backend has answered, so nothing here holds
 				// it back: the way out plays over an app that already takes clicks.
 				window.dismissSplash = () => {
 					window.dismissSplash = undefined;
+					// The mark flies to the title bar's corner, where it lives.
+					const logo = el.querySelector('svg');
+					const r = logo.getBoundingClientRect();
+					logo.style.transform = `translate(${24 - r.left - r.width / 2}px, ${24 - r.top - r.height / 2}px) scale(0.28)`;
 					el.classList.add('done');
 					setTimeout(() => el.remove(), 600);
 				};

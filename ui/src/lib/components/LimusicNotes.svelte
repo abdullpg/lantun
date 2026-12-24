@@ -62,7 +62,7 @@
 				<div class="flex items-start gap-3 px-4 py-3">
 					<span class="mt-[18px] size-2 shrink-0 rounded-full {n.unread ? 'bg-primary' : ''}"></span>
 					{#if cover}
-						<img src={cover} alt="" class="size-10 shrink-0 rounded-md object-cover" draggable="false" loading="lazy" />
+						<img data-fallback src={cover} alt="" class="size-10 shrink-0 rounded-md object-cover" draggable="false" loading="lazy" />
 					{/if}
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">

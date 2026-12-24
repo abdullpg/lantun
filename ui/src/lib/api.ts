@@ -694,6 +694,9 @@ export const isDownloaded = (videoId: string) => invoke<boolean>('is_downloaded'
 /** A row changed state, or was added/removed — refetch `listDownloads`. */
 export const keepAllOffline = () => invoke<void>('keep_all_offline');
 export const cachedIds = () => invoke<string[]>('cached_ids');
+/** What one kept song has beside its audio. `lyrics`: null not asked for yet, false none found. */
+export type OfflineMark = { lyrics: boolean | null; sources: number; cover: boolean };
+export const offlineMark = (videoId: string) => invoke<OfflineMark>('offline_mark', { videoId });
 export const onDownloadsChanged = (cb: () => void): Promise<UnlistenFn> =>
 	listen('downloads-changed', () => cb());
 export const onDownloadProgress = (
@@ -1902,6 +1905,15 @@ export interface LyricsProvider {
 }
 /** Every provider in the user's order (setting `lyrics_providers`: ids, `-id` switched off). */
 export const lyricsProviders = () => invoke<LyricsProvider[]>('lyrics_providers');
+/** What can be measured about the lyrics a song shows, against the other sources saved for it. */
+export type LyricsFacts = {
+	agreed: number;
+	compared: number;
+	lines: number;
+	mostLines: number;
+	evenWords: boolean;
+};
+export const lyricsFacts = (videoId: string) => invoke<LyricsFacts | null>('lyrics_facts', { videoId });
 
 // --- Window ------------------------------------------------------------------------------------
 /** Theater mode's fullscreen. Not `getCurrentWindow().setFullscreen` (#139): Windows needs the

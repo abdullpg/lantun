@@ -124,7 +124,7 @@
 					     and the last few sleeves say what the page holds better than any icon. -->
 					<div class="flex shrink-0 items-center pl-1">
 						{#each covers.slice(0, 5) as cover, i (cover)}
-							<img
+							<img data-fallback
 								src={thumb(cover, 400)}
 								alt=""
 								style="z-index:{5 - i}"

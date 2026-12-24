@@ -1141,9 +1141,70 @@ pub async fn app_icon_path(app: tauri::AppHandle) -> Result<Option<String>, Stri
 
 /// Wipe the streaming caches (URL cache + mpv's on-disk audio cache), not offline songs. context/14.
 #[tauri::command]
-pub async fn clear_caches(state: St<'_>) -> Result<(), String> {
+pub async fn clear_caches(app: tauri::AppHandle, state: St<'_>) -> Result<(), String> {
     state.clear_caches();
+    clear_web_cache(&app);
     Ok(())
+}
+
+/// The webview's HTTP cache: the artwork and files it loaded. Only that, so settings in local
+/// storage and offline covers (`covers/`) stay.
+#[cfg(windows)]
+fn clear_web_cache(app: &tauri::AppHandle) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Profile2, ICoreWebView2_13, COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE,
+    };
+    use windows::core::Interface;
+
+    let Some(win) = app.get_webview_window("main") else { return };
+    let _ = win.with_webview(|wv| {
+        // SAFETY: COM calls on the webview's own thread, which `with_webview` runs this on.
+        let cleared = unsafe {
+            wv.controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_13>())
+                .and_then(|core| core.Profile())
+                .and_then(|profile| profile.cast::<ICoreWebView2Profile2>())
+                .and_then(|profile| {
+                    profile.ClearBrowsingData(
+                        COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE,
+                        &webview2_com::ClearBrowsingDataCompletedHandler::create(Box::new(|_| {
+                            Ok(())
+                        })),
+                    )
+                })
+        };
+        if let Err(e) = cleared {
+            tracing::debug!(error = %e, "could not clear the webview's cache");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn clear_web_cache(_: &tauri::AppHandle) {}
+
+/// Drops the webview caches nothing will read again, and says how much that freed. Scripts compiled
+/// for another build of the app (`build` differs from the last start's) are dead weight; past `cap`
+/// bytes together, the HTTP and compiled-script caches both go. WebView2 lets them grow to hundreds
+/// of MB (265 MB and 172 MB were measured) and rebuilds them on use. Only safe before any webview
+/// holds `profile` open.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn trim_web_caches(profile: &std::path::Path, cap: u64, build: &str) -> u64 {
+    let dirs = [profile.join("Cache"), profile.join("Code Cache")];
+    let size = || dirs.iter().map(|d| disk_size(d)).sum::<u64>();
+    let before = size();
+    // A file still held is left behind; the next start gets it.
+    let marker = profile.join("lantun-build");
+    if std::fs::read_to_string(&marker).ok().as_deref() != Some(build) {
+        let _ = std::fs::remove_dir_all(&dirs[1]);
+        let _ = std::fs::write(&marker, build);
+    }
+    if size() > cap {
+        for dir in &dirs {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    before - size()
 }
 
 /// Just the automatic long-term audio cache (`playcache.rs`) — the Storage tab's own clear
@@ -1221,6 +1282,26 @@ pub async fn keep_all_offline(state: St<'_>) -> Result<(), String> {
 #[tauri::command]
 pub async fn cached_ids(state: St<'_>) -> Result<Vec<String>, String> {
     Ok(state.db.audio_cache_entries().into_iter().map(|(id, _)| id).collect())
+}
+
+/// What one kept song has beside its audio, for its row's offline mark.
+#[derive(serde::Serialize)]
+pub struct OfflineMark {
+    /// `None`: not asked for yet. `Some(false)`: no source had any.
+    lyrics: Option<bool>,
+    /// Sources whose lyrics are saved, for the picker offline.
+    sources: usize,
+    cover: bool,
+}
+
+#[tauri::command]
+pub async fn offline_mark(state: St<'_>, video_id: String) -> Result<OfflineMark, String> {
+    let now = crate::db::now_secs();
+    Ok(OfflineMark {
+        lyrics: state.db.get_lyrics_row(&video_id, now, i64::MAX).map(|(json, _)| json.is_some()),
+        sources: state.db.lyrics_sources(&video_id).iter().filter(|(_, l)| l.is_some()).count(),
+        cover: state.db.local_covers().contains_key(&video_id),
+    })
 }
 
 #[tauri::command]
@@ -1327,7 +1408,10 @@ pub async fn storage_usage(app: tauri::AppHandle) -> Result<StorageUsage, String
         let mut seen = vec![data];
         for dir in extra.into_iter().flatten() {
             if !seen.contains(&dir) {
-                u.web += disk_size(&dir);
+                // The AutoEQ headphone index sits beside the webview's folder and is not its cache.
+                let index = disk_size(&dir.join("autoeq-index.md"));
+                u.web += disk_size(&dir).saturating_sub(index);
+                u.other += index;
                 seen.push(dir);
             }
         }
@@ -3800,6 +3884,15 @@ pub async fn set_lyrics_offset(
     Ok(())
 }
 
+/// Why the lyrics a song shows are good or poor ones, for the source picker.
+#[tauri::command]
+pub async fn lyrics_facts(
+    state: St<'_>,
+    video_id: String,
+) -> Result<Option<crate::lyrics::LyricsFacts>, String> {
+    Ok(crate::lyrics::facts(state.inner(), &video_id).await)
+}
+
 /// Every lyrics provider in the user's order, for Settings and the source picker.
 #[tauri::command]
 pub fn lyrics_providers(state: St<'_>) -> Vec<crate::lyrics::ProviderInfo> {
@@ -4901,6 +4994,29 @@ mod tests {
                 other: 12
             }
         );
+    }
+
+    #[test]
+    fn web_caches_are_dropped_only_past_the_cap() {
+        let dir = std::env::temp_dir().join(format!("limusic-webcache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let put = |rel: &str| {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, vec![0u8; 100]).unwrap();
+        };
+        put("Local Storage/keep");
+        trim_web_caches(&dir, 200, "one");
+        put("Cache/Cache_Data/a");
+        put("Code Cache/js/b");
+        assert_eq!(trim_web_caches(&dir, 200, "one"), 0, "same build, at the cap: nothing goes");
+        assert_eq!(trim_web_caches(&dir, 200, "two"), 100, "another build's scripts are unused");
+        assert!(dir.join("Cache/Cache_Data/a").exists() && !dir.join("Code Cache").exists());
+        put("Code Cache/js/b");
+        assert_eq!(trim_web_caches(&dir, 199, "two"), 200);
+        assert!(!dir.join("Cache").exists() && !dir.join("Code Cache").exists());
+        assert!(dir.join("Local Storage/keep").exists(), "settings are not a cache");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Official channels only, one card per stream, most watched first (#424).

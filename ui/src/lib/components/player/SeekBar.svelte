@@ -26,6 +26,13 @@
 		seekDrag = null;
 		api.seek(v);
 	}
+	// Where the pointer is along the upright line, 0 at its foot. Null away from it.
+	let hoverAt = $state<number | null>(null);
+	function onHover(e: PointerEvent) {
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		hoverAt = Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height));
+	}
+	const markAt = $derived(seekDrag !== null ? seekPct : hoverAt);
 	const hint = (label: string, keys: string) => `${label} (${keys})`;
 
 	/** Just the line, standing up: the collapsed stage has no room for the times or the wave. */
@@ -64,7 +71,17 @@
 
 {#if bare}
 	{#if !playback.now?.live}
-		<div class="seek-upright shrink-0 self-stretch">{@render track('')}</div>
+		<div
+			class="seek-upright shrink-0 self-stretch"
+			role="presentation"
+			onpointermove={onHover}
+			onpointerleave={() => (hoverAt = null)}
+		>
+			{@render track('')}
+			{#if markAt !== null && shownDuration > 0}
+				<span class="seek-mark" style="bottom:{markAt * 100}%" aria-hidden="true">{fmt(markAt * shownDuration)}</span>
+			{/if}
+		</div>
 	{/if}
 {:else if playback.now?.live}
 	<!-- Same height as the seek row below, so the transport doesn't move when a broadcast
@@ -78,6 +95,6 @@
 		     figures, so `tabular-nums` does nothing there (#463). -->
 		<span class="min-w-[5ch] text-right tabular-nums">{fmt(shownPosition)}</span>
 		{@render track('flex-1')}
-		<span class="min-w-[5ch] tabular-nums">{fmt(shownDuration)}</span>
+		<span class="min-w-[5ch] text-right tabular-nums">{fmt(shownDuration)}</span>
 	</div>
 {/if}

@@ -139,7 +139,7 @@
 		<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
 		     clamps width to the content-box while height stays fixed → a vertical oval. Inline so it's
 		     immune to Preflight and to stale dev CSS. -->
-		<img
+		<img data-fallback
 			src={thumb(auth.account.localThumbnail ?? auth.account.thumbnail, 64)}
 			alt=""
 			style="width:1.75rem;height:1.75rem;max-width:none"
@@ -185,7 +185,7 @@
 							class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-wait"
 						>
 							{#if account.thumbnail && !otherAvatarsFailed.has(account.id)}
-								<img
+								<img data-fallback
 									src={thumb(account.thumbnail, 48)}
 									alt=""
 									style="width:1.25rem;height:1.25rem;max-width:none"

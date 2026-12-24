@@ -7,15 +7,13 @@
 	import { playback, ui } from '$lib/player.svelte';
 	import { link } from '$lib/link.svelte';
 	import { t } from '$lib/i18n.svelte';
-
-	let { label = false }: { label?: boolean } = $props();
 	const on = $derived(playback.speed !== 1 || playback.semitones !== 0 || playback.reverb.enabled);
 </script>
 
 {#if !link.remote}
 	<Button
 		variant="ghost"
-		size={label ? 'sm' : 'icon'}
+		size="icon"
 		onclick={() => (ui.tempoPitchOpen = !ui.tempoPitchOpen)}
 		aria-label={t('dialogs.tempo_pitch.title')}
 		title={t('dialogs.tempo_pitch.title')}
@@ -23,6 +21,5 @@
 		class={on || ui.tempoPitchOpen ? 'text-primary' : ''}
 	>
 		<HugeiconsIcon icon={AudioWave01Icon} class="ico-eq size-[1.125rem]" />
-		{#if label}<span class="max-lg:hidden">{t('player.effects')}</span>{/if}
 	</Button>
 {/if}

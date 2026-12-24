@@ -1,9 +1,11 @@
-// The moving backgrounds behind the player view and theater mode, ported from the ambient scenes of
-// Next Liner (our own additions to that build, not its upstream). Each paints one frame on a small
-// canvas that is stretched to the window: the gradients are already soft, so it costs little.
+// The moving backgrounds behind the player view and theater mode. Each is a way sound actually
+// leaves a mark, or the cover itself: ridgelines, a screen print, a record's groove, sand on a
+// vibrating plate. All are lines and dots, painted at the screen's own resolution.
 export type Rgb = [number, number, number];
-export const SCENE_IDS = ['aurora', 'orbs', 'blobs', 'pulse', 'mesh'] as const;
+export const SCENE_IDS = ['ridges', 'halftone', 'groove', 'sand'] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
+/** The cover as `halftone` reads it: this many pixels square, RGBA. */
+export const COVER_GRID = 96;
 
 export interface SceneArgs {
 	ctx: CanvasRenderingContext2D;
@@ -20,140 +22,252 @@ export interface SceneArgs {
 	/** 0.25..1 */
 	intensity: number;
 	state: SceneState;
+	/** The playing audio's band levels in dB, low to high. `drawScene` hands the scenes them as
+	 *  0..1 against this song's own loudness (`fit`). */
+	bands?: number[] | null;
+	/** The cover, `COVER_GRID` square, for `halftone`. */
+	cover?: Uint8ClampedArray | null;
 }
 export interface SceneState {
-	rings: { born: number; color: number }[];
-	lastBeat: number;
-	prevBass: number;
+	/** The loudest the song has recently been, in tilted dB. */
+	peak: number;
+	/** `ridges`: what was heard, oldest first. */
+	rows: number[][];
+	lastRow: number;
+	/** `groove`: the loudness cut so far, newest last, and how many were ever cut. */
+	cuts: number[];
+	cut: number;
+	lastCut: number;
+	/** `sand`: x,y pairs (x in plate heights), and the plate's two mode numbers. */
+	grains: Float32Array | null;
+	mode: number;
+	modeAt: number;
 }
-export const newSceneState = (): SceneState => ({ rings: [], lastBeat: -10, prevBass: 0 });
+export const newSceneState = (): SceneState => ({
+	peak: QUIETEST,
+	rows: [],
+	lastRow: 0,
+	cuts: [],
+	cut: 0,
+	lastCut: 0,
+	grains: null,
+	mode: 0,
+	modeAt: 0
+});
 
 const css = (c: Rgb, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 const pal = (p: Rgb[], i: number) => p[i % p.length];
+const lift = (c: Rgb, by: number): Rgb => c.map((v) => v + (255 - v) * by) as Rgb;
+const unit = (v: number) => Math.min(1, Math.max(0, v));
 
-function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: CanvasGradient) {
-	ctx.fillStyle = fill;
-	ctx.beginPath();
-	ctx.arc(x, y, r, 0, Math.PI * 2);
-	ctx.fill();
+/** How far under the recent peak still shows, and the lowest that peak may sink, so hiss in a
+ *  silence isn't blown up into a picture. */
+const RANGE = 34;
+const QUIETEST = -38;
+
+/** Band levels as 0..1 that move with any song. Music carries far less energy up high (about 4.5 dB
+ *  less per octave), so the highs are lifted to match; then each is read against the loudest the song
+ *  has recently been, so a quiet master moves as much as a loud one and neither sits pinned. */
+export function fit(bands: number[], state: SceneState): number[] {
+	// A band with next to nothing in it is silence, and the tilt must not lift it into view.
+	const tilted = bands.map((db, i) => (db <= -80 ? -90 : db + 4.5 * Math.log2(1000 / 20) * (i / Math.max(1, bands.length - 1) - 0.5) * 2));
+	state.peak = Math.max(QUIETEST, state.peak - 0.12, ...tilted);
+	return tilted.map((db) => unit((db - (state.peak - RANGE)) / RANGE));
 }
 
-function aurora({ ctx, w, h, t, palette, bass, size, intensity }: SceneArgs) {
-	for (let i = 0; i < Math.min(4, palette.length); i++) {
-		const baseY = h * (0.3 + i * 0.16);
-		const amp = h * 0.14 * size * (1 + bass * 0.9);
-		const k = 1.1 + i * 0.35;
-		ctx.beginPath();
-		ctx.moveTo(0, h);
-		for (let x = 0; x <= w; x += Math.max(2, w / 48)) {
-			const nx = x / w;
-			ctx.lineTo(
-				x,
-				baseY +
-					Math.sin(nx * Math.PI * 2 * k + t * (0.45 + i * 0.17) + i * 1.7) * amp +
-					Math.sin(nx * Math.PI * 5 + t * 0.7 + i) * amp * 0.28
-			);
-		}
-		ctx.lineTo(w, h);
-		ctx.closePath();
-		const g = ctx.createLinearGradient(0, baseY - amp * 1.4, 0, baseY + h * 0.35);
-		const c = pal(palette, i);
-		g.addColorStop(0, css(c, 0));
-		g.addColorStop(0.35, css(c, 0.55 * intensity));
-		g.addColorStop(1, css(c, 0));
-		ctx.fillStyle = g;
-		ctx.fill();
+/** The level at `at` (0 lowest note, 1 highest), between the fitted bands. */
+function heard(notes: number[], at: number): number {
+	const x = at * (notes.length - 1);
+	const lo = Math.floor(x);
+	return notes[lo] + (notes[Math.min(notes.length - 1, lo + 1)] - notes[lo]) * (x - lo);
+}
+
+const ROWS = 30;
+const POINTS = 72;
+const ROW_EVERY = 0.16;
+
+/** The last few seconds of the song as stacked ridgelines, the newest in front. Each row is the
+ *  spectrum as it was, bass in the middle and treble to both sides, and hides what is behind it. */
+function ridges({ ctx, w, h, t, palette, bands, size, intensity, state }: SceneArgs) {
+	const row = () =>
+		Array.from({ length: POINTS }, (_, i) => {
+			const from = Math.abs(i / (POINTS - 1) - 0.5) * 2;
+			const taper = (1 - from ** 2) ** 1.5;
+			if (!bands?.length) return taper * 0.05 * (1 + Math.sin(i * 0.9 + t * 2.3) * Math.sin(i * 0.37 - t));
+			return taper * heard(bands, from) ** 2;
+		});
+	if (t - state.lastRow >= ROW_EVERY || !state.rows.length) {
+		state.rows.push(row());
+		if (state.rows.length > ROWS) state.rows.shift();
+		state.lastRow = t;
 	}
-}
-
-/** Glass orbs: a soft body, a highlight and a thin rim, drifting on slow loops. */
-function orbs({ ctx, w, h, t, palette, bass, size, intensity }: SceneArgs) {
-	for (let i = 0; i < 6; i++) {
-		const c = pal(palette, i);
-		const x = w * (0.5 + 0.36 * Math.sin(t * (0.13 + i * 0.037) + i * 2.1));
-		const y = h * (0.5 + 0.34 * Math.cos(t * (0.11 + i * 0.043) + i * 1.3));
-		const r = Math.min(w, h) * (0.14 + (i % 3) * 0.05) * size * (1 + bass * (0.25 + (i % 2) * 0.2));
-		const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r);
-		g.addColorStop(0, css([Math.min(255, c[0] + 90), Math.min(255, c[1] + 90), Math.min(255, c[2] + 90)], 0.75 * intensity));
-		g.addColorStop(0.45, css(c, 0.5 * intensity));
-		g.addColorStop(1, css(c, 0));
-		disc(ctx, x, y, r, g);
-		ctx.strokeStyle = `rgba(255,255,255,${0.16 * intensity})`;
-		ctx.lineWidth = Math.max(1, r * 0.03);
-		ctx.beginPath();
-		ctx.arc(x, y, r * 0.82, 0, Math.PI * 2);
+	const gap = (h * 0.72) / ROWS;
+	const slide = unit((t - state.lastRow) / ROW_EVERY);
+	const left = w * 0.04;
+	const step = (w * 0.92) / (POINTS - 1);
+	ctx.lineWidth = Math.max(1, h / 620);
+	ctx.lineJoin = 'round';
+	for (let r = 0; r < state.rows.length; r++) {
+		const age = state.rows.length - 1 - r + slide;
+		const base = h * 0.92 - age * gap;
+		const line = state.rows[r];
+		const y = (i: number) => base - line[i] * h * 0.2 * size;
+		const trace = () => {
+			ctx.beginPath();
+			ctx.moveTo(left, y(0));
+			for (let i = 1; i < POINTS - 1; i++)
+				ctx.quadraticCurveTo(left + i * step, y(i), left + (i + 0.5) * step, (y(i) + y(i + 1)) / 2);
+			ctx.lineTo(left + (POINTS - 1) * step, y(POINTS - 1));
+		};
+		// Erase under this ridge, so the older ones pass behind it. Then the line alone.
+		trace();
+		ctx.lineTo(left + (POINTS - 1) * step, base + gap * 3);
+		ctx.lineTo(left, base + gap * 3);
+		ctx.closePath();
+		ctx.globalCompositeOperation = 'destination-out';
+		ctx.fillStyle = '#000';
+		ctx.fill();
+		ctx.globalCompositeOperation = 'source-over';
+		trace();
+		ctx.strokeStyle = css(lift(pal(palette, r >> 2), 0.25), intensity * Math.max(0.08, 1 - age / ROWS));
 		ctx.stroke();
 	}
 }
 
-/** Large soft shapes that swell with the low end and slide past each other. */
-function blobs({ ctx, w, h, t, palette, bass, level, size, intensity }: SceneArgs) {
-	for (let i = 0; i < 7; i++) {
-		const c = pal(palette, i);
-		const a = t * (0.18 + (i % 4) * 0.05) + i * 1.9;
-		const x = w * (0.5 + 0.42 * Math.sin(a) * Math.cos(a * 0.37 + i));
-		const y = h * (0.5 + 0.4 * Math.cos(a * 0.8 + i * 0.6));
-		const r = Math.min(w, h) * (0.2 + (i % 3) * 0.06) * size * (1 + bass * 0.5 + level * 0.25);
-		const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-		g.addColorStop(0, css(c, 0.85 * intensity));
-		g.addColorStop(0.55, css(c, 0.35 * intensity));
-		g.addColorStop(1, css(c, 0));
-		disc(ctx, x, y, r, g);
+/** The cover as a screen print: dots on a grid, fat where the picture is light, breathing with the
+ *  low end in a slow wave from the middle. */
+function halftone({ ctx, w, h, t, palette, cover, bass, size, intensity }: SceneArgs) {
+	const cell = Math.max(5, (w / 120) * size);
+	// The square cover fills the window: scaled to the longer side, the other cropped evenly.
+	const side = Math.max(w, h) * (1.04 + 0.04 * Math.sin(t * 0.11));
+	const ox = (w - side) / 2;
+	const oy = (h - side) / 2;
+	const inks = [pal(palette, 2), pal(palette, 0), lift(pal(palette, 1), 0.55)];
+	const dots: [number, number, number][][] = [[], [], []];
+	for (let y = cell / 2, line = 0; y < h; y += cell * 0.87, line++) {
+		for (let x = line % 2 ? cell : cell / 2; x < w; x += cell) {
+			let light: number;
+			if (cover) {
+				const cx = Math.min(COVER_GRID - 1, Math.floor(((x - ox) / side) * COVER_GRID));
+				const cy = Math.min(COVER_GRID - 1, Math.floor(((y - oy) / side) * COVER_GRID));
+				const i = (cy * COVER_GRID + cx) * 4;
+				light = (0.299 * cover[i] + 0.587 * cover[i + 1] + 0.114 * cover[i + 2]) / 255;
+			} else light = 1 - Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w / 2, h / 2);
+			const wave = 1 + bass * 0.35 * Math.sin(Math.hypot(x - w / 2, y - h / 2) / (cell * 5) - t * 3);
+			const radius = Math.min(cell * 0.56, cell * 0.52 * Math.sqrt(light) * wave);
+			if (radius > cell * 0.1) dots[light > 0.66 ? 2 : light > 0.33 ? 1 : 0].push([x, y, radius]);
+		}
+	}
+	for (let band = 0; band < 3; band++) {
+		ctx.beginPath();
+		for (const [x, y, radius] of dots[band]) {
+			ctx.moveTo(x + radius, y);
+			ctx.arc(x, y, radius, 0, Math.PI * 2);
+		}
+		ctx.fillStyle = css(inks[band], (0.45 + band * 0.2) * intensity);
+		ctx.fill();
 	}
 }
 
-/** Rings leave the centre on every beat and fade as they widen. */
-function pulse({ ctx, w, h, t, palette, bass, size, intensity, state }: SceneArgs) {
-	const beat = bass > 0.38 && bass - state.prevBass > 0.05 && t - state.lastBeat > 0.28;
-	state.prevBass = bass;
-	// An idle ring now and then keeps it alive when nothing is playing.
-	if (beat || t - state.lastBeat > 2.6) {
-		state.rings.push({ born: t, color: state.rings.length });
-		state.lastBeat = t;
-		if (state.rings.length > 8) state.rings.shift();
-	}
-	const x = w / 2;
-	const y = h / 2;
-	const max = Math.hypot(w, h) / 2;
-	state.rings = state.rings.filter((r) => t - r.born < 3.2);
-	for (const ring of state.rings) {
-		const age = (t - ring.born) / 3.2;
-		const radius = max * age ** 0.7;
-		const c = pal(palette, ring.color);
-		const g = ctx.createRadialGradient(x, y, Math.max(0, radius - 40 * size), x, y, radius + 40 * size);
-		g.addColorStop(0, css(c, 0));
-		g.addColorStop(0.5, css(c, (1 - age) * 0.7 * intensity));
-		g.addColorStop(1, css(c, 0));
-		disc(ctx, x, y, radius + 40 * size, g);
-	}
-	const core = ctx.createRadialGradient(x, y, 0, x, y, Math.min(w, h) * (0.2 + bass * 0.2) * size);
-	core.addColorStop(0, css(pal(palette, 0), 0.55 * intensity));
-	core.addColorStop(1, css(pal(palette, 0), 0));
-	ctx.fillStyle = core;
-	ctx.fillRect(0, 0, w, h);
-}
+const PER_TURN = 240;
+const TURNS = 28;
+const CUTS_PER_SEC = 90;
 
-/** A mesh gradient: four colour points wandering across the picture, each faint so the mix stays
- *  colourful instead of washing out. */
-function mesh({ ctx, w, h, t, palette, bass, size, intensity }: SceneArgs) {
-	for (let i = 0; i < 4; i++) {
-		const c = pal(palette, i);
-		const x = w * (0.5 + 0.45 * Math.sin(t * (0.09 + i * 0.03) + i * 1.57));
-		const y = h * (0.5 + 0.45 * Math.cos(t * (0.08 + i * 0.025) + i * 2.4));
-		const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.55 * size * (1 + bass * 0.18));
-		g.addColorStop(0, css(c, 0.42 * intensity));
-		g.addColorStop(1, css(c, 0));
-		ctx.fillStyle = g;
-		ctx.fillRect(0, 0, w, h);
+/** A record being cut: the loudness of each moment is written into one spiral groove, which turns
+ *  outward from the label as the song goes on. */
+function groove({ ctx, w, h, t, palette, level, size, intensity, state }: SceneArgs) {
+	// Before anything is heard the record is pressed already, a quiet groove rather than a blank.
+	while (state.cuts.length < PER_TURN * TURNS) state.cuts.push(0.1 + 0.08 * Math.sin(state.cuts.length * 0.013));
+	const due = Math.min(PER_TURN / 4, Math.floor((t - state.lastCut) * CUTS_PER_SEC));
+	if (due > 0) {
+		for (let i = 0; i < due; i++) {
+			const at = state.cut++;
+			state.cuts.push(level * (0.55 + 0.45 * Math.sin(at * 0.21) * Math.sin(at * 0.047)));
+		}
+		state.cuts.splice(0, state.cuts.length - PER_TURN * TURNS);
+		state.lastCut = t;
+	}
+	const cx = w * 0.5;
+	const cy = h * 0.5;
+	const inner = Math.min(w, h) * 0.12;
+	const gap = ((Math.hypot(w, h) / 2 - inner) / TURNS) * (0.7 + size * 0.3);
+	const turned = (state.cut / PER_TURN) * Math.PI * 2;
+	ctx.lineWidth = Math.max(1, h / 520);
+	for (let turn = 0; turn < TURNS; turn++) {
+		ctx.beginPath();
+		for (let i = 0; i <= PER_TURN; i++) {
+			const age = turn * PER_TURN + i;
+			const loud = state.cuts[Math.max(0, state.cuts.length - 1 - age)];
+			const wiggle = Math.sin((state.cut - age) * 0.9);
+			const radius = inner + (age / PER_TURN) * gap + wiggle * loud * gap * 0.75;
+			const angle = turned - (age / PER_TURN) * Math.PI * 2;
+			const x = cx + Math.cos(angle) * radius;
+			const y = cy + Math.sin(angle) * radius;
+			if (i) ctx.lineTo(x, y);
+			else ctx.moveTo(x, y);
+		}
+		ctx.strokeStyle = css(lift(pal(palette, turn >> 3), 0.2), intensity * (0.75 - (0.6 * turn) / TURNS));
+		ctx.stroke();
 	}
 }
 
-const SCENES: Record<SceneId, (a: SceneArgs) => void> = { aurora, orbs, blobs, pulse, mesh };
+const GRAINS = 7000;
+/** The plate's figures, simplest first: low notes draw few lines, high notes many. */
+const MODES: [number, number][] = [[1, 2], [2, 3], [1, 4], [3, 4], [2, 5], [4, 5], [3, 7], [5, 6]];
+
+/** Sand on a vibrating plate (Chladni's figures): grains are thrown where the plate moves and come
+ *  to rest on its still lines. The dominant note picks the figure. */
+function sand({ ctx, w, h, t, palette, bands, bass, size, intensity, state }: SceneArgs) {
+	const wide = w / h;
+	const shake = (steps: number, force: number) => {
+		const [n, m] = MODES[state.mode];
+		const g = state.grains!;
+		for (let s = 0; s < steps; s++) {
+			for (let i = 0; i < g.length; i += 2) {
+				const a = Math.PI * g[i];
+				const b = Math.PI * g[i + 1];
+				const moves = Math.abs(Math.cos(n * a) * Math.cos(m * b) - Math.cos(m * a) * Math.cos(n * b));
+				const hop = moves * force + 0.0006;
+				g[i] = Math.min(wide, Math.max(0, g[i] + (Math.random() - 0.5) * hop));
+				g[i + 1] = unit(g[i + 1] + (Math.random() - 0.5) * hop);
+			}
+		}
+	};
+	if (!state.grains) {
+		state.grains = new Float32Array(GRAINS * 2);
+		for (let i = 0; i < GRAINS * 2; i += 2) {
+			state.grains[i] = Math.random() * wide;
+			state.grains[i + 1] = Math.random();
+		}
+		state.modeAt = t;
+		// Settled from the start, so a still picture (motion off) shows a figure and not noise.
+		shake(160, 0.03);
+	}
+	// A new figure needs a moment to form: no sooner than every 5 s, and every 9 s with no sound.
+	if (t - state.modeAt > (bands?.length ? 5 : 9)) {
+		let next = (state.mode + 1) % MODES.length;
+		if (bands?.length) {
+			const loudest = bands.indexOf(Math.max(...bands));
+			next = Math.min(MODES.length - 1, Math.floor((loudest / bands.length) * MODES.length * 1.6));
+		}
+		if (next !== state.mode) state.mode = next;
+		state.modeAt = t;
+	}
+	shake(3, 0.007 + bass * 0.016);
+	const g = state.grains;
+	const dot = Math.max(1.5, (h / 300) * size);
+	ctx.beginPath();
+	for (let i = 0; i < g.length; i += 2) ctx.rect((g[i] / wide) * w, g[i + 1] * h, dot, dot);
+	ctx.fillStyle = css(lift(pal(palette, 0), 0.6), intensity);
+	ctx.fill();
+}
+
+const SCENES: Record<SceneId, (a: SceneArgs) => void> = { ridges, halftone, groove, sand };
 
 export function drawScene(scene: SceneId, args: SceneArgs): void {
 	args.ctx.clearRect(0, 0, args.w, args.h);
-	// Light adds up, so overlaps glow rather than cover each other.
-	args.ctx.globalCompositeOperation = 'lighter';
-	SCENES[scene](args);
 	args.ctx.globalCompositeOperation = 'source-over';
+	const bands = args.bands?.length ? fit(args.bands, args.state) : null;
+	const level = bands ? unit((bands.reduce((a, b) => a + b, 0) / bands.length - 0.2) * 2) : args.level;
+	SCENES[scene]({ ...args, bands, level });
 }

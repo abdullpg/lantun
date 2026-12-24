@@ -41,7 +41,7 @@
 	import { asSong } from '$lib/browse';
 	import { openAddToPlaylist, openPlayer, playSong, playback } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 
 	let {
 		title,
@@ -50,8 +50,11 @@
 		community = false,
 		rich = true,
 		queueAll = true,
-		size = 'medium'
+		size = 'medium',
+		trailing
 	}: {
+		/** One more slot after the last card: the library's "New playlist". */
+		trailing?: Snippet;
 		title?: string;
 		items: BrowseItem[];
 		/** Renders a "See all" button in the header when provided. */
@@ -224,7 +227,9 @@
 				? 'gap-0'
 				: community
 					? 'gap-3'
-					: 'gap-2'}"
+					: mode === 'playlist'
+						? 'gap-4'
+						: 'gap-2'}"
 			bind:this={row}
 			onscroll={update}
 			{@attach measured}
@@ -279,15 +284,29 @@
 						{/if}
 					</div>
 				{/each}
+				{#if trailing}
+					<div class="min-w-0 shrink-0 snap-start" style={cardWidth(mode === 'playlist')}>
+						{@render trailing()}
+					</div>
+				{/if}
 			{/if}
 		</div>
+		<!-- The cards running off the edge darken into it, so the row reads as going on. -->
+		{#if mode !== 'song'}
+			<div
+				class="pointer-events-none absolute inset-y-0 -right-2 w-14 bg-gradient-to-l from-background/75 to-transparent {canRight
+					? ''
+					: 'invisible'}"
+				aria-hidden="true"
+			></div>
+		{/if}
 		<!-- Always mounted and shown by `visibility`, not inserted when the rail can scroll: an
 		     insert dirties layout from the document root, and it used to happen under the pointer,
 		     the first time each shelf was hovered or scrolled past. -->
 		<button
 			aria-label={t('a11y.scroll_left')}
 			onclick={() => page(-1)}
-			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-colors hover:bg-muted {canLeft
+			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canLeft
 				? ''
 				: 'invisible'}"
 		>
@@ -296,7 +315,7 @@
 		<button
 			aria-label={t('a11y.scroll_right')}
 			onclick={() => page(1)}
-			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-colors hover:bg-muted {canRight
+			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canRight
 				? ''
 				: 'invisible'}"
 		>

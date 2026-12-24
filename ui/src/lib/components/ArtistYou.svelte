@@ -37,7 +37,7 @@
 					class="flex min-w-0 flex-1 basis-56 cursor-pointer items-center gap-3 rounded-xl p-2 text-left transition-[background-color,scale] hover:bg-foreground/[0.08] active:scale-[0.98]"
 					onclick={() => playFrom({ kind: 'artist', id, title: song.artists }, songs, i)}
 				>
-					<img src={song.thumbnail ? thumb(song.thumbnail, 120) : ''} alt="" class="size-12 shrink-0 rounded-lg bg-muted object-cover" />
+					<img data-fallback src={song.thumbnail ? thumb(song.thumbnail, 120) : ''} alt="" class="size-12 shrink-0 rounded-lg bg-muted object-cover" />
 					<span class="min-w-0">
 						<span class="block truncate text-sm font-medium">{song.title}</span>
 						<span class="block text-xs text-muted-foreground tabular-nums">{plays}× {t('artist.you_played')}</span>

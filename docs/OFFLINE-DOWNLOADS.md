@@ -188,6 +188,13 @@ Rows mark a track the long-term cache holds with a dot (`commands::cached_ids`),
   first"; the queue is plain FIFO by `queued_at`.
 - **Cancel latency**, noted above.
 
+## Lyrics from every source (Lantun 2.2.2)
+
+A kept song also saves what each provider answered, in `lyrics_sources(video_id, provider, lyrics)`
+(`NULL` lyrics: that source has none), so the source picker works with no network. It is filled by
+`lyrics::keep_offline` for downloads and by the picker's own checks, not by ordinary playback. "Clear
+cache" empties it.
+
 ## Pending watch history (Lantun)
 
 A history ping that fails (no network, or YouTube refusing it) is kept in the `pending_history` table and retried once a minute.
