@@ -2,6 +2,28 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2.3 (2026-12-24)
+
+**Hujan di kaca: jalan perumahan**
+
+- Di balik kaca sekarang ada jalan perumahan yang hujan, langit dan lampunya mengikuti jam. Sampul lagu atau foto sendiri tetap bisa dipilih.
+- Jalannya hidup: orang berpayung, kucing melompat di pagar, motor lewat, talang mengucur, gerobak mi rebus, dan katak di malam hari.
+- Level air Tipis, Setengah, atau Penuh, dengan tombol Kuras. Saat air naik, jalan ikut banjir: listrik padam, warga naik ke atap, dan perahu lewat.
+- Efek hujan bisa dimatikan supaya jendelanya bersih.
+- Ada beberapa kejutan kecil. Coba klik dua kali.
+
+**Air**
+
+- Tetesan di tepi sekarang jatuh, tidak hilang. Huruf yang berganti dan permukaan yang di-scroll melempar airnya.
+- Mouse menahan dan menepis air, dan bisa menggambar di embun. Awan, kilat, dan pelangi pagi atau sore.
+- Garis progres bergelombang kalau kena tetesan, juga saat di-pause. Bar air dihapus.
+
+**Diperbaiki**
+
+- Title bar menyatu dengan tampilan player (mode F).
+- Slider, sakelar, dan pilihan di setelan memakai komponen aplikasi, bukan bawaan browser.
+- Teks lebih terbaca di atas latar yang bergerak.
+
 ## 2.2.2 (2026-12-24)
 
 **Hujan di kaca (background baru)**

@@ -1,0 +1,132 @@
+// What rain can land on, read off the page as it looks: a picture or a filled button is its own
+// shape with its own corners, and anything else is the letters it shows, word by word. An invisible
+// box holds no water.
+import type { Solid } from './rain';
+
+const BOXES = 'img, button, a[href], input[type="range"], [role="slider"], .stage-vinyl, [data-settings-card]';
+/** Enough for the fullest page; the rain tests each falling drop against every one. */
+const MOST = 700;
+
+const scratch = document.createElement('canvas');
+const inks = new Map<string, Solid['ink']>();
+/** The shape of a word, read by painting it. */
+function inkOf(style: CSSStyleDeclaration, box: DOMRect, text: string, scale: number): Solid['ink'] {
+	const w = Math.ceil(box.width);
+	const h = Math.ceil(box.height);
+	if (w < 2 || h < 2 || w > 900 || h > 140) return undefined;
+	const font = `${style.fontStyle} ${style.fontWeight} ${(parseFloat(style.fontSize) * scale).toFixed(1)}px ${style.fontFamily}`;
+	if (style.textTransform === 'uppercase') text = text.toUpperCase();
+	const key = `${font}|${w}x${h}|${text}`;
+	let ink = inks.get(key);
+	if (ink) return ink;
+	if (inks.size > 1500) inks.clear();
+	scratch.width = w;
+	scratch.height = h;
+	const ctx = scratch.getContext('2d', { willReadFrequently: true })!;
+	ctx.font = font;
+	const m = ctx.measureText(text);
+	ctx.fillText(text, 0, (h - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent, w);
+	const data = ctx.getImageData(0, 0, w, h).data;
+	const top = new Int16Array(w).fill(-1);
+	const bottom = new Int16Array(w).fill(-1);
+	for (let x = 0; x < w; x++)
+		for (let y = 0; y < h; y++)
+			if (data[(y * w + x) * 4 + 3] > 110) {
+				if (top[x] < 0) top[x] = y;
+				bottom[x] = y;
+			}
+	inks.set(key, (ink = { top, bottom }));
+	return ink;
+}
+
+const unseen = (colour: string) => colour === 'transparent' || /[,/]\s*0\)$/.test(colour);
+/** Has an edge the eye can see. */
+const boxed = (style: CSSStyleDeclaration) =>
+	!unseen(style.backgroundColor) ||
+	style.backgroundImage !== 'none' ||
+	style.boxShadow !== 'none' ||
+	(parseFloat(style.borderTopWidth) > 0 && !unseen(style.borderTopColor));
+
+/** The corner the eye sees: its own, or that of a wrapper the same size that clips it. */
+function corner(el: Element, box: DOMRect): number {
+	let out = 0;
+	for (let at: Element | null = el, i = 0; at && i < 3; at = at.parentElement, i++) {
+		const r = i ? at.getBoundingClientRect() : box;
+		if (Math.abs(r.width - box.width) > 3 || Math.abs(r.height - box.height) > 3) break;
+		const radius = getComputedStyle(at).borderTopLeftRadius;
+		out = Math.max(out, radius.endsWith('%') ? (parseFloat(radius) / 100) * box.width : parseFloat(radius) || 0);
+	}
+	return out;
+}
+
+const ids = new WeakMap<Node, number>();
+let nextId = 0;
+
+export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
+	const out: Solid[] = [];
+	const clips = new Map<Element, DOMRect>();
+	/** Scrolled out of its list, or off the view. */
+	const hidden = (el: Element, box: DOMRect) => {
+		if (box.bottom < frame.top || box.top > frame.bottom || box.right < frame.left || box.left > frame.right) return true;
+		const scroller = el.closest('.overflow-y-auto');
+		if (!scroller || scroller === el) return false;
+		let clip = clips.get(scroller);
+		if (!clip) clips.set(scroller, (clip = scroller.getBoundingClientRect()));
+		return box.top < clip.top || box.bottom > clip.bottom;
+	};
+	const shown = (el: Element) => !el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+	const put = (key: unknown, box: DOMRect, round: number, ink?: Solid['ink']) =>
+		out.push({ key, x: box.left - frame.left, y: box.top - frame.top, w: box.width, h: box.height, round, ink });
+
+	const whole = new Set<Element>();
+	for (const el of room.querySelectorAll<HTMLElement>(BOXES)) {
+		if (out.length >= MOST) break;
+		const box = el.getBoundingClientRect();
+		if (box.width < 8 || box.height < 8 || box.width * box.height > frame.width * frame.height * 0.45) continue;
+		if (hidden(el, box) || !shown(el)) continue;
+		if (el instanceof HTMLInputElement) {
+			// The line the eye sees, not the taller area that catches the pointer. Upright ones are a rail.
+			if (box.width > box.height) put(el, new DOMRect(box.x, box.y + box.height / 2 - 2.5, box.width, 5), 2.5);
+			continue;
+		}
+		if (!(el instanceof HTMLImageElement) && !el.classList.contains('stage-vinyl') && !boxed(getComputedStyle(el))) continue;
+		whole.add(el);
+		put(el, box, corner(el, box));
+	}
+
+	const styles = new Map<Element, CSSStyleDeclaration | null>();
+	const range = document.createRange();
+	const walk = document.createTreeWalker(room, NodeFilter.SHOW_TEXT);
+	for (let node = walk.nextNode(); node && out.length < MOST; node = walk.nextNode()) {
+		const text = node.textContent!;
+		if (!/\S/.test(text)) continue;
+		const holder = node.parentElement!;
+		let style = styles.get(holder);
+		if (style === undefined) {
+			const tile = holder.closest(BOXES);
+			const box = holder.getBoundingClientRect();
+			// Off screen, hidden, repeated for a halo, or lying on a box that already catches it.
+			const skip = (tile && whole.has(tile)) || !box.width || hidden(holder, box) || holder.closest('[aria-hidden="true"], .sr-only, svg') || !shown(holder);
+			styles.set(holder, (style = skip ? null : getComputedStyle(holder)));
+		}
+		if (!style) continue;
+		// Lyric lines away from the sung one are scaled down; the box says by how much.
+		const line = holder.closest<HTMLElement>('[data-line]');
+		const scale = line?.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth : 1;
+		const edge = holder.getBoundingClientRect();
+		let id = ids.get(node);
+		if (id === undefined) ids.set(node, (id = nextId++));
+		let n = 0;
+		for (const m of text.matchAll(/\S+/g)) {
+			range.setStart(node, m.index);
+			range.setEnd(node, m.index + m[0].length);
+			const box = range.getBoundingClientRect();
+			const key = `${id}:${n++}`;
+			// Past the edge of a cut-off title there is nothing to land on.
+			if (box.width < 4 || box.height < 8 || box.left >= edge.right || hidden(holder, box) || out.length >= MOST) continue;
+			const ink = inkOf(style, box, m[0], scale);
+			if (ink) put(key, box, 0, ink);
+		}
+	}
+	return out;
+}

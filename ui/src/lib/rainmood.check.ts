@@ -1,4 +1,4 @@
-import { SCALES, flashAt, govern, hourTint, newGovernor, newStorm, rainGain, strikes } from './rainmood.ts';
+import { SCALES, bolt, flashAt, govern, hourTint, newGovernor, newStorm, rainbow, rainGain, strikes } from './rainmood.ts';
 
 const ok = (yes: boolean, what: string) => {
 	if (!yes) throw new Error(what);
@@ -29,4 +29,13 @@ for (let i = 0; i < 500; i++) scale = govern(g, 70, 33);
 ok(scale === SCALES[2], 'and again, no lower than the last');
 for (let i = 0; i < 1400; i++) scale = govern(g, 33, 33);
 ok(scale === 1, 'recovers');
+// A heavy downpour brings its own lightning; drizzle never does.
+const sky = newStorm();
+ok(!strikes(sky, 0.3, 30, 0.3, () => 0) && strikes(sky, 0.3, 30, 0.9, () => 0), 'storms strike by themselves');
+const [trunk, ...forks] = bolt(200, 300, () => 0.3);
+ok(trunk.points[0].join() === '200,0' && Math.abs(trunk.points.at(-1)![1] - 300) < 1e-6, 'sky to horizon');
+ok(trunk.points.every((p, i) => !i || p[1] >= trunk.points[i - 1][1]), 'it never climbs back');
+ok(trunk.points.length > 16 && forks.length === 3 && forks.every((f) => f.width < trunk.width), 'jagged, with thinner forks');
+ok(rainbow(12, 0.1) === null && rainbow(22, 0.1) === null && rainbow(16.5, 0.8) === null, 'no bow at noon, at night or in a downpour');
+ok(rainbow(16.5, 0.15)!.sun < 40 && rainbow(16.5, 0.15)!.strength > 0.5 && rainbow(7, 0.15)!.x < 0.5, 'low sun and light rain');
 console.log('ok');

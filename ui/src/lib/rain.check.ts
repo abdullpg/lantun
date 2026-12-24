@@ -1,4 +1,4 @@
-import { LIMITS, boxBlur, kick, newRain, setSolids, step, topAt } from './rain.ts';
+import { LIMITS, boxBlur, disturb, drain, halfWidth, kick, newRain, setSolids, step, topAt } from './rain.ts';
 
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -12,12 +12,12 @@ for (let i = 0; i < 1800; i++) {
 	most = Math.max(most, rain.beads.length);
 }
 for (const [k, max] of Object.entries(LIMITS)) {
-	const n = rain[k as keyof typeof LIMITS].length;
+	if (k === 'depth') continue;
+	const n = rain[k as Exclude<keyof typeof LIMITS, 'depth'>].length;
 	// Drips join the falling ones, so that list may pass its limit by the beads that let go.
 	if (n > max + (k === 'falling' ? LIMITS.beads : 0)) throw new Error(`${k}: ${n} not bounded`);
 }
 if (!most) throw new Error('no water landed on the cover');
-if (!rain.beads.some((b) => b.under)) throw new Error('nothing ran over the edge');
 // The cover jumps up: its water is thrown into the air, not carried.
 rain.splashes = [];
 rain.falling = [];
@@ -37,4 +37,94 @@ const px = new Uint8ClampedArray(8 * 8 * 4);
 px[(3 * 8 + 3) * 4] = 255;
 boxBlur(px, 8, 1);
 if (!(px[(3 * 8 + 3) * 4] < 80 && px[(3 * 8 + 5) * 4] > 0)) throw new Error('blur does not spread');
+
+const ok = (yes: boolean, what: string) => {
+	if (!yes) throw new Error(what);
+};
+// Too narrow to rain on: only the water under test moves.
+const calm = { w: 1, h: 720, pour: 0, size: 1 };
+/** One bead on one solid, stepped until it leaves or two seconds pass. */
+function follow(solid: Parameters<typeof setSolids>[1][number], at: number, r: number, v = 0) {
+	const one = newRain();
+	setSolids(one, [solid], 0.033, rnd);
+	one.beads.push({ key: solid.key, at, r, under: false, v });
+	for (let i = 0; i < 60; i++) {
+		step(one, 1 / 30, calm, () => 0.999);
+		if (!one.beads.length) break;
+	}
+	return one;
+}
+// Over a rounded edge it falls, beside the box, and keeps falling: it never just vanishes.
+const tile = { key: 'tile', x: 100, y: 100, w: 200, h: 200, round: 16 };
+let off = follow(tile, 194, 5);
+ok(!off.beads.length, 'a heavy bead should leave a rounded edge');
+ok(off.falling.length === 1 && off.falling[0].x > 300 && off.falling[0].y > 100, 'and fall past it, outside the box');
+// A square edge throws it forward: it leaves sideways and arcs down.
+off = follow({ ...tile, round: 0 }, 196, 4, 90);
+ok(off.falling.length === 1 && (off.falling[0].vx ?? 0) > 0 && off.falling[0].vy > 0, 'a square edge gives a parabola');
+// On level ground nothing moves it: it stays where it landed, however long it rains elsewhere.
+const rest = follow({ ...tile, round: 0 }, 100, 6);
+ok(rest.beads.length === 1 && rest.beads[0].at === 100 && !rest.beads[0].v, 'water at rest stays at rest');
+// Two drops that meet keep all their water, and it spreads once it is too tall to stand.
+ok(halfWidth(3) === 3 && halfWidth(8) > 8, 'a puddle spreads');
+// A puddle reaching past the end drips over it and keeps the rest.
+const brim = newRain();
+setSolids(brim, [{ ...tile, round: 0 }], 0.033, rnd);
+brim.beads.push({ key: 'tile', at: 6, r: 9, under: false });
+step(brim, 1 / 30, calm, () => 0.999);
+ok(brim.beads.length === 1 && brim.beads[0].r < 9 && brim.falling.length === 1 && brim.falling[0].x < 100, 'it overflows the edge');
+// The last letter of a word: rolling off it is a fall too.
+off = follow({ key: 'w', x: 100, y: 100, w: 8, h: 20, ink: { top: [2, 3, 4, 5, 6, 7, 8, 9], bottom: new Array(8).fill(18) } }, 7, 3);
+ok(!off.beads.length && off.falling.length === 1, 'water leaves the end of a word');
+// The text under it changes (a clock ticking): the water drops, it does not disappear.
+const swap = newRain();
+const digits = { key: 'd', x: 0, y: 100, w: 3, h: 20, ink: { top: [4, 4, 4], bottom: [16, 16, 16] } };
+setSolids(swap, [digits], 0.033, rnd);
+swap.beads.push({ key: 'd', at: 1, r: 3, under: false });
+setSolids(swap, [{ ...digits, ink: { top: [4, -1, 4], bottom: [16, -1, 16] } }], 0.033, rnd);
+ok(swap.falling.length === 1, 'changed letters shed their water');
+// Falling water reaches a steady speed, bigger drops faster.
+const air = newRain();
+air.falling.push({ x: 10, y: 0, r: 1.2, vy: 0 }, { x: 20, y: 0, r: 3, vy: 0 });
+for (let i = 0; i < 90; i++) step(air, 1 / 30, { ...calm, h: 1e7 }, () => 0.999);
+const [small, big] = air.falling;
+const before2 = small.vy;
+step(air, 1 / 30, { ...calm, h: 1e7 }, () => 0.999);
+ok(big.vy > small.vy && Math.abs(air.falling[0].vy - before2) < 2, 'terminal velocity');
+// It gathers at the floor.
+ok(rain.depth > 1 && rain.depth <= LIMITS.depth, 'water pools and stays bounded');
+// The pointer pushes rain aside and flicks water off.
+const near = newRain();
+near.falling.push({ x: 105, y: 100, r: 2, vy: 500 });
+disturb(near, { x: 100, y: 100, vx: 400, vy: 0 }, 720, rnd);
+ok((near.falling[0].vx ?? 0) > 0, 'the pointer pushes rain');
+// Inertia: a surface snatched away faster than water can follow leaves it behind, and one that
+// stops dead after rising flings it on.
+const lift = newRain();
+const shelf = { key: 's', x: 0, y: 200, w: 200, h: 40 };
+setSolids(lift, [shelf], 0.033, rnd);
+lift.beads.push({ key: 's', at: 100, r: 4, under: false });
+setSolids(lift, [{ ...shelf, y: 214 }], 0.033, rnd);
+ok(!lift.beads.length && lift.falling[0].y < 214, 'left behind by a scroll down');
+const slow = newRain();
+setSolids(slow, [shelf], 0.033, rnd);
+slow.beads.push({ key: 's', at: 100, r: 4, under: false });
+for (let i = 1; i <= 5; i++) setSolids(slow, [{ ...shelf, y: 200 + i }], 0.033, rnd);
+ok(slow.beads.length === 1, 'a gentle glide carries it');
+// The same boxes handed over again between two looks are not a stop.
+const same = [{ ...shelf, y: 206 }];
+setSolids(slow, same, 0.033, rnd);
+setSolids(slow, same, 0.033, rnd);
+ok(slow.beads.length === 1, 'no jolt from a look that has not happened');
+// Rain fills the window as deep as asked, and pulling the plug empties it (Torricelli).
+const tank = newRain();
+const wet = { w: 800, h: 600, pour: 1, size: 1, fill: 300 };
+for (let i = 0; i < 6000; i++) step(tank, 1 / 20, wet, rnd);
+ok(tank.depth > 200 && tank.depth <= 300, 'fills toward the level asked for');
+drain(tank);
+const high = tank.depth;
+step(tank, 1 / 20, wet, rnd);
+ok(high - tank.depth > 1, 'drains');
+for (let i = 0; i < 400 && tank.draining; i++) step(tank, 1 / 20, wet, rnd);
+ok(!tank.draining && tank.depth < 2, 'empties, then stops draining');
 console.log('ok');

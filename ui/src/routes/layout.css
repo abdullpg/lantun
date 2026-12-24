@@ -3316,3 +3316,41 @@ html:not(.theme-material) [data-slot='switch'][data-size='default'][data-draggin
 html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb']::before {
 	backdrop-filter: blur(2px) saturate(1.9);
 }
+
+/* The player view over the window's rain: the pages underneath step out of sight, and its columns
+   wear the same glass as the stage beside Home, so the capsule, the view and the rain read as one. */
+[data-shell-row] > :is([data-stage], [data-app-main]) {
+	transition:
+		opacity var(--dur-fast) linear,
+		visibility 0s;
+}
+[data-shell-row][data-under-rain] > :is([data-stage], [data-app-main]) {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity var(--dur-fast) linear,
+		visibility 0s var(--dur-fast);
+}
+html [data-np-rain] :is([data-np-side], [data-player-bar]) {
+	border: 0;
+	border-radius: 1.25rem;
+	background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 9%, transparent), color-mix(in oklab, var(--foreground) 3%, transparent) 34%);
+	box-shadow:
+		inset 0 1px 0 color-mix(in oklab, var(--foreground) 17%, transparent),
+		inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent),
+		0 16px 40px rgb(0 0 0 / 0.3);
+}
+html:not(.dark) [data-np-rain] :is([data-np-side], [data-player-bar]) {
+	background: color-mix(in oklab, var(--card) 78%, transparent);
+}
+
+/* Words over a moving window keep a soft shade of their own, so a bright sky or a lit drop passing
+   behind them doesn't take them away. */
+[data-np-rain],
+[data-under-rain] {
+	text-shadow: 0 0 6px rgb(0 0 0 / 0.75), 0 1px 2px rgb(0 0 0 / 0.6);
+}
+:root:not(.dark) [data-np-rain],
+:root:not(.dark) [data-under-rain] {
+	text-shadow: 0 0 6px rgb(255 255 255 / 0.8), 0 1px 2px rgb(255 255 255 / 0.6);
+}

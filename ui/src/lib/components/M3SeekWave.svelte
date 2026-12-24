@@ -2,6 +2,7 @@
 	import { appearance, motionMs, theme } from '$lib/theme.svelte';
 	import { FRAME } from '$lib/ballistics';
 	import { view } from '$lib/video.svelte';
+	import { heightAt, newWater, poke, still, stepWater, type Water } from '$lib/waterline';
 
 	let {
 		pct,
@@ -11,8 +12,7 @@
 		strokeWidth = 3.5,
 		thumbWidth = 4,
 		thumbHeight = 18,
-		maxAmp = 2.8,
-		wavelength = 20
+		maxAmp = 2.8
 	}: {
 		pct: number;
 		paused: boolean;
@@ -22,7 +22,6 @@
 		thumbWidth?: number;
 		thumbHeight?: number;
 		maxAmp?: number;
-		wavelength?: number;
 	} = $props();
 
 	// Material keeps its bar handle and gap. Elsewhere the line is one iOS capsule: no handle, and the
@@ -32,7 +31,7 @@
 
 	let svgEl: SVGSVGElement | undefined = $state();
 	let pathEl: SVGPathElement | undefined = $state();
-	let unplayedEl: SVGLineElement | undefined = $state();
+	let unplayedEl: SVGPathElement | undefined = $state();
 	let thumbEl: SVGLineElement | undefined = $state();
 	let seekW = 0;
 	let seekH = 16;
@@ -44,14 +43,37 @@
 	let curDuration = 0;
 	let curDragging = false;
 	let kickWave: () => void = () => {};
+	// The line is water (`waterline.ts`). The playhead bobs in it while the song plays, so its waves
+	// run away from it; paused, the ones already under way travel on and die out.
+	let water: Water = newWater(1);
 
-	function updateSvg(width: number, height: number, progress: number, phase: number, amp: number) {
+	/** Where the playhead sits along the line. */
+	function headAt(width: number, progress: number) {
+		const x0 = Math.ceil(thickness / 2);
+		return x0 + Math.min(1, Math.max(0, progress)) * Math.max(0, width - x0 * 2);
+	}
+	function advance(dt: number) {
+		if (waveAmp > 0) wavePhase = (wavePhase + (dt * Math.PI * 2) / 0.45) % (Math.PI * 2);
+		const a = waveAmp * waveAmp * (3 - 2 * waveAmp);
+		stepWater(water, dt, a > 0.01 ? { x: headAt(seekW, displayPct), height: maxAmp * a * Math.sin(wavePhase) } : undefined);
+	}
+	/** The surface from `from` to `to`, pinned where the line starts and ends. */
+	function surface(from: number, to: number, cy: number, x0: number, end: number, scale: number) {
+		let d = '';
+		for (let x = from; ; x = Math.min(to, x + 2)) {
+			const pin = Math.min(1, Math.max(0, Math.min(x - x0, end - x) / 10));
+			const y = cy - Math.max(-maxAmp * 1.6, Math.min(maxAmp * 1.6, heightAt(water, x))) * pin * scale;
+			d += `${d ? ' L' : 'M'} ${x.toFixed(1)} ${y.toFixed(2)}`;
+			if (x >= to) return d;
+		}
+	}
+
+	function updateSvg(width: number, height: number, progress: number) {
 		if (!pathEl || !unplayedEl || !thumbEl) return;
 		const cy = (height || 16) / 2;
 		const r = thickness / 2;
 		const x0 = Math.ceil(r);
-		const clamped = Math.min(1, Math.max(0, progress));
-		const thumbX = x0 + clamped * Math.max(0, width - x0 * 2);
+		const thumbX = headAt(width, progress);
 		const gap = ios ? 0 : thickness + thumbWidth / 2 + 2;
 
 		const thHalf = thumbHeight / 2;
@@ -63,39 +85,9 @@
 
 		const ux1 = thumbX + gap;
 		const ux2 = width - x0;
-		if (ux2 > ux1 + 0.5) {
-			unplayedEl.setAttribute('x1', ux1.toFixed(2));
-			unplayedEl.setAttribute('x2', ux2.toFixed(2));
-			unplayedEl.setAttribute('y1', cy.toFixed(2));
-			unplayedEl.setAttribute('y2', cy.toFixed(2));
-			unplayedEl.setAttribute('visibility', 'visible');
-		} else {
-			unplayedEl.setAttribute('visibility', 'hidden');
-		}
-
+		unplayedEl.setAttribute('d', ux2 > ux1 + 0.5 ? surface(ux1, ux2, cy, x0, ux2, 0.55) : '');
 		const x1 = thumbX - gap;
-		if (x1 <= x0 + 0.5) {
-			pathEl.setAttribute('d', '');
-			return;
-		}
-		const a = amp * amp * (3 - 2 * amp);
-		if (a < 0.002) {
-			pathEl.setAttribute('d', `M ${x0} ${cy} L ${x1.toFixed(2)} ${cy}`);
-			return;
-		}
-		const len = x1 - x0;
-		const peak = maxAmp * a;
-		const taper = Math.min(10, len * 0.4);
-		const step = 2;
-		let d = `M ${x0} ${cy}`;
-		for (let x = x0 + step; x < x1; x += step) {
-			const edge = Math.min(x - x0, x1 - x);
-			const env = taper > 0 && edge < taper ? 0.5 * (1 - Math.cos(Math.PI * (edge / taper))) : 1;
-			const y = cy + env * peak * Math.sin(((x - x0) / wavelength) * Math.PI * 2 - phase);
-			d += ` L ${x.toFixed(1)} ${y.toFixed(2)}`;
-		}
-		d += ` L ${x1.toFixed(2)} ${cy}`;
-		pathEl.setAttribute('d', d);
+		pathEl.setAttribute('d', x1 > x0 + 0.5 ? surface(x0, x1, cy, x0, ux2, 1) : '');
 	}
 
 	$effect(() => {
@@ -122,11 +114,11 @@
 		let lastT = 0;
 
 		const render = () => {
-			updateSvg(seekW, seekH, displayPct, wavePhase, waveAmp);
+			updateSvg(seekW, seekH, displayPct);
 		};
 
-		// Playing or still settling, and laid out somewhere to be seen.
-		const moving = () => (curPlaying || waveAmp > 0) && seekW > 0;
+		// Playing or water still moving, and laid out somewhere to be seen.
+		const moving = () => (curPlaying || waveAmp > 0 || !still(water)) && seekW > 0;
 
 		const tick = (now: number) => {
 			raf = 0;
@@ -151,9 +143,9 @@
 			} else {
 				displayPct = curPct;
 			}
-			if (waveAmp > 0) {
-				wavePhase = (wavePhase + (dt / 1100) * Math.PI * 2) % (Math.PI * 2);
-			}
+			// Motion off: the line stays flat.
+			if (motionMs(1000)) advance(dt / 1000);
+			else (water.u.fill(0), water.v.fill(0));
 			render(); // keeps moving while the page scrolls: a frozen wave read as the player hanging
 			if (moving()) raf = requestAnimationFrame(tick);
 			else lastT = 0;
@@ -174,16 +166,42 @@
 			const w = rect?.width ?? 0;
 			const h = rect?.height || 16;
 			if (w !== seekW || h !== seekH) {
+				const wider = w !== seekW;
 				seekW = w;
 				seekH = h;
+				if (wider) {
+					water = newWater(w, { c: 90, damping: 0.9, beach: 8 });
+					// Already under way, not a flat line that starts rippling from the playhead.
+					if (curPlaying && motionMs(1000)) {
+						waveAmp = 1;
+						for (let i = 0; i < 180; i++) advance(1 / 60);
+					}
+				}
 				kickWave();
 			}
 		});
 		ro.observe(svg);
 		kickWave();
 
+		// Rain landing on the line (RainGlass.svelte) and the pointer brushing it ripple it.
+		const host = svg.parentElement!;
+		const touch = (clientX: number, push: number) => {
+			if (!motionMs(1000)) return;
+			poke(water, clientX - svg.getBoundingClientRect().left, push);
+			kickWave();
+		};
+		const drop = (e: Event) => {
+			const { clientX, r } = (e as CustomEvent<{ clientX: number; r: number }>).detail;
+			touch(clientX, -14 - r * 9);
+		};
+		const brush = (e: PointerEvent) => touch(e.clientX, -Math.min(22, Math.abs(e.movementX) * 1.6 + 3));
+		host.addEventListener('water-drop', drop);
+		host.addEventListener('pointermove', brush);
+
 		return () => {
 			ro.disconnect();
+			host.removeEventListener('water-drop', drop);
+			host.removeEventListener('pointermove', brush);
 			cancelAnimationFrame(raf);
 			kickWave = () => {};
 		};
@@ -195,13 +213,14 @@
 		class="m3-seek-svg pointer-events-none absolute inset-0 h-full w-full overflow-visible"
 		aria-hidden="true"
 	>
-		<line
+		<path
 			bind:this={unplayedEl}
 			class="m3-seek-unplayed"
+			fill="none"
 			stroke="var(--secondary)"
 			stroke-width={thickness}
 			stroke-linecap="round"
-			visibility="hidden"
+			stroke-linejoin="round"
 		/>
 		<path
 			bind:this={pathEl}

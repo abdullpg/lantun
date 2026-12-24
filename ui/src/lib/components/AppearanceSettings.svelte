@@ -255,6 +255,34 @@
 	}
 	import { SCENE_IDS } from '$lib/scenes';
 	const SCENE_SLIDERS = ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const;
+	type SceneLabel =
+		| (typeof SCENE_SLIDERS)[number]
+		| `rain_${'view' | 'photo' | 'fill' | 'resolution' | 'fps' | 'everywhere' | 'volume'}`
+		| 'rainFall'
+		| 'rainLightning'
+		| 'rainClock'
+		| 'rainAuto';
+
+	// Lightning only goes with rain.
+	const rainSwitches = $derived<('rainLightning' | 'rainAuto')[]>(appearance.rainFall ? ['rainLightning', 'rainAuto'] : ['rainAuto']);
+	let photoInput: HTMLInputElement | undefined = $state();
+	/** The photo is kept small enough for local storage, cut to the window's shape. */
+	async function pickPhoto(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		try {
+			const img = await createImageBitmap(file);
+			const out = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
+			const k = Math.max(out.width / img.width, out.height / img.height);
+			out.getContext('2d')!.drawImage(img, (out.width - img.width * k) / 2, (out.height - img.height * k) / 2, img.width * k, img.height * k);
+			localStorage.setItem('rain_photo', out.toDataURL('image/jpeg', 0.82));
+			window.dispatchEvent(new Event('rain-photo'));
+		} catch {
+			toast(t('settings.themes.rain_photo_failed'));
+		}
+	}
 </script>
 
 <!-- Same row as the Discord tab: the description runs the full width under the title and control,
@@ -888,65 +916,121 @@
 		{/each}
 	</div>
 	{#if (SCENE_IDS as readonly string[]).includes(appearance.backdrop) || appearance.backdrop === 'rain'}
-		<div class="mt-3 grid max-w-sm gap-2">
+		<div class="mt-3 grid max-w-sm gap-2.5">
 			{#if appearance.backdrop === 'rain'}
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t('settings.themes.rain_resolution')}</span>
-					<select
-						class="min-w-0 flex-1 rounded-md bg-foreground/[0.07] px-2 py-1.5 text-foreground"
-						value={appearance.rainHeight}
-						onchange={(e) => setAppearance({ rainHeight: +e.currentTarget.value as typeof appearance.rainHeight })}
-					>
-						<option value={0}>{t('settings.themes.rain_native')}</option>
-						{#each [720, 1080, 1440, 2160] as p (p)}<option value={p}>{p}p</option>{/each}
-					</select>
-				</label>
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t('settings.themes.rain_fps')}</span>
-					<select
-						class="min-w-0 flex-1 rounded-md bg-foreground/[0.07] px-2 py-1.5 text-foreground"
-						value={appearance.rainFps}
-						onchange={(e) => setAppearance({ rainFps: +e.currentTarget.value as 30 | 60 })}
-					>
-						<option value={30}>30 fps</option>
-						<option value={60}>60 fps</option>
-					</select>
-				</label>
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t('settings.themes.rain_bars')}</span>
-					<input type="checkbox" checked={appearance.rainBars} onchange={(e) => setAppearance({ rainBars: e.currentTarget.checked })} />
-				</label>
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t('settings.themes.rain_everywhere')}</span>
-					<input type="checkbox" checked={appearance.rainEverywhere} onchange={(e) => setAppearance({ rainEverywhere: e.currentTarget.checked })} />
-				</label>
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t('settings.themes.rain_volume')}</span>
-					<input type="range" class="range min-w-0 flex-1" min="0" max="100" value={appearance.rainVolume} oninput={(e) => setAppearance({ rainVolume: +e.currentTarget.value })} />
-				</label>
-				{#each ['rainLightning', 'rainClock', 'rainAuto'] as const as key (key)}
-					<label class="flex items-center gap-3 text-xs text-muted-foreground">
-						<span class="w-24 shrink-0">{t(`settings.themes.${key}`)}</span>
-						<input type="checkbox" checked={appearance[key]} onchange={(e) => setAppearance({ [key]: e.currentTarget.checked })} />
-					</label>
+				{@render sceneRow('rain_view', rainView)}
+				{#if appearance.rainView === 'photo'}{@render sceneRow('rain_photo', rainPhoto)}{/if}
+				{#each ['rainFall', 'rainClock'] as const as key (key)}
+					{#snippet toggle()}<Switch
+							checked={appearance[key]}
+							aria-label={t(`settings.themes.${key}`)}
+							onCheckedChange={(on) => setAppearance({ [key]: on })}
+						/>{/snippet}
+					{@render sceneRow(key, toggle)}
+				{/each}
+				{@render sceneRow('rain_everywhere', rainEverywhere)}
+				{@render sceneRow('rain_resolution', rainResolution)}
+				{@render sceneRow('rain_fps', rainFrames)}
+				{#if appearance.rainFall}
+					{@render sceneRow('rain_fill', rainFill)}
+					{@render sceneRow('rain_volume', rainVolume)}
+				{/if}
+				{#each rainSwitches as key (key)}
+					{#snippet toggle()}<Switch
+							checked={appearance[key]}
+							aria-label={t(`settings.themes.${key}`)}
+							onCheckedChange={(on) => setAppearance({ [key]: on })}
+						/>{/snippet}
+					{@render sceneRow(key, toggle)}
 				{/each}
 			{/if}
-			{#each SCENE_SLIDERS as key (key)}
-				<label class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="w-24 shrink-0">{t(`settings.themes.${key}`)}</span>
-					<input
-						type="range"
-						class="range min-w-0 flex-1"
-						min="0"
-						max="100"
+			{#each appearance.backdrop === 'rain' && !appearance.rainFall ? [] : SCENE_SLIDERS as key (key)}
+				{#snippet amount()}<Slider
+						type="single"
+						aria-label={t(`settings.themes.${key}`)}
+						max={100}
+						step={1}
 						value={appearance[key]}
-						oninput={(e) => setAppearance({ [key]: +e.currentTarget.value })}
-					/>
-				</label>
+						onValueChange={(v) => setAppearance({ [key]: v })}
+					/>{/snippet}
+				{@render sceneRow(key, amount)}
 			{/each}
 		</div>
 	{/if}
 {/snippet}
+{#snippet sceneRow(label: SceneLabel, control: Snippet)}
+	<div class="flex min-h-7 items-center gap-3 text-xs text-muted-foreground">
+		<span class="w-28 shrink-0">{t(`settings.themes.${label}`)}</span>
+		<div class="flex min-w-0 flex-1 items-center">{@render control()}</div>
+	</div>
+{/snippet}
+{#snippet rainView()}
+	<Select.Root type="single" value={appearance.rainView} onValueChange={(v) => setAppearance({ rainView: v as typeof appearance.rainView })}>
+		<Select.Trigger class="w-full" aria-label={t('settings.themes.rain_view')}>
+			{t(`settings.themes.rain_view_${appearance.rainView}`)}
+		</Select.Trigger>
+		<Select.Content>
+			{#each ['street', 'cover', 'photo'] as const as v (v)}
+				<Select.Item value={v} label={t(`settings.themes.rain_view_${v}`)}>{t(`settings.themes.rain_view_${v}`)}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet rainPhoto()}
+	<input bind:this={photoInput} type="file" accept="image/*" class="hidden" onchange={pickPhoto} />
+	<Button variant="secondary" size="sm" onclick={() => photoInput?.click()}>{t('settings.themes.rain_pick')}</Button>
+{/snippet}
+{#snippet rainFill()}
+	<div class="flex min-w-0 flex-1 items-center gap-2">
+		<Select.Root type="single" value={appearance.rainFill} onValueChange={(v) => setAppearance({ rainFill: v as typeof appearance.rainFill })}>
+			<Select.Trigger class="min-w-0 flex-1" aria-label={t('settings.themes.rain_fill')}>
+				{t(`settings.themes.rain_fill_${appearance.rainFill}`)}
+			</Select.Trigger>
+			<Select.Content>
+				{#each ['puddle', 'half', 'full'] as const as v (v)}
+					<Select.Item value={v} label={t(`settings.themes.rain_fill_${v}`)}>{t(`settings.themes.rain_fill_${v}`)}</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
+		<Button variant="secondary" size="sm" onclick={() => window.dispatchEvent(new Event('rain-drain'))}>{t('settings.themes.rain_drain')}</Button>
+	</div>
+{/snippet}
+{#snippet rainResolution()}
+	<Select.Root
+		type="single"
+		value={String(appearance.rainHeight)}
+		onValueChange={(v) => setAppearance({ rainHeight: +v as typeof appearance.rainHeight })}
+	>
+		<Select.Trigger class="w-full" aria-label={t('settings.themes.rain_resolution')}>
+			{appearance.rainHeight ? `${appearance.rainHeight}p` : t('settings.themes.rain_native')}
+		</Select.Trigger>
+		<Select.Content>
+			<Select.Item value="0" label={t('settings.themes.rain_native')}>{t('settings.themes.rain_native')}</Select.Item>
+			{#each [720, 1080, 1440, 2160] as p (p)}<Select.Item value={String(p)} label="{p}p">{p}p</Select.Item>{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet rainFrames()}
+	<Select.Root type="single" value={String(appearance.rainFps)} onValueChange={(v) => setAppearance({ rainFps: +v as 30 | 60 })}>
+		<Select.Trigger class="w-full" aria-label={t('settings.themes.rain_fps')}>{appearance.rainFps} fps</Select.Trigger>
+		<Select.Content>
+			{#each [30, 60] as f (f)}<Select.Item value={String(f)} label="{f} fps">{f} fps</Select.Item>{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet rainEverywhere()}<Switch
+		checked={appearance.rainEverywhere}
+		aria-label={t('settings.themes.rain_everywhere')}
+		onCheckedChange={(on) => setAppearance({ rainEverywhere: on })}
+	/>{/snippet}
+{#snippet rainVolume()}<Slider
+		type="single"
+		aria-label={t('settings.themes.rain_volume')}
+		max={100}
+		step={1}
+		value={appearance.rainVolume}
+		onValueChange={(v) => setAppearance({ rainVolume: v })}
+	/>{/snippet}
 {#snippet lyricFontPicker()}
 	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each [{ label: t('settings.themes.lyric_font_theme'), value: '' }, ...fontOptions] as f (f.label)}

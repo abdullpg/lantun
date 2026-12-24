@@ -3,7 +3,8 @@
 
 export interface RainSound {
 	level(gain: number): void;
-	thunder(): void;
+	/** `delay` seconds after the flash, `near` 0..1: a far strike is later, duller and quieter. */
+	thunder(delay?: number, near?: number): void;
 	close(): void;
 }
 
@@ -44,16 +45,16 @@ export function rainSound(ctx: BaseAudioContext): RainSound {
 	const rumble = noise(ctx, 4, 0);
 	return {
 		level: (gain) => out.gain.setTargetAtTime(gain, ctx.currentTime, 0.25),
-		thunder() {
+		thunder(delay = 0.9, near = 0.7) {
 			const source = ctx.createBufferSource();
 			source.buffer = rumble;
 			const filter = ctx.createBiquadFilter();
 			filter.type = 'lowpass';
-			filter.frequency.value = 130;
+			filter.frequency.value = 70 + near * 110;
 			const volume = ctx.createGain();
-			const t = ctx.currentTime + 0.9; // far away: the sound arrives after the light
+			const t = ctx.currentTime + delay; // sound arrives after the light
 			volume.gain.setValueAtTime(0, t);
-			volume.gain.linearRampToValueAtTime(1.6, t + 0.35);
+			volume.gain.linearRampToValueAtTime(0.7 + near * 1.3, t + 0.35);
 			volume.gain.exponentialRampToValueAtTime(0.001, t + 3.4);
 			source.connect(filter).connect(volume).connect(out);
 			source.start(t);

@@ -1276,7 +1276,6 @@
 						thumbWidth={5}
 						thumbHeight={22}
 						maxAmp={3.4}
-						wavelength={24}
 					/>
 					<input
 						type="range"

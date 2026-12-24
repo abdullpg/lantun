@@ -77,7 +77,7 @@
 	import { syncBackupWebPrefs } from '$lib/automatic-backup';
 	import { watchWebPrefs } from '$lib/webprefs';
 	import { copyText } from '$lib/clipboard';
-	import { video } from '$lib/video.svelte';
+	import { video, showVideo } from '$lib/video.svelte';
 	import { initWin, windowCorners } from '$lib/win.svelte';
 	import { initZoom } from '$lib/zoom.svelte';
 	import { initShortcuts } from '$lib/shortcuts';
@@ -314,6 +314,9 @@
 			return `opacity: ${shown}; transform: translateY(${(1 - spring) * -28}px) scale(${0.82 + 0.18 * spring}); filter: blur(${(1 - shown) * 6}px)`;
 		}
 	});
+
+	/** The player view is up, without a video: rain stays off a picture someone is watching. */
+	const playerOpen = $derived(np.open && !!playback.now && !showVideo());
 </script>
 
 <!-- oncontextmenu: the app's own menus handle their right-click and stop the event, so anything
@@ -370,15 +373,21 @@
 		<ResizeBorders />
 		<!-- Before the capsule and the row, so both paint over it. -->
 		{#if appearance.artworkBackground && !video.hole}<CoverLight ambient={!appearance.vividBackground} /><CoverLight corner />{#if appearance.vividBackground}<CoverLight flip />{/if}{/if}
-		<!-- The rain behind every page, if asked for. The player view and theater draw their own. -->
-		{#if appearance.rainEverywhere && appearance.backdrop === 'rain' && !video.hole && !ui.theaterOpen && !(np.open && playback.now)}
+		<!-- One sheet of rain for the whole window, the capsule included: under the player view
+		     whenever it is the chosen backdrop, and behind the pages too if asked for. Theater mode
+		     draws its own. -->
+		{#if appearance.backdrop === 'rain' && !video.hole && !ui.theaterOpen && (playerOpen || (appearance.rainEverywhere && !(np.open && playback.now)))}
 			<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-				<RainGlass live={!playback.paused} pages />
+				<RainGlass live={!playback.paused} pages={!playerOpen} />
 			</div>
 		{/if}
 		<Titlebar />
 		<!-- relative: the player view is an absolute overlay inside it. -->
-		<div data-shell-row class="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-2">
+		<div
+			data-shell-row
+			data-under-rain={playerOpen && appearance.backdrop === 'rain' && !video.hole ? '' : undefined}
+			class="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-2"
+		>
 			<!-- Taken down, not hidden, under the player view and theater: they show their own cover
 			     and lyrics. -->
 			{#if !ui.theaterOpen}<Stage covered={pageCover.player} />{/if}

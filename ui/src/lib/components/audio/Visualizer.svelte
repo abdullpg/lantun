@@ -9,6 +9,7 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
 	import { Slider } from '$lib/components/ui/slider';
+	import ColorPicker from '$lib/components/ColorPicker.svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { detail, setSpectrumDetail, subscribeSpectrum, viz as s, VIZ_KEY as KEY } from '$lib/spectrum.svelte';
 	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio-eq';
@@ -303,13 +304,16 @@
 						</button>
 					{/each}
 					{#if s.color === 'custom'}
-						<input
-							type="color"
-							class="h-7 w-9 cursor-pointer bg-transparent"
-							value={s.custom}
-							aria-label={t('audio.viz.colors.custom')}
-							oninput={(e) => set({ custom: e.currentTarget.value })}
-						/>
+						<Popover.Root>
+							<Popover.Trigger
+								class="h-7 w-9 cursor-pointer rounded-md ring-1 ring-foreground/20"
+								style="background:{s.custom}"
+								aria-label={t('audio.viz.colors.custom')}
+							/>
+							<Popover.Content side="bottom" align="end" class="w-auto p-3">
+								<ColorPicker value={s.custom} oninput={(custom) => set({ custom })} onchange={(custom) => set({ custom })} />
+							</Popover.Content>
+						</Popover.Root>
 					{/if}
 				</div>
 			</div>

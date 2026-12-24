@@ -116,6 +116,9 @@
 	const src = $derived(srcs[attempt]);
 	const imgFailed = () => attempt++;
 
+	/** The window's rain shows through instead of a room of our own. */
+	const rainRoom = $derived(appearance.backdrop === 'rain' && !video.hole && !showVideo());
+
 	// The cover lights the room, a wash baked from it, a mesh off its colour, and a
 	// glow behind the picture. Shared with theater mode (`artroom.svelte.ts`).
 	const room = artRoom(() => true);
@@ -524,9 +527,10 @@
 	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
 	data-np-view
-	class="absolute inset-2 z-20 flex flex-col overflow-hidden rounded-[1.5rem] ring-1 ring-foreground/10 inert:bg-background {video.hole
+	data-np-rain={rainRoom || undefined}
+	class="absolute inset-2 z-20 flex flex-col overflow-hidden rounded-[1.5rem] {rainRoom
 		? ''
-		: 'bg-background'}"
+		: 'ring-1 ring-foreground/10 inert:bg-background'} {video.hole || rainRoom ? '' : 'bg-background'}"
 >
 	<!-- The ambient light (Settings > Video): the video's colours spilling into the view around it. Not
 	     under theater mode, which covers this view. -->
@@ -540,14 +544,15 @@
 	     back to the background so the title and the queue read over whatever the cover was.
 	     Not while a video plays. The video fills the view on its own, and on Linux everything
 	     around mpv's picture is painted by +layout, so a layer here would cover the picture. -->
-		{#if appearance.backdrop !== 'auto' && !showVideo()}
+		<!-- Rain is drawn by +layout across the whole window, so the view stays clear over it. -->
+		{#if appearance.backdrop !== 'auto' && appearance.backdrop !== 'rain' && !showVideo()}
 			{#if !ui.theaterOpen}
 				<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
 				<div
 					class="pointer-events-none absolute inset-0 bg-[radial-gradient(100%_95%_at_35%_42%,transparent_25%,var(--background)_100%)]"
 				></div>
 			{/if}
-		{:else if appearance.artworkBackground && !showVideo()}
+		{:else if appearance.artworkBackground && !showVideo() && !rainRoom}
 			<!-- The window's own light, the same two layers +layout paints behind the pages. -->
 			<CoverLight ambient={!appearance.vividBackground} />
 			<CoverLight corner />

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as api from '$lib/api';
 	import { refreshNowLyricsTranslation } from '$lib/nowlyrics.svelte';
+	import * as Select from '$lib/components/ui/select';
 
 	// The codes `translate.rs`'s TARGETS accepts, named by the platform.
 	const targets = 'id en ms ja ko zh-CN zh-TW es pt fr de it ru ar hi th vi tr pl uk nl'.split(' ');
@@ -102,14 +103,12 @@
 		{#each directions as d (d.key)}
 			<label class="grid gap-1 text-xs text-muted-foreground">
 				<span>{d.label}</span>
-				<select
-					class="h-9 rounded-md border bg-background px-2 text-sm text-foreground"
-					value={settings[d.key] ?? d.fallback}
-					onchange={(e) => save(d.key, e.currentTarget.value)}
-				>
-					<option value="off">Tidak diterjemahkan</option>
-					{#each targets as code (code)}<option value={code}>{names.of(code)}</option>{/each}
-				</select>
+				{@render choice(
+					d.label,
+					settings[d.key] ?? d.fallback,
+					[['off', 'Tidak diterjemahkan'], ...targets.map((code) => [code, names.of(code) ?? code])],
+					(v) => save(d.key, v)
+				)}
 			</label>
 		{/each}
 	</div>
@@ -119,28 +118,17 @@
 	<div class="grid gap-2 sm:grid-cols-2">
 		<label class="grid gap-1 text-xs text-muted-foreground">
 			<span>Provider</span>
-			<select
-				class="h-9 rounded-md border bg-background px-2 text-sm text-foreground"
-				value={provider}
-				onchange={(e) => save('lyrics_translate_provider', e.currentTarget.value)}
-			>
-				<option value="google">Google Translate</option>
-				<option value="groq">Groq Console Cloud</option>
-			</select>
+			{@render choice('Provider', provider, [['google', 'Google Translate'], ['groq', 'Groq Console Cloud']], (v) => save('lyrics_translate_provider', v))}
 		</label>
 		{#if provider === 'groq'}
 			<label class="grid gap-1 text-xs text-muted-foreground">
 				<span>Model</span>
-				<select
-					class="h-9 rounded-md border bg-background px-2 text-sm text-foreground"
-					value={settings.lyrics_translate_model ?? 'openai/gpt-oss-120b'}
-					onchange={(e) => save('lyrics_translate_model', e.currentTarget.value)}
-				>
-					<option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
-					{#each models as model}
-						{#if model !== 'openai/gpt-oss-120b'}<option value={model}>{model}</option>{/if}
-					{/each}
-				</select>
+				{@render choice(
+					'Model',
+					settings.lyrics_translate_model ?? 'openai/gpt-oss-120b',
+					['openai/gpt-oss-120b', ...models.filter((m) => m !== 'openai/gpt-oss-120b')].map((m) => [m, m]),
+					(v) => save('lyrics_translate_model', v)
+				)}
 			</label>
 		{/if}
 	</div>
@@ -175,3 +163,14 @@
 		{#if message}<p class="text-[11px] text-muted-foreground">{message}</p>{/if}
 	{/if}
 </div>
+
+{#snippet choice(label: string, value: string, options: string[][], pick: (v: string) => void)}
+	<Select.Root type="single" {value} onValueChange={pick}>
+		<Select.Trigger class="w-full text-sm text-foreground" aria-label={label}>
+			<span class="min-w-0 flex-1 truncate text-left">{options.find((o) => o[0] === value)?.[1] ?? value}</span>
+		</Select.Trigger>
+		<Select.Content class="max-h-72">
+			{#each options as [id, name] (id)}<Select.Item value={id} label={name}>{name}</Select.Item>{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}

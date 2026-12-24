@@ -157,7 +157,12 @@ export const appearance = $state({
 	/** The rain's render height in pixels; 0 follows the screen. */
 	rainHeight: 0 as 0 | 720 | 1080 | 1440 | 2160,
 	rainFps: 30 as 30 | 60,
-	rainBars: true,
+	/** What is outside the rainy window: a street of houses, the song's cover, or a photo. */
+	rainView: 'street' as 'street' | 'cover' | 'photo',
+	/** Off, the window is clear: the view alone, with no water and no sound. */
+	rainFall: true,
+	/** How high the rain water may rise in the window. */
+	rainFill: 'puddle' as 'puddle' | 'half' | 'full',
 	/** The rain behind Home, Library and the other pages too. */
 	rainEverywhere: false,
 	/** The rain's own sound, 0..100; 0 is off. */
@@ -797,7 +802,9 @@ function readStored(): void {
 		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
 		if ([720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
 		if (saved?.rainFps === 60) appearance.rainFps = 60;
-		if (saved?.rainBars === false) appearance.rainBars = false;
+		if (['cover', 'photo'].includes(saved?.rainView)) appearance.rainView = saved.rainView;
+		if (saved?.rainFall === false) appearance.rainFall = false;
+		if (['half', 'full'].includes(saved?.rainFill)) appearance.rainFill = saved.rainFill;
 		if (saved?.rainEverywhere === true) appearance.rainEverywhere = true;
 		if (saved?.rainVolume > 0) appearance.rainVolume = Math.min(100, saved.rainVolume);
 		for (const k of ['rainLightning', 'rainClock', 'rainAuto'] as const) if (saved?.[k] === false) appearance[k] = false;

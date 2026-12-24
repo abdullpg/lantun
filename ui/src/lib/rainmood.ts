@@ -15,14 +15,56 @@ export interface Storm {
 }
 export const newStorm = (): Storm => ({ calm: 0.3, since: 8 });
 
-/** True when the song bursts out of a quieter stretch, at most once every 14 seconds. */
-export function strikes(storm: Storm, loud: number, dt: number): boolean {
+/** True when the song bursts out of a quieter stretch, or now and then on its own in a heavy
+ *  downpour (`pour` above 0.45); never twice within 14 seconds. */
+export function strikes(storm: Storm, loud: number, dt: number, pour = 0, rnd: () => number = Math.random): boolean {
 	storm.since += dt;
 	const jump = loud - storm.calm;
 	storm.calm += (loud - storm.calm) * Math.min(1, dt / 5);
-	if (jump < 0.28 || loud < 0.55 || storm.since < 14) return false;
+	if (storm.since < 14) return false;
+	const burst = jump >= 0.28 && loud >= 0.55;
+	const weather = storm.since > 20 && rnd() < (dt * Math.max(0, pour - 0.45)) / 10;
+	if (!burst && !weather) return false;
 	storm.since = 0;
 	return true;
+}
+
+/** The bow at an hour of the day while the rain is light (`pour` under 0.4): how high the sun is in
+ *  degrees, where the point opposite it falls across the view, and how strong. A sun above 42 degrees
+ *  puts the whole bow under the horizon, so there is none through the middle of the day. */
+export function rainbow(hour: number, pour: number): { sun: number; x: number; strength: number } | null {
+	const sun = 70 * Math.sin((Math.PI * (hour - 6)) / 12);
+	const strength = Math.min(1, (0.4 - pour) / 0.2);
+	if (hour <= 6 || hour >= 18 || sun >= 40 || strength <= 0) return null;
+	// The morning sun is in the east, so its bow stands in the west; the evening's the other way.
+	return { sun, x: hour < 12 ? 0.3 : 0.7, strength: strength * Math.min(1, sun / 6, (40 - sun) / 6) };
+}
+
+export type Stroke = { width: number; points: [number, number][] };
+
+/** A lightning channel from the top of the sky at `x`, down `height`: the path is halved and nudged
+ *  again and again, which is what makes it jagged at every size, and thinner forks leave it. */
+export function bolt(x: number, height: number, rnd: () => number = Math.random): Stroke[] {
+	const jag = (from: [number, number], to: [number, number], sway: number): [number, number][] => {
+		let line = [from, to];
+		for (; sway > 3; sway /= 2) {
+			const finer: [number, number][] = [line[0]];
+			for (let i = 1; i < line.length; i++) {
+				const [a, b] = [line[i - 1], line[i]];
+				finer.push([(a[0] + b[0]) / 2 + (rnd() - 0.5) * sway, (a[1] + b[1]) / 2], b);
+			}
+			line = finer;
+		}
+		return line;
+	};
+	const trunk = jag([x, 0], [x + (rnd() - 0.5) * height * 0.5, height], height * 0.28);
+	const out: Stroke[] = [{ width: 2.4, points: trunk }];
+	for (let i = 0; i < 3; i++) {
+		const at = trunk[Math.floor(trunk.length * (0.2 + rnd() * 0.55))];
+		const long = height * (0.16 + rnd() * 0.22);
+		out.push({ width: 1, points: jag(at, [at[0] + (rnd() < 0.5 ? -1 : 1) * long, at[1] + long * 0.9], long * 0.35) });
+	}
+	return out;
 }
 
 /** The sky's brightness `age` seconds after a strike: a soft rise, a weaker echo, never a strobe. */

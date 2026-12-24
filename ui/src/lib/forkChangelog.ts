@@ -16,6 +16,16 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2.3',
+		date: '2026-12-24',
+		body: `- **A street outside the rainy window:** houses that follow the hour, with a walker, a cat on the fence, passing motorbikes and a noodle cart. The song's cover or your own photo still work
+- **Water level:** puddle, half or full, with a drain button. When it rises the street floods and the power goes out
+- Rain effects can be switched off for a clear window. A few small surprises answer a double-click
+- Water now falls from edges instead of vanishing, is thrown by scrolling, and can be pushed and drawn on with the mouse
+- The progress line ripples when drops land, paused too
+- Fixed: title bar in the player view, native sliders and selects in settings`
+	},
+	{
 		version: '2.2.2',
 		date: '2026-12-24',
 		body: `- **Rain on glass:** a new background. Drops bend the cover, rain lands on buttons and on the letters of the lyrics, and each sung word shakes it off

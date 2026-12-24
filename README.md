@@ -37,7 +37,7 @@ Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komen
 
 ### Hujan di kaca
 
-Settings > Themes > Background > **Hujan di kaca**. Cover bergerak di balik kaca berembun; hujan mengenai cover, tombol, dan huruf-huruf lirik, lalu air terhentak di kata yang sedang dinyanyikan. Embun bisa diusap dengan mouse. Intensitas, resolusi (720p sampai 4K), 30/60 fps, suara hujan, petir, warna sesuai jam, dan tampil di semua halaman bisa diatur. Efek ini memakai GPU terus-menerus; "Resolusi otomatis" menurunkan resolusinya kalau frame tersendat.
+Settings > Player view > **Hujan di kaca**. Jalan perumahan yang hujan di balik kaca berembun (atau sampul lagu, atau foto sendiri); hujan mengenai cover, tombol, dan huruf-huruf lirik, lalu air terhentak di kata yang sedang dinyanyikan. Embun bisa diusap dan digambari dengan mouse. Level air bisa dinaikkan sampai jalannya banjir, lalu dikuras. Intensitas, resolusi (720p sampai 4K), 30/60 fps, suara hujan, petir, warna sesuai jam, dan tampil di semua halaman bisa diatur. Efek ini memakai GPU terus-menerus; "Resolusi otomatis" menurunkan resolusinya kalau frame tersendat.
 
 Pilihan latar bergerak lain: Garis suara, Titik cetak, Alur piringan, dan Pola pasir.
 
