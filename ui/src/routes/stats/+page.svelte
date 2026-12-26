@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { Range } from '$lib/stats';
+	import type { Range } from '$lib/library/stats';
 	// Kept for the session: whoever checks the month comes back to the month.
 	let lastRange: Range = 'month';
 </script>
@@ -7,8 +7,8 @@
 <script lang="ts">
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
-	import { motionMs } from '$lib/theme.svelte';
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	// Listening stats (#396): how much, what and when, from the plays this device has counted. One
 	// local query per visit, range switch or new song (`listening_stats` in Rust); the only network
 	// is the top artists' photos, through the same cache as the artist pages.
@@ -27,23 +27,23 @@
 		UserIcon
 	} from '@hugeicons/core-free-icons';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import { slideMark } from '$lib/slidemark';
-	import { stickWatch } from '$lib/stickwatch';
+	import { slideMark } from '$lib/motion/slidemark';
+	import { stickWatch } from '$lib/system/stickwatch';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
-	import TrackRow from '$lib/components/TrackRow.svelte';
-	import MediaCard from '$lib/components/MediaCard.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import ListeningChart from '$lib/components/ListeningChart.svelte';
-	import ListeningHours from '$lib/components/ListeningHours.svelte';
-	import ListeningDayparts from '$lib/components/ListeningDayparts.svelte';
+	import SectionHeading from '$lib/components/shell/SectionHeading.svelte';
+	import TrackRow from '$lib/components/library/TrackRow.svelte';
+	import MediaCard from '$lib/components/library/MediaCard.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import ListeningChart from '$lib/components/stats/ListeningChart.svelte';
+	import ListeningHours from '$lib/components/stats/ListeningHours.svelte';
+	import ListeningDayparts from '$lib/components/stats/ListeningDayparts.svelte';
 	import * as api from '$lib/api';
 	import type { ListeningStats, TopArtist } from '$lib/api';
-	import { artistPage, hrefFor } from '$lib/browse';
-	import { thumb } from '$lib/thumb';
-	import { openAddToPlaylist, openPlayer, playback, toast, ui } from '$lib/player.svelte';
-	import { recapYear, yearWindow } from '$lib/recap';
+	import { artistPage, hrefFor } from '$lib/library/browse';
+	import { thumb } from '$lib/library/thumb';
+	import { openAddToPlaylist, openPlayer, playback, toast, ui } from '$lib/player/player.svelte';
+	import { recapYear, yearWindow } from '$lib/library/recap';
 	import {
 		RANGES,
 		bars as toBars,
@@ -54,12 +54,12 @@
 		rangeStart,
 		tagOf,
 		type Bar
-	} from '$lib/stats';
+	} from '$lib/library/stats';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-	import { link } from '$lib/link.svelte';
+	import { link } from '$lib/integrations/link.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Switch } from '$lib/components/ui/switch';
-	import { setWebPref } from '$lib/webprefs';
+	import { setWebPref } from '$lib/system/webprefs';
 	import {
 		defaultLayout,
 		isDefault,
@@ -69,7 +69,7 @@
 		visible,
 		type StatsLayout,
 		type StatsSection
-	} from '$lib/statslayout';
+	} from '$lib/library/statslayout';
 
 	// Plays from a linked device that shares history count here too, so the line says where.
 	const onDevice = $derived(

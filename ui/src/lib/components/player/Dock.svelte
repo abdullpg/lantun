@@ -8,12 +8,12 @@
 		ArrowShrink02Icon
 	} from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
-	import { np, openMiniPlayer, ui, hideNpSide } from '$lib/player.svelte';
-	import { link } from '$lib/link.svelte';
-	import { leaveWindow } from '$lib/winfx';
-	import { MOD } from '$lib/shortcuts';
+	import { np, openMiniPlayer, ui, hideNpSide } from '$lib/player/player.svelte';
+	import { link } from '$lib/integrations/link.svelte';
+	import { leaveWindow } from '$lib/motion/winfx';
+	import { MOD } from '$lib/system/shortcuts';
 	import { t } from '$lib/i18n.svelte';
-	import KaraokeButton from '../KaraokeButton.svelte';
+	import KaraokeButton from './KaraokeButton.svelte';
 	import Transport from './Transport.svelte';
 	import SeekBar from './SeekBar.svelte';
 	import Volume from './Volume.svelte';

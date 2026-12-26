@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A sleeve with its record sliding out and turning. The size is `--s`, from the caller.
 	import Cover from './Cover.svelte';
-	import { thumb } from '$lib/thumb';
+	import { thumb } from '$lib/library/thumb';
 
 	let { src, cls = '' }: { src: string | null | undefined; cls?: string } = $props();
 </script>

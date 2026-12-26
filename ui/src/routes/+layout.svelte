@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { hoverPill } from '$lib/hoverpill';
+	import { hoverPill } from '$lib/motion/hoverpill';
 	import { backOut } from 'svelte/easing';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
@@ -13,10 +13,10 @@
 	} from '@hugeicons/core-free-icons';
 	import { browser } from '$app/env';
 	import { afterNavigate, onNavigate } from '$app/navigation';
-	import { routeTransition, routing } from '$lib/routetransition';
-	import { cardTilt } from '$lib/tilt';
-	import { tooltips } from '$lib/tooltip';
-	import { cancelRestore, restoreTo } from '$lib/scrollrestore';
+	import { routeTransition, routing } from '$lib/motion/routetransition';
+	import { cardTilt } from '$lib/motion/tilt';
+	import { tooltips } from '$lib/motion/tooltip';
+	import { cancelRestore, restoreTo } from '$lib/system/scrollrestore';
 	import { onMount, untrack } from 'svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { listen } from '@tauri-apps/api/event';
@@ -30,63 +30,63 @@
 		initTheme,
 		motionMs,
 		theme
-	} from '$lib/theme.svelte';
-	import { loadAppIcon } from '$lib/appicon.svelte';
-	import { watchLimusic } from '$lib/limusic.svelte';
-	import { thumb } from '$lib/thumb';
+	} from '$lib/theme/theme.svelte';
+	import { loadAppIcon } from '$lib/theme/appicon.svelte';
+	import { watchLimusic } from '$lib/integrations/limusic.svelte';
+	import { thumb } from '$lib/library/thumb';
 	import { t } from '$lib/i18n.svelte';
-	import { blockForeignDrag, blockStrayDrag, dragScroll } from '$lib/dnd';
-	import { notePress, skipSelectClick, suppressNative } from '$lib/menu';
-	import Titlebar from '$lib/components/Titlebar.svelte';
-	import ResizeBorders from '$lib/components/ResizeBorders.svelte';
-	import AddToPlaylist from '$lib/components/AddToPlaylist.svelte';
-	import NewPlaylistDialog from '$lib/components/NewPlaylistDialog.svelte';
-	import SettingsDialog from '$lib/components/SettingsDialog.svelte';
-	import TempoPitchDialog from '$lib/components/TempoPitchDialog.svelte';
-	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import ChannelPicker from '$lib/components/ChannelPicker.svelte';
-	import ListenTogether from '$lib/components/ListenTogether.svelte';
-	import LinkDialog from '$lib/components/LinkDialog.svelte';
-	import LinkSharePrompt from '$lib/components/LinkSharePrompt.svelte';
-	import ImportDialog from '$lib/components/ImportDialog.svelte';
-	import BackupDialog from '$lib/components/BackupDialog.svelte';
-	import KaraokeSetupDialog from '$lib/components/KaraokeSetupDialog.svelte';
-	import { handleImportDrop, initImport } from '$lib/import.svelte';
-	import { revealSections } from '$lib/reveal';
-	import MiniPlayer from '$lib/components/MiniPlayer.svelte';
+	import { blockForeignDrag, blockStrayDrag, dragScroll } from '$lib/library/dnd';
+	import { notePress, skipSelectClick, suppressNative } from '$lib/system/menu';
+	import Titlebar from '$lib/components/shell/Titlebar.svelte';
+	import ResizeBorders from '$lib/components/shell/ResizeBorders.svelte';
+	import AddToPlaylist from '$lib/components/dialogs/AddToPlaylist.svelte';
+	import NewPlaylistDialog from '$lib/components/dialogs/NewPlaylistDialog.svelte';
+	import SettingsDialog from '$lib/components/settings/SettingsDialog.svelte';
+	import TempoPitchDialog from '$lib/components/player/TempoPitchDialog.svelte';
+	import ShareDialog from '$lib/components/dialogs/ShareDialog.svelte';
+	import ChannelPicker from '$lib/components/dialogs/ChannelPicker.svelte';
+	import ListenTogether from '$lib/components/dialogs/ListenTogether.svelte';
+	import LinkDialog from '$lib/components/dialogs/LinkDialog.svelte';
+	import LinkSharePrompt from '$lib/components/dialogs/LinkSharePrompt.svelte';
+	import ImportDialog from '$lib/components/dialogs/ImportDialog.svelte';
+	import BackupDialog from '$lib/components/settings/BackupDialog.svelte';
+	import KaraokeSetupDialog from '$lib/components/player/KaraokeSetupDialog.svelte';
+	import { handleImportDrop, initImport } from '$lib/library/import.svelte';
+	import { revealSections } from '$lib/motion/reveal';
+	import MiniPlayer from '$lib/components/player/MiniPlayer.svelte';
 	import { miniReady } from '$lib/api';
-	import FloatingLyrics from '$lib/components/FloatingLyrics.svelte';
-	import NowPlaying from '$lib/components/NowPlaying.svelte';
-	import Stage from '$lib/components/Stage.svelte';
-	import CoverLight from '$lib/components/CoverLight.svelte';
-	import RainGlass from '$lib/components/RainGlass.svelte';
-	import Welcome from '$lib/components/Welcome.svelte';
-	import TheaterMode from '$lib/components/TheaterMode.svelte';
-	import Recap from '$lib/components/Recap.svelte';
-	import { offerVerse } from '$lib/resumeverse.svelte';
-	import VideoSurface from '$lib/components/VideoSurface.svelte';
-	import CommandPalette from '$lib/components/CommandPalette.svelte';
-	import LantunPointer from '$lib/components/LantunPointer.svelte';
+	import FloatingLyrics from '$lib/components/lyrics/FloatingLyrics.svelte';
+	import NowPlaying from '$lib/components/player/NowPlaying.svelte';
+	import Stage from '$lib/components/player/Stage.svelte';
+	import CoverLight from '$lib/components/player/CoverLight.svelte';
+	import RainGlass from '$lib/components/scene/RainGlass.svelte';
+	import Welcome from '$lib/components/shell/Welcome.svelte';
+	import TheaterMode from '$lib/components/player/TheaterMode.svelte';
+	import Recap from '$lib/components/recap/Recap.svelte';
+	import { offerVerse } from '$lib/player/resumeverse.svelte';
+	import VideoSurface from '$lib/components/player/VideoSurface.svelte';
+	import CommandPalette from '$lib/components/shell/CommandPalette.svelte';
+	import LantunPointer from '$lib/components/shell/LantunPointer.svelte';
 	import PluginCenter from '$lib/components/plugins/PluginCenter.svelte';
 	import PluginPopup from '$lib/components/plugins/PluginPopup.svelte';
 	import PluginStyles from '$lib/components/plugins/PluginStyles.svelte';
-	import { loadPlugins, pluginTrack, sendPlugins } from '$lib/plugins.svelte';
-	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
+	import { loadPlugins, pluginTrack, sendPlugins } from '$lib/plugins/plugins.svelte';
+	import KeyboardShortcuts from '$lib/components/shell/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, dismissToast, holdToasts, initApp, net, np, pageCover, playback, prefs, toast, ui, viewUp } from '$lib/player.svelte';
+	import { auth, dismissToast, holdToasts, initApp, net, np, pageCover, playback, prefs, toast, ui, viewUp } from '$lib/player/player.svelte';
 	import { flip } from 'svelte/animate';
-	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
-	import { installPressFx } from '$lib/pressfx';
-	import { swipeAway } from '$lib/swipeaway';
+	import { installImgFallback, retryBrokenImages } from '$lib/library/imgfallback';
+	import { installPressFx } from '$lib/motion/pressfx';
+	import { swipeAway } from '$lib/motion/swipeaway';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
-	import { syncBackupWebPrefs } from '$lib/automatic-backup';
-	import { watchWebPrefs } from '$lib/webprefs';
-	import { copyText } from '$lib/clipboard';
-	import { video, showVideo } from '$lib/video.svelte';
-	import { initWin, windowCorners } from '$lib/win.svelte';
-	import { initZoom } from '$lib/zoom.svelte';
-	import { initShortcuts } from '$lib/shortcuts';
-	import { initErrorLog } from '$lib/errlog';
+	import { syncBackupWebPrefs } from '$lib/system/automatic-backup';
+	import { watchWebPrefs } from '$lib/system/webprefs';
+	import { copyText } from '$lib/system/clipboard';
+	import { video, showVideo } from '$lib/system/video.svelte';
+	import { initWin, windowCorners } from '$lib/system/win.svelte';
+	import { initZoom } from '$lib/motion/zoom.svelte';
+	import { initShortcuts } from '$lib/system/shortcuts';
+	import { initErrorLog } from '$lib/system/errlog';
 	import {
 		updateState,
 		availableMessage,
@@ -94,7 +94,7 @@
 		openDownloadPage,
 		checkForUpdatesQuiet,
 		QUIET_INTERVAL_MS
-	} from '$lib/updater.svelte';
+	} from '$lib/system/updater.svelte';
 
 	// SvelteKit's `snapshot` keys a saved scroll to the *history entry*: two visits to the same URL
 	// each restore the position they left at, where a URL→scroll Map would collapse both onto the

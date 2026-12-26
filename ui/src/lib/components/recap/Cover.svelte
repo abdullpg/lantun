@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A sleeve (or a round portrait): the big copy, stepping down when it doesn't exist.
-	import LogoMark from '../LogoMark.svelte';
-	import { thumb, isMissingThumb } from '$lib/thumb';
+	import LogoMark from '../shell/LogoMark.svelte';
+	import { thumb, isMissingThumb } from '$lib/library/thumb';
 	import { getRecap } from './context';
 
 	let { src, cls = '', round = false }: { src: string | null | undefined; cls?: string; round?: boolean } = $props();

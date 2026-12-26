@@ -4,10 +4,10 @@ import { onDestroy } from 'svelte';
 import * as api from '$lib/api';
 import type { ListeningStats } from '$lib/api';
 import { t } from '$lib/i18n.svelte';
-import { toast } from '$lib/player.svelte';
-import { drawCard } from '$lib/recapcard';
-import { byMonth, longestRun, type Yoy } from '$lib/recap';
-import { thumb } from '$lib/thumb';
+import { toast } from '$lib/player/player.svelte';
+import { drawCard } from '$lib/library/recapcard';
+import { byMonth, longestRun, type Yoy } from '$lib/library/recap';
+import { thumb } from '$lib/library/thumb';
 import { fmt, num, yoyLine } from './format';
 import { kindOf } from './derive';
 

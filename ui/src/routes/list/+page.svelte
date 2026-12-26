@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { page } from '$app/state';
-	import MediaCard from '$lib/components/MediaCard.svelte';
-	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
+	import MediaCard from '$lib/components/library/MediaCard.svelte';
+	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import * as api from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
-	import { getCached, putCached } from '$lib/pagecache';
-	import { reveal } from '$lib/reveal.svelte';
+	import { getCached, putCached } from '$lib/library/pagecache';
+	import { reveal } from '$lib/motion/reveal.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	let items = $state<BrowseItem[]>([]);

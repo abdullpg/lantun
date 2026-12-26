@@ -12,11 +12,11 @@
 	import PluginDialog, { type Consent } from './PluginDialog.svelte';
 	import PluginInspect from './PluginInspect.svelte';
 	import { isRisky, may, risky, short, uses } from './permissions';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import { copyText } from '$lib/clipboard';
+	import Segmented from '$lib/components/shell/Segmented.svelte';
+	import { copyText } from '$lib/system/clipboard';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-	import { toast, ui } from '$lib/player.svelte';
-	import { loadPlugins, plugins, setPlugin } from '$lib/plugins.svelte';
+	import { toast, ui } from '$lib/player/player.svelte';
+	import { loadPlugins, plugins, setPlugin } from '$lib/plugins/plugins.svelte';
 
 	type Tab = 'installed' | 'browse' | 'sources' | 'activity';
 	let tab = $state<Tab>('installed');

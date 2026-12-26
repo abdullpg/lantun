@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The release decade most of the top songs' plays come from.
 	import { t } from '$lib/i18n.svelte';
-	import { decadeOf } from '$lib/recap';
+	import { decadeOf } from '$lib/library/recap';
 	import Cover from './Cover.svelte';
 	import Echo from './Echo.svelte';
 	import { kicker } from './parts.svelte';

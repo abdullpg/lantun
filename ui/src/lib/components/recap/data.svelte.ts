@@ -2,8 +2,8 @@
 // the time its slide comes up. Made once per opening, from Recap.svelte's script (it has effects).
 import * as api from '$lib/api';
 import type { ListeningStats, TopArtist, TopSong } from '$lib/api';
-import { artistPage } from '$lib/browse';
-import { persona, repeatsInDay, yearWindow, yoy } from '$lib/recap';
+import { artistPage } from '$lib/library/browse';
+import { persona, repeatsInDay, yearWindow, yoy } from '$lib/library/recap';
 
 export function createData(stats: () => ListeningStats | null, since: number, until: number) {
 	// The songs of that part of the day, for the listening clock.

@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The week: seven bars, Sunday first as the stats count it.
 	import { t } from '$lib/i18n.svelte';
-	import { byWeekday } from '$lib/recap';
-	import { listened } from '$lib/stats';
+	import { byWeekday } from '$lib/library/recap';
+	import { listened } from '$lib/library/stats';
 	import { kicker } from './parts.svelte';
 	import { fmt, tag } from './format';
 	import { CENTER, POSTER } from './ui';

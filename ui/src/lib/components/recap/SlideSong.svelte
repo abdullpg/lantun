@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The song of the year, its days as a contribution grid, and the runners-up.
 	import { t } from '$lib/i18n.svelte';
-	import { thumb } from '$lib/thumb';
-	import { heatWeeks, longestRun, SONG_DAYS_MIN } from '$lib/recap';
-	import { heat, listened } from '$lib/stats';
+	import { thumb } from '$lib/library/thumb';
+	import { heatWeeks, longestRun, SONG_DAYS_MIN } from '$lib/library/recap';
+	import { heat, listened } from '$lib/library/stats';
 	import Echo from './Echo.svelte';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';

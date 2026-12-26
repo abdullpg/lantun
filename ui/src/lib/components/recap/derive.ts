@@ -1,6 +1,6 @@
 // What more than one place works out of the stats.
 import type { ListeningStats, SongItem, TopArtist } from '$lib/api';
-import { listenerType } from '$lib/recap';
+import { listenerType } from '$lib/library/recap';
 
 /** How the year's listening reads: loyalist, replayer, explorer or curator. */
 export const kindOf = (stats: ListeningStats) =>

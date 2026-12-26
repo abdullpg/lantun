@@ -11,11 +11,11 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
-	import ErrorState from '$lib/components/ErrorState.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import * as api from '$lib/api';
-	import { toast } from '$lib/player.svelte';
-	import { limusic, refreshAccount } from '$lib/limusic.svelte';
-	import { ago } from '$lib/review';
+	import { toast } from '$lib/player/player.svelte';
+	import { limusic, refreshAccount } from '$lib/integrations/limusic.svelte';
+	import { ago } from '$lib/library/review';
 	import { currentLocale, t, type TranslationKey } from '$lib/i18n.svelte';
 
 	type Member = api.LimusicMember;

@@ -3,14 +3,14 @@
 	// when a parameter changes or levels arrive (one coalesced frame, no loop of its own), and not at
 	// all while nobody can see it (see Visualizer.svelte). Fills the height it is given.
 	import { onMount, tick } from 'svelte';
-	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
-	import { view } from '$lib/video.svelte';
-	import { np } from '$lib/player.svelte';
+	import { subscribeSpectrum, viz } from '$lib/audio/spectrum.svelte';
+	import { view } from '$lib/system/video.svelte';
+	import { np } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/eq-curve';
-	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio-eq';
-	import { bandFreqs, follower } from '$lib/viz';
-	import { motionMs } from '$lib/theme.svelte';
+	import { EQ_LIMITS, curve, dbToY, fmtDb, fmtFreq, freqToX, xToFreq, yToDb, type EqBand, type EqState } from '$lib/audio/eq-curve';
+	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio/audio-eq';
+	import { bandFreqs, follower } from '$lib/audio/viz';
+	import { motionMs } from '$lib/theme/theme.svelte';
 
 	let {
 		eq,

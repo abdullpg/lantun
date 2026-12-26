@@ -2,11 +2,11 @@
 // first paint has to be in the right language, and an async read paints English and flips a frame
 // later. Rust gets a copy too, because YouTube's own text is part of the language: see
 // `pushLocaleToRust`.
-import { setWebPref } from './webprefs';
+import { setWebPref } from './system/webprefs';
 import { browser } from '$app/env';
 import { invoke } from '@tauri-apps/api/core';
 import { translations, LOCALES, type LocaleId, type Translations } from './locales';
-import { coverage, pickLocale } from './langlist';
+import { coverage, pickLocale } from './lyrics/langlist';
 
 export type { LocaleId };
 

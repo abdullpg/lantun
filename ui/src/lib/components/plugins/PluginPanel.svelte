@@ -3,9 +3,9 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
 	import { Switch } from '$lib/components/ui/switch';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import { playback } from '$lib/player.svelte';
-	import { plugins, pluginTrack, sendPlugins } from '$lib/plugins.svelte';
+	import Segmented from '$lib/components/shell/Segmented.svelte';
+	import { playback } from '$lib/player/player.svelte';
+	import { plugins, pluginTrack, sendPlugins } from '$lib/plugins/plugins.svelte';
 
 	let { id }: { id: string } = $props();
 

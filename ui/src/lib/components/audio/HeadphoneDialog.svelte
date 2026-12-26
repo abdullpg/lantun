@@ -6,7 +6,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as api from '$lib/api';
-	import { searchHeadphones } from '$lib/autoeq';
+	import { searchHeadphones } from '$lib/audio/autoeq';
 	import { t } from '$lib/i18n.svelte';
 
 	let {

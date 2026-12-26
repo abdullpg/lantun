@@ -1,11 +1,11 @@
 <script lang="ts">
 	// The seek row, or the LIVE badge in its place. Shared by the player bar and the stage.
 	import * as api from '$lib/api';
-	import { playback } from '$lib/player.svelte';
-	import { fmtClock as fmt } from '$lib/clock';
+	import { playback } from '$lib/player/player.svelte';
+	import { fmtClock as fmt } from '$lib/player/clock';
 	import { t } from '$lib/i18n.svelte';
-	import M3SeekWave from '../M3SeekWave.svelte';
-	import LiveBadge from '../LiveBadge.svelte';
+	import M3SeekWave from './M3SeekWave.svelte';
+	import LiveBadge from '../shell/LiveBadge.svelte';
 
 	// Seek: while dragging, hold a local value so incoming mpv position ticks can't yank the thumb
 	// back under the pointer; only invoke the (expensive) seek on release.

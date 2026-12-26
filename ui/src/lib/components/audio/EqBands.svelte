@@ -8,14 +8,14 @@
 	import * as Select from '$lib/components/ui/select';
 	import Knob from './Knob.svelte';
 	import { prepare } from './meterdraw';
-	import { EQ_LIMITS, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/eq-curve';
-	import type { Param } from '$lib/rack';
+	import { EQ_LIMITS, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/audio/eq-curve';
+	import type { Param } from '$lib/audio/rack';
 	import { t } from '$lib/i18n.svelte';
-	import { subscribeSpectrum, viz } from '$lib/spectrum.svelte';
-	import { bandLevel, follower } from '$lib/viz';
-	import { view } from '$lib/video.svelte';
-	import { motionMs } from '$lib/theme.svelte';
-	import { np } from '$lib/player.svelte';
+	import { subscribeSpectrum, viz } from '$lib/audio/spectrum.svelte';
+	import { bandLevel, follower } from '$lib/audio/viz';
+	import { view } from '$lib/system/video.svelte';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { np } from '$lib/player/player.svelte';
 
 	let {
 		eq,

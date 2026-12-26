@@ -46,18 +46,18 @@
 		UserIcon,
 		ViewIcon
 	} from '@hugeicons/core-free-icons';
-	import LogoMark from '$lib/components/LogoMark.svelte';
+	import LogoMark from '$lib/components/shell/LogoMark.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import * as Tabs from '$lib/components/ui/tabs';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import LimusicNotice from '$lib/components/LimusicNotice.svelte';
-	import LyricsView, { prefs as lyricsPrefs, toggle as toggleLyricsPref } from '$lib/components/LyricsView.svelte';
-	import { holdCrossfade, playback, seekTo, toast } from '$lib/player.svelte';
-	import { limusic, refreshAccount } from '$lib/limusic.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import LimusicNotice from '$lib/components/dialogs/LimusicNotice.svelte';
+	import LyricsView, { prefs as lyricsPrefs, toggle as toggleLyricsPref } from '$lib/components/lyrics/LyricsView.svelte';
+	import { holdCrossfade, playback, seekTo, toast } from '$lib/player/player.svelte';
+	import { limusic, refreshAccount } from '$lib/integrations/limusic.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-	import { keyOf, typing } from '$lib/shortcuts';
+	import { keyOf, typing } from '$lib/system/shortcuts';
 	import {
 		ago,
 		coverOf,
@@ -72,7 +72,7 @@
 		waitingLabel,
 		without,
 		type Change
-	} from '$lib/review';
+	} from '$lib/library/review';
 
 	let allowed = $state(true);
 	let items = $state.raw<api.LimusicQueueItem[]>([]);

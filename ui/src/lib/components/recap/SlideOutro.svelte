@@ -2,11 +2,11 @@
 	// The share card and what to do with the year.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Copy01Icon, Download04Icon, PlayIcon, PlayListAddIcon, RepeatIcon } from '@hugeicons/core-free-icons';
-	import LogoMark from '../LogoMark.svelte';
-	import RecapConfetti from '../RecapConfetti.svelte';
+	import LogoMark from '../shell/LogoMark.svelte';
+	import RecapConfetti from './RecapConfetti.svelte';
 	import * as api from '$lib/api';
 	import { t } from '$lib/i18n.svelte';
-	import { openNewPlaylist } from '$lib/player.svelte';
+	import { openNewPlaylist } from '$lib/player/player.svelte';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { CONFETTI } from './palette';

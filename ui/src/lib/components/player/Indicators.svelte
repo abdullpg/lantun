@@ -1,11 +1,11 @@
 <script lang="ts">
 	// What is changing the sound or where it plays: each shows only while it is on. Shared by the bar
 	// and the stage.
-	import { link } from '$lib/link.svelte';
-	import { sleepTimer } from '$lib/sleepTimer.svelte';
+	import { link } from '$lib/integrations/link.svelte';
+	import { sleepTimer } from '$lib/player/sleepTimer.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import DevicePicker from '../DevicePicker.svelte';
-	import SleepTimerMenu from '../SleepTimerMenu.svelte';
+	import DevicePicker from './DevicePicker.svelte';
+	import SleepTimerMenu from './SleepTimerMenu.svelte';
 </script>
 
 {#if link.status !== 'off'}<DevicePicker />{/if}

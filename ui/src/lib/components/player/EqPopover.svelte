@@ -16,11 +16,11 @@
 	import EqGraph from '$lib/components/audio/EqGraph.svelte';
 	import * as api from '$lib/api';
 	import type { Rack } from '$lib/api';
-	import { equalizerOf, normalize, type EqParams } from '$lib/rack';
-	import { EQ_LIMITS, clampBand, type EqBand } from '$lib/eq-curve';
-	import { throttleLatest } from '$lib/audio-eq';
-	import { np, toast } from '$lib/player.svelte';
-	import { link } from '$lib/link.svelte';
+	import { equalizerOf, normalize, type EqParams } from '$lib/audio/rack';
+	import { EQ_LIMITS, clampBand, type EqBand } from '$lib/audio/eq-curve';
+	import { throttleLatest } from '$lib/audio/audio-eq';
+	import { np, toast } from '$lib/player/player.svelte';
+	import { link } from '$lib/integrations/link.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	let open = $state(false);

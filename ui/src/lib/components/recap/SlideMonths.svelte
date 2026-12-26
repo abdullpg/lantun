@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The year month by month: the busiest one named across the chart, its bar in the pop colour.
 	import { t } from '$lib/i18n.svelte';
-	import { byMonth } from '$lib/recap';
-	import { listened } from '$lib/stats';
+	import { byMonth } from '$lib/library/recap';
+	import { listened } from '$lib/library/stats';
 	import { kicker } from './parts.svelte';
 	import { fmt, tag } from './format';
 	import { CENTER, POSTER } from './ui';

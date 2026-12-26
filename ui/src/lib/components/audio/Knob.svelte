@@ -2,8 +2,8 @@
 	// One number of the rack as a rotary control, with `bar` as a vertical level, or with `fader` as a
 	// bare fader that fills the height it is given. Drag up and down (Shift for fine), wheel over it,
 	// arrow keys, double-click for the default, or type under it.
-	import { clampTo, fromPos, toPos, type Param } from '$lib/rack';
-	import { scrolling } from '$lib/scrolling';
+	import { clampTo, fromPos, toPos, type Param } from '$lib/audio/rack';
+	import { scrolling } from '$lib/system/scrolling';
 
 	let {
 		p,

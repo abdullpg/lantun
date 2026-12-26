@@ -6,9 +6,9 @@
 	import * as api from '$lib/api';
 	import type { MeterLevels } from '$lib/api';
 	import { Glide, paintOf, prepare, type Paint } from './meterdraw';
-	import { toast } from '$lib/player.svelte';
+	import { toast } from '$lib/player/player.svelte';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
-	import { anim, redrawGap } from '$lib/spectrum.svelte';
+	import { anim, redrawGap } from '$lib/audio/spectrum.svelte';
 
 	let { active, detail, gain }: { active: boolean; detail: boolean; gain: Snippet<['preamp' | 'out']> } = $props();
 

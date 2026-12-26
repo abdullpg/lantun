@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One number of the rack: a typed value with its unit, and a slider when `slider` is set.
 	import { Slider } from '$lib/components/ui/slider';
-	import { clampTo, fromPos, toPos, type Param } from '$lib/rack';
+	import { clampTo, fromPos, toPos, type Param } from '$lib/audio/rack';
 
 	let {
 		p,

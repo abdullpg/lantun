@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from "bits-ui";
 	import { cn } from "$lib/utils.js";
-	import { windowCorners } from "$lib/win.svelte";
+	import { windowCorners } from "$lib/system/win.svelte";
 
 	let {
 		ref = $bindable(null),

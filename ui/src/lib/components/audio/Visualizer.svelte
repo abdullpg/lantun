@@ -3,20 +3,20 @@
 	// about 30 times a second, and runs no frame loop of its own: nothing happens while the music is
 	// silent or paused, or while nobody can see it (`active`).
 	import { onMount, untrack } from 'svelte';
-	import { slideMark } from '$lib/slidemark';
+	import { slideMark } from '$lib/motion/slidemark';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Settings01Icon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
 	import { Slider } from '$lib/components/ui/slider';
-	import ColorPicker from '$lib/components/ColorPicker.svelte';
+	import ColorPicker from '$lib/components/shell/ColorPicker.svelte';
 	import { Switch } from '$lib/components/ui/switch';
-	import { detail, setSpectrumDetail, subscribeSpectrum, viz as s, VIZ_KEY as KEY } from '$lib/spectrum.svelte';
-	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio-eq';
-	import { motionMs } from '$lib/theme.svelte';
-	import { VIZ_COLORS, VIZ_FLOORS, VIZ_HEIGHT, VIZ_HIGHS, VIZ_LOWS, VIZ_STYLES, axisTicks, bandFreqs, drawViz, follower, posOf, type VizSettings } from '$lib/viz';
+	import { detail, setSpectrumDetail, subscribeSpectrum, viz as s, VIZ_KEY as KEY } from '$lib/audio/spectrum.svelte';
+	import { isSpectrum, level01, noPeaks, stepPeaks } from '$lib/audio/audio-eq';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { VIZ_COLORS, VIZ_FLOORS, VIZ_HEIGHT, VIZ_HIGHS, VIZ_LOWS, VIZ_STYLES, axisTicks, bandFreqs, drawViz, follower, posOf, type VizSettings } from '$lib/audio/viz';
 	import { t } from '$lib/i18n.svelte';
-	import { curve, type EqState } from '$lib/eq-curve';
+	import { curve, type EqState } from '$lib/audio/eq-curve';
 
 	// `eq` is the equalizer being worked on: its response is drawn over the sound, its bands as dots.
 	let { active, eq = null, selected = -1, onHide }: { active: boolean; eq?: EqState | null; selected?: number; onHide: () => void } = $props();

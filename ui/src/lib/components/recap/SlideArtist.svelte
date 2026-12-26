@@ -3,8 +3,8 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { UserIcon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
-	import { thumb } from '$lib/thumb';
-	import { listened } from '$lib/stats';
+	import { thumb } from '$lib/library/thumb';
+	import { listened } from '$lib/library/stats';
 	import Cover from './Cover.svelte';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';

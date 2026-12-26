@@ -5,13 +5,13 @@
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import * as api from '$lib/api';
-	import { playback, prefs } from '$lib/player.svelte';
-	import { motionMs } from '$lib/theme.svelte';
-	import { SuggestedIcon } from '$lib/shuffleIcons';
+	import { playback, prefs } from '$lib/player/player.svelte';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { SuggestedIcon } from '$lib/motion/shuffleIcons';
 	import { t } from '$lib/i18n.svelte';
-	import Marquee from '../Marquee.svelte';
-	import ArtistLine from '../ArtistLine.svelte';
-	import OfflineBadge from '../OfflineBadge.svelte';
+	import Marquee from '../shell/Marquee.svelte';
+	import ArtistLine from '../library/ArtistLine.svelte';
+	import OfflineBadge from '../library/OfflineBadge.svelte';
 
 	/** The stage sets the title larger than the bar does. */
 	let { titleClass = 'text-sm font-medium', artistClass = 'text-xs' }: { titleClass?: string; artistClass?: string } = $props();

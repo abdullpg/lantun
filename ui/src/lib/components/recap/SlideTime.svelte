@@ -3,11 +3,11 @@
 	// three facts stuck on like notes.
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import { Calendar03Icon, FireIcon, MusicNote01Icon } from '@hugeicons/core-free-icons';
-	import RecapOdometer from '../RecapOdometer.svelte';
+	import RecapOdometer from './RecapOdometer.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { motionMs } from '$lib/theme.svelte';
-	import { backToBack, biggestDay, longestRun } from '$lib/recap';
-	import { listened } from '$lib/stats';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { backToBack, biggestDay, longestRun } from '$lib/library/recap';
+	import { listened } from '$lib/library/stats';
 	import { getRecap } from './context';
 	import { kicker } from './parts.svelte';
 	import { fmt, long, num, tag as localeTag, unitWord } from './format';

@@ -2,9 +2,9 @@
 	// The guessing game: which of the top three was first. The pick lives above (r.guess).
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowRight01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-	import RecapConfetti from '../RecapConfetti.svelte';
+	import RecapConfetti from './RecapConfetti.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { thumb } from '$lib/thumb';
+	import { thumb } from '$lib/library/thumb';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { CONFETTI } from './palette';

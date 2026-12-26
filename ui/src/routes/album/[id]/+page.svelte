@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { appearance } from '$lib/theme.svelte';
-	import DetailCover from '$lib/components/DetailCover.svelte';
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { appearance } from '$lib/theme/theme.svelte';
+	import DetailCover from '$lib/components/library/DetailCover.svelte';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import { HugeiconsIcon } from "@hugeicons/svelte";
@@ -18,23 +18,23 @@
         BookmarkAdd02Icon,
         BookmarkCheck02Icon,
     } from "@hugeicons/core-free-icons";
-    import TrackRow from "$lib/components/TrackRow.svelte";
-    import TrackColumns, { chosen } from "$lib/components/TrackColumns.svelte";
-    import PinnedTitle, { watchHeader } from "$lib/components/PinnedTitle.svelte";
-    import { availableColumns, fitColumns } from "$lib/trackcolumns";
-    import TrackSelectionBar from "$lib/components/TrackSelectionBar.svelte";
-    import TrackSelectButton from "$lib/components/TrackSelectButton.svelte";
-    import { trackSelection } from "$lib/selection.svelte";
+    import TrackRow from "$lib/components/library/TrackRow.svelte";
+    import TrackColumns, { chosen } from "$lib/components/library/TrackColumns.svelte";
+    import PinnedTitle, { watchHeader } from "$lib/components/shell/PinnedTitle.svelte";
+    import { availableColumns, fitColumns } from "$lib/library/trackcolumns";
+    import TrackSelectionBar from "$lib/components/library/TrackSelectionBar.svelte";
+    import TrackSelectButton from "$lib/components/library/TrackSelectButton.svelte";
+    import { trackSelection } from "$lib/library/selection.svelte";
     import TrackFilter, {
         filterTracks,
-    } from "$lib/components/TrackFilter.svelte";
-    import LimusicLoader from "$lib/components/LimusicLoader.svelte";
-    import Shelf from "$lib/components/Shelf.svelte";
-    import ErrorState from "$lib/components/ErrorState.svelte";
-    import ArtistLine from "$lib/components/ArtistLine.svelte";
-    import ShuffleMark from "$lib/components/ShuffleMark.svelte";
-    import ShuffleMenu from "$lib/components/ShuffleMenu.svelte";
-    import ExplicitIcon from "$lib/components/ExplicitIcon.svelte";
+    } from "$lib/components/library/TrackFilter.svelte";
+    import LimusicLoader from "$lib/components/shell/LimusicLoader.svelte";
+    import Shelf from "$lib/components/library/Shelf.svelte";
+    import ErrorState from "$lib/components/shell/ErrorState.svelte";
+    import ArtistLine from "$lib/components/library/ArtistLine.svelte";
+    import ShuffleMark from "$lib/components/player/ShuffleMark.svelte";
+    import ShuffleMenu from "$lib/components/player/ShuffleMenu.svelte";
+    import ExplicitIcon from "$lib/components/shell/ExplicitIcon.svelte";
     import * as api from "$lib/api";
     import type { AlbumPage, BrowseItem } from "$lib/api";
     import {
@@ -52,10 +52,10 @@
         toast,
         noteLibrary,
         toggleSaved,
-    } from "$lib/player.svelte";
-    import { getCached, putCached } from "$lib/pagecache";
-    import { thumb } from "$lib/thumb";
-    import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from "$lib/menu";
+    } from "$lib/player/player.svelte";
+    import { getCached, putCached } from "$lib/library/pagecache";
+    import { thumb } from "$lib/library/thumb";
+    import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from "$lib/system/menu";
     import { t } from "$lib/i18n.svelte";
 
     let album = $state<AlbumPage | null>(null);

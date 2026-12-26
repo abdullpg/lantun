@@ -28,7 +28,7 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import { Button } from '$lib/components/ui/button';
 	import type { RackModule } from '$lib/api';
-	import { KIND_GROUPS, MAX_MODULES, isHeadphone, numberOf, type Kind } from '$lib/rack';
+	import { KIND_GROUPS, MAX_MODULES, isHeadphone, numberOf, type Kind } from '$lib/audio/rack';
 	import { t } from '$lib/i18n.svelte';
 
 	const KIND_ICON: Record<Kind, typeof PowerIcon> = {

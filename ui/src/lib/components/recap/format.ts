@@ -1,8 +1,8 @@
 // Numbers, dates and units in the app's language, for the Recap slides. Plain functions that read
 // the locale when called, so a template that calls them follows a language change.
 import { currentLocale, t } from '$lib/i18n.svelte';
-import { tagOf } from '$lib/stats';
-import type { Yoy } from '$lib/recap';
+import { tagOf } from '$lib/library/stats';
+import type { Yoy } from '$lib/library/recap';
 
 /** The BCP 47 tag of the app's language. */
 export const tag = () => tagOf(currentLocale.id);

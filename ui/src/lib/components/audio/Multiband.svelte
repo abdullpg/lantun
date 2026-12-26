@@ -6,8 +6,8 @@
 	import Knob from './Knob.svelte';
 	import ModuleGraph from './ModuleGraph.svelte';
 	import type { RackModule } from '$lib/api';
-	import { COMP_BANDS, COMP_PARAMS, joinBand, splitBand, type CompBand, type Param } from '$lib/rack';
-	import { bandColor, fmtFreq } from '$lib/eq-curve';
+	import { COMP_BANDS, COMP_PARAMS, joinBand, splitBand, type CompBand, type Param } from '$lib/audio/rack';
+	import { bandColor, fmtFreq } from '$lib/audio/eq-curve';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
 	let {

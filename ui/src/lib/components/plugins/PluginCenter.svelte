@@ -3,7 +3,7 @@
 	// palette and the app menu.
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { t } from '$lib/i18n.svelte';
-	import { ui } from '$lib/player.svelte';
+	import { ui } from '$lib/player/player.svelte';
 	import PluginsSettings from './PluginsSettings.svelte';
 </script>
 

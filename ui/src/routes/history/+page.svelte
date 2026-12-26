@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { markStuck } from '$lib/stuck';
+	import { markStuck } from '$lib/system/stuck';
 	// YouTube Music's play history (`FEmusic_history`), in its own day buckets.
 	//
 	// Deliberately not YouTube Music's flat table: the day is the thing you actually navigate by, so
@@ -9,15 +9,15 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon, PlayIcon, ShuffleIcon } from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
-	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
-	import TrackRow from '$lib/components/TrackRow.svelte';
-	import TrackRowSkeleton from '$lib/components/TrackRowSkeleton.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
+	import TrackFilter, { filterTracks } from '$lib/components/library/TrackFilter.svelte';
+	import TrackRow from '$lib/components/library/TrackRow.svelte';
+	import TrackRowSkeleton from '$lib/components/library/TrackRowSkeleton.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import * as api from '$lib/api';
 	import type { HistoryGroup, SongItem } from '$lib/api';
-	import { getCached, putCached } from '$lib/pagecache';
-	import { thumb } from '$lib/thumb';
-	import { auth, openAddToPlaylist, openPlayer, playback } from '$lib/player.svelte';
+	import { getCached, putCached } from '$lib/library/pagecache';
+	import { thumb } from '$lib/library/thumb';
+	import { auth, openAddToPlaylist, openPlayer, playback } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	const KEY = 'history';

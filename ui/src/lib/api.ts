@@ -3,8 +3,8 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { t } from './i18n.svelte';
-import type { EqState } from './eq-curve';
-import type { SearchState } from './personal';
+import type { EqState } from './audio/eq-curve';
+import type { SearchState } from './library/personal';
 
 /** How the signed-in user rated a track (innertube `Rating`). The three states are mutually
  *  exclusive: liking a disliked track clears the dislike, and vice versa. */
@@ -543,7 +543,7 @@ export interface Reverb {
 	reflections: number;
 }
 // Lives with the presets, which a Node self-check imports without this module's Tauri imports.
-export { DEFAULT_REVERB } from './effect-presets';
+export { DEFAULT_REVERB } from './audio/effect-presets';
 /** Session-only tempo, pitch, and independent reverb controls. */
 export const setPlaybackParams = (speed: number, semitones: number, reverb: Reverb) =>
 	invoke<void>('set_playback_params', { speed, semitones, reverb });
@@ -558,7 +558,7 @@ export type RackModule = { id: string; on: boolean } & (
 	| { kind: 'compressor'; params: { threshold: number; ratio: number; attack: number; release: number; makeup: number } }
 	| { kind: 'limiter'; params: { ceiling: number; release: number } }
 	| { kind: 'stereo'; params: { width: number; balance: number } }
-	| { kind: 'multiband'; params: { bands: import('./rack').CompBand[] } }
+	| { kind: 'multiband'; params: { bands: import('./audio/rack').CompBand[] } }
 	| {
 			// Numbers only; `PARAMS` in rack.ts lists them with their ranges.
 			kind: 'highpass' | 'lowpass' | 'gate' | 'deesser' | 'exciter' | 'bassenhancer' | 'crystalizer' | 'autogain' | 'crossfeed' | 'echo' | 'room' | 'clipper' | 'multiclipper';

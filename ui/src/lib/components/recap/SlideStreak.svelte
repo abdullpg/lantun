@@ -2,8 +2,8 @@
 	// The longest run of days in the year, a tile for each so the chain can be seen unbroken, and
 	// the one day with the most music.
 	import { t } from '$lib/i18n.svelte';
-	import { biggestDay, longestRun } from '$lib/recap';
-	import { listened } from '$lib/stats';
+	import { biggestDay, longestRun } from '$lib/library/recap';
+	import { listened } from '$lib/library/stats';
 	import Echo from './Echo.svelte';
 	import { kicker } from './parts.svelte';
 	import { fmt, num, tag } from './format';

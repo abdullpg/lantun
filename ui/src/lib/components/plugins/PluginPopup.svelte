@@ -3,8 +3,8 @@
 	// commands.
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { t } from '$lib/i18n.svelte';
-	import { ui } from '$lib/player.svelte';
-	import { plugins } from '$lib/plugins.svelte';
+	import { ui } from '$lib/player/player.svelte';
+	import { plugins } from '$lib/plugins/plugins.svelte';
 	import PluginPanel from './PluginPanel.svelte';
 
 	const plugin = $derived(plugins.list.find((p) => p.id === ui.pluginPanel && p.enabled));

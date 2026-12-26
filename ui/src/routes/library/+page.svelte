@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -26,18 +26,18 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as Tooltip from '$lib/components/ui/tooltip';
-	import DownloadsList from '$lib/components/DownloadsList.svelte';
-	import LibrarySongs from '$lib/components/LibrarySongs.svelte';
-	import LocalMusic from '$lib/components/LocalMusic.svelte';
-	import SavedLines from '$lib/components/SavedLines.svelte';
-	import MediaCard from '$lib/components/MediaCard.svelte';
-	import PlaylistMenu from '$lib/components/PlaylistMenu.svelte';
-	import LogoMark from '$lib/components/LogoMark.svelte';
-	import { thumb } from '$lib/thumb';
-	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import Deferred from '$lib/components/Deferred.svelte';
-	import Shelf from '$lib/components/Shelf.svelte';
+	import DownloadsList from '$lib/components/library/DownloadsList.svelte';
+	import LibrarySongs from '$lib/components/library/LibrarySongs.svelte';
+	import LocalMusic from '$lib/components/library/LocalMusic.svelte';
+	import SavedLines from '$lib/components/lyrics/SavedLines.svelte';
+	import MediaCard from '$lib/components/library/MediaCard.svelte';
+	import PlaylistMenu from '$lib/components/library/PlaylistMenu.svelte';
+	import LogoMark from '$lib/components/shell/LogoMark.svelte';
+	import { thumb } from '$lib/library/thumb';
+	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import Deferred from '$lib/components/shell/Deferred.svelte';
+	import Shelf from '$lib/components/library/Shelf.svelte';
 	import type { BrowseItem } from '$lib/api';
 	import {
 		auth,
@@ -49,12 +49,12 @@
 		loadUploadAlbums,
 		openNewPlaylist,
 		syncSavedToYouTube
-	} from '$lib/player.svelte';
-	import { mergeSaved, orderLibrary, unsynced } from '$lib/personal';
-	import { reveal } from '$lib/reveal.svelte';
+	} from '$lib/player/player.svelte';
+	import { mergeSaved, orderLibrary, unsynced } from '$lib/library/personal';
+	import { reveal } from '$lib/motion/reveal.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { openImport } from '$lib/import.svelte';
-	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
+	import { openImport } from '$lib/library/import.svelte';
+	import ExperimentalBadge from '$lib/components/shell/ExperimentalBadge.svelte';
 
 	// `?tab=local` so anything that sends you back here (an album whose files were deleted) lands
 	// on the tab you came from instead of a sign-in prompt.

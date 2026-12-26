@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The album of the year, its record sliding out and spinning.
 	import { t } from '$lib/i18n.svelte';
-	import { thumb } from '$lib/thumb';
-	import { listened } from '$lib/stats';
+	import { thumb } from '$lib/library/thumb';
+	import { listened } from '$lib/library/stats';
 	import { kicker } from './parts.svelte';
 	import { tag as localeTag } from './format';
 	import Sleeve from './Sleeve.svelte';

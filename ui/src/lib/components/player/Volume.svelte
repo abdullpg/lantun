@@ -3,8 +3,8 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { VolumeHighIcon, VolumeMute02Icon } from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
-	import { playback, commitVolume, dragVolume, toggleMute, wheelVolume } from '$lib/player.svelte';
-	import { MUTE_COMBO } from '$lib/shortcuts';
+	import { playback, commitVolume, dragVolume, toggleMute, wheelVolume } from '$lib/player/player.svelte';
+	import { MUTE_COMBO } from '$lib/system/shortcuts';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	/** Extra classes for the row: the bar hides it below md, the stage does not. */

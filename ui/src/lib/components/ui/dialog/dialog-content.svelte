@@ -9,7 +9,7 @@
 	import { HugeiconsIcon } from "@hugeicons/svelte"
 	import { Cancel01Icon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
-	import { glideCentred } from '$lib/glide';
+	import { glideCentred } from '$lib/motion/glide';
 
 	let {
 		ref = $bindable(null),

@@ -3,10 +3,10 @@
 	// against the level that goes in for a dynamics module (of one band for the multiband kinds), or how
 	// a room's sound dies away. Redrawn only when a number moves.
 	import type { RackModule } from '$lib/api';
-	import { curve, type EqType } from '$lib/eq-curve';
-	import type { BandName, CompBand } from '$lib/rack';
+	import { curve, type EqType } from '$lib/audio/eq-curve';
+	import type { BandName, CompBand } from '$lib/audio/rack';
 	import { t } from '$lib/i18n.svelte';
-	import { motionMs } from '$lib/theme.svelte';
+	import { motionMs } from '$lib/theme/theme.svelte';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
 	import { untrack } from 'svelte';

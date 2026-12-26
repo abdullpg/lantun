@@ -20,7 +20,7 @@
 <script lang="ts">
 	import { Tabs as TabsPrimitive } from "bits-ui";
 	import { cn } from "$lib/utils.js";
-	import { slideMark } from "$lib/slidemark";
+	import { slideMark } from "$lib/motion/slidemark";
 
 	let {
 		ref = $bindable(null),

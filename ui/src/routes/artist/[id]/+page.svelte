@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ArtistCarousel } from '$lib/api';
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -17,15 +17,15 @@
 		BookmarkCheck02Icon,
 		ArrowRight01Icon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '$lib/components/LimusicLoader.svelte';
-	import TrackRow from '$lib/components/TrackRow.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import Shelf from '$lib/components/Shelf.svelte';
-	import ArtistYou from '$lib/components/ArtistYou.svelte';
-	import PinnedTitle from '$lib/components/PinnedTitle.svelte';
-	import { heroParallax } from '$lib/heroparallax';
-	import { artworkAccent, toAccent } from '$lib/artcolor';
-	import { thumb } from '$lib/thumb';
+	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
+	import TrackRow from '$lib/components/library/TrackRow.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import Shelf from '$lib/components/library/Shelf.svelte';
+	import ArtistYou from '$lib/components/library/ArtistYou.svelte';
+	import PinnedTitle from '$lib/components/shell/PinnedTitle.svelte';
+	import { heroParallax } from '$lib/motion/heroparallax';
+	import { artworkAccent, toAccent } from '$lib/theme/artcolor';
+	import { thumb } from '$lib/library/thumb';
 	import * as api from '$lib/api';
 	import type { ArtistPage, BrowseItem, PlaylistPage } from '$lib/api';
 	import {
@@ -41,9 +41,9 @@
 		toast,
 		noteLibrary,
 		toggleSaved
-	} from '$lib/player.svelte';
-	import { getCached, putCached } from '$lib/pagecache';
-	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
+	} from '$lib/player/player.svelte';
+	import { getCached, putCached } from '$lib/library/pagecache';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/system/menu';
 	import { t } from '$lib/i18n.svelte';
 
 	let artist = $state<ArtistPage | null>(null);

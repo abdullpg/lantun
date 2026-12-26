@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { motionMs } from '$lib/theme.svelte';
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { motionMs } from '$lib/theme/theme.svelte';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
@@ -12,21 +12,21 @@
 		ViewOffSlashIcon
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import LimusicLoader from '$lib/components/LimusicLoader.svelte';
+	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import HomeHero from '$lib/components/HomeHero.svelte';
-	import Shortcuts from '$lib/components/Shortcuts.svelte';
-	import RecentRail from '$lib/components/RecentRail.svelte';
-	import Shelf from '$lib/components/Shelf.svelte';
-	import ForgottenFavourites from '$lib/components/ForgottenFavourites.svelte';
-	import FamiliarArtists from '$lib/components/FamiliarArtists.svelte';
-	import LiveNow from '$lib/components/LiveNow.svelte';
-	import HourShelf from '$lib/components/HourShelf.svelte';
-	import HomeLayoutDialog from '$lib/components/HomeLayoutDialog.svelte';
-	import RecapPopup from '$lib/components/RecapPopup.svelte';
-	import TrackRowSkeleton from '$lib/components/TrackRowSkeleton.svelte';
+	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import HomeHero from '$lib/components/library/HomeHero.svelte';
+	import Shortcuts from '$lib/components/library/Shortcuts.svelte';
+	import RecentRail from '$lib/components/library/RecentRail.svelte';
+	import Shelf from '$lib/components/library/Shelf.svelte';
+	import ForgottenFavourites from '$lib/components/library/ForgottenFavourites.svelte';
+	import FamiliarArtists from '$lib/components/library/FamiliarArtists.svelte';
+	import LiveNow from '$lib/components/library/LiveNow.svelte';
+	import HourShelf from '$lib/components/library/HourShelf.svelte';
+	import HomeLayoutDialog from '$lib/components/library/HomeLayoutDialog.svelte';
+	import RecapPopup from '$lib/components/dialogs/RecapPopup.svelte';
+	import TrackRowSkeleton from '$lib/components/library/TrackRowSkeleton.svelte';
 	import * as api from '$lib/api';
 	import type { BrowseItem, HomeChip, HomePage, HomeSection } from '$lib/api';
 	import {
@@ -37,7 +37,7 @@
 		playback,
 		seedOnRepeatPick,
 		toast
-	} from '$lib/player.svelte';
+	} from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import {
 		HOME_KINDS,
@@ -46,10 +46,10 @@
 		hiddenSections,
 		interleave,
 		recentItems
-	} from '$lib/personal';
-	import { getCached, putCached } from '$lib/pagecache';
-	import { slideMark } from '$lib/slidemark';
-	import { stickWatch } from '$lib/stickwatch';
+	} from '$lib/library/personal';
+	import { getCached, putCached } from '$lib/library/pagecache';
+	import { slideMark } from '$lib/motion/slidemark';
+	import { stickWatch } from '$lib/system/stickwatch';
 
 	const FORGOTTEN_KEY = 'home:forgotten';
 

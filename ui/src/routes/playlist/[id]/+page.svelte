@@ -1,7 +1,7 @@
 <script lang="ts">
-	import DetailCover from '$lib/components/DetailCover.svelte';
-	import PinnedTitle, { watchHeader } from '$lib/components/PinnedTitle.svelte';
-	import { setWebPref } from '$lib/webprefs';
+	import DetailCover from '$lib/components/library/DetailCover.svelte';
+	import PinnedTitle, { watchHeader } from '$lib/components/shell/PinnedTitle.svelte';
+	import { setWebPref } from '$lib/system/webprefs';
 	import { untrack, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -34,35 +34,35 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import LimusicLoader from '$lib/components/LimusicLoader.svelte';
-	import TrackRow from '$lib/components/TrackRow.svelte';
-	import TrackColumns, { chosen, loadMyPlays, myPlays } from '$lib/components/TrackColumns.svelte';
-	import { availableColumns, fitColumns } from '$lib/trackcolumns';
-	import TrackSelectionBar from '$lib/components/TrackSelectionBar.svelte';
-	import TrackSelectButton from '$lib/components/TrackSelectButton.svelte';
-	import { trackSelection } from '$lib/selection.svelte';
-	import { subtitleCount, withSubtitleCount } from '$lib/trackcount';
-	import EditPlaylistDialog from '$lib/components/EditPlaylistDialog.svelte';
-	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
-	import PlaylistSuggestions from '$lib/components/PlaylistSuggestions.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import NowPlayingPill from '$lib/components/NowPlayingPill.svelte';
-	import ShuffleMark from '$lib/components/ShuffleMark.svelte';
-	import ShuffleMenu from '$lib/components/ShuffleMenu.svelte';
+	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
+	import TrackRow from '$lib/components/library/TrackRow.svelte';
+	import TrackColumns, { chosen, loadMyPlays, myPlays } from '$lib/components/library/TrackColumns.svelte';
+	import { availableColumns, fitColumns } from '$lib/library/trackcolumns';
+	import TrackSelectionBar from '$lib/components/library/TrackSelectionBar.svelte';
+	import TrackSelectButton from '$lib/components/library/TrackSelectButton.svelte';
+	import { trackSelection } from '$lib/library/selection.svelte';
+	import { subtitleCount, withSubtitleCount } from '$lib/library/trackcount';
+	import EditPlaylistDialog from '$lib/components/dialogs/EditPlaylistDialog.svelte';
+	import TrackFilter, { filterTracks } from '$lib/components/library/TrackFilter.svelte';
+	import PlaylistSuggestions from '$lib/components/library/PlaylistSuggestions.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import NowPlayingPill from '$lib/components/player/NowPlayingPill.svelte';
+	import ShuffleMark from '$lib/components/player/ShuffleMark.svelte';
+	import ShuffleMenu from '$lib/components/player/ShuffleMenu.svelte';
 	import * as api from '$lib/api';
 	import { ON_REPEAT_ID } from '$lib/api';
 	import type { BrowseItem, PlaylistPage, SongItem } from '$lib/api';
-	import { dragScroll, PLAYLIST_ROW_MIME } from '$lib/dnd';
-	import { canDropAt, reorder, successorId } from '$lib/reorder';
-	import { getCached, putCached, invalidateCachedPrefix } from '$lib/pagecache';
-	import { thumb } from '$lib/thumb';
-	import { appearance } from '$lib/theme.svelte';
-	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/menu';
-	import { rowWindow } from '$lib/rows';
-	import { rowScroller } from '$lib/rows.svelte';
-	import { restoreTo } from '$lib/scrollrestore';
+	import { dragScroll, PLAYLIST_ROW_MIME } from '$lib/library/dnd';
+	import { canDropAt, reorder, successorId } from '$lib/player/reorder';
+	import { getCached, putCached, invalidateCachedPrefix } from '$lib/library/pagecache';
+	import { thumb } from '$lib/library/thumb';
+	import { appearance } from '$lib/theme/theme.svelte';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/system/menu';
+	import { rowWindow } from '$lib/library/rows';
+	import { rowScroller } from '$lib/library/rows.svelte';
+	import { restoreTo } from '$lib/system/scrollrestore';
 	import { t } from '$lib/i18n.svelte';
-	import { imp, updateFromSpotify } from '$lib/import.svelte';
+	import { imp, updateFromSpotify } from '$lib/library/import.svelte';
 
 	import {
 		SORTS,
@@ -71,7 +71,7 @@
 		sortSongs,
 		storedExactly,
 		type SortKey
-	} from '$lib/sort';
+	} from '$lib/library/sort';
 	import {
 		addPick,
 		addToLibrary,
@@ -101,7 +101,7 @@
 		lastPlaylistAdd,
 		lastPlaylistRemove,
 		refreshLocalPlaylists
-	} from '$lib/player.svelte';
+	} from '$lib/player/player.svelte';
 
 	// `$state.raw`, not `$state`: a deep proxy makes every read of a row go through a trap and
 	// create a signal, and this list runs to five figures. Measured at 5,000 rows, one filter pass

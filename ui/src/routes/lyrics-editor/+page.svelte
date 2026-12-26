@@ -57,7 +57,7 @@
 		UserMultiple02Icon,
 		ViewIcon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '$lib/components/LimusicLoader.svelte';
+	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Slider } from '$lib/components/ui/slider';
@@ -67,22 +67,22 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Popover from '$lib/components/ui/popover';
-	import LimusicNotice from '$lib/components/LimusicNotice.svelte';
-	import LyricTimeline from '$lib/components/LyricTimeline.svelte';
-	import LyricsView, { prefs as lyricsPrefs, toggle as toggleLyricsPref } from '$lib/components/LyricsView.svelte';
-	import SongMap from '$lib/components/SongMap.svelte';
+	import LimusicNotice from '$lib/components/dialogs/LimusicNotice.svelte';
+	import LyricTimeline from '$lib/components/lyrics/LyricTimeline.svelte';
+	import LyricsView, { prefs as lyricsPrefs, toggle as toggleLyricsPref } from '$lib/components/lyrics/LyricsView.svelte';
+	import SongMap from '$lib/components/stats/SongMap.svelte';
 	import * as api from '$lib/api';
 	import { isLocalId } from '$lib/api';
-	import { holdCrossfade, np, playAt, playback, seekTo, toast, ui } from '$lib/player.svelte';
-	import { inRoom } from '$lib/lt.svelte';
-	import { link } from '$lib/link.svelte';
-	import { limusic, liveRevision, refreshAccount, submitLyrics } from '$lib/limusic.svelte';
-	import { submitMessage, type Message } from '$lib/limusic';
-	import { isGone, reviewErrorKey } from '$lib/review';
-	import { thumb } from '$lib/thumb';
+	import { holdCrossfade, np, playAt, playback, seekTo, toast, ui } from '$lib/player/player.svelte';
+	import { inRoom } from '$lib/integrations/lt.svelte';
+	import { link } from '$lib/integrations/link.svelte';
+	import { limusic, liveRevision, refreshAccount, submitLyrics } from '$lib/integrations/limusic.svelte';
+	import { submitMessage, type Message } from '$lib/integrations/limusic';
+	import { isGone, reviewErrorKey } from '$lib/library/review';
+	import { thumb } from '$lib/library/thumb';
 	import { t } from '$lib/i18n.svelte';
-	import { keyOf, typing } from '$lib/shortcuts';
-	import { KIND_CLASS, KIND_LABEL } from '$lib/lyricsSources';
+	import { keyOf, typing } from '$lib/system/shortcuts';
+	import { KIND_CLASS, KIND_LABEL } from '$lib/lyrics/lyricsSources';
 	import {
 		NAME_MAX,
 		artistNames,
@@ -124,7 +124,7 @@
 		wordsTimed,
 		type EdLine,
 		type EdWord
-	} from '$lib/lyricsedit';
+	} from '$lib/lyrics/lyricsedit';
 
 	const SPEED_KEY = 'lyrics_editor_speed';
 	const OFFSET_KEY = 'lyrics_editor_tap_offset';

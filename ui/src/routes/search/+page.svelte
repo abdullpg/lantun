@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-	import { scrollReveal } from '$lib/scrollreveal';
+	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -25,22 +25,22 @@
 		Video01Icon,
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import Deferred from '$lib/components/Deferred.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
-	import MediaCard from '$lib/components/MediaCard.svelte';
-	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
-	import SearchSuggest from '$lib/components/SearchSuggest.svelte';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
-	import Shelf from '$lib/components/Shelf.svelte';
-	import TopResult from '$lib/components/TopResult.svelte';
-	import TrackRow from '$lib/components/TrackRow.svelte';
-	import TrackRowSkeleton from '$lib/components/TrackRowSkeleton.svelte';
-	import TrackSelectionBar from '$lib/components/TrackSelectionBar.svelte';
-	import TrackSelectButton from '$lib/components/TrackSelectButton.svelte';
-	import { trackSelection, type TrackSelection } from '$lib/selection.svelte';
+	import Deferred from '$lib/components/shell/Deferred.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import MediaCard from '$lib/components/library/MediaCard.svelte';
+	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
+	import SearchSuggest from '$lib/components/shell/SearchSuggest.svelte';
+	import SectionHeading from '$lib/components/shell/SectionHeading.svelte';
+	import Shelf from '$lib/components/library/Shelf.svelte';
+	import TopResult from '$lib/components/library/TopResult.svelte';
+	import TrackRow from '$lib/components/library/TrackRow.svelte';
+	import TrackRowSkeleton from '$lib/components/library/TrackRowSkeleton.svelte';
+	import TrackSelectionBar from '$lib/components/library/TrackSelectionBar.svelte';
+	import TrackSelectButton from '$lib/components/library/TrackSelectButton.svelte';
+	import { trackSelection, type TrackSelection } from '$lib/library/selection.svelte';
 	import * as api from '$lib/api';
 	import type { BrowseItem, Mood, MoodSection, SearchResults, SongItem } from '$lib/api';
-	import { getCached, putCached } from '$lib/pagecache';
+	import { getCached, putCached } from '$lib/library/pagecache';
 	import {
 		auth,
 		clearSearches,
@@ -50,10 +50,10 @@
 		personal,
 		playSong,
 		playback
-	} from '$lib/player.svelte';
-	import { asSong } from '$lib/browse';
-	import { thumb } from '$lib/thumb';
-import { slideMark } from '$lib/slidemark';
+	} from '$lib/player/player.svelte';
+	import { asSong } from '$lib/library/browse';
+	import { thumb } from '$lib/library/thumb';
+import { slideMark } from '$lib/motion/slidemark';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };

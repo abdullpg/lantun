@@ -2,7 +2,7 @@
 	// The look of the plugins that are on. The host has already cleaned their CSS (crates/plugin-host
 	// css.rs); it is set as text, never as markup. Taken down while a consent dialog is up, and
 	// Ctrl+Alt+Shift+P switches every plugin off, whatever the window looks like.
-	import { disablePlugins, plugins } from '$lib/plugins.svelte';
+	import { disablePlugins, plugins } from '$lib/plugins/plugins.svelte';
 
 	const sheets = $derived(
 		plugins.guard

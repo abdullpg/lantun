@@ -1,7 +1,7 @@
 // The story, in order. A new slide is one component and one entry here (the contract is at the head
 // of Recap.svelte).
-import { byMonth, decadeOf, longestRun } from '$lib/recap';
-import { busiest } from '$lib/stats';
+import { byMonth, decadeOf, longestRun } from '$lib/library/recap';
+import { busiest } from '$lib/library/stats';
 import { byArtist } from './derive';
 import SlideAlbum from './SlideAlbum.svelte';
 import SlideArtist from './SlideArtist.svelte';

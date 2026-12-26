@@ -1,9 +1,9 @@
 <script lang="ts">
 	// When in the day the listening happens (a ring of its 24 hours), and what played then.
 	import { t } from '$lib/i18n.svelte';
-	import { thumb } from '$lib/thumb';
-	import { byHour, persona } from '$lib/recap';
-	import { busiest, listened } from '$lib/stats';
+	import { thumb } from '$lib/library/thumb';
+	import { byHour, persona } from '$lib/library/recap';
+	import { busiest, listened } from '$lib/library/stats';
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { fmt, hourName, percent, plays, tag } from './format';

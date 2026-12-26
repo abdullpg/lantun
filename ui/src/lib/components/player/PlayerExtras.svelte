@@ -10,9 +10,9 @@
 		Moon02Icon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
-	import { playback, toast, ui } from '$lib/player.svelte';
-	import { cancelSleepTimer, SLEEP_OPTIONS, sleepTimer, startSleepTimer } from '$lib/sleepTimer.svelte';
-	import { link } from '$lib/link.svelte';
+	import { playback, toast, ui } from '$lib/player/player.svelte';
+	import { cancelSleepTimer, SLEEP_OPTIONS, sleepTimer, startSleepTimer } from '$lib/player/sleepTimer.svelte';
+	import { link } from '$lib/integrations/link.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	let {

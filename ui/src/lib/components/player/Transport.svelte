@@ -1,5 +1,5 @@
 <script lang="ts">
-	import PlayPauseIcon from '../PlayPauseIcon.svelte';
+	import PlayPauseIcon from './PlayPauseIcon.svelte';
 	// Shuffle (or speed), previous, play, next, repeat. Shared by the player bar and the stage.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -10,9 +10,9 @@
 		GoBackward15SecIcon,
 		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '../LimusicLoader.svelte';
-	import SpeedPicker from '../SpeedPicker.svelte';
-	import ShuffleMark from '../ShuffleMark.svelte';
+	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import SpeedPicker from './SpeedPicker.svelte';
+	import ShuffleMark from './ShuffleMark.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as api from '$lib/api';
 	import {
@@ -24,8 +24,8 @@
 		trackLoading,
 		SKIP_SECS,
 		skipBy
-	} from '$lib/player.svelte';
-	import { MOD } from '$lib/shortcuts';
+	} from '$lib/player/player.svelte';
+	import { MOD } from '$lib/system/shortcuts';
 	import { t } from '$lib/i18n.svelte';
 
 	// Hold Next to fade out before it skips; a plain click still skips at once. `held` tells

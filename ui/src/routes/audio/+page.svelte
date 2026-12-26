@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { staggerOnce } from '$lib/scrollreveal';
+	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The effects rack (rack.ts, player/src/rack.rs). A kind may be in it more than once, so modules
 	// are told apart by id. This page owns the state; every change goes to
 	// the player at once (throttled), and Rust saves it when the changes stop.
@@ -36,7 +36,7 @@
 	import Multiband from '$lib/components/audio/Multiband.svelte';
 	import ParamField from '$lib/components/audio/ParamField.svelte';
 	import Visualizer from '$lib/components/audio/Visualizer.svelte';
-	import ErrorState from '$lib/components/ErrorState.svelte';
+	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Popover from '$lib/components/ui/popover';
@@ -46,8 +46,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as api from '$lib/api';
 	import type { EqPreset, Rack, RackModule } from '$lib/api';
-	import { EQ_LIMITS, clampBand, type EqBand } from '$lib/eq-curve';
-	import { throttleLatest } from '$lib/audio-eq';
+	import { EQ_LIMITS, clampBand, type EqBand } from '$lib/audio/eq-curve';
+	import { throttleLatest } from '$lib/audio/audio-eq';
 	import {
 		BALANCE,
 		MIN_BANDS,
@@ -79,11 +79,11 @@
 		type EqParams,
 		type Kind,
 		type Param
-	} from '$lib/rack';
-	import { slideMark } from '$lib/slidemark';
-	import { np, toast } from '$lib/player.svelte';
-	import { view } from '$lib/video.svelte';
-	import { anim, RATES, setAnimRate } from '$lib/spectrum.svelte';
+	} from '$lib/audio/rack';
+	import { slideMark } from '$lib/motion/slidemark';
+	import { np, toast } from '$lib/player/player.svelte';
+	import { view } from '$lib/system/video.svelte';
+	import { anim, RATES, setAnimRate } from '$lib/audio/spectrum.svelte';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
 	let rack = $state<Rack | null>(null);

@@ -4,10 +4,10 @@
 	import { FavouriteIcon, Add01Icon } from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
 	import * as api from '$lib/api';
-	import { playback, openAddToPlaylist, toggleNowPlayingRating } from '$lib/player.svelte';
-	import { MOD } from '$lib/shortcuts';
+	import { playback, openAddToPlaylist, toggleNowPlayingRating } from '$lib/player/player.svelte';
+	import { MOD } from '$lib/system/shortcuts';
 	import { t } from '$lib/i18n.svelte';
-	import TrackMenu from '../TrackMenu.svelte';
+	import TrackMenu from '../library/TrackMenu.svelte';
 
 	/** Extra classes for like and add: the bar hides them below lg, where the ⋮ menu carries them. */
 	let { class: cls = '', full = false }: { class?: string; full?: boolean } = $props();
