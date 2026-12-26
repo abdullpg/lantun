@@ -153,16 +153,13 @@ Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Build di Windows
 
-Taruh `libmpv-2.dll` dan pustaka impornya di folder `.libmpv`, lalu:
-
 ```powershell
-cargo install tauri-cli
-cd ui; npm install; cd ..
-$env:RUSTFLAGS = '-L native=<folder repo>\.libmpv'
-cargo tauri build
+scripts\windows\setup.ps1   # sekali: cek alat, ambil libmpv dan runtime Visual C++
+scripts\windows\build.ps1   # installer .exe dan .msi di target\release\bundle
+scripts\windows\check.ps1   # format, tipe UI, dan semua tes
 ```
 
-Installer `.exe` dan `.msi` ada di `target\release\bundle`. Tes: `npm test` di folder `ui`, dan `cargo test --workspace` dengan `RUSTFLAGS` yang sama.
+Butuh Rust, Node.js, pnpm, `cargo install tauri-cli`, dan Visual Studio Build Tools (C++). Script lain untuk Linux dan macOS ada di [scripts/README.md](scripts/README.md).
 
 ## Build dari sumber (Ubuntu)
 
