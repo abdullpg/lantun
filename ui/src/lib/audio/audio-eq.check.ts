@@ -1,4 +1,4 @@
-// Self-check for `audio-eq.ts`: `node --experimental-strip-types ui/src/lib/audio-eq.check.ts`
+// Self-check for `audio-eq.ts`: `node --experimental-strip-types ui/src/lib/audio/audio-eq.check.ts`
 import { biquad, curve, graphicBands, responseDb, type EqMode, type EqState } from './eq-curve.ts';
 import { fitBands, level01, noPeaks, sameEq, stepPeaks, throttleLatest } from './audio-eq.ts';
 

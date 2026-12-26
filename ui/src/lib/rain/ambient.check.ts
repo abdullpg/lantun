@@ -1,6 +1,6 @@
 // Self-check for the ambient light's blur kernel in `ambient.ts`:
 //
-//     node --experimental-strip-types ui/src/lib/ambient.check.ts
+//     node --experimental-strip-types ui/src/lib/rain/ambient.check.ts
 //
 // The glow is blended into itself every frame, so a kernel whose weights don't sum to one brightens
 // or darkens it on every pass. Prints "ok" and exits 0, or throws on the first broken invariant.

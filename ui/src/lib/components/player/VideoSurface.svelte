@@ -58,7 +58,7 @@
 	const SYNC_SEEKS = 3;
 	const SYNC_WAIT = 4000;
 	/** How long the picture keeps running once nobody can use it: the window is hidden (opening the
-	 *  mini player hides the main window, src-tauri/src/mini.rs), or the music is paused with the
+	 *  mini player hides the main window, src-tauri/src/desktop/mini.rs), or the music is paused with the
 	 *  player view shut. Coming back from either is the same expensive mid-track seek that reopening
 	 *  the view used to be, so it is worth holding through a short absence rather than stopping on
 	 *  the spot. Past the grace the element goes `dormant`: paused *and* released, src off, because

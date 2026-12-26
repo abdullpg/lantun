@@ -114,7 +114,7 @@ export function parkVideo(box?: HTMLElement) {
 }
 
 // --- Linux and Windows: mpv draws the picture under the page ------------------------------------
-// (src-tauri/src/nativevideo.rs, nativevideo_windows.rs). The window is transparent, so a hole with
+// (src-tauri/src/desktop/nativevideo.rs, nativevideo_windows.rs). The window is transparent, so a hole with
 // nothing under it shows the desktop. GTK draws each frame with whatever the webview last
 // presented, and a page change takes a frame or two to get there, while Rust moves the picture on
 // its very next one. So the hole never gets ahead of the picture: it shrinks at once to what the

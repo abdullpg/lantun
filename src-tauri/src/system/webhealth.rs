@@ -7,7 +7,7 @@
 //! 1. the web process died (crash, OOM kill, fd exhaustion): `web-process-terminated`;
 //! 2. it is alive with its main thread stuck: `is-web-process-responsive` goes false, which WebKit
 //!    mostly checks while it waits on input, so an untouched window may only trip it on a click;
-//! 3. it runs but no frame reaches the screen: the page's own frame probe (`ui/src/lib/errlog.ts`);
+//! 3. it runs but no frame reaches the screen: the page's own frame probe (`ui/src/lib/system/errlog.ts`);
 //! 4. this process's GTK main thread is blocked: the stamp the health thread posts every 5 s.
 //!
 //! 1 and 2 reload the page at the app root, at most [`Budget::MAX`] times per window in

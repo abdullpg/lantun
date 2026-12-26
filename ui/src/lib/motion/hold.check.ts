@@ -1,6 +1,6 @@
 // Self-check for the counted hold in `hold.ts`, run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/hold.check.ts
+//     node --experimental-strip-types ui/src/lib/motion/hold.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { holdCounter } from './hold.ts';

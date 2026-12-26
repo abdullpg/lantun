@@ -1,6 +1,6 @@
 // Self-check for `scrolling.ts`, run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/scrolling.check.ts
+//     node --experimental-strip-types ui/src/lib/system/scrolling.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { noteScroll, scrolling, selfScroll } from './scrolling.ts';

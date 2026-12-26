@@ -1,7 +1,7 @@
 // Self-check for the pure personalization logic in `personal.ts`. There is no test runner in `ui/`
 // and this doesn't warrant adding one — node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/personal.check.ts
+//     node --experimental-strip-types ui/src/lib/library/personal.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app, so it
 // never reaches the bundle.

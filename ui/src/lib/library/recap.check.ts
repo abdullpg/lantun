@@ -1,6 +1,6 @@
 // Self-check for the Recap's calendar (`recap.ts`), run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/recap.check.ts
+//     node --experimental-strip-types ui/src/lib/library/recap.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import {

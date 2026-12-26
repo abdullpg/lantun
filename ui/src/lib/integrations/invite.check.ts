@@ -1,6 +1,6 @@
 // Self-check for Listen Together invites and room links (`invite.ts`).
 //
-//     node --experimental-strip-types ui/src/lib/invite.check.ts
+//     node --experimental-strip-types ui/src/lib/integrations/invite.check.ts
 import { makeInvite, makeInviteLink, parseInvite, parseInviteLink } from './invite.ts';
 
 function eq(got: unknown, want: unknown, what: string): void {

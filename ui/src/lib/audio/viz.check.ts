@@ -1,4 +1,4 @@
-// Self-check for `viz.ts`: `node --experimental-strip-types ui/src/lib/viz.check.ts`
+// Self-check for `viz.ts`: `node --experimental-strip-types ui/src/lib/audio/viz.check.ts`
 import { ISO_31 } from './eq-curve.ts';
 import { bandLevel, follower, VIZ_DEFAULT, VIZ_STYLES, bandFreqs, drawViz, ease, meanBetween, posOf, readViz, resample } from './viz.ts';
 

@@ -8,7 +8,7 @@ per-OS app-data path). `<ext>` is a best-effort guess from the resolved itag (`m
 but tidiness.
 
 Bookkeeping: the `downloads` table in the same `limusic.sqlite` as everything else
-(`src-tauri/src/db.rs`). One row per videoId:
+(`src-tauri/src/library/db/`). One row per videoId:
 
 | Column | Contents |
 |---|---|

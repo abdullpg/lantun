@@ -284,7 +284,7 @@ pub async fn set_rect(
 }
 
 // --- Ambient light ------------------------------------------------------------------------------
-// The glow around the picture (ui/src/lib/ambient.ts) is drawn by the page, which cannot see what
+// The glow around the picture (ui/src/lib/rain/ambient.ts) is drawn by the page, which cannot see what
 // mpv draws under it. So while the page asks for it, a frame is also shrunk on the GPU to about
 // 100x56 and read back, ~22 KB a frame, for `ambient_frame` to hand over. Only while a request is
 // waiting: the page asks about 15 times a second, slower than most videos play, and a frame nobody

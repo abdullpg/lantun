@@ -51,7 +51,7 @@ export const autoeqIndex = (refresh: boolean) =>
 export const autoeqApply = (path: string, name: string, id?: string) => invoke<Rack>('autoeq_apply', { path, name, id });
 /** The spectrum analyzer's filter and feed. Use `subscribeSpectrum` (spectrum.svelte.ts), which
  *  turns it on for the first viewer and off after the last. `onBytes` gets one byte per band
- *  (src-tauri/src/spectrum.rs), at most about 30 times a second and only when something changed. */
+ *  (src-tauri/src/audio/spectrum.rs), at most about 30 times a second and only when something changed. */
 export function setSpectrum(on: boolean, fine = false, onBytes?: (bytes: ArrayBuffer) => void) {
 	const feed = new Channel<ArrayBuffer>();
 	if (onBytes) feed.onmessage = onBytes;

@@ -1,6 +1,6 @@
 // Self-check for the track list columns (`trackcolumns.ts`), run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/trackcolumns.check.ts
+//     node --experimental-strip-types ui/src/lib/library/trackcolumns.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { addedLabel, availableColumns, DEFAULT_COLUMNS, fitColumns, parseColumns } from './trackcolumns.ts';

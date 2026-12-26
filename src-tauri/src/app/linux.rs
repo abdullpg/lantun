@@ -231,7 +231,7 @@ pub(crate) fn heal_lost_release(webview: &webkit2gtk::WebView) {
 }
 
 /// WebGL in the main window, which [`tune_webview`] turns off: the ambient light draws its glow with
-/// it (ui/src/lib/ambient.ts), so it is on exactly while that setting is. WebKit checks the setting
+/// it (ui/src/lib/rain/ambient.ts), so it is on exactly while that setting is. WebKit checks the setting
 /// when the page asks for a context, so a change applies without a reload.
 #[cfg(target_os = "linux")]
 pub(crate) fn set_webgl(app: &tauri::AppHandle, on: bool) {

@@ -1,4 +1,4 @@
-// Self-check for `lyricvoices.ts`: `node --experimental-strip-types ui/src/lib/lyricvoices.check.ts`
+// Self-check for `lyricvoices.ts`: `node --experimental-strip-types ui/src/lib/lyrics/lyricvoices.check.ts`
 import { groups, releases, turns, voices } from './lyricvoices.ts';
 
 function ok(cond: boolean, what: string) {

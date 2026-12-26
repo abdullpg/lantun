@@ -1,6 +1,6 @@
 // Self-check for the lyric editor's logic in `lyricsedit.ts`. Same shape as `timecode.check.ts`:
 //
-//     node --experimental-strip-types ui/src/lib/lyricsedit.check.ts
+//     node --experimental-strip-types ui/src/lib/lyrics/lyricsedit.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 import {

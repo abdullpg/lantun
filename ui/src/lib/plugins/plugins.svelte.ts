@@ -1,4 +1,4 @@
-// What plugins there are, and carrying out what they answer (src-tauri/src/plugins.rs).
+// What plugins there are, and carrying out what they answer (src-tauri/src/plugins/mod.rs).
 import {
 	nextTrack,
 	prevTrack,

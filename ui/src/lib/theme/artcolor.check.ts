@@ -1,7 +1,7 @@
 // Self-check for the artwork accent picker (`artcolor.ts`). No test runner in `ui/` (see
 // color.check.ts) — node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/artcolor.check.ts
+//     node --experimental-strip-types ui/src/lib/theme/artcolor.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { pickAccent, toAccent } from './artcolor.ts';

@@ -102,7 +102,7 @@ macro_rules! params {
     )*};
 }
 
-// The UI's copy of these ranges is `PARAMS` in `ui/src/lib/rack.ts`. Frequencies in Hz, times in ms.
+// The UI's copy of these ranges is `PARAMS` in `ui/src/lib/audio/rack.ts`. Frequencies in Hz, times in ms.
 params! {
     Highpass { freq = 30.0 in 10.0..=2000.0, q = 0.707 in 0.1..=4.0, }
     Lowpass { freq = 16000.0 in 200.0..=20000.0, q = 0.707 in 0.1..=4.0, }

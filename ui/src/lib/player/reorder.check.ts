@@ -1,6 +1,6 @@
 // Self-check for playlist row reordering (`reorder.ts`).
 // Run with:
-//     node --experimental-strip-types ui/src/lib/reorder.check.ts
+//     node --experimental-strip-types ui/src/lib/player/reorder.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import type { SongItem } from '../api.ts';

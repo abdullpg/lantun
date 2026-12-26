@@ -1,6 +1,6 @@
 // Self-check for the helpers in `timecode.ts`. Same shape as `ytlink.check.ts`:
 //
-//     node --experimental-strip-types ui/src/lib/timecode.check.ts
+//     node --experimental-strip-types ui/src/lib/player/timecode.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 import { formatClock, parseClock, parseYtStart, splitTimecodes } from './timecode.ts';

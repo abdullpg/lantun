@@ -1,6 +1,6 @@
 // Self-check for the playlist header's track count (`trackcount.ts`), run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/trackcount.check.ts
+//     node --experimental-strip-types ui/src/lib/library/trackcount.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { subtitleCount, withSubtitleCount } from './trackcount.ts';

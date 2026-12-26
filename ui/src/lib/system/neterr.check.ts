@@ -1,7 +1,7 @@
 // Self-check for the network-error classifier in `neterr.ts`. There is no test runner in `ui/` and
 // this doesn't warrant adding one, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/neterr.check.ts
+//     node --experimental-strip-types ui/src/lib/system/neterr.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 import { isUnreachable, friendlyNetError } from './neterr.ts';

@@ -1,4 +1,4 @@
-// node --experimental-strip-types ui/src/lib/selection.check.ts
+// node --experimental-strip-types ui/src/lib/library/selection.check.ts
 import type { SongItem } from '../api.ts';
 import { emptySelection, reconcileSelection, reconcileTracks, retainSelection, toggleTrack, visibleTrackKeys } from './selection.ts';
 

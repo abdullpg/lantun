@@ -1,7 +1,7 @@
 // Self-check for the queue panel's layout (`queue.ts`). Same deal as `dnd.check.ts`: no test runner
 // in `ui/`, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/queue.check.ts
+//     node --experimental-strip-types ui/src/lib/player/queue.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import type { QueueState, SongItem } from '../api.ts';

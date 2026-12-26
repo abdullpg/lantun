@@ -1,7 +1,7 @@
 // Self-check: a drag whose release never arrives (a screenshot tool took the window) must not leave
 // the knob where the pointer was.
 //
-//     node --experimental-strip-types ui/src/lib/dragswitch.check.ts
+//     node --experimental-strip-types ui/src/lib/motion/dragswitch.check.ts
 import { dragSwitch } from './dragswitch.ts';
 
 function ok(cond: boolean, what: string): void {

@@ -1,4 +1,4 @@
-// Self-check for `rack.ts`: `node --experimental-strip-types ui/src/lib/rack.check.ts`
+// Self-check for `rack.ts`: `node --experimental-strip-types ui/src/lib/audio/rack.check.ts`
 import type { EqPreset, Rack } from '../api';
 import { compBands, joinBand, splitBand, KINDS, PARAMS, applyPreset, equalizerOf, nextId, numberOf, calcFreqs, flatEq, fromPos, logBands, matchesPreset, move, newModule, normalize, setBandCount, setEqMode, sortBands, toPos, presetId, with31 } from './rack.ts';
 import { curve as response, legacyToState } from './eq-curve.ts';

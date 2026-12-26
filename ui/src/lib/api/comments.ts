@@ -92,7 +92,7 @@ export interface CommentActionOutcome {
 	actions: CommentAction[];
 }
 
-/** Why a comments command failed: `CommentsError` in `src-tauri/src/commands.rs`. */
+/** Why a comments command failed: `CommentsError` in `src-tauri/src/commands/`. */
 const COMMENTS_ERROR_KINDS = ['account_changed', 'busy', 'rejected', 'gone', 'uncertain', 'failed'] as const;
 export type CommentsErrorKind = (typeof COMMENTS_ERROR_KINDS)[number];
 

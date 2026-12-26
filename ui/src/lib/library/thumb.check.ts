@@ -1,6 +1,6 @@
 // Self-check for the URL rewrites in `thumb.ts`. Plain node, like the other checks here:
 //
-//     node --experimental-strip-types ui/src/lib/thumb.check.ts
+//     node --experimental-strip-types ui/src/lib/library/thumb.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 import { thumb } from './thumb.ts';

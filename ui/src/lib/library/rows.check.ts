@@ -1,7 +1,7 @@
 // Self-check for the row window (`rows.ts`). Same deal as `queue.check.ts` — no test runner in
 // `ui/`, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/rows.check.ts
+//     node --experimental-strip-types ui/src/lib/library/rows.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. The bugs this guards are the
 // two that make a windowed list feel broken rather than fast: a scroll height that changes as you

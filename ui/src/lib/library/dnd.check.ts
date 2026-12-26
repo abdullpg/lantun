@@ -1,7 +1,7 @@
 // Self-check for the drag edge-scroll ramp in `dnd.ts`. Same deal as `personal.check.ts` — no test
 // runner in `ui/`, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/dnd.check.ts
+//     node --experimental-strip-types ui/src/lib/library/dnd.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. The rAF loop around this needs
 // a DOM and gets verified by dragging something; the arithmetic that decides which way and how hard

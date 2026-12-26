@@ -1,6 +1,6 @@
 // Self-check for the retry ladder in `reconnect.ts`:
 //
-//     node --experimental-strip-types ui/src/lib/reconnect.check.ts
+//     node --experimental-strip-types ui/src/lib/system/reconnect.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 // Timers and the reachability probe are stubbed so the ladder is stepped by hand.

@@ -1,7 +1,7 @@
 // Self-check for playlist sorting (`sort.ts`). Same deal as `rows.check.ts` — no test runner in
 // `ui/`, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/sort.check.ts
+//     node --experimental-strip-types ui/src/lib/library/sort.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. What this guards is the part
 // the queue depends on: the sorted list has to hold exactly the same tracks as the input (never

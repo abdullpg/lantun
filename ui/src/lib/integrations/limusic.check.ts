@@ -1,4 +1,4 @@
-// Self-check for `limusic.ts`: `node --experimental-strip-types ui/src/lib/limusic.check.ts`
+// Self-check for `limusic.ts`: `node --experimental-strip-types ui/src/lib/integrations/limusic.check.ts`
 import {
 	REPORT_REASONS,
 	accountErrorKey,

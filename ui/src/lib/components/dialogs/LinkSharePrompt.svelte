@@ -1,6 +1,6 @@
 <script lang="ts">
 	// "Share with <device>?": asked once per linked device, the first time it says hello with sync
-	// (src-tauri/src/devicelink/sync.rs), wherever the app is. Closing it is a no; each device card
+	// (src-tauri/src/services/devicelink/sync.rs), wherever the app is. Closing it is a no; each device card
 	// on Devices has the switch to change the answer.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { SmartPhone01Icon } from '@hugeicons/core-free-icons';

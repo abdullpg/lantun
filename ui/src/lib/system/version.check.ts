@@ -1,6 +1,6 @@
 // Self-check for `version.ts`, the updater's version ordering. No test runner in `ui/`:
 //
-//     node --experimental-strip-types ui/src/lib/version.check.ts
+//     node --experimental-strip-types ui/src/lib/system/version.check.ts
 //
 // The bug this guards: splitting `1.1.0-rc.1` on dots made `0-rc` a NaN, so every RC compared as
 // neither newer nor older, and the banner called the step from 1.1.0-rc.2 to 1.1.0 a rollback.

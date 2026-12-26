@@ -11,7 +11,7 @@ Everything below is per-OS under Tauri's app-data dir for identifier `com.limusi
 
 ## 1. SQLite: `limusic.sqlite`
 
-The canonical store of your saved Google accounts and the active session. Schema: `src-tauri/src/db.rs`.
+The canonical store of your saved Google accounts and the active session. Schema: `src-tauri/src/library/db/`.
 
 ### `accounts` table
 
@@ -45,7 +45,7 @@ Databases from before multi-account are migrated once on open (`Db::open`): the 
 
 ## 2. Webview cookie store: the login window's own Google session
 
-The sign-in webview (`src-tauri/src/session.rs`) is persistent (non-incognito) on purpose. Its
+The sign-in webview (`src-tauri/src/youtube/session.rs`) is persistent (non-incognito) on purpose. Its
 cookies live in the OS webview profile data *next to* the app data dir, not in the SQLite file:
 
 - **Windows (WebView2):** user-data folder under `%LOCALAPPDATA%\com.limusic.desktop\EBWebView\`

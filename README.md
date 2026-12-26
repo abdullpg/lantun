@@ -174,6 +174,10 @@ cargo tauri build --bundles deb --config '{"build":{"beforeBuildCommand":""}}'
 
 Platform lain: [docs/BUILD-PLATFORMS.md](docs/BUILD-PLATFORMS.md) (dokumen asli Limusic).
 
+## Struktur kode
+
+Peta folder dan tempat mengubah tiap fitur: [docs/STRUCTURE.md](docs/STRUCTURE.md).
+
 ## Lisensi
 
 GPL-3.0-or-later, sama seperti Limusic. Lihat [LICENSE](LICENSE) dan [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

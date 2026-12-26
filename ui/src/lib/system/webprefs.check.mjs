@@ -1,6 +1,6 @@
 // Self-check for the webview preference list (`webprefs.ts`), run by `pnpm test`:
 //
-//     node ui/src/lib/webprefs.check.mjs
+//     node ui/src/lib/system/webprefs.check.mjs
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. The list is a copy of keys the
 // app writes elsewhere, so the thing worth checking is that every one of them is still written

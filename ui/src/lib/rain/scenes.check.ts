@@ -1,5 +1,5 @@
 // Self-check: every scene paints without throwing and keeps its ring list bounded.
-//     node --experimental-strip-types ui/src/lib/scenes.check.ts
+//     node --experimental-strip-types ui/src/lib/rain/scenes.check.ts
 import { SCENE_IDS, drawScene, fit, newSceneState } from './scenes.ts';
 
 const gradient = { addColorStop() {} };

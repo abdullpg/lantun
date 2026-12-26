@@ -29,7 +29,7 @@ Event dari UI ──▶ plugin_event ──▶ wasmi (fuel, memori) ──▶ Re
 | `src-tauri/src/plugins/events.rs` | kirim event, jalankan aksi |
 | `src-tauri/src/plugins/access.rs` | internet, file, tautan, catatan aktivitas |
 | `src-tauri/src/plugins/lists.rs` | sumber dan unduhan |
-| `ui/src/lib/plugins.svelte.ts` | bagian layar dari jawaban plugin |
+| `ui/src/lib/plugins/plugins.svelte.ts` | bagian layar dari jawaban plugin |
 | `ui/src/lib/components/plugins/` | Pusat Plugin, dialog persetujuan, panel, pemeriksa |
 | `plugins/` | clone repo `data` (diabaikan git repo ini) |
 

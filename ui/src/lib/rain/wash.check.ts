@@ -1,6 +1,6 @@
 // Self-check for the cover wash's pixel work in `wash.ts`:
 //
-//     node --experimental-strip-types ui/src/lib/wash.check.ts
+//     node --experimental-strip-types ui/src/lib/rain/wash.check.ts
 //
 // An off-by-one in the running sum shifts or darkens the wash, and a wrong peak lets a bright cover
 // through at full strength behind the lyrics. Prints "ok" and exits 0, or throws on the first

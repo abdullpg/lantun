@@ -1212,7 +1212,7 @@ fn open_or_quarantine_drops_the_stale_wal_sidecars() {
 // Every other file-backed test here starts from `Db::open`, which means from the *current*
 // schema, so none of them ever runs the ALTERs and one-shot migrations in `open` against a
 // file that actually needs them. These do. Each constant is the `execute_batch` SQL one shipped
-// release ran, copied verbatim from `git show <tag>:src-tauri/src/db.rs`. They are pinned as
+// release ran, copied verbatim from `git show <tag>:src-tauri/src/library/db/`. They are pinned as
 // literals on purpose: a schema generated from the current code would drift along with it and
 // stop being a record of what users' files really look like, which is the only thing that
 // makes the test worth having. Never edit one to make a test pass; add a new tag instead.

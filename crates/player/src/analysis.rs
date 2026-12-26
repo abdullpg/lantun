@@ -163,7 +163,7 @@ pub(super) fn loudness_filter() -> String {
 }
 
 /// Centre frequencies of the spectrum analyzer's bands: ISO 1/3 octave, 20 Hz to 20 kHz (the same
-/// list as `ISO_31` in ui/src/lib/eq-curve.ts).
+/// list as `ISO_31` in ui/src/lib/audio/eq-curve.ts).
 pub const VIZ_BANDS: [f64; 31] = [
     20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0,
     500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3150.0, 4000.0, 5000.0, 6300.0,
@@ -174,7 +174,7 @@ pub const VIZ_FINE: usize = 120;
 /// Bands one `@viz` filter measures at most: `amerge` takes 64 inputs, one of them the music.
 pub(super) const VIZ_PART: usize = 60;
 
-/// The analyzer's centre frequencies (`bandFreqs` in ui/src/lib/viz.ts).
+/// The analyzer's centre frequencies (`bandFreqs` in ui/src/lib/audio/viz.ts).
 pub fn viz_bands(fine: bool) -> Vec<f64> {
     if !fine {
         return VIZ_BANDS.to_vec();
@@ -215,7 +215,7 @@ pub const VIZ_FLOOR_DB: f32 = -90.0;
 /// accurate.
 ///
 ///
-/// Approach adapted from ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`),
+/// Approach adapted from ergosteur/YTMinamp-limusic (`src-tauri/src/audio/spectrum.rs`, branch `ytminamp`),
 /// GPL-3.0-or-later like this project. Bands and widths here are this app's own.
 pub(super) fn viz_filter(label: &str, bands: &[f64], width: f64) -> String {
     let n = bands.len();

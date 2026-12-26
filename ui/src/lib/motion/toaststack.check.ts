@@ -1,6 +1,6 @@
 // Self-check: notices stack up to a limit, a repeat replaces itself, and hovering one stops its clock only.
 //
-//     node --experimental-strip-types ui/src/lib/toaststack.check.ts
+//     node --experimental-strip-types ui/src/lib/motion/toaststack.check.ts
 import { MAX_TOASTS, toastStack } from './toaststack.ts';
 
 function ok(cond: boolean, what: string): void {

@@ -1,6 +1,6 @@
 // Self-check for `floatinglyrics.ts`. Plain node, like the other checks here:
 //
-//     node --experimental-strip-types ui/src/lib/floatinglyrics.check.ts
+//     node --experimental-strip-types ui/src/lib/lyrics/floatinglyrics.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. Not imported by the app.
 import { floatingView } from './floatinglyrics.ts';

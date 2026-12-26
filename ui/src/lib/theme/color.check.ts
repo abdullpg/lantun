@@ -1,7 +1,7 @@
 // Self-check for the pure colour maths in `color.ts`. No test runner in `ui/` (see
 // personal.check.ts) — node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/color.check.ts
+//     node --experimental-strip-types ui/src/lib/theme/color.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { hexToHsv, hexToOklch, hsvToHex, isLight } from './color.ts';

@@ -1,4 +1,4 @@
-// Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyricmotion.check.ts`
+// Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyrics/lyricmotion.check.ts`
 import { clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
 
 function ok(cond: boolean, what: string) {

@@ -37,7 +37,7 @@ export function savePersonal() {
 	}
 }
 
-/** Recent searches out to linked devices (src-tauri/src/devicelink/sync.rs), 500 ms after the
+/** Recent searches out to linked devices (src-tauri/src/services/devicelink/sync.rs), 500 ms after the
  *  last change like the phone. `now` at startup, so the link has them before anyone says hello. */
 let searchPush: ReturnType<typeof setTimeout> | undefined;
 export function pushSearches(now = false) {

@@ -374,7 +374,7 @@ on this page.
   Smooth animation. Sampled on an installed build before the change (5 s, WebKitGTK 2.52.6, screen
   not recorded): web main thread 40% of a core, two Skia GPU workers 18%. The saving has not been
   measured yet.
-- **Spectrum on Linux** (`src-tauri/src/pwtap.rs`): `pw-record` on the app's own PipeWire stream and
+- **Spectrum on Linux** (`src-tauri/src/audio/pwtap.rs`): `pw-record` on the app's own PipeWire stream and
   a 4096-point FFT in Rust (8192 was visibly late), 30 times a second, sent as one byte a band over an IPC channel; nothing
   while paused, silent or unwatched. It replaces the per-band filters in mpv, which cost about 10%
   of a core for 31 bands and 40% for 120 (ffmpeg CLI). Windows, macOS and Linux without PipeWire

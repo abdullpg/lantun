@@ -2,7 +2,7 @@
 // is another app's file format, and a silent misread there writes wrong rules into the user's
 // settings. Run with `pnpm test`, or alone:
 //
-//     node --experimental-strip-types ui/src/lib/scrobble.check.ts
+//     node --experimental-strip-types ui/src/lib/integrations/scrobble.check.ts
 //
 // The fixtures follow the exporters' source: Pano Scrobbler's `ImExporter.kt` / `RegexEdit.kt` /
 // `SimpleEdit.kt`, Web Scrobbler's `util/regex.ts` and `saved-edits.model.ts`.

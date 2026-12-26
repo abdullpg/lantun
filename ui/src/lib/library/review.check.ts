@@ -1,4 +1,4 @@
-// Self-check for `review.ts`: `node --experimental-strip-types ui/src/lib/review.check.ts`
+// Self-check for `review.ts`: `node --experimental-strip-types ui/src/lib/library/review.check.ts`
 import { ago, coverOf, diffLyrics, isGone, kindKey, leftQueue, renamedSingers, restored, reviewable, reviewErrorKey, waitingLabel, without } from './review.ts';
 import type { LimusicQueueItem, LyricLine } from '../api';
 

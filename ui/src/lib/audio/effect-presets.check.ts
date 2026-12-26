@@ -1,4 +1,4 @@
-// Run: node --experimental-strip-types ui/src/lib/effect-presets.check.ts
+// Run: node --experimental-strip-types ui/src/lib/audio/effect-presets.check.ts
 import {
 	BUILTIN_PRESETS, ORIGINAL, presetSettings, readEffectPresets, sameEffects, sameSound, withRoom,
 	type EffectPreset

@@ -395,7 +395,7 @@ export function setCustom(patch: Partial<Custom>): void {
 	pushLook(true);
 }
 
-// --- Linked devices (src-tauri/src/devicelink/sync.rs) -----------------------------------------
+// --- Linked devices (src-tauri/src/services/devicelink/sync.rs) -----------------------------------------
 // With "Match my other devices" on, the look travels between linked devices: the preset, the
 // custom accent, hue and roundness, and the bundled fonts by the label both apps show. Font files
 // stay on their own device, so one of them goes as null (the theme's own).

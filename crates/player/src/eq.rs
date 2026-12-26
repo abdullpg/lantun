@@ -1,4 +1,4 @@
-//! Equalizer model and its lavfi stages (`rack.rs` assembles the graph). JSON-compatible with `EqState` in `ui/src/lib/eq-curve.ts`.
+//! Equalizer model and its lavfi stages (`rack.rs` assembles the graph). JSON-compatible with `EqState` in `ui/src/lib/audio/eq-curve.ts`.
 //! Every band is an RBJ biquad with width given as Q (`t=q`).
 
 use serde::{Deserialize, Serialize};

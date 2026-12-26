@@ -1,7 +1,7 @@
 // Self-check for the language picker's computed bits (`langlist.ts`). No test runner in `ui/`,
 // node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/langlist.check.ts
+//     node --experimental-strip-types ui/src/lib/lyrics/langlist.check.ts
 //
 // Prints "ok" and exits 0, or throws. What this guards is the part a person stuck in a script they
 // cannot read depends on: the search has to find a language by its English name, by its id, and by

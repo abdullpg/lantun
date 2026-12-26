@@ -239,7 +239,7 @@ mod tests {
         Db::open(std::path::Path::new(":memory:")).unwrap()
     }
 
-    /// The shape of `EqState` in `ui/src/lib/eq-curve.ts`, which carries no `v`.
+    /// The shape of `EqState` in `ui/src/lib/audio/eq-curve.ts`, which carries no `v`.
     const UI: &str = r#"{"on":true,"preamp":-2,"out":0,"mode":"graphic15","bands":[
         {"on":true,"type":"lowshelf","f":31.5,"g":3,"q":0.707},
         {"on":false,"type":"bandpass","f":1000,"g":0,"q":2}]}"#;

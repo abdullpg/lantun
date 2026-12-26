@@ -6,7 +6,7 @@
 //! (-90 dBFS RMS) and 255 is 0 dBFS, no tilt. Silence and pause send one all-zero frame, then nothing.
 //!
 //! The polling, the output-latency lead and the stale-frame drop follow the approach of
-//! ergosteur/YTMinamp-limusic (`src-tauri/src/viz.rs`, branch `ytminamp`), GPL-3.0-or-later like
+//! ergosteur/YTMinamp-limusic (`src-tauri/src/audio/spectrum.rs`, branch `ytminamp`), GPL-3.0-or-later like
 //! this project.
 
 use std::collections::VecDeque;

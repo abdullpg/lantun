@@ -1,6 +1,6 @@
 // Self-check for `ballistics.ts`, run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/ballistics.check.ts
+//     node --experimental-strip-types ui/src/lib/audio/ballistics.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { FRAME, follow, hop } from './ballistics.ts';

@@ -1,7 +1,7 @@
 // Self-check for local search (`localsearch.ts`). Same deal as `sort.check.ts` — no test runner in
 // `ui/`, node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/localsearch.check.ts
+//     node --experimental-strip-types ui/src/lib/library/localsearch.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant. What this guards is what the
 // search page depends on: every term has to be found somewhere (so a query that names artist and

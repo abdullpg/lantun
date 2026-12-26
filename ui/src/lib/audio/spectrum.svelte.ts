@@ -1,4 +1,4 @@
-// The spectrum analyzer's feed (src-tauri/src/spectrum.rs), and its only client: the Audio page and
+// The spectrum analyzer's feed (src-tauri/src/audio/spectrum.rs), and its only client: the Audio page and
 // the theater backdrop both listen here. Nothing is filtered or sent while no view subscribes: the
 // first subscriber turns the player's filters on, the last one turns them off.
 import { setSpectrum } from '../api';

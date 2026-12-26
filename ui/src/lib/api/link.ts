@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
-// Device link: the phone as a remote, and Continue here (src-tauri/src/devicelink.rs).
+// Device link: the phone as a remote, and Continue here (src-tauri/src/services/devicelink.rs).
 export interface LinkDevice {
 	id: string;
 	name: string;
@@ -53,7 +53,7 @@ export const linkPlayOn = (deviceId: string) => invoke<void>('link_play_on', { d
 export const onLinkState = (cb: (s: LinkState) => void): Promise<UnlistenFn> =>
 	listen<LinkState>('link-state', (e) => cb(e.payload));
 
-// Ecosystem sync (src-tauri/src/devicelink/sync.rs): the webview owns searches and the look, so
+// Ecosystem sync (src-tauri/src/services/devicelink/sync.rs): the webview owns searches and the look, so
 // it pushes them on every change and applies what a linked device sends.
 export const linkSetSharing = (deviceId: string, on: boolean) =>
 	invoke<void>('link_set_sharing', { deviceId, on });

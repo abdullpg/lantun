@@ -1,6 +1,6 @@
 // Self-check for the settings search index (`settings-search.ts`), run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/settings-search.check.ts
+//     node --experimental-strip-types ui/src/lib/system/settings-search.check.ts
 //
 // What it guards: every settings row is searchable (a row added to a settings component without an
 // index entry fails here, naming the key), and a query matches the English text as well as the

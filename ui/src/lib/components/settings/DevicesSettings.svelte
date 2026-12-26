@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The Devices tab: link Limusic on a phone so the two control each other and move the music
-	// between them (src-tauri/src/devicelink.rs). Three states: nothing linked, pairing (steps and
+	// between them (src-tauri/src/services/devicelink.rs). Three states: nothing linked, pairing (steps and
 	// the code), and the devices as cards: this computer first, then each linked phone with what it
 	// plays and a button to move the music there or back.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -38,7 +38,7 @@
 	let confirmOpen = $state(false);
 	let menuFor = $state<string | null>(null);
 
-	/// Why the last pairing attempt stopped (src-tauri/src/devicelink.rs `failed`), as a message key.
+	/// Why the last pairing attempt stopped (src-tauri/src/services/devicelink.rs `failed`), as a message key.
 	const failed = $derived(
 		link.status === 'unsupported'
 			? 'settings.devices.unsupported'

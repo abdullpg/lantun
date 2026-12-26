@@ -62,7 +62,7 @@ export type Personal = {
 
 /** A recent search, or the removal of one, and when (unix ms). The device link's field names. */
 export type SearchMark = { q: string; at_ms: number };
-/** Recent searches as linked devices send them (src-tauri/src/devicelink/sync.rs). */
+/** Recent searches as linked devices send them (src-tauri/src/services/devicelink/sync.rs). */
 export type SearchState = { items: SearchMark[]; removed: SearchMark[]; cleared_at_ms: number };
 
 const isMark = (m: unknown): m is SearchMark =>

@@ -353,7 +353,7 @@ export function initApp(mini = false): () => void {
 	if (mini) return teardown;
 	refreshDownloadedIds();
 	subs.push(api.onDownloadsChanged(refreshDownloadedIds));
-	// Searches and the look shared with linked devices (src-tauri/src/devicelink/sync.rs). Main
+	// Searches and the look shared with linked devices (src-tauri/src/services/devicelink/sync.rs). Main
 	// window only: it owns both, and the mini player would apply each twice.
 	subs.push(
 		api.onLinkSyncSearches((s) => {

@@ -1,4 +1,4 @@
-// Self-check for `eq-curve.ts`: `node --experimental-strip-types ui/src/lib/eq-curve.check.ts`
+// Self-check for `eq-curve.ts`: `node --experimental-strip-types ui/src/lib/audio/eq-curve.check.ts`
 import { ISO_31, biquad, clampBand, curve, dbToY, fmtDb, fmtFreq, freqToX, graphicBands, legacyToState, responseDb, xToFreq, yToDb, type EqBand, type EqState } from './eq-curve.ts';
 
 function ok(cond: boolean, what: string) {

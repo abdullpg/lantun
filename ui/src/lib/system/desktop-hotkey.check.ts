@@ -1,6 +1,6 @@
 // Self-check for `desktop-hotkey.ts`. node 22 runs TypeScript directly:
 //
-//     node --experimental-strip-types ui/src/lib/desktop-hotkey.check.ts
+//     node --experimental-strip-types ui/src/lib/system/desktop-hotkey.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { desktopBinding } from './desktop-hotkey.ts';

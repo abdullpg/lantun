@@ -1,6 +1,6 @@
 // Self-check for the stats page's calendar and formatting (`stats.ts`), run by `pnpm test`:
 //
-//     node --experimental-strip-types ui/src/lib/stats.check.ts
+//     node --experimental-strip-types ui/src/lib/library/stats.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
 import { bars, bigDuration, busiest, change, dayparts, heat, listened, rangeStart } from './stats.ts';
