@@ -1,0 +1,257 @@
+/* Floating surfaces, library and the player view. */
+
+/* --- Pages, to the mockup -------------------------------------------------------------------------
+   One large title, a neutral filled button for the page's main action (only the play button in the
+   player is coloured), and quiet filled chips for the rest. */
+html [data-app-main] h1.page-title {
+	font-family: var(--font-heading);
+	font-size: 2.5rem;
+	font-weight: 600;
+	line-height: 1.1;
+	letter-spacing: -0.02em;
+}
+html [data-app-main] [data-slot='button'][data-variant='default']:not([data-play-button]) {
+	background: var(--foreground);
+	color: var(--background);
+}
+html [data-app-main] [data-slot='button'][data-variant='default']:not([data-play-button]):hover {
+	background: color-mix(in oklab, var(--foreground) 88%, var(--background));
+}
+html [data-app-main] [data-slot='button'][data-variant='outline'] {
+	border-color: transparent;
+	background: rgb(118 118 128 / 0.2);
+}
+html [data-app-main] [data-slot='button'][data-variant='outline']:hover {
+	background: rgb(118 118 128 / 0.32);
+}
+
+/* The effects button: a small glass pill, tinted while something is on. */
+
+/* --- Floating surfaces ----------------------------------------------------------------------------
+   Menus, popovers, the effects panel and dialogs: one rounded glass sheet with a lit top edge.
+   Painted once, no backdrop-filter. */
+html :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dialog-content'], [data-slot='alert-dialog-content'], .toast-island) {
+	/* A sheet, not frosted glass: an almost opaque fill, a neutral hairline and a lit top edge. No
+	   backdrop-filter (it re-ran under every open menu and is the slowest thing WebKitGTK does); the
+	   fill is opaque enough that nothing behind it needs blurring. */
+	border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+	border-radius: 0.875rem;
+	background-color: color-mix(in oklab, var(--popover) 97%, transparent);
+	/* The player's light barely reaches a popup: a faint wash of the cover's colour at the top left,
+	   so a menu belongs to the song without looking stained. */
+	background-image: radial-gradient(
+		ellipse 120% 90% at 0% 0%,
+		color-mix(in oklab, var(--cover-light, var(--primary)) 11%, transparent) 0%,
+		transparent 70%
+	);
+	border-top-color: var(--ios-border-highlight);
+	box-shadow: var(--ios-shadow-lg);
+}
+/* Settings is nearly a page: fully opaque, no wash. */
+html [data-slot='dialog-content']:has([data-settings-card]) {
+	background-color: var(--popover);
+	background-image: none;
+}
+/* The overlay paints nothing of its own, so with Glass or Motion off the app stays undimmed; with both
+   on, the depth-of-field block further down dims it. */
+html :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) {
+	background-color: transparent;
+}
+/* Being transparent, an overlay that fails to unmount after closing is invisible and still covers the
+   whole window, so everything under it (but the titlebar, which sits above) stops answering clicks.
+   A closed one never takes a click. */
+html :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'])[data-state='closed'] {
+	pointer-events: none;
+}
+/* A sheet's title sits above a hairline. */
+html :is(.menu-head, [data-slot='dialog-header']) {
+	border-bottom: 1px solid rgb(255 255 255 / 0.1);
+}
+html [data-slot='dialog-header'] {
+	padding-bottom: 0.75rem;
+}
+html .hover-pill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: -1;
+	pointer-events: none;
+	border-radius: 0.5rem;
+	background: rgb(255 255 255 / 0.1);
+	transition:
+		translate var(--dur-base) cubic-bezier(0.3, 1.25, 0.5, 1),
+		height var(--dur-base) var(--ease-out),
+		scale var(--dur-fast) var(--ease-out);
+}
+html [data-pill] :is(button, a, [role^='menuitem'], [role='option']):hover {
+	background-color: transparent;
+}
+html :is(.bg-popover, [data-slot='popover-content']) :is(button, a, [role='menuitem'], [role='option']):not([role='switch'], [data-slot='button'], [class*='rounded-full']) {
+	border-radius: 0.5rem;
+}
+html[data-glass='off'] :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dialog-content'], [data-slot='alert-dialog-content'], .toast-island) {
+	background-color: var(--popover);
+	background-image: none;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* Cards on a page let the cover's colour through. */
+html:not([data-glass='off']) [data-app-main] .bg-card {
+	background-color: color-mix(in oklab, var(--card) 55%, transparent);
+}
+
+/* Long pages: what is below the fold is not laid out until it is scrolled to. */
+html [data-app-main] section.bg-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 22rem;
+}
+
+
+/* --- Library ------------------------------------------------------------------------------------
+   One surface language with the stage and the capsule: glass tiles for what is pinned, a glass
+   segmented row for the tabs, a lit active tab, shelves with air between them. Scoped to the page,
+   no filters (docs/UI-PERFORMANCE.md): gradients and a transform on the one tile under the pointer. */
+[data-library] .lib-pin {
+	transition:
+		translate var(--dur-base) var(--ease-out),
+		box-shadow var(--dur-base) var(--ease-out);
+}
+[data-library] .lib-pin:hover {
+	translate: 0 -2px;
+	box-shadow:
+		inset 0 1px 0 color-mix(in oklab, var(--foreground) 22%, transparent),
+		inset 0 0 0 1px var(--ios-border-subtle),
+		0 14px 32px rgb(0 0 0 / 0.34);
+}
+[data-library] .lib-tabs {
+	--mark-bg: color-mix(in oklab, var(--primary) 26%, transparent);
+	--mark-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 4px 14px color-mix(in oklab, var(--primary) 28%, transparent);
+	height: 2.5rem;
+	border-radius: 0.875rem !important;
+	background: color-mix(in oklab, var(--foreground) 6%, transparent) !important;
+	box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 12%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+[data-library] .lib-tabs [data-slot='tabs-trigger'] {
+	padding-inline: 0.875rem;
+	border-radius: 0.625rem !important;
+}
+[data-library] .lib-tabs [data-slot='tabs-trigger'][data-state='active'] {
+	color: var(--foreground);
+}
+html:not(.dark) [data-library] .lib-tabs {
+	--mark-bg: color-mix(in oklab, var(--primary) 18%, var(--background));
+}
+/* The grid tabs breathe a little more, and a card lifts under the pointer. */
+[data-library] .card-grid {
+	gap: 1.5rem 1.125rem;
+}
+@media (hover: hover) {
+	[data-library] .card-grid > :hover {
+		translate: 0 -3px;
+		transition: translate var(--dur-base) var(--ease-out);
+	}
+}
+
+/* The lyrics' own font (Settings > Themes > Lyrics font): every place a lyric is drawn carries
+   `lyric-font` (the synced lines have `lyric-line`), and only while a font is chosen. */
+:root[data-lyric-font] :is(.lyric-font, .lyric-line) {
+	font-family: var(--font-lyrics);
+}
+html:is(.theme-amoled, .theme-mono, [data-popup-light='off']) :is(.bg-popover, [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dialog-content'], [data-slot='alert-dialog-content'], .toast-island) {
+	background-image: none;
+}
+
+/* A tab inside a popup changes with a short fade, not the page's slide: a 56px rise from nothing
+   over 400 ms, in a box that stays put, read as the popup reloading. */
+@keyframes tab-fade {
+	from {
+		opacity: 0;
+	}
+}
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) :is(.tab-in, [data-slot='tabs-content'][data-state='active']) {
+	animation: tab-fade calc(var(--dur-base) * 0.6) var(--ease-out) backwards;
+}
+
+/* Theater, F1 (nothing but the words and the picture): the line being sung is the only light in the
+   room. The others step back, and it carries a soft halo of the cover's colour. A text-shadow on the
+   one line only, so it repaints with that line and nothing else (docs/UI-PERFORMANCE.md). */
+[data-bare] .lyric-line:not(.on) {
+	opacity: 0.3;
+}
+[data-bare] .lyric-line.on {
+	text-shadow: 0 0 36px color-mix(in oklab, var(--cover-light, var(--primary)) 55%, transparent);
+}
+[data-bare] .lyric-line.on {
+	scale: 1.14;
+}
+
+/* A sung line is drawn larger than its box (`scale`), and the scroller cuts whatever sticks out of
+   its sides: keep that much room beside the lines. 1.03 normally, 1.14 in theater's F1. */
+[data-lyrics-scroll] > div:has(> [data-line]) {
+	padding-inline: 3%;
+}
+[data-bare] [data-lyrics-scroll] > div:has(> [data-line]) {
+	padding-inline: 12.5%;
+}
+/* A shelf running past its edge fades its own cards out. A shade of the page colour painted over
+   them showed as a hard-edged box wherever the page is not one flat colour: a video, artwork.
+   Every engine, so Linux looks as Windows does; only on a row that has somewhere to scroll. */
+.shelf-faded {
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+}
+
+/* Lines fade out at the top and bottom instead of being sliced by the scroller's edge. Chromium only:
+   WebKitGTK buffers a masked scroller offscreen on every frame (docs/UI-PERFORMANCE.md). */
+html.chromium [data-lyrics-scroll] {
+	--fade: min(3.5rem, 12%);
+	mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
+/* The blur eases out when the reader starts scrolling and back in afterwards, instead of snapping.
+   While they scroll only the blur transitions, so lines passing under the pointer start no hover
+   fades. Chromium only; elsewhere it still switches at once. */
+html.chromium .lyric-line[data-line] {
+	transition-property: color, opacity, scale, filter;
+}
+html.chromium [data-lyrics-scroll][data-browsing] .lyric-line[data-line] {
+	transition-property: filter;
+}
+
+/* The lyrics' depth of field goes with the Glass switch. It costs a filtered layer per line, so this
+   is the way out on a machine that stutters. */
+html[data-glass='off'] .lyric-line[data-line] {
+	filter: none;
+}
+
+/* Frosted material, as on iOS, for what really has content under it: menus, popups and the pinned
+   bar. Chromium only (WebKitGTK re-runs it on the CPU), and off with the Glass switch. The capsule
+   and the stage have only the backdrop behind them, so a blur there would show nothing. Not dialogs:
+   they are large and the page moves under them, so the blur ran again on every frame. */
+html.chromium:not([data-glass='off']) :is(.bg-popover:not([data-slot='dialog-content']), [data-slot='popover-content'], [data-slot='select-content']) {
+	background-color: var(--ios-glass-thick);
+	backdrop-filter: var(--ios-blur-lg);
+}
+html.chromium:not([data-glass='off']) :is(.float-bar, [data-stuck]) {
+	background:
+		linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--foreground) 9%, transparent),
+			color-mix(in oklab, var(--foreground) 3.5%, transparent) 34%,
+			color-mix(in oklab, var(--foreground) 2.5%, transparent)
+		),
+		color-mix(in oklab, var(--background) 68%, transparent);
+	backdrop-filter: blur(24px) saturate(1.8);
+}
+
+/* Nobody can see the window (tray or minimized, setWindowVisible): hold every CSS animation. */
+html[data-hidden] *,
+html[data-hidden] *::before,
+html[data-hidden] *::after {
+	animation-play-state: paused !important;
+}
+
+/* The player view's words arrive after it has landed: a longer fade, or they pop in. */
+[data-np-view] .tab-in {
+	animation-duration: var(--dur-enter);
+}

@@ -1,0 +1,485 @@
+/* Page content: entrances, cards, moods, lyrics lines, the storage ring. */
+
+/* --- Motion & interaction polish --- */
+
+/* Loaded page content fades in over the skeleton/route swap it replaces. Opacity-only —
+   cheap to composite on WebKitGTK. */
+@keyframes content-in {
+	from { opacity: 0; }
+}
+.content-in { animation: content-in var(--dur-base) var(--ease-out) backwards; }
+
+/* Sidebar: the open page's icon sits a step larger, and the logo turns into place on a new track. */
+[data-nav-rail] .nav-icon {
+	transition: transform var(--dur-base) var(--ease-out);
+}
+[data-nav-rail] a[data-nav-active] .nav-icon {
+	transform: scale(1.12);
+}
+.mark-in {
+	animation: mark-in var(--dur-enter) var(--ease-out) backwards;
+}
+@keyframes mark-in {
+	from {
+		opacity: 0;
+		rotate: -60deg;
+		scale: 0.6;
+	}
+}
+
+/* The card grid behind Library, Local music, search results and "See all". Same reasoning as
+   Shelf.svelte: WebKit keeps every card in style, layout and paint, and because it rasterizes in
+   tiles, one card's hover repaint re-rasterizes the images around it — so hovering gets slower the
+   more cards there are, and a full library is hundreds. Skipping off-screen cards caps that at a
+   screenful, and their thumbnails stop being fetched until you scroll near them.
+   12.75rem is a card exactly (8px padding + 144px cover + 8px gap + title + subtitle + 8px); the
+   `auto` keyword swaps in the measured size after a card's first paint, so the scrollbar stays put.
+   Paint containment clips at the card's own box, which the group-hover shadow stays inside: it
+   reaches ~27px below the cover and there are 52px of title, subtitle and padding under it. */
+.card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, 10rem);
+	/* Pinned, not auto. An auto row is as tall as its tallest card, and a skipped card reports the
+	   contain-intrinsic-size below while a rendered one reports its real height — which is 1rem
+	   shorter when the item has no subtitle. So any row straddling the skip boundary changed height
+	   as you scrolled, and since a hover is what forces the layout pass that reconciles it, hovering
+	   near that boundary reflowed the grid, moved the scroll position, and changed which cards were
+	   skipped. Same number for both and the loop can't start. */
+	grid-auto-rows: 12.75rem;
+	gap: 1rem;
+}
+.card-grid > * {
+	content-visibility: auto;
+	/* A hovered cover lifts and tilts a few px past its cell; without this the cell crops it. */
+	overflow-clip-margin: 0.75rem;
+	contain-intrinsic-size: auto 12.75rem;
+}
+
+/* --- Moods & Genres tiles (search page) ---
+   Three sections, one family: the name top left, YouTube's colour for the tile (--mood, set inline)
+   mixed into --card so the name stays --foreground on every theme whatever colour YouTube picked,
+   and a cover from the tile's category fading into the card on the right. What changes per section
+   is how that cover sits: For you gets a panel, Moods & moments a record that
+   spins under the pointer, Genres a tilted sleeve with its colour glowing up from behind it.
+   Every hover effect is a transform or an opacity, and only on the one tile under the pointer. */
+.mood-grid {
+	display: grid;
+	gap: 0.75rem;
+}
+/* Three across, so YouTube's six fill two rows instead of leaving one on its own. */
+.mood-grid.for-you {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1000px) {
+	.mood-grid.for-you {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.mood-grid.moods {
+	grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+}
+.mood-grid.genres {
+	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+.mood {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	align-items: flex-start;
+	padding: 0.75rem 0.875rem;
+	border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+	border-radius: 0.75rem;
+	background:
+		linear-gradient(120deg, color-mix(in oklab, var(--mood) 18%, transparent), transparent 75%),
+		color-mix(in oklab, var(--foreground) 6%, transparent);
+	color: var(--foreground);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		border-color 200ms ease-out,
+		transform 150ms ease-out;
+}
+.mood:hover {
+	border-color: color-mix(in oklab, var(--mood) 50%, transparent);
+}
+.mood:active {
+	transform: scale(0.98);
+}
+.mood:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.mood-title {
+	max-width: 58%;
+	font-family: var(--font-heading);
+	font-weight: 700;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+/* Fades in once decoded rather than popping in; a cover that fails is dropped by the page. */
+.mood-art {
+	position: absolute;
+	z-index: -1;
+	object-fit: cover;
+	opacity: 0;
+	transition:
+		opacity 300ms ease-out,
+		transform 400ms ease-out;
+}
+.mood-art.ready {
+	opacity: 1;
+}
+
+/* For you: the cover as a panel on the right, fading left into the card, and the app's mark. */
+.for-you .mood {
+	height: 6.5rem;
+}
+.for-you .mood-title {
+	font-size: 1.25rem;
+}
+.for-you .mood-art {
+	top: 0;
+	right: 0;
+	width: 58%;
+	height: 100%;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 70%);
+	mask-image: linear-gradient(to right, transparent, #000 70%);
+}
+.for-you .mood:hover .mood-art {
+	transform: scale(1.06);
+}
+/* Moods & moments: the cover as a record half off the right edge. The fade lives on the outer
+   ring and the spin on the inner one, or the fade would turn with the record. */
+.moods .mood {
+	height: 5rem;
+}
+.moods .mood-title {
+	font-size: 1.0625rem;
+}
+.mood-disc {
+	position: absolute;
+	z-index: -1;
+	top: 50%;
+	right: -1.5rem;
+	width: 5.5rem;
+	height: 5.5rem;
+	margin-top: -2.75rem;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 60%);
+	mask-image: linear-gradient(to right, transparent, #000 60%);
+}
+.mood-spin {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	border-radius: 9999px;
+	background: color-mix(in oklab, var(--mood) 45%, transparent);
+}
+.mood-spin .mood-art {
+	/* Over the frame's placeholder tint: at the shared -1 it would paint behind it. */
+	z-index: 0;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+/* The spindle hole, in the card's own colour. */
+.mood-spin::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 1rem;
+	height: 1rem;
+	margin: -0.5rem;
+	border-radius: 9999px;
+	background: var(--background);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+.moods .mood:hover .mood-spin {
+	animation: mood-spin 5s linear infinite;
+}
+@keyframes mood-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+/* Genres: the cover as a tilted sleeve in the corner that straightens under the pointer, with the
+   genre's colour as light coming from behind it rather than a mark of its own. Below the sleeve
+   (-2 against its -1), above the card's tint. */
+.genres .mood {
+	height: 4.5rem;
+}
+.genres .mood::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	background: radial-gradient(
+		55% 95% at 100% 100%,
+		color-mix(in oklab, var(--mood) 50%, transparent),
+		transparent 75%
+	);
+}
+.genres .mood-title {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	max-width: 75%;
+	font-size: 0.975rem;
+}
+/* Centred on the first line, so a name that wraps hangs under itself, not under the dot. */
+.mood-dot {
+	flex-shrink: 0;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-top: 0.32em;
+	border-radius: 9999px;
+	background: var(--mood);
+}
+.mood-sleeve {
+	position: absolute;
+	z-index: -1;
+	right: -0.5rem;
+	bottom: -1.25rem;
+	width: 4rem;
+	height: 4rem;
+	overflow: hidden;
+	border-radius: calc(var(--radius) + 0.125rem);
+	background: color-mix(in oklab, var(--mood) 45%, transparent);
+	transform: rotate(16deg);
+	transition: transform 250ms ease-out;
+	-webkit-mask-image: linear-gradient(to left, #000 45%, transparent);
+	mask-image: linear-gradient(to left, #000 45%, transparent);
+}
+.mood-sleeve .mood-art {
+	z-index: 0;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.genres .mood:hover .mood-sleeve {
+	transform: rotate(6deg) translateY(-0.375rem);
+}
+
+/* A track title too wide for the player scrolls itself instead of stopping at an ellipsis.
+   --marquee-dx is one text width plus the gap, measured in Marquee.svelte, which also sets the
+   duration to keep the speed constant. One direction, looping: the second copy lands where the
+   first started, so translating back to 0 is not a visible jump. */
+@keyframes marquee {
+	to { transform: translateX(calc(var(--marquee-dx) * -1)); }
+}
+/* Three passes, not `infinite`: an overflowing title kept a transform animation running for the
+   whole session, so the compositor never reached an idle frame and every other repaint in the app
+   was re-incurred at refresh rate. Three passes is enough to read a long title; hovering still
+   holds it still, and `{#key text}` in Marquee.svelte restarts it on every track change. */
+.marquee { animation: marquee linear 3; }
+/* Hovering holds it still: the artist line's names are links, and hitting a moving target is not.
+   Triggered from the clipping box, not the scrolling track: the trailing copy is inert, so it is
+   not hit-testable and hovering it would never reach the track itself. */
+.marquee-box:hover .marquee { animation-play-state: paused; }
+
+/* A small "pop" for the like button when a track is favourited. */
+@keyframes heart-pop {
+	0% { transform: scale(1); }
+	40% { transform: scale(1.4); }
+	100% { transform: scale(1); }
+}
+.animate-heart-pop { animation: heart-pop 0.3s ease-out; }
+
+/* Fully shown, for something that rests at `opacity-0` and appears on hover or focus: write
+   `opacity-0 group-hover:shown`, not `group-hover:opacity-100`. WebKit gives an element below full
+   opacity a layer of its own, and the style change that creates or destroys that layer asks for a
+   layout. Nothing above a card is a layout boundary, so that layout ran from the document root:
+   twice per card the pointer crossed, more with the play button and the menu button fading too.
+   At 0.999 the element never leaves its layer and the pixels are the same. perf/framecost.py,
+   WebKitGTK 2.52, Home: main thread while hovering along a shelf 7.8-11.6% -> 6.5%, worst frame
+   27-87 ms -> 20 ms; while scrolling under a resting pointer 40-43% -> 35%. Not for an element
+   that is on screen at rest: below 1 it paints through an offscreen group every time. */
+@utility shown {
+	opacity: 0.999;
+}
+
+/* The note under the now-playing cover while the song is between sung lines (CoverLyric). Transform
+   and opacity only, so it stays off the main thread. A utility, not a class, so `motion-safe:`
+   applies to it. */
+@keyframes note-pulse {
+	0%, 100% { transform: scale(1); opacity: 0.55; }
+	50% { transform: scale(1.18); opacity: 1; }
+}
+@utility animate-note-pulse {
+	animation: note-pulse 1.6s ease-in-out infinite;
+}
+
+/* A synced lyric line (`LyricsView.svelte`): it grows into place on its cue and lets go a little
+   slower. The durations come from the Motion tokens (calm shortens them, off makes them 0), and the
+   overshoot it had on `scale` is gone: a line eases in and eases out, once. */
+.lyric-line {
+	transition-property: color, opacity, scale;
+	/* Letting go is the slower half, so the line settles back instead of snapping. */
+	transition-duration: calc(var(--dur-slow) * 2.5);
+	transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.lyric-line.on {
+	/* No overshoot: it used to swell past its size and come back, which read as a pulse. */
+	transition-duration: calc(var(--dur-slow) * 1.75);
+}
+/* An instrumental break (`LyricGap.svelte`): one note that fills from the bottom over its length
+   while it breathes. It arrives from the top right and leaves toward the bottom left. */
+.lyric-gap {
+	display: inline-flex;
+	height: 1.7em;
+	align-items: center;
+	vertical-align: middle;
+	animation: gap-arrive var(--dur-slow, 500ms) var(--ease-spring) backwards;
+	transition:
+		translate var(--dur-enter) var(--ease-in),
+		scale var(--dur-enter) cubic-bezier(0.6, -0.6, 0.7, 1),
+		opacity var(--dur-enter) var(--ease-in);
+}
+.lyric-gap.leaving,
+.lyric-gap.done {
+	translate: -0.5em 0.5em;
+	scale: 0.4;
+	opacity: 0;
+}
+.lyric-gap-breath {
+	display: inline-grid;
+	width: 1.7em;
+	height: 1.7em;
+}
+.lyric-gap-breath > * {
+	grid-area: 1 / 1;
+	width: 100%;
+	height: 100%;
+}
+.lyric-gap-base {
+	opacity: 0.22;
+}
+.lyric-gap-fill {
+	clip-path: inset(var(--empty) 0 0 0);
+	transition: clip-path var(--dur-slow) linear;
+}
+.lyric-gap-fill > svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+:root:not([data-motion='calm'], [data-motion='off']) .lyric-gap.on .lyric-gap-breath {
+	animation: gap-breathe var(--breath, 2.6s) ease-in-out infinite;
+}
+.lyric-gap.paused .lyric-gap-breath {
+	animation-play-state: paused !important;
+}
+@keyframes gap-arrive {
+	from {
+		opacity: 0;
+		translate: 0.55em -0.55em;
+		rotate: 18deg;
+		scale: 0.6;
+	}
+}
+@keyframes gap-breathe {
+	50% {
+		scale: 1.1;
+	}
+}
+html[data-motion='off'] .lyric-gap {
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lyric-gap,
+	.lyric-gap .lyric-gap-breath {
+		animation: none !important;
+	}
+}
+
+/* The storage ring (`StorageDonut.svelte`) and its legend rows, one after another. */
+.enter-legend {
+	animation: rise-in var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc((var(--i) + 2) * var(--step) * 1.5);
+	transition: background-color var(--dur-base);
+}
+.donut-draw {
+	fill: none;
+	stroke: #fff;
+	stroke-width: 22;
+	stroke-dasharray: 100 100;
+	animation: donut-draw calc(var(--dur-enter) * 2) var(--ease-move) backwards;
+}
+@keyframes donut-draw {
+	from {
+		stroke-dashoffset: 100;
+	}
+}
+.donut-arc {
+	fill: none;
+	stroke-width: 12;
+	transform-origin: 60px 60px;
+	transition:
+		opacity var(--dur-base) var(--ease-out),
+		scale var(--dur-base) var(--ease-out);
+}
+.donut-arc.lit {
+	scale: 1.07;
+}
+.donut-arc.dim {
+	opacity: 0.3;
+}
+
+/* A held note in a synced lyric (`lyricmotion.ts`): its letters crest one by one as they light and
+   settle back on the line (`lyric-held`), and a halo builds behind them letter by letter, then lets
+   go slowly once the note ends (`lyric-halo`). The halo is a copy of the letters with clear glyphs
+   under a text shadow that never changes, so it is drawn once and only its opacity moves. A
+   `drop-shadow` filter over the swept letters glowed as a box on WebKitGTK, around the whole
+   background the sweep is clipped from. Dark themes only: on a light one a glow is a dark smudge.
+   Only held notes glow: a glow on every word cost the lyrics tab 56% to 70% of a core on WebKitGTK
+   2.52 and 3% to 11% of frames over 20 ms (docs/UI-PERFORMANCE.md). */
+.lyric-halo {
+	display: none;
+}
+.dark .lyric-halo {
+	display: block;
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	user-select: none;
+	color: transparent;
+	-webkit-text-fill-color: transparent;
+	text-shadow:
+		0 0 0.18em color-mix(in oklab, var(--foreground) 55%, transparent),
+		0 0 0.55em color-mix(in oklab, var(--foreground) 30%, transparent);
+}
+.lyric-halo > span {
+	display: inline-block;
+	opacity: 0;
+	transition: opacity 1.2s ease-out;
+}
+/* 0.999, never 1: the letter keeps its layer, so lighting it asks for no layout. */
+.lyric-halo > span.lit {
+	opacity: 0.999;
+	transition: opacity 0.3s ease-out;
+}
+.lyric-held.sung {
+	animation: lyric-held 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@keyframes lyric-held {
+	40% {
+		translate: 0 -0.08em;
+		scale: 1.07;
+	}
+	to {
+		translate: 0 0;
+		scale: 1;
+	}
+}
+:root:is([data-motion='calm'], [data-motion='off']) .lyric-held.sung {
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lyric-held.sung {
+		animation: none;
+	}
+}

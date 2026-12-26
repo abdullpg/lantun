@@ -1,7 +1,7 @@
 // Self-check: songs kept for offline are deleted only by their own "Clear cache" button. A quality
 // change once called clearCaches() and took the whole long-term audio cache with it.
 //
-//     node ui/src/lib/offline-keep.check.mjs
+//     node ui/src/lib/library/offline-keep.check.mjs
 import { readFileSync } from 'node:fs';
 
 function ok(cond, what) {
@@ -23,7 +23,7 @@ ok(
 	'changing quality clears no cache: the backend already drops the stream URLs'
 );
 ok(
-	!body('../../../../src-tauri/src/state.rs', 'pub fn clear_caches').includes('playcache::clear'),
+	!body('../../../../src-tauri/src/state/streams.rs', 'pub fn clear_caches').includes('playcache::clear'),
 	'the streaming cache button leaves offline songs alone'
 );
 ok(

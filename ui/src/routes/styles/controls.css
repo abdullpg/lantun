@@ -1,0 +1,165 @@
+/* Range inputs and scrollbars. */
+
+/* Range inputs (seek + volume): filled progress driven by --pct, with a thumb that
+   only appears on hover/focus. Every Tauri target is WebKit/Chromium, so the
+   -webkit- pseudo-elements cover Fedora (WebKitGTK), macOS (WebKit) and Windows (WebView2). */
+input[type='range'].range {
+	-webkit-appearance: none;
+	appearance: none;
+	/* 28px hit area, 16px of layout: the -6px margins give the extra back, so rows keep their height
+	   and the track stays centred (the thumb/track are positioned by the input box itself, so
+	   pointer offsets stay exact). */
+	height: 28px;
+	margin-block: -6px;
+	background: transparent;
+	cursor: pointer;
+}
+input[type='range'].range::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 999px;
+	background: linear-gradient(to right, var(--primary) var(--pct, 0%), var(--muted) var(--pct, 0%));
+}
+input[type='range'].range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	margin-top: -4px;
+	height: 12px;
+	width: 12px;
+	border-radius: 50%;
+	background: var(--primary);
+	opacity: 0;
+	transform: scale(0.6);
+	transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+	input[type='range'].range::-webkit-slider-thumb {
+		transition: none;
+	}
+}
+/* The collapsed stage's seek line: the ordinary one turned a quarter, filling from the bottom up.
+   Not `writing-mode`: WebKitGTK draws a vertical slider but every click on it seeks to 0. */
+.seek-upright {
+	container-type: size;
+	position: relative;
+	width: 1rem;
+}
+.seek-upright > .m3-seek {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 100cqh;
+	translate: -50% -50%;
+	rotate: -90deg;
+}
+/* A wider catch than the line's usual 28px: across it is the hard way to aim. */
+.seek-upright input[type='range'].range {
+	height: 40px;
+	margin-block: -12px;
+}
+.seek-mark {
+	position: absolute;
+	left: calc(100% + 0.625rem);
+	translate: 0 50%;
+	z-index: 2;
+	pointer-events: none;
+	border-radius: 0.5rem;
+	padding: 0.125rem 0.5rem;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+}
+/* The rail's song card: waits a moment, and lingers long enough to be reached. */
+[data-rail-card] {
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity var(--dur-fast) linear 0.25s,
+		visibility 0s linear 0.4s;
+}
+[data-stage='rail']:has([data-rail-info]:is(:hover, :focus-visible), [data-rail-card]:is(:hover, :focus-within)) [data-rail-card] {
+	visibility: visible;
+	opacity: 1;
+	transition-delay: 0.15s;
+}
+/* Theater mode's bar is the width of the cover and is being read from across a room, where 4px on
+   that width reads as a hairline. */
+input[type='range'].range.theater-range::-webkit-slider-runnable-track {
+	height: 6px;
+}
+input[type='range'].range.theater-range::-webkit-slider-thumb {
+	margin-top: -4px;
+	height: 14px;
+	width: 14px;
+}
+/* The mini player's seek bar sits on cover art, where --muted has nothing to contrast with. */
+input[type='range'].range.on-art::-webkit-slider-runnable-track {
+	background: linear-gradient(to right, var(--primary) var(--pct, 0%), rgb(255 255 255 / 0.35) var(--pct, 0%));
+}
+input[type='range'].range:hover::-webkit-slider-thumb,
+input[type='range'].range:focus-visible::-webkit-slider-thumb {
+	opacity: 1;
+	transform: scale(1);
+}
+input[type='range'].range:active::-webkit-slider-thumb {
+	transform: scale(1.25);
+}
+/* A slider in a small menu shows its handle at rest, or nothing says it can be dragged. */
+input[type='range'].range.thumb-always::-webkit-slider-thumb {
+	opacity: 1;
+	transform: none;
+}
+
+/* Custom scrollbars everywhere (KI-5). WebKitGTK paints its *native* overlay
+   scrollbars on a separate composited layer above all page content, so they
+   float on top of modals/popovers regardless of z-index. Any ::-webkit-scrollbar
+   styling switches WebKit to CSS-painted scrollbars, which live in the normal
+   stacking order. Every Tauri target is WebKit/Chromium, so this covers all
+   platforms. */
+/* One bar for both directions: a slim pill floating clear of the edge (the transparent border is
+   the gap), fuller under the pointer, the accent while dragged. */
+::-webkit-scrollbar {
+	width: 12px;
+	height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	min-height: 40px;
+	min-width: 40px;
+	border: 4px solid transparent;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--muted-foreground) 35%, transparent) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+	border-width: 2px;
+	background-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+}
+::-webkit-scrollbar-thumb:active {
+	border-width: 2px;
+	background-color: var(--primary);
+}
+
+/* A shelf's sideways scrollbar. The arrows and the edge fades already say "this row continues", so
+   the bar is a hairline that only shows while the pointer is on the row: at 8px under every shelf
+   it was the heaviest line on home (#319). Still there for dragging, and the row still scrolls with
+   a trackpad or shift+wheel when it is invisible. */
+/* Rows of pills swipe and take the wheel (dragtabs.ts); a bar under them only looks broken. */
+.rail[data-marks]::-webkit-scrollbar {
+	display: none;
+}
+.rail::-webkit-scrollbar {
+	height: 8px;
+}
+.rail::-webkit-scrollbar-thumb {
+	border-width: 2px;
+}
+.rail::-webkit-scrollbar-thumb {
+	background: transparent;
+}
+.rail:hover::-webkit-scrollbar-thumb {
+	background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}

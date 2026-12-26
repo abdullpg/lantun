@@ -327,6 +327,23 @@ impl AppState {
         }
         Ok(data)
     }
+
+    /// Clear the streaming caches (settings "Clear cache"): the SQLite URL cache, lyrics of songs not
+    /// kept, page covers, + mpv's on-disk audio bytes. Best-effort on the files — the current
+    /// track may re-buffer. context/14. Never touches `downloads` or the long-term audio cache:
+    /// those play offline, and the latter has its own button (`clear_audio_long_cache`).
+    pub fn clear_caches(&self) {
+        self.db.clear_stream_cache();
+        crate::thumbcache::clear(&self.db);
+        // The stored PoToken is a cache too, and "clear caches" is where someone goes when
+        // playback has started behaving oddly. Dropping it costs one BotGuard bootstrap.
+        self.db.delete_setting("potoken_session");
+        if let Ok(entries) = std::fs::read_dir(&self.cache_dir) {
+            for e in entries.flatten() {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
 }
 
 /// Whether a row YouTube pairs with its other version should play the music video (#464).

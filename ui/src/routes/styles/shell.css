@@ -1,0 +1,344 @@
+/* The capsule, stage and page; cards, rows and tab changes. */
+
+/* --- Shell: capsule, stage and page on a darker ground -------------------------------------
+   Spacing and radii hold while a video plays (the hole is measured from them); only the paint steps
+   aside then, since everything around the picture is painted by +layout. */
+:root {
+	/* The capsule and its gap above: dialog backdrops and Recap start below it. */
+	--capsule-h: 4rem;
+}
+@media (max-height: 699px) {
+	:root {
+		--capsule-h: 3.5rem;
+	}
+}
+[data-shell-row] {
+	--np-left: 0.5rem;
+}
+/* One ground: the capsule and the stage float on it, the page sits flat. */
+[data-app-shell]:not([data-video-hole]) {
+	background: var(--background);
+}
+
+/* A bar that sticks while the page scrolls under it is the titlebar capsule's twin: same glass,
+   same pill. It also blurs, as the popups do, since rows pass under it and would read through. */
+.float-bar,
+html [data-stuck] {
+	border-radius: 9999px;
+	background:
+		linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--foreground) 9%, transparent),
+			color-mix(in oklab, var(--foreground) 3.5%, transparent) 34%,
+			color-mix(in oklab, var(--foreground) 2.5%, transparent)
+		),
+		color-mix(in oklab, var(--background) 98%, transparent);
+	/* Glass without backdrop-filter: it re-ran on every scroll frame under a pinned bar. A near-opaque
+	   fill, a lit top edge and a hairline give the same read for free on all three engines. */
+	box-shadow:
+		inset 0 1px 0 color-mix(in oklab, var(--foreground) 17%, transparent),
+		inset 0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent),
+		0 16px 40px rgb(0 0 0 / 0.34);
+}
+html[data-glass='off'] :is(.float-bar, [data-stuck]) {
+	background: var(--popover);
+}
+
+/* A track list's column names sit below the pinned title, on their own ground. */
+[data-under-title] [data-columns] {
+	top: 3.75rem;
+	border-radius: 0.625rem;
+	background: color-mix(in oklab, var(--popover) 96%, transparent);
+}
+
+/* Cards lift under the pointer, unhurried. `background-color` is here because this shorthand
+   outranks a card's own `transition-colors`: without it a tile's hover fill snaps on. */
+[data-card] {
+	transition:
+		translate calc(var(--dur-slow) * 1.25) var(--ease-out),
+		scale var(--dur-base) var(--ease-spring),
+		background-color calc(var(--dur-slow) * 1.25) ease;
+}
+[data-card]:hover {
+	translate: 0 -4px;
+}
+/* No box around a card: the cover carries it, with a hairline edge whose top catches the light
+   under the pointer. A painted overlay faded by opacity, so hovering repaints no shadow. */
+[data-card-art]::before,
+[data-card-art]:not(.stage-cover)::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+	pointer-events: none;
+}
+[data-card-art]::before {
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+[data-card-art]:not(.stage-cover)::after {
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.45),
+		inset 0 0 0 1px rgb(255 255 255 / 0.14);
+	opacity: 0;
+	transition: opacity calc(var(--dur-slow) * 1.25) ease;
+}
+[data-card]:hover [data-card-art]:not(.stage-cover)::after,
+[data-card] [role='button']:focus-visible [data-card-art]:not(.stage-cover)::after {
+	opacity: 1;
+}
+[data-card] [role='button']:focus-visible {
+	outline: 2px solid color-mix(in oklab, var(--primary) 70%, transparent);
+	outline-offset: 2px;
+}
+/* A press gives way and springs back, like the buttons; its own buttons press alone. */
+[data-card]:active:not(:has(button:active)) {
+	scale: 0.97;
+	transition-duration: 60ms;
+}
+
+/* The seek line swells under the pointer and more while held, with the time above the thumb. */
+.m3-seek .m3-seek-svg > :not(.m3-seek-thumb) {
+	transition: stroke-width var(--dur-base) var(--ease-out);
+}
+.m3-seek:hover .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 6px;
+}
+.m3-seek:active .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 8px;
+}
+.seek-bubble {
+	position: absolute;
+	bottom: calc(100% + 0.5rem);
+	translate: -50% 0;
+	z-index: 2;
+	pointer-events: none;
+	border-radius: 0.625rem;
+	padding: 0.25rem 0.625rem;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* A track row being swiped (`swiperow.ts`): its contents slide and the action shows in the gap. */
+[data-swipe] {
+	position: relative;
+}
+[data-swipe] > * {
+	translate: var(--swipe) 0;
+}
+[data-swipe]::before {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+	font-size: 1.5rem;
+	color: var(--muted-foreground);
+}
+[data-swipe='queue']::before {
+	content: '+';
+	left: 1rem;
+}
+[data-swipe='like']::before {
+	content: '\2665';
+	right: 1rem;
+}
+[data-swipe][data-armed='true']::before {
+	color: var(--primary);
+}
+
+/* Now playing: the artwork steps back while paused. */
+.cover-rest {
+	transition: scale var(--dur-slow) var(--ease-out);
+}
+.cover-rest[data-paused] {
+	scale: 0.93;
+}
+
+/* Settings: rounded cards. */
+.settings-dialog [data-settings-card] {
+	border-radius: 1.125rem;
+}
+
+/* --- Tab changes: the marker slides (slidemark.ts), the content slides in from the side of the tab
+   picked (`data-tab-dir`, also set there) and `.tab-stagger`'s children follow one by one. */
+:root[data-motion='calm'] {
+	--motion-k: 0.3;
+}
+.tab-in,
+[data-slot='tabs-content'][data-state='active'] {
+	animation: tab-in calc(var(--dur-base) * 1.75) var(--ease-out) backwards;
+}
+/* A short fade with a nudge, not a slide: a 56px travel with a scale from nothing over 400 ms read as
+   the page reloading. */
+@keyframes tab-in {
+	from {
+		opacity: 0;
+		scale: calc(1 - 0.03 * var(--motion-k, 1));
+		filter: blur(calc(8px * var(--motion-k, 1)));
+	}
+}
+.tab-stagger > * {
+	animation: rise-in var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc((var(--i, 8) + 2) * var(--step));
+}
+
+/* One entrance per tab change: whatever sits inside a sliding tab does not animate again. */
+:is(.tab-in, [data-slot='tabs-content']) :is(.tab-in, [data-slot='tabs-content'], .content-in),
+:is(.tab-in, [data-slot='tabs-content']) .tab-stagger > * {
+	animation: none;
+}
+/* The same inside a drawer (drawer.ts): a part arrives whole, its rows do not rise a second time. */
+[data-reveal-from] .tab-stagger > * {
+	animation: none;
+}
+
+/* Scroll reveal (scrollreveal.ts): waiting below the fold, then up into place in turn. A shelf's
+   cards follow their section, one by one. */
+[data-reveal='wait'] {
+	opacity: 0;
+}
+[data-reveal='in'] {
+	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc(min(var(--n, 0), 3) * var(--step));
+}
+/* What is inside a section (shelf cards, tiles, song rows) follows it, one by one. */
+[data-reveal='first'] {
+	animation: content-in var(--dur-slow) var(--ease-out) backwards;
+}
+/* Cards, not the columns that hold them: moving a grid inside a grid moved everything twice. */
+[data-reveal='in'] :is(.snap-start, .columns-1 > *, [data-rise]) {
+	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
+	animation-delay: calc(min(var(--i, 6), 6) * var(--step) * 0.75);
+}
+@keyframes reveal-up {
+	from {
+		opacity: 0;
+		translate: 0 calc(18px * var(--motion-k, 1));
+	}
+}
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		translate: 0 calc(12px * var(--motion-k, 1));
+	}
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(1) {
+	--i: 0;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(2) {
+	--i: 1;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(3) {
+	--i: 2;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(4) {
+	--i: 3;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(5) {
+	--i: 4;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(6) {
+	--i: 5;
+}
+:is(.tab-stagger > *, .snap-start, [data-reveal] .grid > *, [data-reveal] .columns-1 > *):nth-child(7) {
+	--i: 6;
+}
+:is(.tab-stagger > *, .snap-start):nth-child(8) {
+	--i: 7;
+}
+
+/* The rail sits on the window's own ground, so the page is the only surface beside it. */
+:root:not(.theme-material) [data-app-shell]:not([data-video-hole]) [data-nav-rail] {
+	background: transparent;
+}
+
+/* Living cover (Settings > Motion): a slow Ken Burns drift inside the frame, transform only. It
+   rests with the player, and only runs at full motion. */
+.living-cover img {
+	animation: cover-drift 24s ease-in-out infinite alternate;
+	animation-play-state: paused;
+}
+.living-cover:not([data-paused]) img {
+	animation-play-state: running;
+}
+.living-cover button > div.relative {
+	overflow: hidden;
+	border-radius: 1rem;
+}
+@keyframes cover-drift {
+	to {
+		scale: 1.09;
+		translate: -2.5% -1.5%;
+	}
+}
+:root:is([data-motion='calm'], [data-motion='off']) .living-cover img {
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.living-cover img {
+		animation: none;
+	}
+}
+
+/* Moving background (Settings > Appearance): the cover's colour drifts across the whole window while
+   music plays. Transform only, stepped to about 15 frames a second: the drift is too slow to show the
+   steps, and the glass above it repaints a quarter as often. */
+@media (prefers-reduced-motion: no-preference) {
+	html:root:not([data-motion='calm'], [data-motion='off']) [data-flow] {
+		animation: wash-flow 42s steps(210) infinite;
+	}
+	html:root:not([data-motion='calm'], [data-motion='off']) [data-flow='flip'] {
+		animation-duration: 57s;
+		animation-direction: reverse;
+		scale: -1 1;
+	}
+	html:root:not([data-motion='calm'], [data-motion='off']) [data-flow='bloom'] {
+		animation: bloom-flow 26s steps(195) infinite;
+	}
+	html:root [data-flow-paused] [data-flow] {
+		animation-play-state: paused;
+	}
+}
+@keyframes wash-flow {
+	0%,
+	100% {
+		transform: translate3d(-7%, -5%, 0) scale(1.45) rotate(-6deg);
+	}
+	33% {
+		transform: translate3d(7%, -2%, 0) scale(1.6) rotate(8deg);
+	}
+	66% {
+		transform: translate3d(0, 7%, 0) scale(1.5) rotate(-2deg);
+	}
+}
+@keyframes bloom-flow {
+	0%,
+	100% {
+		transform: translate3d(-5%, -3%, 0) scale(1.15);
+	}
+	50% {
+		transform: translate3d(5%, 4%, 0) scale(1.3);
+	}
+}
+
+/* A new track's name pulls into focus, like a lens. */
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) .focus-in {
+		animation: focus-in var(--dur-enter) var(--ease-out) backwards;
+	}
+}
+@keyframes focus-in {
+	from {
+		filter: blur(6px);
+		opacity: 0.3;
+	}
+}
+
+/* WebKitGTK repaints a scrolled box on the CPU every frame unless what moves has a layer of its
+   own. Measured on the Audio page: 80-90% of a core while scrolling without this, under 30% with. */
+.scroll-layers > * {
+	will-change: transform;
+}

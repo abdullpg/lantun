@@ -1,0 +1,244 @@
+/* Popups, sheets, pointers and pill dragging. */
+
+/* Popups grow out of what opened them, as on iOS, and shrink back into it. */
+[data-slot='select-content'] {
+	transform-origin: var(--bits-select-content-transform-origin);
+}
+/* The Ctrl+K sheet floats higher than a dialog: a lit top edge and a deeper shadow. */
+html:not([data-glass='off']) [data-slot='dialog-content'][data-palette] {
+	box-shadow:
+		inset 0 1px 0 var(--ios-border-highlight),
+		var(--ios-shadow-lg),
+		0 32px 80px rgb(0 0 0 / 0.55);
+}
+/* Behind it the bar's own search field would read as a second one. The window buttons stay. */
+[data-titlebar-row] > * {
+	transition:
+		opacity var(--dur-fast) linear,
+		filter var(--dur-fast) linear;
+}
+[data-titlebar-row][data-quiet]:not(:hover, :focus-within) > :not([data-window-control]) {
+	opacity: 0.45;
+}
+[data-titlebar-row][data-behind-palette] > :not([data-window-control]) {
+	opacity: 0.3;
+	filter: blur(3px);
+}
+
+[data-slot='popover-content'] {
+	transform-origin: var(--bits-popover-content-transform-origin);
+}
+/* Dialogs (settings among them) come up from a little below, like a sheet. */
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+	--tw-enter-translate-y: calc(2rem * var(--motion-k, 1));
+	--tw-exit-translate-y: calc(1rem * var(--motion-k, 1));
+}
+[data-slot='switch-thumb'] {
+	transition-duration: var(--dur-base);
+	transition-timing-function: var(--ease-spring);
+}
+
+/* A lyric line the listener kept (quotes.svelte.ts). */
+[data-line][data-quoted] {
+	text-decoration: underline color-mix(in oklab, var(--primary) 75%, transparent) 2px;
+	text-underline-offset: 0.3em;
+}
+
+/* iOS switch and slider, every theme but Material. */
+html:not(.theme-material) [data-slot='switch'][data-size='default'] {
+	width: 44px;
+	height: 26px;
+	border: 0;
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='unchecked'] {
+	background: rgb(120 120 128 / 0.32);
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'] [data-slot='switch-thumb'] {
+	width: 22px;
+	height: 22px;
+	background: #fff;
+	box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+	transform: translateX(2px);
+	transition:
+		transform var(--dur-base) cubic-bezier(0.3, 1.3, 0.5, 1),
+		width var(--dur-fast) var(--ease-out);
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked'] [data-slot='switch-thumb'] {
+	transform: translateX(20px);
+}
+/* The small switch gets the same visible off track, or only its knob shows. */
+html:not(.theme-material) [data-slot='switch'][data-size='sm'][data-state='unchecked'] {
+	background: rgb(120 120 128 / 0.42);
+}
+/* Clears Tailwind's own translate, which would add to the transform. Its own rule and selector: in one
+   rule with `transform` the minifier drops it, and in the built app the knob left the track. */
+html:not(.theme-material) [data-slot='switch'] > [data-slot='switch-thumb'] {
+	translate: none;
+}
+/* Held, the thumb widens toward the side it would go. */
+html:not(.theme-material) [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
+	width: 27px;
+}
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked']:active [data-slot='switch-thumb'] {
+	transform: translateX(15px);
+}
+html:not(.theme-material) [data-slot='slider-track'][data-orientation='horizontal'] {
+	height: 6px;
+}
+
+/* iOS bars (seek and volume): a flat capsule with no handle, thicker under the pointer. The thumb is
+   kept, 2px and unseen, so the fill ends where the pointer is. */
+html:not(.theme-material) input[type='range'].range::-webkit-slider-runnable-track {
+	height: 6px;
+	transition: height var(--dur-base) var(--ease-out);
+}
+html:not(.theme-material) input[type='range'].range:hover::-webkit-slider-runnable-track {
+	height: 10px;
+}
+html:not(.theme-material) input[type='range'].range:active::-webkit-slider-runnable-track {
+	height: 14px;
+}
+html:not(.theme-material) input[type='range'].range::-webkit-slider-thumb {
+	width: 2px;
+	height: 6px;
+	margin-top: 0;
+	opacity: 0;
+}
+/* A keyboard user still needs to see which bar has focus. */
+html:not(.theme-material) input[type='range'].range:focus-visible::-webkit-slider-runnable-track {
+	height: 10px;
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+/* A held tab pill lifts while it is dragged (tabs-list). */
+[data-tabdrag] > .slide-mark {
+	filter: brightness(1.3);
+}
+[data-tabdrag],
+[data-tabdrag] * {
+	cursor: grabbing;
+}
+
+/* A tab pill held and dragged, and the iOS wave. */
+html:not(.theme-material) .m3-seek .m3-seek-thumb {
+	opacity: 0;
+}
+html:not(.theme-material) .m3-seek .m3-seek-svg > :not(.m3-seek-thumb) {
+	transition: stroke-width var(--dur-base) var(--ease-out);
+}
+html:not(.theme-material) .m3-seek:hover .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 7px;
+}
+html:not(.theme-material) .m3-seek:active .m3-seek-svg > :not(.m3-seek-thumb) {
+	stroke-width: 11px;
+}
+
+/* A translation that arrives after the line eases in under it. */
+[data-line] [data-tr] {
+	transition:
+		opacity var(--dur-slow) var(--ease-out),
+		translate var(--dur-slow) var(--ease-out);
+	@starting-style {
+		opacity: 0;
+		translate: 0 -0.3em;
+	}
+}
+
+/* Lantun's own pointer (Settings > Appearance, off by default). Text fields keep the I-beam and the
+   window edges keep their resize arrows. */
+html[data-cursor='on'] {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='white' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='%2334b89a'/></svg>") 3 3, default;
+}
+html[data-cursor='on'] .cursor-default {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='white' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='%2334b89a'/></svg>") 3 3, default;
+}
+html[data-cursor='on']
+	:is(a[href], button:not(:disabled), summary, label[for], [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .cursor-pointer, input[type='range']) {
+	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='%237fe0c6' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='white'/></svg>") 3 3, pointer;
+}
+
+/* The animated pointer is drawn in the page (LantunPointer.svelte), so the still one steps aside
+   wherever it was used. */
+html[data-cursor='on'][data-pointer='live'],
+html[data-cursor='on'][data-pointer='live'] .cursor-default,
+html[data-cursor='on'][data-pointer='live']
+	:is(a[href], button:not(:disabled), summary, label[for], [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .cursor-pointer, input[type='range']) {
+	cursor: none;
+}
+
+/* A pressed line lights up at once, so a click to jump there answers before the scroll does. */
+.lyric-line[data-line]:active {
+	opacity: 1;
+	color: var(--foreground);
+	transition-duration: 0ms;
+}
+
+/* A theme change (themereveal.ts): the new look grows as a circle over the old, with a ring of the
+   new accent on its edge. */
+@property --r {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+.theme-ring {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	pointer-events: none;
+	view-transition-name: theme-ring;
+	background: radial-gradient(
+		circle at var(--x) var(--y),
+		transparent calc(var(--r) - 90px),
+		color-mix(in oklab, var(--primary) 30%, transparent) calc(var(--r) - 24px),
+		color-mix(in oklab, var(--primary) 85%, white) var(--r),
+		color-mix(in oklab, var(--primary) 25%, transparent) calc(var(--r) + 14px),
+		transparent calc(var(--r) + 56px)
+	);
+}
+
+/* The tab a dragged pill would open. */
+[data-marks] [data-dragover] {
+	color: var(--foreground);
+}
+[data-marks] {
+	user-select: none;
+}
+
+/* A held or dragged pill lifts: a lit top edge and a deeper shadow, all inside its own shape, so it
+   never spills over the track. */
+[data-marks] > .slide-mark::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	opacity: 0;
+	pointer-events: none;
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.4),
+		inset 0 0 0 1px rgb(255 255 255 / 0.12),
+		0 3px 10px rgb(0 0 0 / 0.35);
+	transition: opacity var(--dur-fast) var(--ease-out);
+}
+[data-marks]:has(:is([data-active], [aria-pressed='true'], [aria-selected='true'], [data-state='active'], [aria-current='page']):active) > .slide-mark::after,
+[data-marks][data-tabdrag] > .slide-mark::after {
+	opacity: 1;
+}
+html[data-glass='off'] [data-marks] > .slide-mark::after {
+	display: none;
+}
+
+/* A figure that just changed rolls up into its place. */
+.roll {
+	animation: roll-in var(--dur-base) var(--ease-out);
+}
+@keyframes roll-in {
+	from {
+		opacity: 0;
+		translate: 0 0.5em;
+	}
+}

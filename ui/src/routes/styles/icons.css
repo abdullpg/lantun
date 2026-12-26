@@ -1,0 +1,269 @@
+/* Icon gestures, segmented controls and depth of field. */
+
+/* The record comes out of its sleeve while the music plays. `translate`, so it rides beside the
+   spin's own `transform`. The cover settles back while paused. */
+.stage-vinyl {
+	translate: -1.75rem 0;
+	transition: translate var(--dur-slow, 500ms) var(--ease-spring);
+}
+.stage-vinyl[data-spinning] {
+	translate: 0 0;
+}
+.stage-cover {
+	transition: scale var(--dur-slow, 500ms) var(--ease-spring);
+}
+.stage-cover[data-paused] {
+	scale: 0.93;
+}
+
+
+
+/* Every icon answers the pointer, with a gesture that says what it does (`ico-*`), or a small lift
+   when it has none. One-shot, `translate`/`rotate`/`scale` only, and in the base layer so an icon with
+   its own utility (a hidden play/pause state) keeps it. Rows that are themselves `role=button` are
+   left out: hovering a song must not set off all its icons at once. */
+@layer base {
+	@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg[viewBox='0 0 24 24']:not([class*='ico-']) {
+		scale: 1.14;
+		rotate: -6deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-fwd {
+		translate: calc(3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-next {
+		translate: calc(3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-back {
+		translate: calc(-3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-prev {
+		translate: calc(-3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-turn {
+		rotate: 90deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-spin {
+		rotate: 45deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-gear {
+		rotate: 60deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-sleep {
+		rotate: -18deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-grow {
+		scale: 1.2;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-shrink {
+		scale: 0.82;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-more {
+		scale: 1.25;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-share {
+		translate: 2px -2px;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-drop {
+		translate: 0 3px;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-dislike {
+		translate: 0 2px; rotate: -10deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-lyrics {
+		translate: 0 -2px; scale: 1.1;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-queue {
+		translate: 0 -2px; scale: 1.1;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-search {
+		animation: g-search calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-like {
+		animation: g-beat calc(var(--dur-slow) * 1.60) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-download {
+		animation: g-bob calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-queueadd {
+		animation: g-add calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-flip {
+		animation: g-flip calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-volume {
+		animation: g-pulse calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-eq {
+		animation: g-eq calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-pip {
+		animation: g-pip calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-mic {
+		animation: g-wobble calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	/* Pressed: the icon gives under the finger, and the control with it. */
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):active svg[viewBox='0 0 24 24'] {
+		scale: 0.82;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[data-slot='button'], [role='switch']):active {
+		scale: 0.96;
+	}
+	:where(button, a, [role='button'], [role='menuitem'], summary) svg {
+		transition:
+			translate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
+			rotate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
+			scale calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
+			fill var(--dur-fast, 150ms) var(--ease-out);
+	}
+	}
+}
+@keyframes g-search {
+	25% { translate: -2px -1px; rotate: -12deg; }
+	60% { translate: 2px 1px; rotate: 10deg; }
+}
+@keyframes g-beat {
+	30% { scale: 1.35; }
+	55% { scale: 0.92; }
+	75% { scale: 1.15; }
+}
+@keyframes g-bob {
+	35% { translate: 0 3px; }
+	65% { translate: 0 -2px; }
+}
+@keyframes g-add {
+	35% { scale: 1.25; translate: 0 -2px; }
+}
+@keyframes g-flip {
+	from { rotate: x 0deg; }
+	to { rotate: x 360deg; }
+}
+@keyframes g-pulse {
+	35% { scale: 1.25; }
+	65% { scale: 0.95; }
+}
+@keyframes g-eq {
+	25% { scale: 1 1.3; }
+	50% { scale: 1.2 0.8; }
+	75% { scale: 1 1.15; }
+}
+@keyframes g-pip {
+	40% { translate: 2px 2px; scale: 0.85; }
+}
+@keyframes g-wobble {
+	25% { rotate: -16deg; }
+	55% { rotate: 12deg; }
+	80% { rotate: -5deg; }
+}
+
+/* A compact bar dropping in under the titlebar. */
+.bar-in {
+	animation: bar-in var(--dur-base, 220ms) var(--ease-out);
+}
+@keyframes bar-in {
+	from {
+		opacity: 0;
+		translate: 0 -0.75rem;
+	}
+}
+html[data-motion='off'] .bar-in {
+	animation: none;
+}
+
+/* A segment's panel arrives from its own side. */
+.seg-in {
+	animation: seg-in var(--dur-enter) var(--ease-out) backwards;
+}
+.seg-from-left {
+	--seg-x: -24px;
+}
+@keyframes seg-in {
+	from {
+		opacity: 0;
+		translate: var(--seg-x, 24px) 0;
+	}
+}
+.code-in {
+	animation: code-in var(--dur-enter) var(--ease-spring) backwards;
+}
+@keyframes code-in {
+	from {
+		opacity: 0;
+		translate: 0 0.6em;
+		scale: 0.6;
+	}
+}
+html[data-motion='off'] :is(.seg-in, .code-in) {
+	animation: none;
+}
+
+/* Lyrics, queue and comments on the stage travel far enough to read as a slide. */
+
+/* What is left of a notice, as a line that runs out along its foot. */
+.toast-island {
+	position: relative;
+}
+.toast-life {
+	position: absolute;
+	inset-inline: 1.25rem;
+	bottom: 2px;
+	height: 2px;
+	border-radius: 2px;
+	transform-origin: left center;
+	opacity: 0.8;
+	animation: toast-life var(--toast-ms, 2500ms) linear forwards;
+}
+@keyframes toast-life {
+	to {
+		scale: 0 1;
+	}
+}
+.toast-island > svg {
+	animation: code-in var(--dur-enter) var(--ease-spring) backwards;
+}
+/* The clock stops under the pointer (holdToasts), so the line does too. */
+.toast-island:hover .toast-life {
+	animation-play-state: paused;
+}
+html[data-motion='off'] .toast-life,
+html[data-motion='off'] .toast-island > svg {
+	animation: none;
+}
+
+/* Segmented controls, iOS style: a see-through track with a hairline, and a glass capsule with light
+   on its top edge sliding in it. */
+html:not(.theme-material) .seg {
+	background: var(--ios-glass-thin);
+	box-shadow: inset 0 0 0 1px var(--ios-border-subtle);
+}
+html.chromium:not([data-glass='off']):not(.theme-material) .seg {
+	backdrop-filter: var(--ios-blur-md);
+}
+html:not(.theme-material) .seg > .slide-mark {
+	background: var(--background);
+	box-shadow: var(--ios-shadow-sm);
+}
+html.dark:not(.theme-material) .seg > .slide-mark {
+	background: var(--ios-glass-pill);
+}
+
+/* Depth of field: behind a popup the app steps back under a lighter dim, so it can be seen, and on
+   Chromium (Windows) softens too. The titlebar stays sharp. Off with the glass switch. No blur on
+   WebKitGTK: it is a filter over the whole page, with the lyrics redrawing under it. */
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion='off']) [data-shell-row] {
+		transition:
+			scale var(--dur-enter) var(--ease-out),
+			filter var(--dur-enter) var(--ease-out);
+	}
+	html:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
+		scale: var(--ios-dof-scale);
+	}
+	html.chromium:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
+		filter: var(--ios-dof-blur);
+	}
+	html:not([data-motion='off']):not([data-glass='off']) body > [data-slot$='-overlay'] {
+		background-color: rgb(0 0 0 / 0.5);
+	}
+}

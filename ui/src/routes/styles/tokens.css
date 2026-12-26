@@ -1,0 +1,105 @@
+/* Tailwind theme tokens and base rules. */
+
+@theme inline {
+	--font-sans: var(--font-sans);
+	--font-heading: var(--font-heading);
+	--font-serif: var(--font-serif);
+	--font-mono: var(--font-mono);
+	--shadow-2xs: var(--shadow-2xs);
+	--shadow-xs: var(--shadow-xs);
+	--shadow-sm: var(--shadow-sm);
+	--shadow-md: var(--shadow-md);
+	--shadow-lg: var(--shadow-lg);
+	--shadow-xl: var(--shadow-xl);
+	--shadow-2xl: var(--shadow-2xl);
+	--color-sidebar-ring: var(--sidebar-ring);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-chart-5: var(--chart-5);
+	--color-chart-4: var(--chart-4);
+	--color-chart-3: var(--chart-3);
+	--color-chart-2: var(--chart-2);
+	--color-chart-1: var(--chart-1);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent: var(--accent);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-muted: var(--muted);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary: var(--secondary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary: var(--primary);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-popover: var(--popover);
+	--color-card-foreground: var(--card-foreground);
+	--color-card: var(--card);
+	--color-foreground: var(--foreground);
+	--color-background: var(--background);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	/* HugeIcons are drawn with a 1.5 stroke on a 24-unit box. Nearly every icon here is 12 to 20
+	   px, where that is a 1 px line, and in the muted grey most of them wear it reads faint and
+	   soft next to other players. 2 reads cleanly at those sizes and still holds its shape at 40
+	   px (compared rendered at 1x, 14 to 40 px). `color` is the attribute HugeiconsIcon stamps on
+	   its <svg>; matching only the set's own 1.5 leaves alone any icon given its own strokeWidth. */
+	svg[color] [stroke-width='1.5'] {
+		stroke-width: 2;
+	}
+	body {
+		/* Transparent, not bg-background: the window itself is transparent so the root container
+		   can paint rounded corners (see +layout.svelte). */
+		@apply bg-transparent text-foreground;
+	}
+	html,
+	body {
+		/* Chromium (WebView2, so Windows) rubber-bands the whole page when a wheel reaches the
+		   viewport with nothing left to scroll — and off Android it does that even along an axis
+		   that never scrolls, picking the axis from whatever delta is left over. The titlebar has
+		   no scrollable ancestor at all, so every wheel over it lands there, and a hair of sideways
+		   delta slides the page left or right. The window is transparent and undecorated, so the
+		   bounce pulls the app off its own frame and shows the desktop through the gap (issue #9).
+		   WebKitGTK has no elastic overscroll, hence never on Fedora.
+
+		   On both elements deliberately: Chromium takes the viewport's overscroll-behavior from the
+		   viewport-defining element, which is <body> while <html> has visible overflow. Only 140+
+		   reads it off <html>, so on an older WebView2 the <html> rule alone is dead CSS. */
+		overscroll-behavior: none;
+	}
+	html {
+		@apply font-sans;
+	}
+	button:not(:disabled),
+	[role='button'] {
+		/* Tailwind v4's preflight drops the UA stylesheet's pointer cursor on <button>, so a control
+		   only got one where someone remembered a cursor-pointer class, and most did not (issue #257).
+		   One base rule covers every button and every div-as-button card; anything that wants a
+		   different cursor still wins with its own utility, since utilities come after base. */
+		cursor: pointer;
+	}
+	img {
+		/* No artwork in this app is a drag payload: the drag sources for the shortcuts grid and the
+		   queue are the wrapping card/row, never the image. Left native, every <img> peels off a
+		   ghost on mousedown-drag (issue #53). The wrapper still starts its own drag, same as the
+		   draggable="false" the cards already carry on their images. */
+		-webkit-user-drag: none;
+	}
+}

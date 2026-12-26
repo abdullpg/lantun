@@ -1,0 +1,151 @@
+/* Springs, presses and the lyric line effects. */
+
+/* --- iOS-like motion: one place, the whole app --- */
+
+/* Popups spring out of their trigger and leave quickly. Scale and opacity only. */
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dropdown-menu-content']) {
+	--tw-enter-scale: 0.9;
+	--tw-exit-scale: 0.96;
+	border-radius: 0.875rem;
+}
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dropdown-menu-content'])[data-state='open'] {
+	animation-duration: var(--dur-slow);
+	animation-timing-function: var(--ease-spring);
+}
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='dropdown-menu-content'])[data-state='closed'] {
+	animation-duration: var(--dur-fast);
+	animation-timing-function: var(--ease-in);
+}
+
+/* A press gives way a little and springs back. In `base`, so a control's own `scale` wins. Not
+   `[role='button']`: those are whole track rows and cards, where 2% of a full-width row is a visible
+   jump away from the pointer. */
+:root {
+	/* iOS material and motion, taken from the theme's own colours. */
+	--ios-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+	--ios-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.15);
+	--ios-ease-tactile: cubic-bezier(0.25, 1, 0.5, 1);
+	--ios-glass-thin: color-mix(in oklab, var(--foreground) 9%, transparent);
+	--ios-glass-pill: color-mix(in oklab, var(--foreground) 18%, transparent);
+	--ios-glass-thick: color-mix(in oklab, var(--popover) 72%, transparent);
+	--ios-blur-md: blur(20px) saturate(180%);
+	--ios-blur-lg: blur(32px) saturate(200%);
+	--ios-dof-blur: blur(6px) brightness(0.88);
+	--ios-dof-scale: 0.97;
+	--ios-border-subtle: color-mix(in oklab, var(--foreground) 10%, transparent);
+	--ios-border-highlight: color-mix(in oklab, var(--foreground) 24%, transparent);
+	--ios-shadow-sm: 0 2px 8px rgb(0 0 0 / 0.16), inset 0 1px 0 var(--ios-border-highlight);
+	--ios-shadow-lg:
+		0 0 0 0.5px rgb(0 0 0 / 0.4), 0 24px 56px -12px rgb(0 0 0 / 0.48), 0 4px 16px rgb(0 0 0 / 0.22),
+		inset 0 1px 0 var(--ios-border-highlight);
+	--ios-scale-hover: 1.015;
+	--ios-scale-press: 0.96;
+}
+:root {
+	/* Press depth: in fast, out on a bouncy spring. */
+	--press-in: 90ms cubic-bezier(0.2, 0, 0, 1);
+	--press-out: 550ms
+		linear(0, 0.076, 0.245, 0.441, 0.625, 0.778, 0.892, 0.969, 1.015, 1.038, 1.046, 1.044, 1.036, 1.027, 1.019, 1.011, 1.006, 1.002, 1, 0.998, 1);
+}
+@layer base {
+	:where(button, [role='tab'], a[data-slot='button'], [role='button'][data-ctx]) {
+		transition:
+			scale var(--press-out),
+			translate var(--press-out),
+			filter var(--press-out);
+	}
+	:where(button, [role='tab'], a[data-slot='button'], [role='button'][data-ctx]):where(:active:not(:disabled)) {
+		filter: brightness(0.92);
+		transition: scale var(--press-in), translate var(--press-in), filter var(--press-in);
+	}
+	/* Movement is a separate set, so "off" and reduced motion keep only the shade. */
+	@media (prefers-reduced-motion: no-preference) {
+		@media (hover: hover) {
+			html:not([data-motion='off']) :where([data-play-button], [data-theater-play]):where(:hover:not(:disabled)) {
+				scale: var(--ios-scale-hover);
+			}
+		}
+		html:not([data-motion='off']) :is([data-play-button], [data-theater-play], [data-lacquer]):active:not(:disabled) {
+			scale: var(--ios-scale-press);
+		}
+	}
+}
+/* A button with its own colour transition would otherwise snap back from a press. */
+@layer utilities {
+	button.transition-colors {
+		transition-property: color, background-color, border-color, fill, stroke, scale, translate, filter;
+	}
+}
+
+/* The items of a group with a sliding marker (slidemark.ts): hovering one that is not picked lifts it a
+   step, pressing it one more, so the pick that follows reads as the marker coming to it. The picked
+   item has the marker behind it instead. A handful of items per group, so a fade here is cheap. */
+[data-marks=''] :is(button, a, [role='tab']):not([data-active], [aria-pressed='true'], [aria-selected='true'], [data-state='active'], [data-nav-active], [aria-current='page']) {
+	transition:
+		scale var(--dur-base) var(--ease-spring),
+		background-color var(--dur-fast) linear;
+}
+[data-marks=''] :is(button, a, [role='tab']):not([data-active], [aria-pressed='true'], [aria-selected='true'], [data-state='active'], [data-nav-active], [aria-current='page']):hover:not(:disabled) {
+	background-color: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+}
+[data-marks=''] :is(button, a, [role='tab']):not([data-active], [aria-pressed='true'], [aria-selected='true'], [data-state='active'], [data-nav-active], [aria-current='page']):active:not(:disabled) {
+	background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/* Line effects for the sung line (Settings > Player view), from Next Liner's lyric styles, our own.
+   `.lyric-line.on` is the line being sung. The shadows are filters on that one line only: they
+   repaint with the word sweep, so they are choices, never the default. */
+:root[data-lyric-fx='focus'] .lyric-line:not(.on) {
+	filter: blur(2.5px);
+}
+:root[data-lyric-fx='focus'] .lyric-line:not(.on):hover {
+	filter: none;
+}
+:root[data-lyric-fx='glow'] .lyric-line.on {
+	filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 55%, transparent))
+		drop-shadow(0 0 16px color-mix(in srgb, currentColor 35%, transparent));
+}
+:root[data-lyric-fx='neon'] .lyric-line.on {
+	filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px var(--primary));
+}
+:root[data-motion='full'][data-lyric-fx='pop'] .lyric-line.on {
+	animation: lfx-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+:root[data-motion='full'][data-lyric-fx='wave'] .lyric-line.on {
+	animation: lfx-wave 2.4s ease-in-out infinite;
+}
+:root[data-motion='full'][data-lyric-fx='glitch'] .lyric-line.on {
+	animation: lfx-glitch 0.45s steps(2, end) backwards;
+}
+/* No end frame: each lands on the line's own scale. */
+@keyframes lfx-pop {
+	0% {
+		scale: 0.92;
+	}
+	55% {
+		scale: 1.07;
+	}
+}
+@keyframes lfx-wave {
+	50% {
+		translate: 0 -3px;
+	}
+}
+@keyframes lfx-glitch {
+	0% {
+		translate: 0 0;
+		filter: drop-shadow(3px 0 0 rgb(255 0 80 / 0.85)) drop-shadow(-3px 0 0 rgb(0 230 255 / 0.85));
+	}
+	20% {
+		translate: -3px 1px;
+		filter: drop-shadow(-3px 0 0 rgb(255 0 80 / 0.8)) drop-shadow(3px 0 0 rgb(0 230 255 / 0.8));
+	}
+	40% {
+		translate: 2px -1px;
+		filter: drop-shadow(2px 0 0 rgb(255 0 80 / 0.6)) drop-shadow(-2px 0 0 rgb(0 230 255 / 0.6));
+	}
+	60% {
+		translate: -1px 0;
+		filter: drop-shadow(1px 0 0 rgb(255 0 80 / 0.35)) drop-shadow(-1px 0 0 rgb(0 230 255 / 0.35));
+	}
+}
