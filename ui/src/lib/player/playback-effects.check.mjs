@@ -14,13 +14,15 @@ function deferred() {
 	const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
 	return { promise, resolve, reject };
 }
-const source = readFileSync(new URL('./player.svelte.ts', import.meta.url), 'utf8');
-const commandStart = source.indexOf('export function setTempoPitch(');
-const commandEnd = source.indexOf('// playback-effects-check:end', commandStart);
-const initStart = source.indexOf('export function initApp(');
+const read = (name) => readFileSync(new URL(`./state/${name}.svelte.ts`, import.meta.url), 'utf8');
+const controls = read('controls');
+const init = read('init');
+const commandStart = controls.indexOf('export function setTempoPitch(');
+const commandEnd = controls.indexOf('// playback-effects-check:end', commandStart);
+const initStart = init.indexOf('export function initApp(');
 ok(commandStart >= 0 && commandEnd > commandStart && initStart >= 0, 'Effect handlers must be found');
 const code = stripTypeScriptTypes(
-	source.slice(commandStart, commandEnd) + '\nlet started = false;\n' + source.slice(initStart),
+	controls.slice(commandStart, commandEnd) + '\nlet started = false;\n' + init.slice(initStart),
 	{ mode: 'strip' }
 ).replaceAll('export function ', 'function ');
 

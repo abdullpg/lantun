@@ -1,6 +1,6 @@
 // node src/lib/rating.check.mjs
 // A rating answers after a network wait, by which time another song can be playing. Runs the real
-// `setRating` source from player.svelte.ts (which Node cannot import) against stubs.
+// `setRating` source from state/rating.svelte.ts (which Node cannot import) against stubs.
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { runInNewContext } from 'node:vm';
@@ -9,7 +9,7 @@ function ok(condition, message) {
 	if (!condition) throw new Error(message);
 }
 
-const source = readFileSync(new URL('./player.svelte.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./state/rating.svelte.ts', import.meta.url), 'utf8');
 const start = source.indexOf('export async function setRating(');
 const end = source.indexOf('// Library membership for songs', start);
 ok(start >= 0 && end > start, 'setRating must be found');
