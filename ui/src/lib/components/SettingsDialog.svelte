@@ -37,12 +37,14 @@
 		SparklesIcon,
 		HelpCircleIcon,
 		UserCircleIcon,
+		PuzzleIcon,
 		Logout01Icon
 	} from '@hugeicons/core-free-icons';
 	import { goto } from '$app/navigation';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
+	import { nameSwitches } from '$lib/nameswitch';
 	import { Slider } from '$lib/components/ui/slider';
 	import { Alert, AlertDescription } from '$lib/components/ui/alert';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -68,12 +70,14 @@
 	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
 	import { KARAOKE_TIERS, tierMB } from '$lib/karaoke-tiers';
 	import ScrobbleSettings from '$lib/components/ScrobbleSettings.svelte';
+	import PluginsSettings from './plugins/PluginsSettings.svelte';
 	import DevicesSettings from '$lib/components/DevicesSettings.svelte';
 	import DownloadsList from '$lib/components/DownloadsList.svelte';
 	import {
 		updateState,
 		availableMessage,
 		checkForUpdatesInteractive,
+		UPDATES_ENABLED,
 		installUpdate,
 		openDownloadPage,
 		recheckForUpdates
@@ -102,6 +106,7 @@
 	type Tab = { id: TabId; label: string; hint: string; icon: typeof Settings02Icon };
 	const ICONS: Record<TabId, typeof Settings02Icon> = {
 		account: UserCircleIcon,
+		plugins: PuzzleIcon,
 		contributing: PencilEdit02Icon,
 		audio: VolumeHighIcon,
 		queue: Queue01Icon,
@@ -128,7 +133,7 @@
 		['account', ['account', 'contributing']],
 		['player', ['audio', 'queue', 'video', 'lyrics', 'karaoke', 'hotkeys']],
 		['interface', ['themes', 'layout', 'player', 'lyricslook', 'motion']],
-		['integrations', ['discord', 'scrobbling', 'devices']],
+		['integrations', ['discord', 'scrobbling', 'devices', 'plugins']],
 		['application', ['general', 'data', 'network']],
 		['help', ['help', 'about']]
 	] as const;
@@ -936,10 +941,10 @@
 					{#if o.dot}
 						<span class="size-2 shrink-0 rounded-full" style:background={o.dot}></span>
 					{/if}
-					<span class="text-sm font-medium">{o.title}</span>
+					<span data-row-title class="text-sm font-medium">{o.title}</span>
 					{#if o.badge}
 						<span
-							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
+							class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground"
 						>
 							{o.badge}
 						</span>
@@ -951,7 +956,7 @@
 				{/if}
 			</div>
 			{#if o.control}
-				<div class="shrink-0">{@render o.control()}</div>
+				<div class="shrink-0" {@attach nameSwitches}>{@render o.control()}</div>
 			{/if}
 		</div>
 		{#if o.below}
@@ -1031,7 +1036,7 @@
 								<HugeiconsIcon
 									icon={tb.icon}
 									size={16}
-									strokeWidth={1.8}
+									strokeWidth={2}
 									class="shrink-0 {active ? 'text-primary' : ''}"
 								/>
 								<span class="truncate">{tb.label}</span>
@@ -1140,6 +1145,8 @@
 					<ScrobbleSettings {settings} />
 				{:else if tab === 'devices'}
 					<DevicesSettings />
+				{:else if tab === 'plugins'}
+					<PluginsSettings />
 				{:else if tab === 'themes' || tab === 'layout' || tab === 'player' || tab === 'motion'}
 					<AppearanceSettings view={tab} />
 				{:else}
@@ -1674,7 +1681,11 @@
 										? `${availableMessage(updateState.available)} ${t('settings.about.update_packaged')}`
 										: updateState.available
 											? availableMessage(updateState.available)
-											: t('settings.about.up_to_date'),
+											: t(
+													UPDATES_ENABLED
+														? 'settings.about.up_to_date'
+														: 'settings.about.updates_manual'
+												),
 									control: updateButton,
 									below: updateResult && !updateState.available ? updateAlert : undefined
 								})}
@@ -1844,11 +1855,11 @@
 			aria-label={t('settings.playback.ambient_light_gpu_title')}
 			title={t('settings.playback.ambient_light_gpu_title')}
 		>
-			<HugeiconsIcon icon={Alert02Icon} size={14} strokeWidth={1.8} />
+			<HugeiconsIcon icon={Alert02Icon} size={14} strokeWidth={2} />
 		</Popover.Trigger>
 		<Popover.Content side="top" align="start" class="w-80 gap-3">
 			<div class="flex items-start gap-2.5">
-				<HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.8} class="mt-0.5 shrink-0" />
+				<HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={2} class="mt-0.5 shrink-0" />
 				<div class="min-w-0">
 					<p class="text-sm font-semibold">{t('settings.playback.ambient_light_gpu_title')}</p>
 					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -1862,7 +1873,7 @@
 				class="self-start"
 				onclick={() => api.openExternal('https://www.videocardbenchmark.net/gpu_list.php')}
 			>
-				<HugeiconsIcon icon={LinkSquare02Icon} size={15} strokeWidth={1.8} />
+				<HugeiconsIcon icon={LinkSquare02Icon} size={15} strokeWidth={2} />
 				{t('settings.playback.ambient_light_gpu_check')}
 			</Button>
 		</Popover.Content>
@@ -1937,7 +1948,7 @@
 		{#each clients as name (name)}
 			<div class="flex items-center justify-between rounded-lg bg-muted/60 py-1.5 pr-2 pl-3">
 				<span class="font-mono text-xs">{name}</span>
-				<Switch checked={!disabled.has(name)} onCheckedChange={() => toggleClient(name)} />
+				<Switch aria-label={name} checked={!disabled.has(name)} onCheckedChange={() => toggleClient(name)} />
 			</div>
 		{/each}
 	</div>
@@ -1994,7 +2005,7 @@
 			saveProxy();
 		}}
 	>
-		<Input bind:value={proxyInput} placeholder={t('settings.general.proxy_placeholder')} />
+		<Input bind:value={proxyInput} placeholder={t('settings.general.proxy_placeholder')} aria-label={t('settings.general.proxy_placeholder')} />
 		<Button type="submit" variant="outline">{t('common.save')}</Button>
 	</form>
 {/snippet}
@@ -2087,7 +2098,7 @@
 
 {#snippet githubButton()}
 	<Button variant="secondary" size="sm" onclick={() => api.openExternal(api.REPO_URL)}>
-		<HugeiconsIcon icon={GithubIcon} size={15} strokeWidth={1.8} />
+		<HugeiconsIcon icon={GithubIcon} size={15} strokeWidth={2} />
 		{t('settings.about.github_button')}
 	</Button>
 {/snippet}

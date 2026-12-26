@@ -325,7 +325,7 @@
 					</div>
 					<p class="text-xs text-muted-foreground">{t('import.link_desc')}</p>
 					<div class="flex gap-2">
-						<Input bind:value={link} placeholder="https://open.spotify.com/playlist/..." autofocus />
+						<Input bind:value={link} placeholder="https://open.spotify.com/playlist/..." aria-label={t('import.link_title')} autofocus />
 						<Button type="submit" disabled={!link.trim() || imp.reading}>
 							{imp.reading ? t('import.reading') : t('import.continue')}
 						</Button>

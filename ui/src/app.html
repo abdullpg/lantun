@@ -28,7 +28,6 @@
 				border-radius: 12px;
 				background: #0b0c0f;
 				color: #eef2f1;
-				transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.12s;
 			}
 			/* A bloom in the colour of the song you left on. */
 			#splash::before {
@@ -46,7 +45,6 @@
 				width: 4.5rem;
 				height: 4.5rem;
 				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-				transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 			}
 			#splash .line {
 				width: 7rem;
@@ -64,9 +62,14 @@
 				background: var(--glow, #7fe0c6);
 				animation: splash-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 			}
+			/* On the way out the app under it takes the pointer at once; the script plays the rest. */
 			#splash.done {
 				pointer-events: none;
+			}
+			#splash.done .line,
+			#splash.done::before {
 				opacity: 0;
+				transition: opacity 0.18s;
 			}
 			@keyframes splash-in {
 				from {
@@ -117,12 +120,34 @@
 				// it back: the way out plays over an app that already takes clicks.
 				window.dismissSplash = () => {
 					window.dismissSplash = undefined;
-					// The mark flies to the title bar's corner, where it lives.
+					el.classList.add('done');
+					let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+					try {
+						calm ||= JSON.parse(localStorage.getItem('appearance') || '{}').motion === 'off';
+					} catch {}
+					if (calm || !el.animate) return el.remove();
+					// The mark flies to the title bar's corner, where it lives, over an app that is
+					// being put together under it (win.svelte.ts).
 					const logo = el.querySelector('svg');
 					const r = logo.getBoundingClientRect();
-					logo.style.transform = `translate(${24 - r.left - r.width / 2}px, ${24 - r.top - r.height / 2}px) scale(0.28)`;
-					el.classList.add('done');
-					setTimeout(() => el.remove(), 600);
+					const icon = document.querySelector('[data-app-mark]');
+					const home = icon?.getBoundingClientRect();
+					const found = home && home.width;
+					const x = found ? home.x + home.width / 2 : 24;
+					const y = found ? home.y + home.height / 2 : 24;
+					const size = found ? home.width * 0.82 : 16;
+					el.animate([{ backgroundColor: '#0b0c0f' }, { backgroundColor: 'rgb(11 12 15 / 0)' }], { duration: 240, delay: 110, fill: 'forwards' });
+					const land = () => {
+						if (!el.isConnected) return;
+						el.remove();
+						// The corner takes it: the icon gives a little as it arrives.
+						icon?.animate([{ scale: 1.35 }, { scale: 0.94, offset: 0.6 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
+					};
+					logo.animate(
+						[{ transform: 'none' }, { transform: `translate(${x - r.left - r.width / 2}px, ${y - r.top - r.height / 2}px) scale(${size / r.width})` }],
+						{ duration: 440, easing: 'cubic-bezier(0.65, 0, 0.2, 1)', fill: 'forwards' }
+					).onfinish = land;
+					setTimeout(land, 1200);
 				};
 				// Never stuck over the app.
 				setTimeout(() => window.dismissSplash && window.dismissSplash(), 20000);

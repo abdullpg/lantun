@@ -1547,7 +1547,7 @@ impl LrclibTrack {
 
 /// LRCLIB asks integrations to identify themselves via User-Agent.
 pub(crate) const LRCLIB_UA: &str =
-    concat!("Limusic v", env!("CARGO_PKG_VERSION"), " (https://github.com/SimoHypers/limusic)");
+    concat!("Lantun v", env!("CARGO_PKG_VERSION"), " (https://github.com/abdullpg/lantun)");
 
 /// A GET to LRCLIB, carrying the two things this API wants from us: who we are, and a bound on how
 /// long we will wait. Both used to be baked into a client of our own.
@@ -1714,10 +1714,12 @@ const LRCRED_ROOT: &str = "https://lrc.red";
 
 /// Lrc.Red's terms want a User-Agent naming the app with a link and a contact email, and a link
 /// back wherever its lyrics show (the source picker's row).
+// ponytail: the contact is still upstream's address, as the terms want one and Lantun has none
+// published; swap it for the owner's own when there is one.
 const LRCRED_UA: &str = concat!(
-    "Limusic v",
+    "Lantun v",
     env!("CARGO_PKG_VERSION"),
-    " (https://github.com/SimoHypers/limusic; contact@limusic.app)"
+    " (https://github.com/abdullpg/lantun; contact@limusic.app)"
 );
 
 fn lrcred(url: String) -> reqwest::RequestBuilder {

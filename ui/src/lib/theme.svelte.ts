@@ -14,6 +14,7 @@
 // through — the customization is a set of overrides, not a rival theme to maintain.
 
 import { SCENE_IDS } from './scenes';
+import { savedView, type RainView } from './rainplaces';
 import { setWebPref } from './webprefs';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { logUi } from './errlog';
@@ -157,8 +158,9 @@ export const appearance = $state({
 	/** The rain's render height in pixels; 0 follows the screen. */
 	rainHeight: 0 as 0 | 720 | 1080 | 1440 | 2160,
 	rainFps: 30 as 30 | 60,
-	/** What is outside the rainy window: a street of houses, the song's cover, or a photo. */
-	rainView: 'street' as 'street' | 'cover' | 'photo',
+	/** What is outside the rainy window: one of the night places, the user's own video, the song's
+	 *  cover, or a photo (`rainplaces.ts`). */
+	rainView: 'harbor' as RainView,
 	/** Off, the window is clear: the view alone, with no water and no sound. */
 	rainFall: true,
 	/** How high the rain water may rise in the window. */
@@ -168,7 +170,7 @@ export const appearance = $state({
 	/** The rain's own sound, 0..100; 0 is off. */
 	rainVolume: 0,
 	rainLightning: true,
-	/** Colour the window by the time of day. */
+	/** Colour a cover or a photo by the time of day; the videos are left as they are. */
 	rainClock: true,
 	/** Lower the render resolution when frames fall behind. */
 	rainAuto: true,
@@ -802,7 +804,7 @@ function readStored(): void {
 		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
 		if ([720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
 		if (saved?.rainFps === 60) appearance.rainFps = 60;
-		if (['cover', 'photo'].includes(saved?.rainView)) appearance.rainView = saved.rainView;
+		appearance.rainView = savedView(saved?.rainView);
 		if (saved?.rainFall === false) appearance.rainFall = false;
 		if (['half', 'full'].includes(saved?.rainFill)) appearance.rainFill = saved.rainFill;
 		if (saved?.rainEverywhere === true) appearance.rainEverywhere = true;

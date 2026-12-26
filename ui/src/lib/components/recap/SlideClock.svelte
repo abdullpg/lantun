@@ -7,7 +7,7 @@
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { fmt, hourName, percent, plays, tag } from './format';
-	import { COL, H2, SPLIT } from './ui';
+	import { COL, POSTER, SPLIT } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -28,7 +28,7 @@
 <div class={SPLIT}>
 	<div class={COL}>
 		{@render kicker(t('stats.when'))}
-		<h2 class="rise mt-2 {H2}" style="--d:1;font-size:clamp(2.5rem,13cqi,5.5rem)">{t(`stats.persona.${who.part}`)}</h2>
+		<h2 class="slap mt-3 origin-left {POSTER}" style="--d:1;font-size:clamp(3rem,min(19cqi,15vh),8rem)">{t(`stats.persona.${who.part}`)}</h2>
 		<p class="rise mt-2 text-xl opacity-70" style="--d:2">{t(`recap.persona_line.${who.part}`)}</p>
 		<!-- The day as a ring, midnight at the top: the peak hour thick, and named in the middle. -->
 		<div class="mt-8 flex items-center gap-6">
@@ -67,7 +67,7 @@
 	{#if r.data.partSongs.length}
 		<div class={COL}>
 			<p class="rise text-sm opacity-65" style="--d:3">{t(`recap.part_songs.${who.part}`)}</p>
-			<ol class="rise plate mt-4 divide-y divide-white/8 rounded-3xl px-5 py-2" style="--d:4">
+			<ol class="rise plate mt-4 rotate-2 divide-y divide-white/8 rounded-3xl px-5 py-2" style="--d:4">
 				{#each r.data.partSongs as s, i (s.song.video_id)}
 					<li class="slide-in flex items-center gap-4 py-3" style="--d:{5 + i}">
 						<img

@@ -10,7 +10,7 @@
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { CONFETTI } from './palette';
-	import { BTN, COL, H2, SPLIT, fit } from './ui';
+	import { BTN, COL, POSTER, SPLIT, fit } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -23,18 +23,22 @@
 <div class={SPLIT}>
 	<!-- A width of its own: sized from a height, it took the card image's 1080 px as
 	     its column's width and crushed the text beside it. -->
-	<div class="spin-in aspect-[9/16] w-[min(34vh,21rem)] justify-self-center overflow-hidden rounded-3xl shadow-[0_30px_70px_-15px_rgb(0_0_0/0.7)]" style="--d:1">
-		{#if r.card.url}
-			<img src={r.card.url} alt={t('recap.card_alt')} class="h-full w-full" draggable="false" />
-		{:else}
-			<div class="plate grid h-full w-full place-items-center {r.card.failed ? '' : 'animate-pulse'}">
-				<LogoMark class="size-16 opacity-40" />
-			</div>
-		{/if}
+	<div class="relative aspect-[9/16] w-[min(34vh,21rem)] justify-self-center">
+		<span class="absolute inset-0 -translate-x-[9%] -rotate-12 rounded-3xl bg-(--pop) opacity-90" aria-hidden="true"></span>
+		<span class="plate absolute inset-0 translate-x-[9%] rotate-6 rounded-3xl" aria-hidden="true"></span>
+		<div class="spin-in relative h-full w-full -rotate-3 overflow-hidden rounded-3xl shadow-[0_30px_70px_-15px_rgb(0_0_0/0.7)]" style="--d:1">
+			{#if r.card.url}
+				<img src={r.card.url} alt={t('recap.card_alt')} class="h-full w-full" draggable="false" />
+			{:else}
+				<div class="plate grid h-full w-full place-items-center bg-(--bg) {r.card.failed ? '' : 'animate-pulse'}">
+					<LogoMark class="size-16 opacity-40" />
+				</div>
+			{/if}
+		</div>
 	</div>
 	<div class={COL}>
 		{@render kicker(t('recap.outro_kicker', { year: r.year }), 2)}
-		<h2 class="rise mt-3 {H2}" style="--d:3;{fit(t('recap.outro_title'))}">{t('recap.outro_title')}</h2>
+		<h2 class="slap mt-4 origin-left {POSTER}" style="--d:3;{fit(t('recap.outro_title'))}">{t('recap.outro_title')}</h2>
 		<p class="rise mt-4 max-w-md text-lg opacity-70" style="--d:4">{t('recap.outro_body')}</p>
 		<div class="rise mt-8 flex flex-wrap gap-3" style="--d:5">
 			<button

@@ -14,10 +14,6 @@ function load(): StagePrefs {
 	}
 }
 
-/** Where the stage's cover was the moment theater opened (it is taken down then), so theater can grow
- *  its picture from exactly there. Stage writes it; TheaterMode reads it once. */
-export const flip: { rect: DOMRect | null; at: number } = { rect: null, at: -1e9 };
-
 /** `tab` lives here so it survives the stage being taken down under the player view and theater. */
 export const stage = $state({
 	tab: 'lyrics' as 'lyrics' | 'queue' | 'comments',

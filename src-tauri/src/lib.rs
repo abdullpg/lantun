@@ -47,6 +47,7 @@ mod notify;
 mod offline;
 mod orchestrator;
 mod playcache;
+mod plugins;
 mod potoken;
 mod preview;
 #[cfg(target_os = "linux")]
@@ -1724,6 +1725,21 @@ pub fn run() {
             commands::playback_clock,
             commands::set_volume,
             commands::set_playback_params,
+            plugins::plugins_list,
+            plugins::plugin_inspect,
+            plugins::plugin_set_enabled,
+            plugins::plugins_disable_all,
+            plugins::plugin_pick,
+            plugins::plugin_install,
+            plugins::plugin_remove,
+            plugins::events::plugin_event,
+            plugins::lists::plugin_sources,
+            plugins::lists::plugin_source_add,
+            plugins::lists::plugin_source_remove,
+            plugins::lists::plugin_browse,
+            plugins::lists::plugin_fetch,
+            plugins::access::plugin_log,
+            plugins::access::plugin_log_clear,
             commands::get_rack,
             commands::set_rack,
             commands::set_meters,
@@ -2198,6 +2214,7 @@ fn spawn_event_pump(
                     let _ = app.emit(
                         "playback-error",
                         serde_json::json!({
+                            "code": "audio_device_lost",
                             "message": "Your audio device is unavailable. Press play once it's back."
                         }),
                     );

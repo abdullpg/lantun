@@ -8,7 +8,7 @@
 	// none` on <body>, and resizing has to keep working under one (#427).
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { win } from '$lib/win.svelte';
-	import { ui } from '$lib/player.svelte';
+	import { viewUp } from '$lib/player.svelte';
 
 	type Dir =
 		| 'North'
@@ -41,7 +41,7 @@
 	];
 </script>
 
-{#if !win.maximized && !ui.theaterOpen && win.chrome === 'off'}
+{#if !win.maximized && !viewUp.theater && win.chrome === 'off'}
 	{#each handles as h (h.dir)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div

@@ -26,6 +26,7 @@ export type SettingsTab =
 	| 'discord'
 	| 'scrobbling'
 	| 'devices'
+	| 'plugins'
 	| 'general'
 	| 'data'
 	| 'network'
@@ -63,6 +64,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 	['discord', null, [['settings.tabs.discord', 'settings.tabs.discord_hint']]],
 	['scrobbling', null, [['settings.tabs.scrobbling', 'settings.tabs.scrobbling_hint']]],
 	['devices', null, [['settings.tabs.devices', 'settings.tabs.devices_hint']]],
+	['plugins', null, [['settings.tabs.plugins', 'settings.tabs.plugins_hint']]],
 	['general', null, [['settings.tabs.general', 'settings.tabs.general_hint']]],
 	['data', null, [['settings.tabs.data', 'settings.tabs.data_hint']]],
 	['network', null, [['settings.tabs.network', 'settings.tabs.network_hint']]],

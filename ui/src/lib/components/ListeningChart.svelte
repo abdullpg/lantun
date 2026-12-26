@@ -4,11 +4,12 @@
 	// the page's header says the average and the busiest day in words. (An average line was tried:
 	// next to the grid lines it read as one more of them.)
 	// shadcn-svelte's chart (LayerChart) underneath.
-	import { BarChart, type ChartState } from 'layerchart';
+	import { BarChart } from 'layerchart';
 	import { cubicOut } from 'svelte/easing';
 	import * as Chart from '$lib/components/ui/chart';
 	import { listened, tagOf, type Bar } from '$lib/stats';
 	import { currentLocale, t } from '$lib/i18n.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 
 	let {
 		bars,
@@ -47,12 +48,14 @@
 		secs: { label: t('stats.activity'), color: 'var(--primary)' }
 	} satisfies Chart.ChartConfig);
 
-	let context = $state<ChartState>();
+	// Where the bars rise from: the foot of the plot, which is the `h-56` box less the x axis. A
+	// number, not the chart's own height read back through `bind:context`: that binding kept every
+	// visit's whole chart in memory after the page was left.
+	const BASELINE = 204;
 </script>
 
 <Chart.Container {config} class="aspect-auto h-56 w-full">
 	<BarChart
-		bind:context
 		data={bars}
 		x="key"
 		y="secs"
@@ -69,11 +72,11 @@
 				fillOpacity: (d: { key: string }) => (!peak || d.key === peak ? 1 : 0.55),
 				// One rise from the baseline when the data lands or the range changes: a tween on a few
 				// dozen rects, once, never a loop (docs/UI-PERFORMANCE.md).
-				initialY: context?.height,
+				initialY: BASELINE,
 				initialHeight: 0,
 				motion: {
-					y: { type: 'tween', duration: 450, easing: cubicOut },
-					height: { type: 'tween', duration: 450, easing: cubicOut }
+					y: { type: 'tween', duration: motionMs(450), easing: cubicOut },
+					height: { type: 'tween', duration: motionMs(450), easing: cubicOut }
 				}
 			},
 			highlight: { area: { class: 'fill-foreground/5' } },

@@ -127,4 +127,48 @@ step(tank, 1 / 20, wet, rnd);
 ok(high - tank.depth > 1, 'drains');
 for (let i = 0; i < 400 && tank.draining; i++) step(tank, 1 / 20, wet, rnd);
 ok(!tank.draining && tank.depth < 2, 'empties, then stops draining');
+// Drops left on level ground swell in the rain, run together, and one grows too heavy to stay.
+const ledge = newRain();
+const flat = { key: 'f', x: 100, y: 300, w: 120, h: 80 };
+setSolids(ledge, [flat], 0.033, rnd);
+for (const at of [20, 34, 48, 62, 76, 90]) ledge.beads.push({ key: 'f', at, r: 2.5, under: false });
+const rainy = { w: 1, h: 720, pour: 1, size: 1 };
+let biggest = 0;
+let fewest = 6;
+let fell = 0;
+for (let i = 0; i < 30 * 90; i++) {
+	ledge.falling.length = 0;
+	step(ledge, 1 / 30, rainy, () => 0.999);
+	fell += ledge.falling.length;
+	fewest = Math.min(fewest, ledge.beads.length);
+	for (const b of ledge.beads) biggest = Math.max(biggest, b.r);
+}
+ok(fewest < 3 && biggest > 7, `they merge into a big one (${fewest}, ${biggest.toFixed(1)})`);
+ok(fell > 0, 'and water leaves the ledge by itself');
+// On a line it cannot stand: it hangs underneath, swells, and drips, keeping a little.
+const wire = newRain();
+const line = { key: 'l', x: 0, y: 100, w: 200, h: 5 };
+setSolids(wire, [line], 0.033, rnd);
+wire.beads.push({ key: 'l', at: 100, r: 3.6, under: false });
+let drips = 0;
+for (let i = 0; i < 30 * 20; i++) {
+	wire.falling.length = 0;
+	step(wire, 1 / 30, rainy, () => 0.999);
+	drips += wire.falling.length;
+}
+ok(wire.beads[0]?.under && wire.beads[0].r < 4.2 && drips >= 1, 'it hangs and drips');
+// On a moving line the water rolls down into the dip.
+const running = newRain();
+const dip = { key: 'w', x: 0, y: 100, w: 200, h: 5, lift: (x: number) => -5 * Math.exp(-(((x - 120) / 20) ** 2)) };
+setSolids(running, [dip], 0.033, rnd);
+running.beads.push({ key: 'w', at: 104, r: 3, under: false });
+for (let i = 0; i < 90; i++) step(running, 1 / 30, calm, () => 0.999);
+ok(running.beads.length === 1 && Math.abs(running.beads[0].at - 120) < 5, `it settles in the dip (${running.beads[0]?.at.toFixed(1)})`);
+// Rain lands on the water as it lies, waves and all, and the ring rides it.
+const sea = newRain();
+sea.depth = 100;
+const lie = (x: number) => (x < 400 ? 640 : 600);
+sea.falling.push({ x: 100, y: 630, r: 2, vy: 900 }, { x: 500, y: 590, r: 2, vy: 900 });
+step(sea, 1 / 60, { w: 800, h: 720, pour: 0, size: 1, fill: 100, surface: lie }, () => 0.999);
+ok(sea.ripples.map((r) => r.y).join() === '640,600', 'rings on the surface, not on a level line');
 console.log('ok');

@@ -220,7 +220,7 @@
 	<div class="min-w-0 border-l border-foreground/10 px-6">
 		<div class="font-heading text-[2rem] leading-tight font-semibold tabular-nums">{value}</div>
 		<div class="truncate text-sm text-muted-foreground">{label}</div>
-		{#if hint}<div class="truncate text-xs text-muted-foreground/70">{hint}</div>{/if}
+		{#if hint}<div class="truncate text-xs text-muted-foreground">{hint}</div>{/if}
 	</div>
 {/snippet}
 
@@ -338,8 +338,8 @@
 						<span
 							class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {delta >=
 							0
-								? 'bg-primary/10 text-primary'
-								: 'bg-foreground/[0.06] text-foreground/70'}"
+								? 'bg-primary/10 text-foreground'
+								: 'bg-foreground/[0.06] text-foreground/85'}"
 						>
 							<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
 							<HugeiconsIcon
@@ -396,7 +396,7 @@
 			</div>
 			<h2 class="font-heading text-xl font-bold tracking-tight">{t('stats.empty_title')}</h2>
 			<p class="max-w-sm text-sm text-muted-foreground">{t('stats.empty')}</p>
-			<p class="max-w-sm text-xs text-muted-foreground/70">{t(onDevice)}</p>
+			<p class="max-w-sm text-xs text-muted-foreground">{t(onDevice)}</p>
 		</div>
 	{:else if stats}
 		<div use:scrollReveal class="content-in flex flex-col gap-3 px-6 pb-10 pt-3">

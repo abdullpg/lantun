@@ -4,7 +4,6 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowTurnBackwardIcon, InfinityIcon } from '@hugeicons/core-free-icons';
 	import TrackRow from '$lib/components/TrackRow.svelte';
@@ -25,10 +24,8 @@
 	import { dragScroll, QUEUE_ROW_MIME } from '$lib/dnd';
 	import { playback, prefs, setAutoplay, openAddToPlaylist } from '$lib/player.svelte';
 	import { lt } from '$lib/lt.svelte';
-	import { appearance } from '$lib/theme.svelte';
+	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
-
-	const reducedMotion = new MediaQuery('(prefers-reduced-motion: reduce)');
 
 	// Guests are add-only in a session: no removing, reordering, clearing or autoplay of their own.
 	// The playing row can't be removed either (backend guards it too). A host who lets guests
@@ -99,7 +96,7 @@
 	function toPlaying(smooth = false) {
 		if (!el?.isConnected) return;
 		const top = playback.queue.currentIndex * sc.rowPx;
-		if (!smooth || reducedMotion.current) {
+		if (!smooth || !motionMs(1)) {
 			el.scrollTop = top;
 			return;
 		}
@@ -162,7 +159,7 @@
 			const sameTrack =
 				q.items[q.currentIndex]?.video_id === prev.items[prev.currentIndex]?.video_id;
 			const reshuffled = q.items !== prev.items && !!q.shuffle !== !!prev.shuffle && sameTrack;
-			const still = reducedMotion.current;
+			const still = !motionMs(1); // the Motion setting, or the OS asking for less
 			motion.rows =
 				q.items !== prev.items &&
 				!reshuffled &&
@@ -171,9 +168,9 @@
 				Math.max(q.items.length, prev.items.length) <= WINDOW_ABOVE &&
 				sameTrack &&
 				!still
-					? 180
+					? motionMs(180)
 					: 0;
-			motion.flip = reshuffled || still || q.items.length > WINDOW_ABOVE ? 0 : 200;
+			motion.flip = reshuffled || still || q.items.length > WINDOW_ABOVE ? 0 : motionMs(200);
 			// After the DOM update, and after the follow scroll above has moved the window: the
 			// scroll event and its re-render both land before the next frame's callbacks.
 			if (reshuffled && !still) requestAnimationFrame(settle);
@@ -237,7 +234,7 @@
 			}
 			const to = followPlaying(el.scrollTop, el.clientHeight, sc.rowPx, ROW0, from, currentIndex);
 			if (to === null) return;
-			const smooth = Math.abs(currentIndex - from) === 1 && !reducedMotion.current;
+			const smooth = Math.abs(currentIndex - from) === 1 && !!motionMs(1);
 			el.scrollTo({ top: to, behavior: smooth ? 'smooth' : 'instant' });
 		});
 	});
@@ -391,7 +388,7 @@
 			{@render rows(view.rows, wins[0])}
 			<!-- Said once, where the list stops, rather than leaving it to look unfinished. -->
 			{#if canEdit && !left.count && !view.autoplay.length && !prefs.autoplay && (playback.queue.repeat ?? 'off') === 'off'}
-				<p class="px-2 pt-3 pb-1 text-xs text-muted-foreground" in:fade={{ duration: 150 }}>
+				<p class="px-2 pt-3 pb-1 text-xs text-muted-foreground" in:fade={{ duration: motionMs(150) }}>
 					{t('player.queue_ends')}
 				</p>
 			{/if}

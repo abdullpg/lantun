@@ -3127,6 +3127,7 @@ pub async fn set_playlist_cover(
                     let _ = state.app.emit(
                         "cover-error",
                         serde_json::json!({
+                            "code": "youtube_kept_copy",
                             "message": "Removed here, but YouTube Music kept its copy.",
                         }),
                     );
@@ -4393,8 +4394,7 @@ pub fn can_self_update(app: tauri::AppHandle) -> bool {
 /// The beta channel's manifest. `beta` is a permanent prerelease holding nothing but this file, and
 /// the release workflows move it to the newest release candidate, or to the newest release once that
 /// is ahead, so the URL never changes.
-const BETA_MANIFEST: &str =
-    "https://github.com/SimoHypers/limusic/releases/download/beta/latest.json";
+const BETA_MANIFEST: &str = "https://github.com/abdullpg/lantun/releases/download/beta/latest.json";
 
 /// What the updater plugin's own `check` command returns, so the UI can wrap it in the plugin's
 /// `Update` class and install it the usual way.

@@ -40,6 +40,8 @@ const INK = '#eef2f1';
 const DIM = 'rgba(238,242,241,0.65)';
 const TEAL = '#7fe0c6';
 const FONT = "'Google Sans Variable', ui-sans-serif, sans-serif";
+/** The handwriting of the Recap's margin notes. */
+const HAND = "'Caveat Variable', 'Google Sans Variable', cursive";
 
 const load = (src: string) =>
 	new Promise<HTMLImageElement | null>((done) => {
@@ -132,6 +134,17 @@ function record(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) 
 	ctx.stroke();
 }
 
+/** Draws with everything turned `deg` about (`cx`, `cy`): the card's pieces lie at angles, as the
+ *  slides' do. */
+function leaning(ctx: CanvasRenderingContext2D, cx: number, cy: number, deg: number, draw: () => void) {
+	ctx.save();
+	ctx.translate(cx, cy);
+	ctx.rotate((deg * Math.PI) / 180);
+	ctx.translate(-cx, -cy);
+	draw();
+	ctx.restore();
+}
+
 /** A pill of `text`, right-aligned at `right` or centred on `cx`, filled or outlined. */
 function pill(
 	ctx: CanvasRenderingContext2D,
@@ -170,12 +183,27 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	if (!ctx) throw new Error('no canvas');
 	const font = (weight: number, px: number) => `${weight} ${px}px ${FONT}`;
 	// A weight the page hasn't drawn yet is only fetched on demand, and the canvas won't wait.
-	await Promise.all([400, 500, 600].map((w) => document.fonts.load(font(w, 40)).catch(() => null)));
+	await Promise.all(
+		[font(400, 40), font(500, 40), font(600, 40), font(700, 40), `700 40px ${HAND}`].map((f) =>
+			document.fonts.load(f).catch(() => null)
+		)
+	);
 	// `asset:` on Linux and macOS, `http://asset.localhost` on Windows: covers of downloaded songs.
 	const src = d.song.cover;
 	const cover = src && /^(https:|asset:|http:\/\/asset\.localhost\/)/.test(src) ? await load(src) : null;
 
 	light(ctx, cover);
+	// The year, huge and faint, climbing behind the sleeve.
+	const year = /\d{4}/.exec(d.heading)?.[0];
+	if (year) {
+		leaning(ctx, W / 2, 520, -12, () => {
+			ctx.fillStyle = 'rgba(238,242,241,0.07)';
+			ctx.font = font(700, 560);
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(year, W / 2, 520);
+		});
+	}
 
 	// Header: the mark and the name, the year's title in a pill.
 	logo(ctx, PAD, 98, 76, TEAL);
@@ -189,6 +217,10 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	// The song of the year: its sleeve, the record half out, the pair centred.
 	const side = 560;
 	const [px, py] = [(W - side * 1.22) / 2, 250];
+	ctx.save();
+	ctx.translate(W / 2, py + side / 2);
+	ctx.rotate((-5 * Math.PI) / 180);
+	ctx.translate(-W / 2, -(py + side / 2));
 	record(ctx, px + side * 0.72, py + side / 2, side * 0.47);
 	ctx.save();
 	ctx.shadowColor = 'rgba(0,0,0,0.5)';
@@ -214,27 +246,40 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.fillStyle = gloss;
 	ctx.fillRect(px, py, side, side);
 	ctx.restore();
+	ctx.restore();
 
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'alphabetic';
-	ctx.fillStyle = DIM;
-	ctx.font = font(500, 32);
-	ctx.fillText(fit(ctx, d.songLabel, W - 2 * PAD), W / 2, 902);
+	leaning(ctx, W / 2, 894, -4, () => {
+		ctx.fillStyle = TEAL;
+		ctx.font = `700 60px ${HAND}`;
+		ctx.fillText(fit(ctx, d.songLabel, W - 2 * PAD), W / 2, 906);
+	});
 	ctx.fillStyle = INK;
-	ctx.font = font(600, 72);
+	ctx.font = font(700, 76);
 	ctx.fillText(fit(ctx, d.song.title, W - 2 * PAD), W / 2, 988);
 	ctx.fillStyle = DIM;
 	ctx.font = font(400, 40);
 	ctx.fillText(fit(ctx, d.song.artist, W - 2 * PAD), W / 2, 1046);
 
-	// Minutes.
-	plate(ctx, PAD, 1100, W - 2 * PAD, 260, 48);
-	ctx.fillStyle = INK;
-	ctx.font = font(600, 160);
-	ctx.fillText(fit(ctx, d.minutes, W - 2 * PAD - 80), W / 2, 1266);
-	ctx.fillStyle = DIM;
-	ctx.font = font(400, 36);
-	ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 80), W / 2, 1324);
+	// Minutes: a solid sticker, the loudest thing on the card after the cover.
+	leaning(ctx, W / 2, 1232, -2.5, () => {
+		rounded(ctx, PAD + 20, 1108, W - 2 * PAD - 40, 248, 40);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0,0,0,0.45)';
+		ctx.shadowBlur = 50;
+		ctx.shadowOffsetY = 22;
+		ctx.fillStyle = INK;
+		ctx.fill();
+		ctx.restore();
+		ctx.fillStyle = BG;
+		ctx.font = font(700, 176);
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'alphabetic';
+		ctx.fillText(fit(ctx, d.minutes, W - 2 * PAD - 120), W / 2, 1272);
+		ctx.font = font(500, 36);
+		ctx.fillText(fit(ctx, d.minutesLabel, W - 2 * PAD - 120), W / 2, 1326);
+	});
 
 	// The facts' places, left to right and then on a second row; what fits in neither is left out.
 	const chips = [d.change, d.busiestMonth, d.bestStreak, d.discovery].filter((c): c is string => !!c);

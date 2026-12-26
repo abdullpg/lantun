@@ -223,6 +223,7 @@
 	{/if}
 	<div class="group/shelf relative">
 		<div
+			class:shelf-faded={mode !== 'song' && (canLeft || canRight)}
 			class="rail -mx-2 -mt-3 flex snap-x scroll-px-2 overflow-x-auto px-2 pt-3 pb-2 {mode === 'song'
 				? 'gap-0'
 				: community
@@ -232,11 +233,15 @@
 						: 'gap-2'}"
 			bind:this={row}
 			onscroll={update}
+			style:--before={canLeft ? '3.5rem' : '0px'}
+			style:--after={canRight ? '3.5rem' : '0px'}
 			{@attach measured}
 		>
 			{#if mode === 'song'}
 				{#each others as item, i (item.id)}
-					<div class="min-w-0 shrink-0 snap-start pr-4" style={cardWidth()}>
+					<!-- -ml-2 on a leading plain card: its own p-2 would set the cover 8px right of the
+					     heading, which the other card forms sit flush with. -->
+					<div class="min-w-0 shrink-0 snap-start pr-4 {i === 0 ? '-ml-2' : ''}" style={cardWidth()}>
 						{#if i < shown}<MediaCard {item} />{/if}
 					</div>
 				{/each}
@@ -261,12 +266,14 @@
 					<!-- A shelf keeps its form even where one item doesn't fit it: a stray song in an
 					     artist shelf gets the plain card and its width, not a poster it isn't. -->
 					{@const own = community ? item.kind === 'playlist' : item.kind === mode}
+					<!-- Drawn as a MediaCard, which is padded: see the song rows above. -->
+					{@const padded = !own || (!community && mode !== 'artist' && mode !== 'playlist')}
 					<!-- min-w-0: a flex item's automatic minimum size is its min-content, which overrides
 					     the basis, so without this a card with a long title grows past its slot. -->
 					<div
 						class="min-w-0 shrink-0 snap-start {own && community
 							? 'basis-full sm:basis-[calc((100%-0.75rem)/2)] lg:basis-[calc((100%-2.25rem)/4)]'
-							: ''}"
+							: ''} {i === 0 && padded ? '-ml-2' : ''}"
 						style={own && community ? undefined : cardWidth(own && mode === 'playlist')}
 					>
 						{#if i >= shown}
@@ -291,15 +298,6 @@
 				{/if}
 			{/if}
 		</div>
-		<!-- The cards running off the edge darken into it, so the row reads as going on. -->
-		{#if mode !== 'song'}
-			<div
-				class="pointer-events-none absolute inset-y-0 -right-2 w-14 bg-gradient-to-l from-background/75 to-transparent {canRight
-					? ''
-					: 'invisible'}"
-				aria-hidden="true"
-			></div>
-		{/if}
 		<!-- Always mounted and shown by `visibility`, not inserted when the rail can scroll: an
 		     insert dirties layout from the document root, and it used to happen under the pointer,
 		     the first time each shelf was hovered or scrolled past. -->

@@ -66,9 +66,14 @@
 	import { offerVerse } from '$lib/resumeverse.svelte';
 	import VideoSurface from '$lib/components/VideoSurface.svelte';
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
+	import LantunPointer from '$lib/components/LantunPointer.svelte';
+	import PluginCenter from '$lib/components/plugins/PluginCenter.svelte';
+	import PluginPopup from '$lib/components/plugins/PluginPopup.svelte';
+	import PluginStyles from '$lib/components/plugins/PluginStyles.svelte';
+	import { loadPlugins, pluginTrack, sendPlugins } from '$lib/plugins.svelte';
 	import KeyboardShortcuts from '$lib/components/KeyboardShortcuts.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { auth, dismissToast, holdToasts, initApp, net, np, pageCover, playback, prefs, toast, ui } from '$lib/player.svelte';
+	import { auth, dismissToast, holdToasts, initApp, net, np, pageCover, playback, prefs, toast, ui, viewUp } from '$lib/player.svelte';
 	import { flip } from 'svelte/animate';
 	import { installImgFallback, retryBrokenImages } from '$lib/imgfallback';
 	import { installPressFx } from '$lib/pressfx';
@@ -184,6 +189,16 @@
 		if (!artworkTint) return;
 		const q = playback.queue;
 		prewarmArtworkAccent(thumb(q.items[q.currentIndex + 1]?.thumbnail, 120));
+	});
+
+	// Plugins hear of each new song.
+	onMount(() => void loadPlugins());
+	let heard = '';
+	$effect(() => {
+		const now = playback.now;
+		if (!now || now.videoId === heard) return;
+		heard = now.videoId;
+		untrack(() => sendPlugins({ type: 'track_changed', track: pluginTrack(now) }));
 	});
 
 	// The recovery notice's copy button (#807): the same report as Settings > About. The reload
@@ -315,8 +330,21 @@
 		}
 	});
 
+	// What is asked for, and what is in the DOM: a view stays until its way out has finished.
+	const npWanted = $derived(np.open && !!playback.now);
+	const theaterWanted = $derived(ui.theaterOpen && !!playback.now);
+	const playerUp = $derived(npWanted || viewUp.player);
+	const theaterUp = $derived(theaterWanted || viewUp.theater);
 	/** The player view is up, without a video: rain stays off a picture someone is watching. */
-	const playerOpen = $derived(np.open && !!playback.now && !showVideo());
+	const playerOpen = $derived(playerUp && !!playback.now && !showVideo());
+	/** The window's sheet of rain: under the player view, and behind the pages too if asked for,
+	 *  then off only once a video view has covered them. Theater mode draws its own. */
+	const windowRain = $derived(
+		appearance.backdrop === 'rain' &&
+			!video.hole &&
+			!pageCover.theater &&
+			(playerOpen || (appearance.rainEverywhere && !(pageCover.player && showVideo())))
+	);
 </script>
 
 <!-- oncontextmenu: the app's own menus handle their right-click and stop the event, so anything
@@ -373,24 +401,22 @@
 		<ResizeBorders />
 		<!-- Before the capsule and the row, so both paint over it. -->
 		{#if appearance.artworkBackground && !video.hole}<CoverLight ambient={!appearance.vividBackground} /><CoverLight corner />{#if appearance.vividBackground}<CoverLight flip />{/if}{/if}
-		<!-- One sheet of rain for the whole window, the capsule included: under the player view
-		     whenever it is the chosen backdrop, and behind the pages too if asked for. Theater mode
-		     draws its own. -->
-		{#if appearance.backdrop === 'rain' && !video.hole && !ui.theaterOpen && (playerOpen || (appearance.rainEverywhere && !(np.open && playback.now)))}
-			<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-				<RainGlass live={!playback.paused} pages={!playerOpen} />
+		<!-- One sheet of rain for the whole window, the capsule included (`windowRain`). -->
+		{#if windowRain}
+			<div data-rain-sheet class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+				<RainGlass live={!playback.paused} pages={!npWanted || showVideo()} />
 			</div>
 		{/if}
 		<Titlebar />
 		<!-- relative: the player view is an absolute overlay inside it. -->
 		<div
 			data-shell-row
-			data-under-rain={playerOpen && appearance.backdrop === 'rain' && !video.hole ? '' : undefined}
+			data-under-rain={pageCover.player && playerOpen && appearance.backdrop === 'rain' && !video.hole ? '' : undefined}
 			class="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-2"
 		>
-			<!-- Taken down, not hidden, under the player view and theater: they show their own cover
-			     and lyrics. -->
-			{#if !ui.theaterOpen}<Stage covered={pageCover.player} />{/if}
+			<!-- Taken down, not hidden, under theater, and hidden under the player view: they show their
+			     own cover and lyrics. Only once the view is fully over it. -->
+			{#if !pageCover.theater}<Stage covered={pageCover.player} />{/if}
 			<!-- dragScroll: dragging a card up to home's Shortcuts grid has to be possible from anywhere in
 			     the feed, so aiming at the top edge scrolls this container while the drag is in flight. -->
 			<main
@@ -411,17 +437,21 @@
 			     parking container until the view borrows the picture. Not on Linux, where mpv draws the
 			     picture itself (prefs.nativeVideo). -->
 			{#if !prefs.nativeVideo}<VideoSurface />{/if}
-			{#if np.open && playback.now}<NowPlaying />{/if}
+			{#if playerUp}<NowPlaying open={npWanted} />{/if}
 		</div>
 	</div>
 
 	<!-- Theater mode covers everything, titlebar included, and puts the window in fullscreen for as
 	     long as it is mounted. Nothing playing means nothing to show, and that guard is also what
 	     closes it (and leaves fullscreen) when the queue runs out. -->
-	{#if ui.theaterOpen && playback.now}<TheaterMode />{/if}
+	{#if theaterUp}<TheaterMode open={theaterWanted} />{/if}
 	{#if ui.recapOpen}<Recap />{/if}
 
 	<CommandPalette />
+	<LantunPointer />
+	<PluginStyles />
+	<PluginCenter />
+	<PluginPopup />
 	<Welcome />
 	<KeyboardShortcuts />
 	<AddToPlaylist />
@@ -450,7 +480,7 @@
 	{#if ui.webRecovery}
 		<div
 			data-float="recovery"
-			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
+			transition:fly={{ y: 16, duration: motionMs(220), easing: cubicOut }}
 			class="pointer-events-none fixed inset-x-0 bottom-56 z-[100] flex justify-center px-4"
 		>
 			<div
@@ -490,7 +520,7 @@
 	{#if updateState.available}
 		<div
 			data-float="update"
-			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
+			transition:fly={{ y: 16, duration: motionMs(220), easing: cubicOut }}
 			class="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex justify-center px-4"
 		>
 			<div

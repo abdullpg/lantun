@@ -1,8 +1,8 @@
 <script lang="ts">
-	// The "rain" background: the cover behind a fogged window, moving slowly, with drops that bend it
-	// (WebGL2), and rain in front that breaks on the covers, buttons and lyrics of this view (a 2D
-	// canvas above them). Outside are clouds, far rain, lightning and, in low sun, a rainbow. The
-	// pointer wipes the fog, pushes the rain about and catches it; the word being sung clears fog too.
+	// The "rain" background: a night video (or the cover, or a photo) behind a fogged window, with drops
+	// that bend it (WebGL2), and rain in front that breaks on the covers, buttons and lyrics of this
+	// view (a 2D canvas above them). The window can fill with water, which what it reaches floats in.
+	// The pointer wipes the fog, pushes the rain about and catches it; the word being sung clears fog too.
 	// Unadvertised: draw on the glass with the button held, double-click the empty sky for a strike.
 	import { untrack } from 'svelte';
 	import { playback } from '$lib/player.svelte';
@@ -10,8 +10,13 @@
 	import { appearance, motionMs } from '$lib/theme.svelte';
 	import { newRain, setSolids, step, kick, disturb, drain, jolt, LIMITS, halfWidth, topAt, bottomAt, boxBlur, PUDDLE, RUNS, type Solid } from '$lib/rain';
 	import { solidsIn } from '$lib/rainsolids';
-	import { heightAt } from '$lib/waterline';
-	import { daylight, drawLife, LIFE, paintStreet, STREET_H, STREET_W, toPicture, whoAt, type Roof, type Street } from '$lib/rainscene';
+	import { heightAt, poke } from '$lib/waterline';
+	import { newSwell, stepSwell, swellAt, stepBubbles, type Bubble } from '$lib/flood';
+	import { onDestroy } from 'svelte';
+	import { makeWater, STEP } from '$lib/rainwater';
+	import { submerger, type Sunk } from '$lib/submerge';
+	import { isPlace, veil } from '$lib/rainplaces';
+	import { loadOwnVideo } from '$lib/ownvideo';
 	import { fit, newSceneState } from '$lib/scenes';
 	import { subscribeSpectrum } from '$lib/spectrum.svelte';
 	import { thumb } from '$lib/thumb';
@@ -23,7 +28,22 @@
 
 	let glass: HTMLCanvasElement | undefined = $state();
 	let front: HTMLCanvasElement | undefined = $state();
+	let wet: HTMLCanvasElement | undefined = $state();
 	let broken = $state(false);
+	/** The graphics context is gone for now (a driver reset, a laptop waking). */
+	let lost = $state(false);
+	/** Bumped when it comes back: the scene is built again on the same canvas. */
+	let generation = $state(0);
+	// Free the contexts with the view, not when the scene is merely rebuilt on the same canvases.
+	const contexts = new Set<WebGL2RenderingContext>();
+	onDestroy(() => {
+		for (const gl of contexts) gl.getExtension('WEBGL_lose_context')?.loseContext();
+	});
+	/** Silences the rain while nothing is painting. */
+	let hush = () => {};
+	$effect(() => {
+		if (!view.visible) hush();
+	});
 
 	const rain = newRain();
 	const loudness = newSceneState();
@@ -34,35 +54,26 @@
 
 	const canvasOf = (w: number, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-	// What is outside the window (the street, the cover, or a photo of the user's), sharp and
-	// blurred, made when it changes.
+	// What is outside the window (a night video, the cover, or a photo of the user's), sharp and
+	// blurred, made when it changes; a playing video replaces both as it goes.
 	const sharp = canvasOf(2);
 	const soft = canvasOf(2);
 	let coverVersion = $state(0);
-	/** Without the clock the street is kept at dusk, when its lamps are on. */
 	const hourNow = () => {
-		if (!appearance.rainClock) return 17.8;
 		const d = new Date();
 		return d.getHours() + d.getMinutes() / 60;
 	};
-	let sceneHour = $state(Math.floor(hourNow() * 4) / 4);
 	let photoVersion = $state(0);
-	/** A street is up, not a picture: it gets rings, gutters and passers-by. */
-	let outside = false;
-	const spoutData = new Float32Array(18);
-	/** Off while the street is flooded, or for a while after a strike close by. */
-	let power = $state(true);
-	let roofs: Roof[] = [];
+	/** Filmed, not a picture: the window looks out steadily and leaves its colours alone. */
+	let filmed = false;
+	/** The video playing outside, once it has a frame to show. */
+	let clip: HTMLVideoElement | null = null;
+	/** When what is outside last changed: the new one fades up out of the page colour. */
+	let swapped = 0;
 	$effect(() => {
-		const tick = () => (sceneHour = Math.floor(hourNow() * 4) / 4);
-		tick();
-		const every = setInterval(tick, 60_000);
 		const picked = () => photoVersion++;
 		window.addEventListener('rain-photo', picked);
-		return () => {
-			clearInterval(every);
-			window.removeEventListener('rain-photo', picked);
-		};
+		return () => window.removeEventListener('rain-photo', picked);
 	});
 
 	/** Blurs `sharp` down into `soft` and tells the shader to pick both up. */
@@ -87,40 +98,65 @@
 		const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
 		to.drawImage(img, (w - img.naturalWidth * k) / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
 	}
+	/** Fetched whole and played from memory: WebKitGTK can't stream from the app's own protocol. */
+	async function film(source: Promise<Blob | null>, onReady: (video: HTMLVideoElement) => void) {
+		const blob = await source;
+		if (!blob) return null;
+		const url = URL.createObjectURL(blob);
+		const video = Object.assign(document.createElement('video'), { src: url, muted: true, loop: true, playsInline: true, preload: 'auto' });
+		video.addEventListener('loadeddata', () => onReady(video), { once: true });
+		return () => {
+			video.pause();
+			video.removeAttribute('src');
+			video.load();
+			URL.revokeObjectURL(url);
+		};
+	}
 	$effect(() => {
 		const view = appearance.rainView;
 		void photoVersion;
-		const source = view === 'cover' ? thumb(playback.now?.thumbnail, 1200) : view === 'photo' ? localStorage.getItem('rain_photo') : null;
-		outside = view !== 'cover' && !source;
-		spoutData.fill(0);
-		if (outside) {
-			sharp.width = STREET_W;
-			sharp.height = STREET_H;
-			const painted = paintStreet(sharp, sceneHour, power);
-			painted.spouts.forEach((spout, i) => spoutData.set(spout, i * 3));
-			roofs = painted.roofs;
-			fogOver(400, 225, 3);
-			return;
-		}
+		filmed = isPlace(view) || view === 'video';
+		swapped = performance.now();
 		let alive = true;
 		const put = (img?: HTMLImageElement) => {
 			if (view === 'cover') {
 				fill(img, 1024, 1024);
 				fogOver(192, 192, 5);
 			} else {
-				fill(img, STREET_W, STREET_H);
-				fogOver(400, 225, 4);
+				fill(img, 1600, 900);
+				fogOver(400, 225, filmed ? 2 : 4);
 			}
 		};
-		const img = new Image();
-		img.crossOrigin = 'anonymous';
-		img.src = source ?? '';
-		img.decode().then(
-			() => alive && put(img),
-			() => alive && put()
-		);
+		const picture = (src: string | null | undefined) => {
+			const img = new Image();
+			img.crossOrigin = 'anonymous';
+			img.src = src ?? '';
+			img.decode().then(
+				() => alive && !clip && put(img),
+				() => alive && !clip && put()
+			);
+		};
+		let drop: (() => void) | null = null;
+		if (filmed) {
+			// The first frame stands in until the video plays, and for good if it can't.
+			picture(isPlace(view) ? `/rain/${view}.jpg` : null);
+			const source = isPlace(view) ? fetch(`/rain/${view}.webm`).then((r) => (r.ok ? r.blob() : null)) : loadOwnVideo();
+			void film(source, (video) => {
+				if (!alive) return;
+				clip = video;
+				sharp.width = video.videoWidth;
+				sharp.height = video.videoHeight;
+				sharp.getContext('2d')!.drawImage(video, 0, 0);
+				fogOver(192, Math.round((192 * video.videoHeight) / video.videoWidth), 2);
+			}).then(
+				(stop) => (alive ? (drop = stop) : stop?.()),
+				(e) => console.warn('rain video:', e)
+			);
+		} else picture(view === 'cover' ? thumb(playback.now?.thumbnail, 1200) : localStorage.getItem('rain_photo'));
 		return () => {
 			alive = false;
+			clip = null;
+			drop?.();
 		};
 	});
 
@@ -170,6 +206,7 @@
 	precision highp float;
 	in vec2 uv; out vec4 colour;
 	uniform sampler2D uSharp, uSoft, uFog, uWater;
+uniform sampler2D uSurf; // the water's surface, y in CSS pixels every ${STEP} across
 	uniform vec2 uSize;
 	uniform float uTime, uDim;
 	uniform vec3 uBg, uLightColour, uTint;
@@ -179,10 +216,7 @@
 	uniform vec2 uPointer; // where the pointer is, -1..1 from the middle
 	uniform float uDrift, uStorm, uSlant, uBoltGlow, uBoltX;
 	uniform vec4 uBow; // the point opposite the sun, the primary bow's radius (CSS pixels), strength
-	uniform float uAspect, uStreet, uRain, uLevel;
-	uniform sampler2D uLife; // who is out in the street, a band of the picture
-	uniform float uFlood; // how deep the street is under, 0..1
-	uniform vec3 uSpout[6]; // where each gutter empties: across, from, to
+	uniform float uAspect, uCalm, uRain, uDepth;
 	float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 	float noise(vec2 p) {
 		vec2 i = floor(p), f = fract(p);
@@ -222,78 +256,42 @@
 	vec2 coverAt(vec2 at) {
 		// The square cover over the window, drifting and breathing.
 		vec2 shape = vec2(uAspect, 1.0);
-		// A street is looked out on from a still window; the cover breathes.
-		float calm = 1.0 - uStreet * 0.75;
+		// A video is looked out on from a still window; the cover breathes.
+		float calm = 1.0 - uCalm * 0.75;
 		float side = max(uSize.x / shape.x, uSize.y) * (1.04 + (0.08 + 0.06 * sin(uTime * 0.07)) * calm);
 		vec2 drift = vec2(sin(uTime * 0.043), cos(uTime * 0.031)) * 0.025 * calm;
 		return (at * uSize - uSize * 0.5) / (shape * side) + 0.5 + drift + uPointer * 0.012;
 	}
-	/** What moves out in the street: rings on the road, water pouring off the gutters, and now and
-	 *  then a motorbike. \`sc\` is the place in the picture. */
-	vec3 street(vec2 sc, vec3 seen) {
-		vec2 size = vec2(1600.0, 900.0);
-		float line = 0.76 - 0.15 * uFlood;
-		if (uFlood > 0.02 && sc.y > line) {
-			// Brown water over the road, the houses upside down in it.
-			float deep = sc.y - line;
-			vec2 mirror = vec2(sc.x + sin(deep * 420.0 - uTime * 3.0) * 0.004, line - deep * 1.4);
-			seen = mix(texture(uSharp, mirror).rgb, vec3(0.17, 0.13, 0.085), 0.55);
-			seen += vec3(0.4, 0.44, 0.5) * smoothstep(0.004, 0.0, deep);
-		}
-		float band = (sc.y - ${LIFE.top.toFixed(3)}) / ${LIFE.height.toFixed(3)};
-		if (band > 0.0 && band < 1.0) {
-			vec4 who = texture(uLife, vec2(sc.x, band));
-			seen = mix(seen, who.rgb, who.a);
-		}
-		float light = 0.0;
-		if (sc.y > min(0.745, line) && uRain > 0.5) {
-			vec2 g = sc * size / vec2(46.0, 15.0);
-			vec2 id = floor(g);
-			vec2 off = vec2(hash(id + 7.1), hash(id + 3.3)) - 0.5;
-			float t = fract(uTime * 0.9 + hash(id));
-			float r = length(fract(g) - 0.5 - off * 0.4);
-			light += smoothstep(0.07, 0.0, abs(r - t * 0.42)) * (1.0 - t) * step(0.45, hash(id + 1.7)) * 0.3;
-		}
-		for (int i = 0; i < 6; i++) {
-			vec3 s = uSpout[i];
-			if (uRain < 0.5 || s.z <= 0.0 || (uFlood > 0.02 && sc.y > line)) continue;
-			float fall = (sc.y - s.y) / (s.z - s.y);
-			float across = (sc.x - s.x) * size.x;
-			if (fall > 0.0 && fall < 1.0) {
-				float wide = 1.4 + fall * 2.4;
-				// Falling water speeds up: distance goes with time squared.
-				float lumps = noise(vec2(float(i) * 9.0, sqrt(fall) * 34.0 - uTime * 17.0));
-				light += smoothstep(wide, 0.0, abs(across + sin(fall * 30.0 - uTime * 14.0) * fall)) * (0.25 + 0.6 * lumps);
-			}
-			vec2 d = vec2(across / 2.6, (sc.y - s.z) * size.y);
-			light += smoothstep(9.0, 0.0, length(d)) * noise(d * 0.7 + uTime * 11.0) * 0.6;
-		}
-		seen += vec3(0.75, 0.84, 0.95) * light;
-		// Someone riding home, every so often.
-		float ride = mod(uTime, 23.0) / 7.0;
-		if (ride < 1.0 && uFlood < 0.1) {
-			vec2 d = (sc - vec2(mix(-0.12, 1.12, ride), 0.795)) * size;
-			float body = smoothstep(1.0, 0.7, length((d - vec2(-24.0, -14.0)) / vec2(26.0, 20.0)));
-			seen = mix(seen, vec3(0.02, 0.025, 0.035), body * 0.92);
-			float lamp = exp(-dot(d, d) / 90.0) + 0.4 * exp(-dot(d / vec2(3.5, 1.0), d / vec2(3.5, 1.0)) / 500.0) * step(0.0, d.x);
-			float wet = step(6.0, d.y) * smoothstep(9.0, 0.0, abs(d.x + sin(d.y * 0.5 + uTime * 9.0) * 3.0)) * exp(-d.y / 55.0);
-			seen += vec3(1.0, 0.9, 0.66) * (lamp + wet * 0.55);
-			seen += vec3(0.9, 0.1, 0.05) * exp(-dot(d + vec2(52.0, 8.0), d + vec2(52.0, 8.0)) / 26.0);
-		}
-		return seen;
+	float surf(float x) {
+	int last = textureSize(uSurf, 0).x - 1;
+	float at = clamp(x / ${STEP}.0, 0.0, float(last));
+	int i = int(at);
+	return mix(texelFetch(uSurf, ivec2(i, 0), 0).r, texelFetch(uSurf, ivec2(min(i + 1, last), 0), 0).r, fract(at));
+}
+void main() {
+		// A video stays readable through the fog; a clear day has none.
+	float fog = texture(uFog, uv).a * mix(1.0, 0.45, uCalm) * uRain;
+	vec4 water = texture(uWater, uv);
+	vec2 px = uv * uSize;
+	// Under the surface the view is bent by the waves above it and takes the water's colour.
+	float top = surf(px.x);
+	float deep = uDepth > 0.6 ? px.y - top : -1.0;
+	float under = step(0.0, deep);
+	float slope = (surf(px.x + 6.0) - surf(px.x - 6.0)) / 12.0;
+	vec2 bent = under * min(1.0, deep / 24.0) * vec2(sin(px.y * 0.055 + uTime * 2.1) * 0.004 + slope * 0.03, sin(px.x * 0.031 - uTime * 1.6) * 0.004);
+	vec2 sc = coverAt(uv + bent);
+	float lift = mix(0.15, 0.04, uCalm);
+	// No fog on the glass where water stands against it.
+	fog *= 1.0 - under;
+	vec3 seen = mix(texture(uSharp, sc).rgb, texture(uSoft, sc).rgb * (1.0 - lift * 1.45) + lift, fog);
+	if (under > 0.5) {
+		// From below, the surface is a mirror near the grazing angle: what is above hangs in it.
+		vec2 up = vec2(uv.x + slope * 0.06, (2.0 * top - px.y) / uSize.y);
+		seen = mix(seen, texture(uSharp, coverAt(up)).rgb, 0.45 * exp(-deep / 70.0));
+		vec3 through = exp(-vec3(0.0048, 0.0019, 0.0012) * deep);
+		seen = seen * through + vec3(0.015, 0.09, 0.14) * (1.0 - through);
 	}
-	void main() {
-		// A street stays readable through the fog; a clear day has none.
-		float fog = texture(uFog, uv).a * mix(1.0, 0.55, uStreet) * uRain;
-		vec4 water = texture(uWater, uv);
-		// Under the water line the view wavers and takes its colour.
-		float under = step(1.0 - uLevel, uv.y) * step(0.03, uLevel);
-		vec2 sc = coverAt(uv + under * vec2(sin(uv.y * uSize.y * 0.055 + uTime * 2.1) * 0.0035, 0.0));
-		float lift = mix(0.15, 0.06, uStreet);
-		vec3 seen = mix(texture(uSharp, sc).rgb, texture(uSoft, sc).rgb * (1.0 - lift * 1.45) + lift, fog);
-		if (uStreet > 0.5) seen = mix(street(sc, seen), seen, fog * 0.45);
-		// The sky: clouds drifting with the wind, thicker the harder it rains, lit from within by a strike.
-		vec2 px = uv * uSize;
+	// The sky: clouds drifting with the wind, thicker the harder it rains, lit from within by a strike.
 		float cloudy = 0.0;
 		vec3 cloud = vec3(0.0);
 		if (uv.y < 0.62) {
@@ -303,8 +301,8 @@
 			cloud = mix(vec3(0.72, 0.75, 0.82), vec3(0.2, 0.23, 0.31), uStorm) * (0.55 + 0.9 * n);
 			cloud += uFlash * 3.0 * n * exp(-abs(uv.x - uBoltX) * 3.0);
 			cloudy *= (0.5 + 0.3 * uStorm) * uRain;
-			// Over a street they stay in its sky.
-			cloudy *= 1.0 - uStreet * smoothstep(0.28, 0.46, sc.y);
+			// A filmed sky has its own.
+			cloudy *= (1.0 - uCalm) * (1.0 - under);
 			seen = mix(seen, cloud, cloudy * (1.0 - fog * 0.25));
 		}
 		if (uBow.w > 0.0) seen = rainbowAt(seen, px);
@@ -327,8 +325,7 @@
 		// The sung word lights the fog and the water around it.
 		float near = exp(-distance(uv * uSize, uLight.xy) / 110.0) * uLight.z;
 		seen += uLightColour * near * (0.18 + 0.5 * fog + wet);
-		seen = mix(seen, seen * vec3(0.66, 0.86, 1.02) + vec3(0.02, 0.06, 0.1), under * (1.0 - uFlood * 0.8));
-		// The hour outside the window, and lightning brightening the sky from the top.
+			// The hour outside the window, and lightning brightening the sky from the top.
 		seen = seen * uTint + uFlash * vec3(0.75, 0.82, 1.0) * (1.2 - uv.y) * (0.5 + 0.5 * fog);
 		colour = vec4(mix(seen, uBg, uDim), 1.0);
 	}`;
@@ -361,7 +358,7 @@
 		const p = gl.getAttribLocation(program, 'p');
 		gl.enableVertexAttribArray(p);
 		gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-		const textures = ['uSharp', 'uSoft', 'uFog', 'uWater', 'uBolt', 'uLife'].map((name, unit) => {
+		const textures = ['uSharp', 'uSoft', 'uFog', 'uWater', 'uBolt', 'uSurf'].map((name, unit) => {
 			const texture = gl.createTexture()!;
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -371,7 +368,16 @@
 			gl.uniform1i(gl.getUniformLocation(program, name), unit);
 			return texture;
 		});
-		const upload = (unit: number, source: HTMLCanvasElement) => {
+		// Floats can't be filtered; the shader reads them one by one.
+		gl.activeTexture(gl.TEXTURE5);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		const uploadSurface = (heights: Float32Array) => {
+			gl.activeTexture(gl.TEXTURE5);
+			gl.bindTexture(gl.TEXTURE_2D, textures[5]);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, heights.length, 1, 0, gl.RED, gl.FLOAT, heights);
+		};
+		const upload = (unit: number, source: TexImageSource) => {
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -394,13 +400,11 @@
 			boltX: at('uBoltX'),
 			bow: at('uBow'),
 			aspect: at('uAspect'),
-			street: at('uStreet'),
+			calm: at('uCalm'),
 			rain: at('uRain'),
-			level: at('uLevel'),
-			flood: at('uFlood'),
-			spout: at('uSpout')
+			depth: at('uDepth')
 		};
-		return { gl, upload, uniforms };
+		return { gl, upload, uploadSurface, uniforms };
 	}
 
 	/** Any CSS colour as 0..1 RGB, by painting it. */
@@ -415,6 +419,7 @@
 	$effect(() => {
 		const el = glass;
 		const top = front;
+		void generation;
 		if (!el || !top) return;
 		const context = setUp(el);
 		const ink = top.getContext('2d');
@@ -425,9 +430,95 @@
 			broken = true;
 			return;
 		}
-		const { gl, upload, uniforms } = context;
+		const { gl, upload, uploadSurface, uniforms } = context;
+		contexts.add(gl);
 		// Above the view's own content, so water can sit on it. Clicks pass through.
+		const pond = wet ? makeWater(wet) : null;
+		if (pond) room.appendChild(wet!);
+		const water2 = pond ? wet!.getContext('webgl2') : null;
+		if (water2) contexts.add(water2);
 		room.appendChild(top);
+		const floating = submerger(room);
+		let stale = true;
+		const touched = () => {
+			stale = true;
+			floating.touch();
+		};
+		// Not `style`: the floating itself writes that every frame.
+		const changes = new MutationObserver(touched);
+		changes.observe(room, {
+			subtree: true,
+			childList: true,
+			characterData: true,
+			attributes: true,
+			attributeFilter: ['class', 'hidden', 'open', 'src', 'data-singing', 'data-state', 'aria-expanded']
+		});
+		const sizes = new ResizeObserver(touched);
+		sizes.observe(room);
+		// A button that eases `translate` ends a transition every time the water moves it: not a change.
+		const moved = (e: Event) => {
+			if (e instanceof TransitionEvent && (e.propertyName === 'translate' || e.propertyName === 'rotate')) return;
+			touched();
+		};
+		const MOVES = ['scroll', 'transitionend', 'animationend'] as const;
+		for (const name of MOVES) window.addEventListener(name, moved, { capture: true, passive: true });
+		const swell = newSwell();
+		let ticked = 0;
+		let surface = new Float32Array(2);
+		let bubbles: Bubble[] = [];
+		let sunk: Sunk[] = [];
+		const surfaceAt = (x: number) => {
+			const at = Math.min(surface.length - 1, Math.max(0, x / STEP));
+			const i = Math.floor(at);
+			return surface[i] + (surface[Math.min(surface.length - 1, i + 1)] - surface[i]) * (at - i);
+		};
+		const tiny = canvasOf(192, 108);
+		const tinyInk = tiny.getContext('2d', { willReadFrequently: true })!;
+		let shownAt = -1;
+		let blurred = 0;
+		/** The video's frame, sharp every time and fogged over a few times a second. */
+		function frameOfVideo(now: number) {
+			if (!clip || clip.readyState < 2 || clip.currentTime === shownAt) return;
+			shownAt = clip.currentTime;
+			upload(0, clip);
+			if (now - blurred < 100) return;
+			blurred = now;
+			tiny.height = Math.round((tiny.width * clip.videoHeight) / clip.videoWidth);
+			tinyInk.drawImage(clip, 0, 0, tiny.width, tiny.height);
+			const pixels = tinyInk.getImageData(0, 0, tiny.width, tiny.height);
+			boxBlur(pixels.data, tiny.width, 2, tiny.height);
+			tinyInk.putImageData(pixels, 0, 0);
+			upload(1, tiny);
+		}
+		/** Where the water lies this frame, and what is in it. */
+		function flow(dt: number, storm: number) {
+			const n = Math.ceil(W / STEP) + 1;
+			if (surface.length !== n) surface = new Float32Array(n);
+			const depth = dry() ? 0 : rain.depth;
+			stepSwell(swell, clock - ticked, depth);
+			ticked = clock;
+			for (let i = 0; i < n; i++) {
+				const x = i * STEP;
+				surface[i] = depth > 0.6 ? H - Math.max(0, depth + heightAt(rain.pool, x) + swellAt(x, swell, depth, storm)) : H + 20;
+			}
+			if (depth <= LIMITS.depth) {
+				floating.release();
+				sunk = [];
+				bubbles = [];
+				return;
+			}
+			sunk = floating.step(frame, surfaceAt, H - depth, dt, scale < 1);
+			// Air comes off what has gone under, and up from the floor now and then.
+			if (bubbles.length < 40 && Math.random() < dt * (2 + sunk.length * 0.35)) {
+				const from = sunk.length && Math.random() < 0.75 ? sunk[Math.floor(Math.random() * sunk.length)] : { x: 0, y: H - 6, w: W };
+				bubbles.push({ x: from.x + Math.random() * from.w, y: from.y, r: 1.5 + Math.random() ** 2 * 4, phase: Math.random() * 7 });
+			}
+			bubbles = stepBubbles(bubbles, dt, (x) => surfaceAt(x) + 3).filter((b) => {
+				const gone = b.y - b.r - surfaceAt(b.x) < 6;
+				if (gone && Math.random() < 0.3) poke(rain.pool, b.x, 6);
+				return !gone;
+			});
+		}
 
 		const fog = canvasOf(2);
 		const water = canvasOf(2);
@@ -436,8 +527,6 @@
 		const bead = beadSprite();
 		const sky = canvasOf(2); // the bolt, at half size: it is soft anyway
 		const skyInk = sky.getContext('2d')!;
-		const life = canvasOf(STREET_W * LIFE.scale, Math.round(STREET_H * LIFE.height * LIFE.scale));
-		const lifeInk = life.getContext('2d')!;
 		const fogInk = fog.getContext('2d')!;
 		const waterInk = water.getContext('2d')!;
 		const speckInk = specks.getContext('2d')!;
@@ -445,7 +534,13 @@
 		let H = 0;
 		let frame = el!.getBoundingClientRect();
 		let uploaded = -1;
-		let bg = rgb(getComputedStyle(document.documentElement).getPropertyValue('--background') || '#000');
+		const colours = new Map<string, [number, number, number]>();
+		const colourOf = (c: string) => {
+			let out = colours.get(c);
+			if (!out) colours.set(c, (out = rgb(c)));
+			return out;
+		};
+		let bg = colourOf(getComputedStyle(el!).getPropertyValue('--background') || '#000');
 		let light = { x: 0, y: 0, k: 0 };
 		let lightColour: [number, number, number] = [1, 1, 1];
 		let word: { x: number; y: number; w: number; h: number } | null = null;
@@ -471,7 +566,11 @@
 		let sound: RainSound | undefined;
 		let audio: AudioContext | undefined;
 
-		/** The new song's name, traced into the fog like a finger on a window, left to right. */
+		/** The new song's name, traced into the fog like a finger on a window, left to right. In the
+		 *  handwriting the app ships, so it is the same hand on Windows and Linux. A canvas does not
+		 *  fetch a font by itself. */
+		const HAND = '"Caveat Variable", cursive';
+		void document.fonts.load(`600 40px ${HAND}`);
 		let title = '';
 		let writing = 1;
 		let written = '';
@@ -491,7 +590,7 @@
 			fogInk.beginPath();
 			fogInk.rect(0, 0, fog.width * (0.06 + writing * 0.9), fog.height);
 			fogInk.clip();
-			fogInk.font = `italic 600 ${size}px "Segoe Script", "Segoe Print", cursive`;
+			fogInk.font = `italic 600 ${size}px ${HAND}`;
 			fogInk.textAlign = 'center';
 			fogInk.lineCap = fogInk.lineJoin = 'round';
 			fogInk.lineWidth = size * 0.05;
@@ -533,11 +632,6 @@
 
 		const dry = () => !appearance.rainFall;
 		let wasDry = false;
-		let flood = 0;
-		let darkUntil = 0;
-		let strikesAsked = 0;
-		let say: Street['say'];
-		let rushAt = -1e9;
 		/** How high the water may stand, in pixels. */
 		const level = () => (appearance.rainFill === 'full' ? H * 0.93 : appearance.rainFill === 'half' ? H * 0.5 : LIMITS.depth);
 
@@ -605,23 +699,9 @@
 		function summon(e: MouseEvent) {
 			if (!bare(e)) return;
 			const [x, y] = [e.clientX - frame.left, e.clientY - frame.top];
-			if (outside && flood < 0.3) {
-				const t = performance.now() / 1000;
-				const [px, py] = toPicture(x, y, W, H, clock);
-				const who = whoAt(px, py, t);
-				if (who) {
-					const lines = { cat: 'meong.', walker: 'permisi…', frog: 'kwok!', cart: 'mi rebus, pakai telur?' };
-					say = { who, text: lines[who], x: px, y: py, until: t + 2.6 };
-					return;
-				}
-			}
 			if (dry()) return;
-			if (rain.depth > LIMITS.depth && e.clientY - frame.top > H - rain.depth) drain(rain);
-			else if (appearance.rainLightning) {
-				strike(performance.now(), x / W);
-				// Call it down too often and it takes the power with it.
-				if (++strikesAsked % 3 === 0) darkUntil = performance.now() + 9000;
-			}
+			if (rain.depth > LIMITS.depth && y > H - rain.depth) drain(rain);
+			else if (appearance.rainLightning) strike(performance.now(), x / W);
 		}
 		const pull = () => drain(rain);
 		// Scrolling shakes the water.
@@ -655,7 +735,6 @@
 			drawBolt();
 			// The further off, the later and softer the thunder.
 			const near = Math.random();
-			if (near > 0.85) darkUntil = now + 7000;
 			sound?.thunder(0.5 + (1 - near) * 2, near);
 		}
 
@@ -674,7 +753,7 @@
 					struck = sung;
 					kick(rain, word, fx === 'pop' || fx === 'glitch' ? 1.5 : fx === 'wave' || glowing ? 1.25 : 1);
 				}
-				lightColour = rgb(getComputedStyle(glowing ? document.documentElement : sung).getPropertyValue(glowing ? '--primary' : 'color'));
+				lightColour = colourOf(getComputedStyle(glowing ? document.documentElement : sung).getPropertyValue(glowing ? '--primary' : 'color'));
 			}
 		}
 
@@ -688,9 +767,12 @@
 			if (last && now - last < 1000) scale = govern(governor, now - last, 1000 / appearance.rainFps);
 			last = now;
 			resize();
-			// Lyrics move word by word; a page of lists has far more to measure and moves less.
-			if (now - looked > (word ? 30 : 80)) {
+			// Lyrics move word by word; a page of lists has far more to measure and moves less. A page
+			// that hasn't changed is only checked now and then, and a slow machine measures half as often.
+			const wait = stale ? (word ? 30 : 80) : word ? 120 : 600;
+			if (now - looked > wait * (scale < 1 ? 2 : 1)) {
 				looked = now;
+				stale = false;
 				look();
 			}
 			const speed = 0.4 + (appearance.sceneSpeed / 100) * 1.3;
@@ -714,13 +796,12 @@
 			} else {
 				if (wasDry) {
 					wasDry = false;
-					rushAt = now / 1000;
 					fogInk.fillRect(0, 0, fog.width, fog.height);
 				}
 				setSolids(rain, around(), dt);
 				// Gusts, stronger in a downpour.
 				const wind = (Math.sin(clock * 0.37) + Math.sin(clock * 0.11)) * (30 + pour * 90);
-				step(rain, dt * speed, { w: W, h: H, pour: amount, size, wind, fill: level() });
+				step(rain, dt * speed, { w: W, h: H, pour: amount, size, wind, fill: level(), surface: rain.depth > 0.6 ? surfaceAt : undefined });
 				slant = wind;
 				drift += dt * speed * (8 + wind * 0.25);
 				// Water landing on the progress line ripples it (M3SeekWave.svelte).
@@ -774,21 +855,19 @@
 			}
 			light.k += (target - light.k) * Math.min(1, dt * 4);
 
+			flow(dt, Math.min(1, amount));
+			pond?.draw({ w: W, h: H, time: clock, depth: dry() ? 0 : rain.depth, surface, bubbles });
+			uploadSurface(surface);
 			if (uploaded !== coverVersion) {
 				uploaded = coverVersion;
 				upload(0, sharp);
 				upload(1, soft);
-				bg = rgb(getComputedStyle(document.documentElement).getPropertyValue('--background') || '#000');
+				shownAt = -1;
+				bg = colourOf(getComputedStyle(el!).getPropertyValue('--background') || '#000');
 			}
+			frameOfVideo(now);
 			upload(2, fog);
 			upload(3, water);
-			// People keep real time, whatever pace the weather is set to.
-			// The window filling is the street going under.
-			flood = dry() ? 0 : Math.min(1, Math.max(0, (rain.depth - H * 0.06) / (H * 0.42)));
-			const lit = now > darkUntil && flood < (power ? 0.3 : 0.15);
-			if (lit !== power) power = lit;
-			if (outside) drawLife(lifeInk, now / 1000, { day: daylight(sceneHour), raining: !dry(), flood, roofs, say, rushAt });
-			upload(5, life);
 			const age = (now - struckAt) / 1000;
 			if (skyUsed) {
 				// Once the channel is dark, hand the shader an empty sky.
@@ -809,26 +888,23 @@
 			gl.uniform1f(uniforms.boltX, boltX);
 			gl.uniform2f(uniforms.size, W, H);
 			gl.uniform1f(uniforms.time, clock);
-			// Text has to stay readable over whatever the cover is.
-			// A street is dim already and is what the window is for.
-			// A daytime sky is far brighter than a night one, and text has to stay readable on both.
-			const day = daylight(sceneHour);
-			const behind = pages ? 0.56 + day * 0.29 : 0.28 + day * 0.42;
-			gl.uniform1f(uniforms.dim, outside ? behind - flood * 0.1 : pages ? 0.68 : 0.46);
-			gl.uniform1f(uniforms.aspect, sharp.width / sharp.height);
-			gl.uniform1f(uniforms.street, outside ? 1 : 0);
+			// Text has to stay readable over whatever is outside.
+			const rest = veil(filmed, pages, bg[0] * 0.2126 + bg[1] * 0.7152 + bg[2] * 0.0722 > 0.5);
+			const span = motionMs(480);
+			const shown = span ? Math.min(1, Math.max(0, (now - swapped) / span)) : 1;
+			gl.uniform1f(uniforms.dim, rest + (1 - rest) * (1 - shown) ** 3);
+			gl.uniform1f(uniforms.aspect, clip ? clip.videoWidth / clip.videoHeight : sharp.width / sharp.height);
+			gl.uniform1f(uniforms.calm, filmed ? 1 : 0);
 			gl.uniform1f(uniforms.rain, dry() ? 0 : 1);
-			gl.uniform1f(uniforms.level, rain.depth > LIMITS.depth ? rain.depth / H : 0);
-			gl.uniform3fv(uniforms.spout, spoutData);
-			gl.uniform1f(uniforms.flood, outside ? flood : 0);
+			gl.uniform1f(uniforms.depth, dry() ? 0 : rain.depth);
 			gl.uniform3f(uniforms.bg, ...bg);
 			gl.uniform3f(uniforms.light, light.x, light.y, light.k);
 			gl.uniform3f(uniforms.lightColour, ...lightColour);
-			const clockNow = new Date();
-			const hour = clockNow.getHours() + clockNow.getMinutes() / 60;
-			gl.uniform3f(uniforms.tint, ...(appearance.rainClock ? hourTint(hour) : ([1, 1, 1] as [number, number, number])));
+			const hour = hourNow();
+			const timed = appearance.rainClock && !filmed;
+			gl.uniform3f(uniforms.tint, ...(timed ? hourTint(hour) : ([1, 1, 1] as [number, number, number])));
 			// Low sun behind the viewer and the rain easing: a bow, where the sun's height puts it.
-			const bow = appearance.rainClock && !dry() ? rainbow(hour, pour) : null;
+			const bow = timed && !dry() ? rainbow(hour, pour) : null;
 			const radius = H * 0.72;
 			if (bow) gl.uniform4f(uniforms.bow, W * bow.x, H * 0.82 + radius * (bow.sun / 42), radius, bow.strength);
 			else gl.uniform4f(uniforms.bow, 0, 0, 1, 0);
@@ -885,32 +961,28 @@
 				// Slow water (shed from an edge) is a drop, not a streak.
 				if (speed < 460 && d.r > 2) stamp(d.x, d.y, d.r, d.r * 1.15);
 			}
-			// The puddle along the floor.
-			if (rain.depth > 0.6) {
-				const surface = (x: number) => H - Math.max(0, rain.depth + heightAt(rain.pool, x));
-				// With the street under, that is the water to look at: the window's own stays faint.
-				c.globalAlpha = outside ? 1 - flood * 0.7 : 1;
+			// The puddle along the floor, where the water can't have a canvas of its own.
+			if (!pond && rain.depth > 0.6) {
 				const body = c.createLinearGradient(0, H - rain.depth - 3, 0, H);
 				body.addColorStop(0, 'rgba(185,212,245,0.17)');
 				body.addColorStop(1, 'rgba(120,155,200,0.06)');
 				c.fillStyle = body;
 				c.beginPath();
 				c.moveTo(0, H);
-				for (let x = 0; x <= W + 4; x += 4) c.lineTo(x, surface(x));
+				for (let x = 0; x <= W + 4; x += 4) c.lineTo(x, surfaceAt(x));
 				c.lineTo(W, H);
 				c.fill();
 				c.strokeStyle = 'rgba(232,243,255,0.24)';
 				c.lineWidth = 1;
 				c.beginPath();
-				for (let x = 0; x <= W + 4; x += 4) c.lineTo(x, surface(x));
+				for (let x = 0; x <= W + 4; x += 4) c.lineTo(x, surfaceAt(x));
 				c.stroke();
-				c.globalAlpha = 1;
 			}
 			c.lineWidth = 1;
 			for (const r of rain.ripples) {
 				c.strokeStyle = `rgba(225,238,255,${0.45 * (1 - r.age / 0.6)})`;
 				c.beginPath();
-				c.ellipse(r.x, r.y, 3 + r.age * 46, 1 + r.age * 12, 0, 0, Math.PI * 2);
+				c.ellipse(r.x, r.pool && rain.depth > 0.6 ? surfaceAt(r.x) : r.y, 3 + r.age * 46, 1 + r.age * 12, 0, 0, Math.PI * 2);
 				c.stroke();
 			}
 			for (const b of rain.beads) {
@@ -922,7 +994,11 @@
 				// Pressed against the surface, overlapping it, so it reads as touching.
 				// A speck barely shows; a full drop catches the light.
 				c.globalAlpha = Math.min(1, 0.25 + b.r / 4.5);
-				if (b.under) stamp(x, y + b.r * 0.55, b.r, b.r * 1.2);
+				// A hanging drop draws out as it nears the weight that will part it.
+				if (b.under) {
+					const heavy = 1.2 + Math.min(0.6, Math.max(0, b.r - 2.8) * 0.45);
+					stamp(x, y + b.r * heavy * 0.46, b.r, b.r * heavy);
+				}
 				else {
 					const tall = Math.min(b.r, PUDDLE) * 0.82;
 					stamp(x, y - tall * 0.4, halfWidth(b.r), tall);
@@ -967,14 +1043,36 @@
 
 		function loop(now: number) {
 			raf = requestAnimationFrame(loop);
-			if (document.hidden || !view.visible) sound?.level(0);
-			else if (now - last >= 1000 / appearance.rainFps - 4) paint(now);
+			if (document.hidden || !view.visible) {
+				sound?.level(0);
+				clip?.pause();
+				return;
+			}
+			if (clip?.paused) void clip.play().catch(() => {});
+			if (now - last >= 1000 / appearance.rainFps - 4) paint(now);
 		}
-		const lost = (e: Event) => {
-			e.preventDefault();
-			broken = true;
+		// The frames stop while the window is hidden, so the sound has to be stopped from here.
+		hush = () => {
+			sound?.level(0);
+			clip?.pause();
 		};
-		el.addEventListener('webglcontextlost', lost);
+		const veiled = () => document.hidden && hush();
+		document.addEventListener('visibilitychange', veiled);
+		const gone3d = (e: Event) => {
+			e.preventDefault();
+			lost = true;
+		};
+		const back = () => {
+			lost = false;
+			generation++;
+		};
+		el.addEventListener('webglcontextlost', gone3d);
+		el.addEventListener('webglcontextrestored', back);
+		// The water's own canvas has a context of its own to get back.
+		const sheet = wet;
+		const keep = (e: Event) => e.preventDefault();
+		sheet?.addEventListener('webglcontextlost', keep);
+		sheet?.addEventListener('webglcontextrestored', back);
 		let still: ReturnType<typeof setTimeout> | undefined;
 		// Untracked: a moved slider changes the weather, it doesn't start the scene over.
 		untrack(warm);
@@ -985,6 +1083,13 @@
 			void [appearance.rainView, appearance.rainFall, coverVersion];
 			still = setTimeout(() => paint(performance.now()), 600);
 		}
+		// Nor a change of size, which would leave the still picture stretched.
+		const again = new ResizeObserver(() => {
+			if (raf) return;
+			clearTimeout(still);
+			still = setTimeout(() => paint(performance.now()), 600);
+		});
+		again.observe(el);
 		return () => {
 			cancelAnimationFrame(raf);
 			clearTimeout(still);
@@ -997,18 +1102,32 @@
 			window.removeEventListener('scroll', scrolled, { capture: true });
 			document.documentElement.removeEventListener('pointerleave', gone);
 			sound?.close();
-			el.removeEventListener('webglcontextlost', lost);
+			hush = () => {};
+			changes.disconnect();
+			sizes.disconnect();
+			again.disconnect();
+			for (const name of MOVES) window.removeEventListener(name, moved, { capture: true });
+			document.removeEventListener('visibilitychange', veiled);
+			el.removeEventListener('webglcontextlost', gone3d);
+			el.removeEventListener('webglcontextrestored', back);
+			sheet?.removeEventListener('webglcontextlost', keep);
+			sheet?.removeEventListener('webglcontextrestored', back);
+			floating.release();
+			wet?.remove();
 			top.remove();
 		};
 	});
 </script>
 
 <div class="absolute inset-0">
-	{#if broken}
-		<!-- No WebGL2 here: the cover alone. -->
+	{#if broken || lost}
+		<!-- No WebGL2 here, or none for now: the cover alone. -->
 		<img src={thumb(playback.now?.thumbnail, 1200)} alt="" class="absolute inset-0 h-full w-full object-cover opacity-45" />
-	{:else}
+	{/if}
+	{#if !broken}
+		<!-- The canvases stay through a lost context: it is restored on the same element. -->
 		<canvas bind:this={glass} class="absolute inset-0 h-full w-full"></canvas>
+		<canvas bind:this={wet} class="pointer-events-none absolute inset-0 z-30 h-full w-full" aria-hidden="true"></canvas>
 		<canvas bind:this={front} class="pointer-events-none absolute inset-0 z-30 h-full w-full" aria-hidden="true"></canvas>
 	{/if}
 </div>

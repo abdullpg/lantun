@@ -12,8 +12,8 @@
 # anyone else's machine.
 set -euo pipefail
 
-REPO="SimoHypers/limusic"
-TITLE="Limusic"
+REPO="abdullpg/lantun"
+TITLE="Lantun"
 RELEASE_ROLE="1571649724526633040" # Desktop Pings
 BETA_ROLE="1571660378113446048"    # Desktop Beta Pings
 BETA_SETTING="Settings ▸ About ▸ Beta versions"

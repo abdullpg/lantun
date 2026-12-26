@@ -11,7 +11,7 @@ import { canSelfUpdate, checkBetaUpdate, getSettings, openExternal } from './api
 import { isNewer, isPrerelease } from './version';
 import { getVersion } from '@tauri-apps/api/app';
 
-const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases/latest';
+const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases';
 
 /**
  * This checkout is a fork: the endpoint and pubkey in `tauri.conf.json` are still upstream's
@@ -19,9 +19,10 @@ const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases/latest';
  * worse, "Update now" would download and install a signed build of upstream's app over this one —
  * genuinely theirs, correctly signed, and not this fork. Off until this fork has its own release
  * feed and signing key. Every check (quiet or Settings' "Check for updates") funnels through
- * `look()`, so this one flag is the single place that turns both off.
+ * `look()`, so this one flag is the single place that turns both off. With it off, Settings'
+ * button opens the releases page instead: nothing was checked, so nothing is claimed.
  */
-const UPDATES_ENABLED = false;
+export const UPDATES_ENABLED: boolean = false;
 
 /** How often the quiet check repeats while the app stays open. */
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -126,8 +127,19 @@ export async function recheckForUpdates() {
 }
 
 /** From Settings: return the outcome so the modal can show it inline (a toast renders behind the
- *  dialog). `error` picks the Alert variant. */
-export async function checkForUpdatesInteractive(): Promise<{ message: string; error: boolean }> {
+ *  dialog), or null when there is nothing to say. `error` picks the Alert variant. */
+export async function checkForUpdatesInteractive(): Promise<{
+	message: string;
+	error: boolean;
+} | null> {
+	if (!UPDATES_ENABLED) {
+		try {
+			await openExternal(RELEASES_URL);
+			return null;
+		} catch (e) {
+			return { message: t('toasts.browser_failed', { error: String(e) }), error: true };
+		}
+	}
 	updateState.checking = true;
 	try {
 		if (await look()) return { message: availableMessage(updateState.available!), error: false };

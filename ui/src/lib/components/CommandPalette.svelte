@@ -13,6 +13,8 @@
 		Search01Icon,
 		HistoryIcon,
 		Delete02Icon,
+		QuoteUpIcon,
+		PuzzleIcon,
 		DashboardSquare02Icon,
 		PlayIcon,
 		ArrowRight01Icon
@@ -24,7 +26,7 @@
 	import ItemMenu from './ItemMenu.svelte';
 	import { searchSuggestions, type BrowseItem, type SearchSuggestions } from '$lib/api';
 	import { openItem, rowMeta } from '$lib/browse';
-	import { clearSearches, noteSearch, personal, ui } from '$lib/player.svelte';
+	import { clearSearches, noteSearch, personal, playback, ui } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 
@@ -102,9 +104,12 @@
 		ui.paletteOpen = false;
 		goto(`/search?q=${encodeURIComponent(q)}`);
 	}
-	import { quotes } from '$lib/quotes.svelte';
+	import { quotes, dropQuote } from '$lib/quotes.svelte';
+	import { plugins, pluginTrack, sendPlugins } from '$lib/plugins.svelte';
 	import { play } from '$lib/api';
 	import { toast } from '$lib/player.svelte';
+	// What the plugins that are on offer to do.
+	const pluginCommands = $derived(plugins.list.flatMap((p) => (p.enabled ? p.commands.map((c) => ({ plugin: p.id, ...c })) : [])));
 </script>
 
 <Command.Dialog
@@ -152,16 +157,49 @@
 		{:else if query.trim().length < 2}
 			{#if quotes.all.length}
 				<Command.Group heading={t('quotes.title')}>
-					{#each quotes.all.slice(0, 5) as q (q.song.video_id + q.secs)}
+					{#each quotes.all.slice(0, 3) as q (q.song.video_id + q.secs)}
 						<Command.Item
 							value={`l:${q.song.video_id}:${q.secs}`}
 							onSelect={() => ((ui.paletteOpen = false), play(q.song, q.secs).catch((e) => toast.error(String(e))))}
-							class="gap-3 px-3 py-2"
+							class="gap-3 px-3 py-2 [&>.cn-command-item-indicator]:hidden"
 						>
 							<div class="min-w-0 flex-1">
 								<div class="truncate text-sm font-medium">{q.text}</div>
 								<div class="truncate text-xs text-muted-foreground">{q.song.title} · {new Date(q.at).toLocaleDateString()}</div>
 							</div>
+							<!-- Its own press: neither the row's play nor the list's selection. -->
+							<button
+								type="button"
+								class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+								onpointerdown={(e) => e.stopPropagation()}
+								onclick={(e) => (e.stopPropagation(), dropQuote(q))}
+								title={t('quotes.remove')}
+								aria-label={t('quotes.remove')}
+							>
+								<HugeiconsIcon icon={Delete02Icon} class="size-4" />
+							</button>
+						</Command.Item>
+					{/each}
+					<Command.Item
+						value="__lines__"
+						onSelect={() => ((ui.paletteOpen = false), goto('/library?tab=lines'))}
+						class="gap-3 px-3 py-2 text-muted-foreground"
+					>
+						<HugeiconsIcon icon={QuoteUpIcon} class="h-4 w-4 shrink-0" />
+						<span class="truncate text-sm">{t('quotes.all', { count: quotes.all.length })}</span>
+					</Command.Item>
+				</Command.Group>
+			{/if}
+			{#if pluginCommands.length}
+				<Command.Group heading={t('settings.tabs.plugins')}>
+					{#each pluginCommands as c (c.plugin + c.id)}
+						<Command.Item
+							value={`p:${c.plugin}:${c.id}`}
+							onSelect={() => ((ui.paletteOpen = false), sendPlugins({ type: 'run', command: c.id, track: playback.now ? pluginTrack(playback.now) : null }, c.plugin))}
+							class="gap-3 px-3 py-2 [&>.cn-command-item-indicator]:hidden"
+						>
+							<HugeiconsIcon icon={PuzzleIcon} class="h-4 w-4 shrink-0 text-muted-foreground" />
+							<span class="truncate text-sm">{c.title}</span>
 						</Command.Item>
 					{/each}
 				</Command.Group>
@@ -183,6 +221,14 @@
 				</Command.Group>
 			{/if}
 			<Command.Group>
+				<Command.Item
+					value="__plugins__"
+					onSelect={() => ((ui.paletteOpen = false), (ui.pluginsOpen = true))}
+					class="gap-3 px-3 py-2 text-muted-foreground"
+				>
+					<HugeiconsIcon icon={PuzzleIcon} class="h-4 w-4 shrink-0" />
+					<span class="truncate text-sm">{t('settings.tabs.plugins')}</span>
+				</Command.Item>
 				<Command.Item
 					value="__browse__"
 					onSelect={() => ((ui.paletteOpen = false), goto('/search?browse'))}

@@ -49,7 +49,8 @@ function lean(art: HTMLElement) {
 }
 
 export function cardTilt(): () => void {
-	const cards = new Map<HTMLElement, ReturnType<typeof lean>>();
+	// Weak: a card must not outlive its page. A plain Map kept every page a cover was ever pointed at.
+	const cards = new WeakMap<HTMLElement, ReturnType<typeof lean>>();
 	let current: ReturnType<typeof lean> | null = null;
 	const rest = () => {
 		current?.rest();

@@ -129,11 +129,16 @@
 
 	/** A page push: the next slide's colour sweeps in from the side it came from, and the last one
 	 *  gives way a little underneath until it is covered. */
+	const LEAN = 22; // how far the wipe's top edge runs ahead of its bottom, in % of the width
 	const wipe = (_: Element) => ({
 		duration: motionMs(620),
 		easing: cubicInOut,
-		css: (_t: number, u: number) =>
-			`clip-path: inset(0 ${forward ? 0 : u * 100}% 0 ${forward ? u * 100 : 0}%)`
+		css: (_t: number, u: number) => {
+			const at = u * (100 + LEAN);
+			return forward
+				? `clip-path: polygon(${at}% 0, 100% 0, 100% 100%, ${at - LEAN}% 100%)`
+				: `clip-path: polygon(0 0, ${100 + LEAN - at}% 0, ${100 - at}% 100%, 0 100%)`;
+		}
 	});
 	const hold = (_: Element) => ({
 		duration: motionMs(620),
@@ -371,7 +376,7 @@
 			{#each slides as s, i (s.id)}
 				<button
 					type="button"
-					class="group flex-1 cursor-pointer py-3"
+					class="group cursor-pointer py-3 {i === index ? 'flex-[3]' : 'flex-1'}"
 					aria-label={t('recap.go_to', { n: i + 1 })}
 					aria-current={i === index ? 'step' : undefined}
 					onclick={() => go(i)}
@@ -456,6 +461,40 @@
 	}
 	.recap :global(p) {
 		text-wrap: pretty;
+	}
+	/* --- The poster: a handwritten note, headlines on a slant, solid stickers. Tilts use `rotate`,
+	   its own property, so an entrance that animates `translate` or `scale` keeps them. Controls,
+	   charts and lists stay level. --- */
+	.recap :global(.note) {
+		width: fit-content;
+		max-width: 100%;
+		font-family: 'Caveat Variable', var(--font-sans);
+		font-size: clamp(1.75rem, 3.4vw, 3rem);
+		font-weight: 700;
+		line-height: 1.1;
+		color: var(--pop);
+		rotate: -4deg;
+	}
+	.recap :global(.poster) {
+		letter-spacing: -0.045em;
+		line-height: 0.95;
+		/* Room for descenders where the title is clamped. */
+		padding-bottom: 0.08em;
+		rotate: -3.5deg;
+		transform-origin: left center;
+	}
+	.recap :global(:is(.ink-sticker, .pop-sticker)) {
+		border-radius: 1rem;
+		font-weight: 700;
+		box-shadow: 0 16px 36px rgb(0 0 0 / 0.38);
+	}
+	.recap :global(.ink-sticker) {
+		background: var(--ink);
+		color: var(--bg);
+	}
+	.recap :global(.pop-sticker) {
+		background: var(--pop);
+		color: var(--pop-ink);
 	}
 	/* A short window: the whole slide a size down, before it has to scroll. */
 	@media (max-height: 760px) {

@@ -38,6 +38,10 @@ function getInitialLocale(): LocaleId {
 
 let activeLocale = $state<LocaleId>(getInitialLocale());
 
+/** The page says which language it is in, or a screen reader reads it all in an English voice. */
+const announce = (locale: string) => browser && (document.documentElement.lang = locale.replace('_', '-'));
+announce(activeLocale);
+
 /**
  * Tell Rust which language to ask YouTube for (`hl`). Home shelf titles, the mood chips, playlist
  * subtitles and auto-playlist names are YouTube's strings, not ours, so a Korean UI on `hl=en` reads
@@ -53,6 +57,7 @@ export function pushLocaleToRust(locale: LocaleId): Promise<void> {
 export function setLocale(locale: LocaleId): Promise<void> {
 	if (!Object.hasOwn(translations, locale)) return Promise.resolve();
 	activeLocale = locale;
+	announce(locale);
 	setWebPref(LOCALE_STORAGE_KEY, locale);
 	return pushLocaleToRust(locale);
 }

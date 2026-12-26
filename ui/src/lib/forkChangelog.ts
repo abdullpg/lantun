@@ -16,6 +16,40 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.3.2056+1226',
+		date: '2026-12-26',
+		body: `Build 20261226-2056
+
+- **Plugins:** themes, panels, sound moods, lyric notes and more, written in Rust and run sealed off. Get them from Ctrl+K > Plugins; each is signed, and asks before it does anything
+- **Saved lines** have their own tab in the library, and can be deleted (with undo)
+- **A livelier Lantun pointer** when the custom cursor is on
+- **Water behaves:** drops merge, grow and fall, and splashes land on the wavy surface
+- The player and theater grow from where you click; finishing the loading screen settles into place
+- Faster theater and settings, and a memory leak on pages with cards is gone
+- Fixed: the preset list jumping back while scrolling, and missing artist pictures`
+	},
+	{
+		version: '2.2.1614',
+		date: '2026-12-26',
+		body: `Build 20261226-1614
+
+- **The flood looks like open sea:** shafts of sunlight, a layered surface and deeper water
+- Cards under water float in one piece and hold still under the pointer, with far less cut off by their frames
+- The progress line moves by the same water physics as the flood, and floats with it
+- Every icon answers the pointer and the press; choice pills slide the same way everywhere
+- Less memory held after visiting pages and Stats`
+	},
+	{
+		version: '2.2.1252',
+		date: '2026-12-25',
+		body: `- **Rain over real places:** looping night videos (harbor, road, city, towers, window) or your own, with deeper water and things that float in it
+- **Player and theater:** F slides in from the left and its parts arrive after it; both reverse cleanly when pressed repeatedly
+- **Recap** redesigned as tilted posters
+- A taller travelling wave on the progress line
+- Audio: no clipping when changing tempo or pitch, steadier loudness and volume between songs
+- Fixed: Space on a focused button, Windows high contrast, dialogs keeping the keyboard, recovery after a graphics reset`
+	},
+	{
 		version: '2.2.3',
 		date: '2026-12-24',
 		body: `- **A street outside the rainy window:** houses that follow the hour, with a walker, a cat on the fence, passing motorbikes and a noodle cart. The song's cover or your own photo still work

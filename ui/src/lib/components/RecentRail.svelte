@@ -23,6 +23,8 @@
 	import { openItem, playItem } from '$lib/browse';
 	import { t } from '$lib/i18n.svelte';
 	import ItemMenu from './ItemMenu.svelte';
+	import { untrack } from 'svelte';
+	import { fillArtistPicture } from '$lib/player.svelte';
 
 	/** `single` keeps one column, for when the list only gets half the page. */
 	let { items, single = false }: { items: BrowseItem[]; single?: boolean } = $props();
@@ -30,11 +32,26 @@
 	// Which row's fetch-then-play is in flight (playlists/albums have to be loaded before they can
 	// play). One at a time: a second click while the first resolves is a mis-click, not a request.
 	let busy = $state<string | null>(null);
-	// Google's CDN 404s some rewritten sizes; a dead thumb degrades to the placeholder icon rather
-	// than the browser's broken-image glyph. Keyed by URL, not by id: a recent keeps the cover it had
-	// the day it was played and `freshen` swaps in the live library's a moment after startup, so an id
-	// key made the first failure outlive the URL that caused it (#138).
-	let failed = $state<Record<string, boolean>>({});
+	// Google's CDN 404s some rewritten sizes, and turns a picture away now and then. A miss asks for
+	// the address as it was stored, then rests on the placeholder and tries once more: it never stays
+	// blank for the whole session over one bad moment. Keyed by URL, not by id: a recent keeps the
+	// cover it had the day it was played and `freshen` swaps in the live library's a moment after
+	// startup, so an id key made the first failure outlive the URL that caused it (#138).
+	let misses = $state<Record<string, number>>({});
+	const retried = new Set<string>();
+	function miss(url: string) {
+		// An address with no other size to fall back to gives no second error event.
+		const n = thumb(url, 400) === url ? 2 : (misses[url] ?? 0) + 1;
+		misses[url] = n;
+		if (n >= 2 && !retried.has(url)) {
+			retried.add(url);
+			setTimeout(() => (misses[url] = 0), 20_000);
+		}
+	}
+	// An artist kept without any picture (some lists carry none): ask for theirs, once.
+	$effect(() => {
+		for (const item of items) if (item.kind === 'artist' && !item.thumbnail) untrack(() => fillArtistPicture(item.id));
+	});
 
 	async function play(item: BrowseItem) {
 		if (busy) return;
@@ -76,16 +93,16 @@
 						? 'rounded-full'
 						: 'rounded-md'}"
 				>
-					{#if item.thumbnail && !failed[item.thumbnail]}
+					{#if item.thumbnail && (misses[item.thumbnail] ?? 0) < 2}
 						<!-- 400 for a 40px slot: it's the size every card on the page already asked for, so
 						     it comes straight out of the webview's cache. -->
 						<img
-							src={thumb(item.thumbnail, 400)}
+							src={misses[item.thumbnail] ? item.thumbnail : thumb(item.thumbnail, 400)}
 							alt=""
 							class="h-full w-full object-cover"
 							loading="lazy"
 							draggable="false"
-							onerror={() => (failed = { ...failed, [item.thumbnail!]: true })}
+							onerror={() => miss(item.thumbnail!)}
 						/>
 					{:else}
 						{@const onRepeat = item.id === ON_REPEAT_ID}

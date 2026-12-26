@@ -318,7 +318,7 @@
 	<div use:scrollReveal class="content-in @container flex flex-col gap-8 p-6">
 		<ArtistYou {id} />
 		<!-- Wide enough, the top songs share their row with the first two shelves. -->
-		<div class="grid items-start gap-8 {artist.topSongs.length && artist.sections.length ? '@5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}">
+		<div class="grid grid-cols-1 items-start gap-8 {artist.topSongs.length && artist.sections.length ? '@5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}">
 		{#if artist.topSongs.length}
 			<section>
 				<!-- Same header shape as Shelf: title and "See all" both navigate. -->

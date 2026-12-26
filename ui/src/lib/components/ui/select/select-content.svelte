@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { Select as SelectPrimitive } from "bits-ui";
 	import SelectPortal from "./select-portal.svelte";
-	import SelectScrollUpButton from "./select-scroll-up-button.svelte";
-	import SelectScrollDownButton from "./select-scroll-down-button.svelte";
+	import SelectScrollButton from "./select-scroll-button.svelte";
 	import { cn, type WithoutChild } from "$lib/utils.js";
 	import type { ComponentProps } from "svelte";
 	import type { WithoutChildrenOrChild } from "$lib/utils.js";
@@ -18,6 +17,27 @@
 	}: WithoutChild<SelectPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof SelectPortal>>;
 	} = $props();
+
+	// Our own arrows, not the library's: its down button pulls the list back to the picked item
+	// every time it reappears, so scrolling up from the bottom jumped there.
+	let viewport = $state<HTMLElement | null>(null);
+	let above = $state(false);
+	let below = $state(false);
+	$effect(() => {
+		const v = viewport;
+		if (!v) return;
+		const check = () => {
+			above = v.scrollTop > 1;
+			below = v.scrollTop + v.clientHeight < v.scrollHeight - 1;
+		};
+		const sizes = new ResizeObserver(check);
+		for (const el of [v, ...v.children]) sizes.observe(el);
+		v.addEventListener("scroll", check, { passive: true });
+		return () => {
+			sizes.disconnect();
+			v.removeEventListener("scroll", check);
+		};
+	});
 </script>
 
 <SelectPortal {...portalProps}>
@@ -32,14 +52,15 @@
 		)}
 		{...restProps}
 	>
-		<SelectScrollUpButton />
+		{#if above}<SelectScrollButton {viewport} to={-1} />{/if}
 		<SelectPrimitive.Viewport
+			bind:ref={viewport}
 			class={cn(
 				"min-h-0 w-full min-w-(--bits-select-anchor-width) scroll-my-1"
 			)}
 		>
 			{@render children?.()}
 		</SelectPrimitive.Viewport>
-		<SelectScrollDownButton />
+		{#if below}<SelectScrollButton {viewport} to={1} />{/if}
 	</SelectPrimitive.Content>
 </SelectPortal>

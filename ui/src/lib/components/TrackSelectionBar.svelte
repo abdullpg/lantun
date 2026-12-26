@@ -16,6 +16,7 @@
 	import type { SongItem } from '$lib/api';
 	import { lt } from '$lib/lt.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 	import type { TrackSelection } from '$lib/selection.svelte';
 
 	// `onRemove` is only given where the list is one the user can edit (a playlist page they own);
@@ -98,7 +99,7 @@
      flex row, not -translate-x-1/2: a half-pixel offset blurs the text on WebKitGTK (#75). -->
 {#if selection.active}
 	<div
-		transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
+		transition:fly={{ y: 16, duration: motionMs(220), easing: cubicOut }}
 		class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center"
 	>
 		<div

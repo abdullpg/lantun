@@ -261,7 +261,7 @@
         </PinnedTitle>
     {/if}
     <!-- Header with the blurred album cover as a hero backdrop -->
-    <div {@attach header} class="content-in relative overflow-hidden">
+    <div {@attach header} class="content-in relative">
         <!-- Off by default: the playing song's light is the page's wash. -->
         {#if appearance.blurPlaylistHeader}
             <!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->

@@ -2,6 +2,36 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.3.2056+1226 (2026-12-26)
+
+Format versi baru: `2.3.<jam build>+<bulan tahun>`.
+
+**Plugin**
+
+- Lantun sekarang bisa ditambah plugin: tema, panel pengaturan sendiri, suasana suara, catatan di lirik, filter lagu, sampai info dari internet.
+- Plugin ditulis pakai Rust, jalan terkurung (WebAssembly), wajib bertanda tangan, dan hanya melakukan yang kamu setujui. Panduannya di [docs/PLUGINS.md](docs/PLUGINS.md).
+- Pusat Plugin bisa dibuka dari **Ctrl+K**, menu **⋯**, atau Settings: Terpasang, Jelajah, Sumber, dan Aktivitas.
+- Daftar plugin tanpa server, dari repo [abdullpg/data](https://github.com/abdullpg/data/tree/main/@lantun). Kamu bisa menambah daftar sendiri.
+- Kalau tampilan plugin bikin susah, **Ctrl+Alt+Shift+P** mematikan semuanya.
+
+**Tampilan dan gerak**
+
+- Lirik tersimpan punya tab sendiri di Library, bisa dihapus dan diurungkan.
+- Pointer Lantun sekarang bergerak mengikuti gerak, klik, dan diam (kalau kursor Lantun dinyalakan).
+- Player dan teater membesar dari posisi pointer; akhir loading menata tampilan dengan rapi.
+- Air hujan lebih masuk akal: tetesan bergabung, membesar, lalu jatuh, dan cipratan pas di permukaan bergelombang.
+
+**Lebih ringan**
+
+- Membuka teater dan Settings jauh lebih cepat.
+- Kebocoran memori di halaman berkartu sudah ditutup.
+
+**Diperbaiki**
+
+- Daftar preset tidak lagi melompat balik saat digulir.
+- Gambar artis yang kosong sekarang dicoba lagi atau diambilkan.
+- Tauri dinaikkan ke 2.11.6 untuk menutup celah [GHSA-w28w-mhc8-qvjv](https://github.com/tauri-apps/tauri/security/advisories/GHSA-w28w-mhc8-qvjv).
+
 ## 2.2.3 (2026-12-24)
 
 **Hujan di kaca: jalan perumahan**

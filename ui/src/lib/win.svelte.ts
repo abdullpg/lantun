@@ -7,7 +7,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getSettings, onUiVisible } from '$lib/api';
 import { setUiVisible } from '$lib/theme.svelte';
 import { invoke } from '@tauri-apps/api/core';
-import { ui } from '$lib/player.svelte';
+import { viewUp } from '$lib/player.svelte';
 import { setWindowVisible } from '$lib/video.svelte';
 
 /** Who draws the window frame. `off` = our custom titlebar owns it (the default), `on` = the
@@ -31,21 +31,41 @@ export const win = $state({
  *  12px, not `rounded-lg`: that resolves to --radius, which every theme sets differently. This is
  *  the GNOME/Adwaita value (#65). */
 export function windowCorners(): string {
-	return win.maximized || ui.theaterOpen || win.chrome !== 'off' || win.osCorners
+	return win.maximized || viewUp.theater || win.chrome !== 'off' || win.osCorners
 		? ''
 		: 'rounded-[12px]';
 }
 
-/** The page under the titlebar comes up into place. */
+/** The loading screen's mark is flying to its corner (app.html): the app is put together outward
+ *  from there as it lands. The title bar unrolls from the mark, its buttons following, the player
+ *  drops from under it, and the page's cards settle one after another. One curve for all of it. */
 function riseIn(): void {
-	const ms = motionMs(420);
-	if (!ms) return;
-	document
-		.querySelector('[data-shell-row]')
-		?.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], {
-			duration: ms,
-			easing: 'cubic-bezier(0.2, 0, 0, 1)'
+	if (!motionMs(1)) return;
+	const all = <T extends Element>(s: string) => [...document.querySelectorAll<T & HTMLElement>(s)];
+	const run = (el: Element | null | undefined, from: Keyframe, delay: number, ms = 420, to: Keyframe = {}) =>
+		el?.animate([from, { opacity: 1, translate: '0 0', scale: 1, ...to }], {
+			duration: motionMs(ms),
+			delay: motionMs(delay),
+			easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+			fill: 'backwards'
 		});
+	const unroll = (el: Element | null | undefined, hidden: string, delay: number, ms: number) =>
+		el &&
+		run(el, { clipPath: hidden }, delay, ms, { clipPath: `inset(0 0 0 0 round ${getComputedStyle(el).borderTopLeftRadius})` });
+
+	const bar = document.querySelector('[data-titlebar-row]');
+	unroll(bar, 'inset(0 100% 0 0 round 16px)', 200, 440);
+	all('[data-titlebar-row] > :is(button, div), [data-titlebar-row] nav > *').forEach((el, i) =>
+		run(el, { opacity: 0, translate: '-10px 0' }, 240 + i * 20, 300)
+	);
+	const stage = document.querySelector('[data-shell-row] > [data-stage]');
+	unroll(stage, 'inset(0 0 100% 0 round 20px)', 260, 460);
+	[...(stage?.children ?? [])].forEach((el, i) => run(el, { opacity: 0, translate: '0 -12px' }, 300 + i * 35, 340));
+	run(document.querySelector('[data-app-main]'), { opacity: 0, translate: '0 14px' }, 250, 400);
+	all('[data-app-main] [data-card], [data-app-main] [data-pick]')
+		.filter((el) => el.getBoundingClientRect().top < innerHeight)
+		.slice(0, 14)
+		.forEach((el, i) => run(el, { opacity: 0, translate: '0 18px', scale: 0.96 }, 310 + i * 24, 360));
 }
 
 let started = false;
@@ -67,9 +87,18 @@ export function initWin(): () => void {
 	// Settled before the reveal, so the window never flashes rounded corners and a second set of
 	// window buttons on its way to the system frame. `finally`: the show must happen even if the
 	// settings call fails, or a backend hiccup leaves the app with no window at all (#122).
+	let shown = true;
+	// At startup the loading screen is the entrance: a window one on top of it had the app still
+	// shrunk at the taskbar when the screen's mark measured where to fly.
+	const born = performance.now();
 	const setVisible = (visible: boolean) => {
 		// One entrance only, the whole window's (winfx.ts): a second one on the page made it blink.
-		if (visible) returnWindow();
+		// Every way back plays it, the taskbar's too, not only after our own buttons.
+		if (visible) {
+			if (shown || performance.now() - born < 3000) returnWindow();
+			else enterWindow();
+		}
+		shown = visible;
 		setUiVisible(visible);
 		setWindowVisible(visible);
 	};
@@ -86,7 +115,7 @@ export function initWin(): () => void {
 		.catch(() => {})
 		.finally(() =>
 			invoke<boolean>('show_main')
-				.then((v) => (setVisible(v), v && enterWindow()))
+				.then(setVisible)
 				.catch((e) => console.error('window show failed', e))
 				// The loading screen (app.html) opens onto the app.
 				.finally(() => {

@@ -37,3 +37,5 @@ scripts/triage.py
 
 # Runtime fallback key for stored accounts (account_crypto.rs) — written to the working dir in dev, never committed.
 .account_key
+# Plugin Lantun ada di repo terpisah (github.com/abdullpg/data), di-clone ke sini
+/plugins/

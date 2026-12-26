@@ -93,7 +93,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 				data-slot="slider-thumb"
 				index={thumb.index}
 				aria-label={thumbLabel ?? (restProps["aria-label"] as string | undefined)}
-				class="ring-ring/40 size-5 rounded-4xl bg-white shadow-[0_2px_8px_rgb(0_0_0/0.35),0_0_0_0.5px_rgb(0_0_0/0.12)] transition-[scale] active:scale-110 focus-visible:ring-4 focus-visible:outline-hidden block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"
+				class="ring-ring/40 size-5 rounded-4xl bg-white shadow-[0_2px_8px_rgb(0_0_0/0.35),0_0_0_0.5px_rgb(0_0_0/0.12)] cursor-grab transition-[scale] after:absolute after:-inset-0.5 after:rounded-full active:scale-110 active:cursor-grabbing focus-visible:ring-4 focus-visible:outline-hidden block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"
 			/>
 		{/each}
 	{/snippet}

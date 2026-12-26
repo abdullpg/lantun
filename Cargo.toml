@@ -1,16 +1,20 @@
 [workspace]
 resolver = "2"
+# Plugins are built on their own, for WebAssembly (docs/PLUGINS.md).
+exclude = ["plugins"]
 members = [
     "crates/innertube",
     "crates/player",
     "crates/listen-protocol",
     "crates/sync-server",
     "crates/karaoke",
+    "crates/plugin-api",
+    "crates/plugin-host",
     "src-tauri",
 ]
 
 [workspace.package]
-version = "2.2.3"
+version = "2.3.2056+1226"
 edition = "2021"
 license = "GPL-3.0-or-later"
 

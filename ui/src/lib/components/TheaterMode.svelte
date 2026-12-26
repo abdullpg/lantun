@@ -1,14 +1,13 @@
 <script module lang="ts">
-	// Where the last press landed, for the wipe that opens theater (the button grows the stage).
-	// One capture listener for the whole app; a press older than 600 ms (theater opened by key)
-	// is not the button's, and the wipe grows from the bottom centre instead.
-	let lastPress = { x: 0, y: 0, at: -1e9 };
-	if (typeof document !== 'undefined')
-		document.addEventListener(
-			'pointerdown',
-			(e) => (lastPress = { x: e.clientX, y: e.clientY, at: performance.now() }),
-			true
-		);
+	import * as windowApi from '$lib/api';
+	import { latest } from '$lib/latest';
+
+	// Fullscreen goes through Rust, not `getCurrentWindow().setFullscreen`: on Windows the window
+	// has to be un-maximized first and its frame recalculated after, in that order and on the main
+	// thread, or it lands under the taskbar with a border around it (#139). Rust also puts the
+	// maximized state back when theater closes. One call at a time: Rust reads "was it fullscreen
+	// already" when turning on, so an overlapping pair would leave the window stuck in it.
+	const fullScreen = latest(windowApi.theaterFullscreen);
 </script>
 
 <script lang="ts">
@@ -18,9 +17,9 @@
 	// in the dock along the bottom, and the dock, the top strip and the pointer fade out after a few
 	// still seconds while the music plays. Beside the picture, the lyrics, the queue, or both (#297).
 	// Neither is the spotlight, the picture alone in the middle of the screen.
-	// Mounted by +layout behind `ui.theaterOpen`, so mounting is what turns fullscreen on and
-	// unmounting is what turns it back off. That keeps the flag the only switch: nothing else has
-	// to remember to undo the window state.
+	// Mounted by +layout when `ui.theaterOpen` asks for it, and kept until its way out is done, so
+	// mounting is what turns fullscreen on and unmounting is what turns it back off. That keeps the
+	// flag the only switch: nothing else has to remember to undo the window state.
 	//
 	// PERFORMANCE, read before adding anything pretty. WebKitGTK re-runs a filter for the *damaged*
 	// region on every repaint, and the region here holds lyrics that repaint every frame (the
@@ -31,9 +30,11 @@
 	//   - no `mask-image` on the lyrics scroller on WebKitGTK (buffers it offscreen per frame);
 	//   - no large-radius `box-shadow` over the backdrop (re-blurred on every repaint under it);
 	//   - what moves full-screen is compositor-only and stops when it can't be seen: the backdrop's
-	//     two drifting layers (TheaterBackdrop.svelte) and the short disc on the way in and out.
+	//     two drifting layers (TheaterBackdrop.svelte) and the panel itself on the way in and out.
 	// Depth comes from radial gradients, which are painted fills and cost nothing.
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { drawer, recede } from '$lib/drawer';
+	import { partCue } from '$lib/drawertime';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { fade, fly, scale } from 'svelte/transition';
@@ -80,6 +81,7 @@
 		toggleNowPlayingRating,
 		trackLoading,
 		ui,
+		viewUp,
 		wheelVolume
 	} from '$lib/player.svelte';
 	import {
@@ -112,153 +114,65 @@
 	import TheaterClock from './TheaterClock.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
 	import CoverLight from './CoverLight.svelte';
-	import { flip } from '$lib/stage.svelte';
 	import TheaterBackdrop from './TheaterBackdrop.svelte';
 	import BackdropStyle from './BackdropStyle.svelte';
 
 	const close = () => (ui.theaterOpen = false);
 
-	// === Entering and leaving ===
-	// A disc grows from the button that was pressed (or the bottom centre, opened by key). Outside it
-	// the app steps back (smaller, dimmer); inside it the room, cover, title, words and dock arrive one
-	// after the other (`data-in`, delays in the style block). Leaving runs the same backwards, shorter.
-	// Transform and opacity only. Nothing waits for it: the way out is `inert` from its first frame.
-	// Calm, and a native video (the stage is a hole), get a plain fade; off gets nothing.
-	const press = performance.now() - lastPress.at < 600 ? lastPress : null;
-	const ox = press?.x ?? innerWidth / 2;
-	const oy = press?.y ?? innerHeight;
-	// To the far corner of the screen, not the window: fullscreen lands while the disc is growing.
-	const radius = Math.hypot(Math.max(ox, screen.width - ox), Math.max(oy, screen.height - oy));
-	const wiped = () => appearance.motion === 'full' && motionMs(1) > 0 && !showVideo();
-	let disc: HTMLElement;
-	let ring: HTMLElement;
-	let spark: HTMLElement;
-	let running: Animation[] = [];
-	function play(el: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
-		running.push(el.animate(frames, options));
-	}
-	function stopRunning() {
-		running.forEach((a) => a.cancel());
-		running = [];
-		document.documentElement.style.backgroundColor = '';
-	}
-	/** The app outside the circle, `back` from where it stepped to. */
-	function stepApp(back: boolean, duration: number) {
-		const shell = document.querySelector<HTMLElement>('[data-app-shell]');
-		if (!shell) return;
-		const here = { scale: 1, opacity: 1 };
-		const away = { scale: 0.94, opacity: 0.4 };
-		// The window is transparent: without this the shrunk app would show the desktop round it.
-		document.documentElement.style.backgroundColor = 'var(--background)';
-		play(shell, back ? [away, here] : [here, away], {
-			duration,
-			easing: 'cubic-bezier(0.3, 0.1, 0.1, 1)',
-			fill: back ? 'none' : 'forwards'
-		});
-	}
-	const arrive = (_: Element) =>
-		wiped()
-			? { delay: 260, duration: 300, css: (t: number) => `opacity:${t}` }
-			: { duration: motionMs(180), css: (t: number) => `opacity:${t}` };
-	const depart = (_: Element) =>
-		wiped()
-			? // Gone in the first half, so the disc is what closes.
-				{ duration: 440, css: (t: number) => `opacity:${Math.max(0, t * 2 - 1)}` }
-			: { duration: motionMs(150), css: (t: number) => `opacity:${t}` };
+	// === Entering and leaving (`drawer.ts`) ===
+	// The stage slides in from the left, as the player view does, then what is on it arrives in turn
+	// (`data-reveal`: picture, title, lyrics, queue, top strip, dock). Leaving is the same played
+	// backwards, and T again mid-way turns it round where it is.
+	//
+	// `settled`: fully in. Only then is the app under it taken out of rendering, and only then is
+	// the hole cut for mpv's picture (the player view does the same): +layout hides the app under
+	// theater once there is a hole, and doing that while the app still shows would flash the
+	// desktop. Both go the moment the way out starts.
 
-	let entering = true;
-	let stage = $state<'in' | undefined>(motionMs(1) ? 'in' : undefined);
+	/** Wanted on screen. False while it is still on its way out (see +layout). */
+	let { open }: { open: boolean } = $props();
+	// Only a change of answer drives the view: the parent's expression re-reads the track.
+	const shown = $derived(open);
+	let view: HTMLElement;
+	let settled = $state(false);
+	let motion: ReturnType<typeof drawer>;
 	onMount(() => {
-		const timer = setTimeout(() => {
-			entering = false;
-			stage = undefined;
-			// The stage covers the app now; give it back its own look underneath.
-			stopRunning();
-		}, motionMs(1300));
-		const ms = motionMs(640);
-		if (picBox && ms) {
-			const box = picBox;
-			// Hidden until the flight is armed, which waits two frames: the dock's height (and with it
-			// where the picture sits) is only known after the first layout.
-			box.style.opacity = '0';
-			requestAnimationFrame(() =>
-				requestAnimationFrame(() => {
-					// The layout box, not getBoundingClientRect: the app, the title and the dock are
-					// all mid-animation here, and a transform in flight would move what is measured.
-					let left = 0;
-					let top = 0;
-					for (let n: HTMLElement | null = box; n; n = n.offsetParent as HTMLElement | null) {
-						left += n.offsetLeft;
-						top += n.offsetTop;
-					}
-					const to = { left, top, width: box.offsetWidth };
-					// The stage's cover as it was when theater opened; else the player view's.
-					const fromStage = flip.rect;
-					const src =
-						fromStage ??
-						[...document.querySelectorAll('[data-flip-cover]')]
-							.map((e) => e.getBoundingClientRect())
-							.find((r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight);
-					box.animate(
-						src && to.width
-							? [
-									{ translate: `${src.left - to.left}px ${src.top - to.top}px`, scale: src.width / to.width, opacity: 1 },
-									{ translate: '0 0', scale: 1, opacity: 1 }
-								]
-							: [{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }],
-						{ duration: ms, delay: motionMs(120), easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' }
-					);
-					box.style.removeProperty('opacity');
-				})
-			);
-		}
-		if (wiped()) {
-			stepApp(false, 560);
-			play(
-				spark,
-				[
-					{ transform: 'scale(0.2)', opacity: 0.9 },
-					{ transform: 'scale(2.2)', opacity: 0 }
-				],
-				{ duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-			);
-			play(disc, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
-				duration: 640,
-				easing: 'cubic-bezier(0.3, 0.1, 0.1, 1)',
-				fill: 'forwards'
-			});
-			// A thin ring runs just ahead of the disc, once.
-			play(
-				ring,
-				[
-					{ transform: 'scale(0)', opacity: 0.8 },
-					{ transform: 'scale(0.75)', opacity: 0 }
-				],
-				{ duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-			);
-		}
+		motion = drawer(view, {
+			extras: (at) => [
+				// The app under it (title bar and player view included) is drawn into the spot.
+				...recede(document.querySelectorAll('[data-shell-row], [data-app-shell] > header'), at),
+				// The record slides out of its sleeve; `translate`, as it turns on `transform`.
+				...(appearance.motion === 'full'
+					? [{ el: view.querySelector('.stage-vinyl'), frames: [{ translate: '-3.5rem 0', opacity: 0 }, {}], ...partCue(3) }]
+					: [])
+			],
+			done: (opened) => {
+				if (opened) settled = pageCover.theater = true;
+				else viewUp.theater = false;
+			}
+		});
+		// Fullscreen first, then the panel: a window changing size under a moving panel stutters.
+		motion.begin(fullScreen(true));
 		return () => {
-			clearTimeout(timer);
-			stopRunning();
+			motion.destroy();
+			pageCover.theater = viewUp.theater = false;
+			void fullScreen(false);
+			// Cinema is per opening, not a setting: theater always starts in its normal layout.
+			video.cinema = false;
 		};
+	});
+	$effect(() => {
+		const next = shown;
+		untrack(() => {
+			viewUp.theater = true;
+			settled = pageCover.theater = false;
+			motion.set(next);
+		});
 	});
 
 	// Clicking an artist goes to their page, and a fullscreen view over it would just hide it. Same
 	// rule the now-playing view and the expanded lyrics panel use: navigating anywhere closes this.
 	beforeNavigate(close);
-
-	// Fullscreen goes through Rust, not `getCurrentWindow().setFullscreen`: on Windows the window
-	// has to be un-maximized first and its frame recalculated after, in that order and on the main
-	// thread, or it lands under the taskbar with a border around it (#139). Rust also puts the
-	// maximized state back when theater closes.
-	onMount(() => {
-		api.theaterFullscreen(true).catch((e) => console.error('theater fullscreen failed', e));
-		return () => {
-			api.theaterFullscreen(false).catch(() => {});
-			// Cinema is per opening, not a setting: theater always starts in its normal layout.
-			video.cinema = false;
-		};
-	});
 
 	// Calm: after a few still seconds the dock, the top strip and the pointer fade out and the stage
 	// is all that is left, the way every full-screen player does it. Not while paused (a paused
@@ -444,7 +358,7 @@
 
 	function onKey(e: KeyboardEvent) {
 		// On its way out: the keys are the app's again.
-		if (released) return;
+		if (!shown) return;
 		wake();
 		// A dialog or menu open over this one (the palette, the shortcut sheet, a track menu) already
 		// took the key: bits-ui listens on the document and preventDefaults it, and its Escape should
@@ -550,13 +464,13 @@
 	const lyricsColumn = $derived(lyricsShown && !noLyrics);
 	// The column rises in when it appears, as the queue does with `in:fly`, and again each time a
 	// song with lyrics follows one without, which `in:` can't do for a column that was only hidden.
+	// Not while theater itself is arriving: its own timeline brings the column in.
 	// Transform and opacity only (tw-animate's `animate-in` also animates `filter`).
 	let lyricsCol: HTMLElement | undefined = $state();
 	$effect(() => {
-		if (lyricsColumn && lyricsCol)
+		if (lyricsColumn && lyricsCol && untrack(() => settled))
 			lyricsCol.animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], {
-				duration: motionMs(entering ? 480 : 320),
-				delay: entering ? motionMs(460) : 0,
+				duration: motionMs(320),
 				fill: 'backwards',
 				easing: 'cubic-bezier(0.33, 1, 0.68, 1)' // cubicOut
 			});
@@ -694,43 +608,10 @@
 	let picBox = $state<HTMLElement | null>(null);
 
 	// Linux and Windows: mpv draws the music video under the page and the box below is a hole it
-	// shows through (see `setHole` and the player view, which does the same). Not while the view
-	// fades in: +layout hides the app under theater once there is a hole, and doing that while the
-	// fade still shows the app through would flash the desktop. Taken away when the fade out starts,
-	// for the same reason, and only by this view: by the time this is destroyed the player view
-	// underneath may already hold the hole again.
-	let view: HTMLElement;
-	let settled = $state(false);
-	let released = false;
-	let holding = false;
-	$effect(() => {
-		// Mounted without a fade (none is coming), so no introend either.
-		const frame = requestAnimationFrame(() => {
-			if (!view.getAnimations().length) settled = pageCover.theater = true;
-		});
-		return () => {
-			cancelAnimationFrame(frame);
-			pageCover.theater = false;
-		};
-	});
-	function leave() {
-		released = true;
-		pageCover.theater = false;
-		if (holding) setHole(null);
-		stopRunning();
-		if (!wiped()) return;
-		stepApp(true, 440);
-		play(disc, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], {
-			duration: 440,
-			easing: 'cubic-bezier(0.6, 0, 0.4, 1)',
-			fill: 'forwards'
-		});
-	}
+	// shows through (see `setHole`). Cut once theater is fully in, closed as the way out starts.
 	function holeFor(el: HTMLElement) {
 		if (!settled || !windowView.visible) return;
-		holding = true;
 		const measure = () => {
-			if (released) return;
 			if (document.hidden) return setHole(null);
 			const r = el.getBoundingClientRect();
 			setHole({ x: r.left, y: r.top, w: r.width, h: r.height });
@@ -746,8 +627,7 @@
 		return () => {
 			ro.disconnect();
 			document.removeEventListener('visibilitychange', measure);
-			holding = false;
-			if (!released) setHole(null);
+			setHole(null);
 		};
 	}
 </script>
@@ -790,46 +670,18 @@
 <!-- Above the whole app including the titlebar (the chrome tops out at z-20): fullscreen means
      fullscreen. Below the dialogs and menus (z-50 and up) and the toast/update banners (z-100),
      which have to stay reachable from in here: Ctrl+K opened the palette behind this view.
-     Transparent while mpv's picture shows through it; `inert:` is the fade out, when Svelte stops
-     updating classes here and the background has to come back on its own.
+     Transparent while mpv's picture shows through it; `inert:` is the way out, when the background
+     comes back and the app under it takes the pointer again.
      Calm hides the pointer on everything inside, not just here: a `cursor-pointer` child (a lyrics
      line, the cover, cinema's play/pause) overrides an inherited `cursor-none` (#573).
      `select-none`: Ctrl+A painted a selection over the whole overlay, and nothing in theater is text
      anyone copies. Dragging that selection crashed the app (#976); `blockStrayDrag` stops that. -->
-<!-- The disc and its ring, under the stage: see "Entering and leaving". At rest they are scaled to
-     nothing, so they paint nowhere. -->
-<div
-	bind:this={disc}
-	aria-hidden="true"
-	class="pointer-events-none fixed z-40 rounded-full"
-	style="left:{ox - radius}px;top:{oy - radius}px;width:{radius * 2}px;height:{radius *
-		2}px;transform:scale(0);background:color-mix(in oklab, {room.tint} 38%, var(--background))"
-></div>
-<div
-	bind:this={ring}
-	aria-hidden="true"
-	class="pointer-events-none fixed z-40 rounded-full border-2"
-	style="left:{ox - radius}px;top:{oy - radius}px;width:{radius * 2}px;height:{radius *
-		2}px;transform:scale(0);border-color:{room.tint}"
-></div>
-
-<div
-	bind:this={spark}
-	aria-hidden="true"
-	class="pointer-events-none fixed z-[41] size-60 rounded-full opacity-0"
-	style="left:{ox - 120}px;top:{oy - 120}px;background:radial-gradient(closest-side, {room.tint}, transparent)"
-></div>
-
 <section
 	bind:this={view}
-	in:arrive
-	out:depart
-	data-stage={stage}
+	inert={!shown}
+	data-theater
 	data-bare={bare || undefined}
 	data-fx={fx || undefined}
-	onintrostart={() => (released = false)}
-	onintroend={() => (settled = pageCover.theater = true)}
-	onoutrostart={leave}
 	class="fixed inset-0 z-40 flex flex-col overflow-hidden text-foreground select-none inert:bg-background {video.hole
 		? ''
 		: cinema
@@ -889,8 +741,9 @@
 			: 'relative z-10'} chrome flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
 			? 'opacity-0'
 			: ''}"
-		style="height:{headerH};--i:5;--y:-24px;--cy:-100%;--k:1;--kb:3"
-		data-in
+		style="height:{headerH};--cy:-100%;--k:1;--kb:3"
+		data-reveal="4"
+		data-reveal-from="translateY(-48px)"
 		inert={bare}
 	>
 		<div
@@ -935,7 +788,7 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<div data-in style="--i:5;--y:-24px;--cx:4rem;--k:1.5;--kb:2" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+		<div data-reveal="4" data-reveal-from="translateY(-48px)" style="--cx:4rem;--k:1.5;--kb:2" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
 			<TheaterClock
 				height={headerH}
 				{calm}
@@ -969,7 +822,7 @@
 					style={centered ? '--side:4.5rem;--s:4.5rem' : `--side:${side};width:var(--side)`}
 				>
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-					<div bind:this={picBox} class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
+					<div bind:this={picBox} data-reveal="0" data-reveal-from="translateY(32px) scale(0.84)" data-reveal-spring class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
 						{#if centered && appearance.vinyl}
 							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 						{/if}
@@ -1065,13 +918,12 @@
 
 					<!-- What's playing. The title scales with the picture so it reads as part of it, set
 					     big enough to read from across the room. Rises in with each new track. -->
+					<!-- The box arrives with the stage; what is keyed inside it is the track changing. -->
+					<div data-reveal="1" data-reveal-from="translateY(40px)" class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}>
 					{#key playback.now?.videoId}
 						<div
 							bind:this={titleBox}
 							in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
-							data-in
-							style="--i:2;--y:28px"
-							class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}
 							class:stagger={heavy}
 						>
 							<h1
@@ -1118,7 +970,8 @@
 							</p>
 						</div>
 					{/key}
-					{#if centered}<div class="flex shrink-0 items-center">{@render likeAndMenu()}</div>{/if}
+					</div>
+					{#if centered}<div data-reveal="1" class="flex shrink-0 items-center">{@render likeAndMenu()}</div>{/if}
 				</div>
 			</div>
 
@@ -1135,6 +988,8 @@
 			{#if lyricsShown}
 				<div
 					bind:this={lyricsCol}
+					data-reveal="2"
+					data-reveal-from="translateY(56px) scale(0.95)"
 					data-theater-centered={centered || undefined}
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {bare || centered
 					? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
@@ -1156,9 +1011,10 @@
 			{#if queueShown}
 				<div
 					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
-					data-in
+					data-reveal="3"
+					data-reveal-from="translateX(72px)"
 					inert={bare}
-					style="--i:4;--y:28px;--cx:5rem;--k:0;--kb:2.5;padding-bottom:{roomFree
+					style="--cx:5rem;--k:0;--kb:2.5;padding-bottom:{roomFree
 						? headerH
 						: `${dockH}px`}"
 					class="chrome z-0 flex min-h-0 shrink-0 flex-col overflow-hidden {bare
@@ -1236,6 +1092,8 @@
 		<!-- The floor under the dock, the full width of the screen (the dock itself stops at
 		     110rem). Strong enough that the controls read over a white frame. -->
 		<div
+			data-reveal="5"
+			data-reveal-from="none"
 			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/85 via-black/50 to-transparent transition-opacity {dur} {calm
 				? 'opacity-0'
 				: ''}"
@@ -1243,8 +1101,9 @@
 	{/if}
 	<div
 		role="group"
-		data-in
-		style="--i:6;--y:32px;--cy:100%;--k:0;--kb:0"
+		data-reveal="5"
+		data-reveal-from="translateY(56px)"
+		style="--cy:100%;--k:0;--kb:0"
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
@@ -1275,7 +1134,7 @@
 						strokeWidth={4.5}
 						thumbWidth={5}
 						thumbHeight={22}
-						maxAmp={3.4}
+						maxAmp={6}
 					/>
 					<input
 						type="range"
@@ -1471,7 +1330,7 @@
 						aria-label={t('player.volume')}
 					/>
 				</div>
-				<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
+				<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
 					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 				</Button>
 				<Button variant="ghost" size="icon" onclick={close} aria-label={t('player.exit_theater')} title="{t('player.exit_theater')} (Esc)">
@@ -1561,15 +1420,6 @@
 {/snippet}
 
 <style>
-	/* The rise of the entrance, once: `data-in` elements only animate while the section carries
-	   `data-stage="in"` (about a second after it opens); `backwards` holds them hidden until their
-	   turn so nothing flashes. They start when the disc has covered most of the screen, `--i` apart:
-	   title 2, queue 4, header and clock 5, dock 6 (the cover and lyrics are timed in the script,
-	   between them). The tokens make "calm" shorter and "off" instant. */
-	[data-stage='in'] [data-in] {
-		animation: rise var(--dur-enter) var(--ease-spring) backwards;
-		animation-delay: calc(var(--dur-slow) * 0.7 + var(--i, 0) * var(--step) * 1.75);
-	}
 	/* F1: each piece of chrome leaves its own way (header up, clock and queue right, dock down), one
 	   after the other (`--k`), and comes back in the other order (`--kb`). `visibility` flips at the
 	   end so they leave the tab order and the hit test. Transitions, so a second F1 turns them round
@@ -1617,13 +1467,6 @@
 		from {
 			opacity: 0;
 			translate: 0 0.75rem;
-		}
-	}
-	@keyframes rise {
-		from {
-			opacity: 0;
-			translate: 0 var(--y, 0);
-			scale: 0.97;
 		}
 	}
 </style>

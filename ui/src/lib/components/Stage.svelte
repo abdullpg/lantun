@@ -31,7 +31,7 @@
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import { STAGE_MIN_WIDTH, stageGroup, stageSize } from '$lib/stage';
-	import { stage, rememberStage, fallbackItem, flip } from '$lib/stage.svelte';
+	import { stage, rememberStage, fallbackItem } from '$lib/stage.svelte';
 	import { measureStage, animateStage, type StageBox } from '$lib/stage-motion';
 	import LogoMark from './LogoMark.svelte';
 	import LyricsView from './LyricsView.svelte';
@@ -50,23 +50,6 @@
 
 	/** Under the player view: kept but not rendered, so closing has nothing to rebuild. */
 	let { covered = false }: { covered?: boolean } = $props();
-
-	// Where the cover is, kept current: theater opening takes this stage down in the same flush that
-	// starts it, so there is no moment to measure then. Its picture grows from this rect (`flip`).
-	$effect(() => {
-		// Re-read when the stage changes shape, tab or song: those move or remove the cover.
-		void [stage.tab, size, playback.now?.videoId];
-		const note = () => {
-			const r = document.querySelector('[data-stage-cover]')?.getBoundingClientRect();
-			flip.rect = r && r.width > 0 ? r : null; // no cover on screen: theater just fades its picture in
-		};
-		const ro = new ResizeObserver(note);
-		ro.observe(document.documentElement);
-		const cover = document.querySelector('[data-stage-cover]');
-		if (cover) ro.observe(cover);
-		note();
-		return () => ro.disconnect();
-	});
 
 	let width = $state(window.innerWidth);
 	const path = $derived(page.url.pathname);
@@ -281,7 +264,7 @@
 					</div>
 					<div class="flex items-center gap-1">
 						{#if !link.remote}<Volume />{/if}
-						<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer)} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
+						<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
 							<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
 						</Button>
 						<Button variant="ghost" size="icon" onclick={expand} aria-label={t('player.open_player')} title="{t('player.open_player')} ({MOD}E)">

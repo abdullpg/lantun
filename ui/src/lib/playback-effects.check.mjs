@@ -47,6 +47,7 @@ function harness(extra = {}) {
 		}
 	});
 	const context = { api, playback, toast: { error: (e) => errors.push(e) },
+		listen: () => Promise.resolve(() => {}),
 		forgetLocal() {}, applyLtState() {}, applyLinkState() {}, refreshKaraokeModels: async () => {}, performance,
 		...extra };
 	const handlers = runInNewContext(code + '\n({ setTempoPitch, initApp })', context);

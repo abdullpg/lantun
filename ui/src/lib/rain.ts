@@ -14,10 +14,14 @@ export interface Solid {
 	round?: number;
 	/** Text: the highest and lowest inked pixel of every column, from `y`; -1 where there is none. */
 	ink?: { top: ArrayLike<number>; bottom: ArrayLike<number> };
+	/** A surface that moves (the seek line's wave): how far it stands above where it lies flat, at
+	 *  `x` from the left, now. */
+	lift?: (x: number) => number;
 }
 const column = (s: Solid, x: number) => Math.min(s.ink!.top.length - 1, Math.max(0, Math.floor(x - s.x)));
 /** Where water hangs under a solid at `x`. */
 export function bottomAt(s: Solid, x: number): number {
+	if (s.lift) return s.y + s.h - s.lift(x - s.x);
 	if (!s.ink) return s.y + s.h;
 	const v = s.ink.bottom[column(s, x)];
 	return v < 0 ? Infinity : s.y + v;
@@ -27,6 +31,8 @@ export interface Ripple {
 	x: number;
 	y: number;
 	age: number;
+	/** On the water along the floor: it rides the surface as that moves. */
+	pool?: boolean;
 }
 export interface Drop {
 	x: number;
@@ -91,7 +97,15 @@ export const newRain = (): Rain => ({
 });
 
 export const LIMITS = { glass: 520, falling: 240, beads: 320, splashes: 600, ripples: 70, depth: 11 };
-const GRAVITY = 900;
+/** A metre is 110 px (see `terminal`), and everything falls by the same pull. */
+const GRAVITY = 9.81 * 110;
+/** Water collected from the fine rain and lost to the air, radius a second. */
+const CATCH = 0.35;
+const DRY = 0.07;
+/** A hanging drop this big weighs more than its neck holds (Tate): it falls, leaving a quarter. */
+const DRIPS = 4.2;
+/** A standing puddle this big on level ground spreads until it finds the edge. */
+const CREEPS = 7;
 /** How fast a drop of radius `r` falls once the air holds it back as hard as gravity pulls: Atlas
  *  et al. (1973), 9.65 - 10.3 e^(-0.6 D) m/s for a diameter of D mm, a pixel of radius taken as
  *  1.2 mm of diameter and a metre a second as 110 px. */
@@ -118,6 +132,7 @@ function splash(rain: Rain, x: number, y: number, n: number, up: number, rnd: Ra
 
 /** Where the top of a solid is at `x`: its rounded corners fall away. */
 export function topAt(s: Solid, x: number): number {
+	if (s.lift) return s.y - s.lift(x - s.x);
 	if (s.ink) {
 		const v = s.ink.top[column(s, x)];
 		return v < 0 ? Infinity : s.y + v;
@@ -127,8 +142,8 @@ export function topAt(s: Solid, x: number): number {
 	return s.y + r - Math.sqrt(Math.max(0, r * r - into * into));
 }
 
-function ripple(rain: Rain, x: number, y: number) {
-	if (rain.ripples.length < LIMITS.ripples) rain.ripples.push({ x, y, age: 0 });
+function ripple(rain: Rain, x: number, y: number, pool?: boolean) {
+	if (rain.ripples.length < LIMITS.ripples) rain.ripples.push({ x, y, age: 0, pool });
 }
 
 /** Water thrown off: it flies as a real drop, so it can land on what is below. */
@@ -244,6 +259,8 @@ export interface Weather {
 	wind?: number;
 	/** How deep the water on the floor may get, pixels: a puddle, or the window filling up. */
 	fill?: number;
+	/** Where the water on the floor lies at `x`, waves and swell and all, as it is drawn. */
+	surface?: (x: number) => number;
 }
 
 /** Lets a bead go from the end of what it was on, moving as it was. */
@@ -268,6 +285,7 @@ function slide(rain: Rain, s: Solid, b: Bead, dt: number, size: number): boolean
 	const cos = 1 / Math.hypot(1, slope);
 	const sin = slope * cos;
 	const pull = GRAVITY * sin;
+	if (!s.lift && Math.abs(sin) < 0.2 && b.r > CREEPS * size) b.at += (b.at < s.w / 2 ? -1 : 1) * (4 + (b.r - CREEPS * size) * 12) * dt;
 	const wide = halfWidth(b.r);
 	const over = b.at < wide ? -1 : b.at > s.w - wide ? 1 : 0;
 	// Standing water only: one already sliding takes all of itself with it.
@@ -279,10 +297,8 @@ function slide(rain: Rain, s: Solid, b: Bead, dt: number, size: number): boolean
 	}
 	const hold = (GRAVITY * 0.3) / (b.r * b.r);
 	let v = b.v ?? 0;
-	if (Math.abs(v) < 1 && Math.abs(pull) <= hold) {
-		v = 0;
-		if (b.r <= 2.6 * size) b.r -= dt * 0.12; // a speck dries
-	} else v += (pull - Math.sign(v || pull) * hold * 0.5 - v * 3) * dt;
+	if (Math.abs(v) < 1 && Math.abs(pull) <= hold) v = 0;
+	else v += (pull - Math.sign(v || pull) * hold * 0.5 - v * 3) * dt;
 	b.v = v;
 	b.at += v * cos * dt;
 	const downhill = v * sin > 0;
@@ -291,7 +307,11 @@ function slide(rain: Rain, s: Solid, b: Bead, dt: number, size: number): boolean
 	return false;
 }
 
-export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill = LIMITS.depth }: Weather, rnd: Random = Math.random): void {
+/** The biggest drop a thing can carry. */
+const most = (s: Solid, size: number) => (s.ink ? (s.h < 26 ? 3.4 : 7) : 12) * size;
+
+export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill = LIMITS.depth, surface }: Weather, rnd: Random = Math.random): void {
+	const level = (x: number) => surface?.(x) ?? h - rain.depth;
 	rain.hits.length = 0;
 	const columns = Math.ceil(w / rain.pool.gap) + 1;
 	if (rain.pool.u.length !== Math.max(3, columns)) rain.pool = newWater(w, { gap: 5, c: 140, damping: 2.2 });
@@ -348,7 +368,7 @@ export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill 
 			if (d.x < s.x || d.x > s.x + s.w) continue;
 			const top = topAt(s, d.x);
 			// Drowned things are no longer in the rain.
-			if (from > top || d.y < top || (rain.depth > LIMITS.depth && top > h - rain.depth)) continue;
+			if (from > top || d.y < top || (rain.depth > LIMITS.depth && top > level(d.x))) continue;
 			// Some pass in front of it, or nothing would reach the lines below.
 			if (rnd() < 0.35) continue;
 			splash(rain, d.x, top, 2 + Math.round(d.r), Math.min(200, Math.abs(d.vy) * 0.18), rnd);
@@ -358,12 +378,12 @@ export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill 
 			rain.hits.push({ key: s.key, x: d.x, r: d.r });
 			return false;
 		}
-		const surface = h - rain.depth;
-		if (d.y < surface) return true;
+		const water = level(d.x);
+		if (d.y < water) return true;
 		if (!rain.draining) rain.depth = Math.min(Math.max(fill, rain.depth), rain.depth + (d.r * d.r * 14) / w);
 		poke(rain.pool, d.x, -Math.min(22, d.r * Math.abs(d.vy) * 0.008));
-		splash(rain, d.x, surface, 1 + Math.round(d.r / 2), Math.min(160, Math.abs(d.vy) * 0.12), rnd);
-		ripple(rain, d.x, surface);
+		splash(rain, d.x, water, 1 + Math.round(d.r / 2), Math.min(160, Math.abs(d.vy) * 0.12), rnd);
+		ripple(rain, d.x, water, true);
 		return false;
 	});
 	// Asked to fill the window, it rises as fast as it rains: about half a minute in a downpour.
@@ -389,21 +409,33 @@ export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill 
 			// Nothing is lost when two meet: their volumes add, and the middle moves to the heavier.
 			const [a, c] = [near.r ** 3, b.r ** 3];
 			near.at = (near.at * a + b.at * c) / (a + c);
-			near.r = Math.min((s.ink ? (s.h < 26 ? 3.4 : 7) : 12) * size, Math.cbrt(a + c));
+			near.r = Math.min(most(s, size), Math.cbrt(a + c));
 			continue;
 		}
 		// Gone under: it is part of the water now.
-		if (topAt(s, s.x + b.at) > h - rain.depth && rain.depth > LIMITS.depth) continue;
+		if (topAt(s, s.x + b.at) > level(s.x + b.at) && rain.depth > LIMITS.depth) continue;
+		// It grows with what it catches and shrinks as it dries: in any real rain the small ones swell
+		// until they touch, run together, and one of them is too heavy to stay.
+		b.r = Math.min(Math.max(b.r, most(s, size)), b.r + (CATCH * pour - DRY) * dt);
+		// Nothing as thin as a line holds a big drop on top: it wraps round and hangs.
+		if (!s.ink && s.h <= 14 && !b.under && b.r > 3.4 * size) b.under = true;
 		if (b.under) {
 			b.r += dt * pour * 0.5;
+			// Under a moving line it runs to the lowest point.
+			if (s.lift) {
+				const x = s.x + b.at;
+				const slope = (bottomAt(s, x + 3) - bottomAt(s, x - 3)) / 6;
+				b.at = Math.min(s.w - 0.5, Math.max(0.5, b.at + Math.max(-60, Math.min(60, slope * 90)) * dt));
+			}
 			const low = bottomAt(s, s.x + b.at);
 			if (!Number.isFinite(low)) {
 				throwOff(rain, s.x + b.at, s.y + s.h * 0.5, b.r * 0.9, 20);
 				continue;
 			}
-			if (b.r > 3.2 * size && rnd() < dt * 2) {
-				throwOff(rain, s.x + b.at, low + b.r, b.r * 0.8, 40, 0);
-				continue;
+			if (b.r >= DRIPS * size) {
+				const fell = b.r * Math.cbrt(0.75);
+				throwOff(rain, s.x + b.at, low + b.r, fell, 40, 0);
+				b.r *= Math.cbrt(0.25);
 			}
 		} else if (s.ink) {
 			// On letters it rolls downhill, gathers in the hollows, and seeps under once heavy.
@@ -433,10 +465,11 @@ export function step(rain: Rain, dt: number, { w, h, pour, size, wind = 0, fill 
 	rain.beads = kept.filter((b) => b.r > 0.6);
 
 	rain.splashes = rain.splashes.filter((p) => {
-		p.vy += 700 * dt;
+		p.vy += GRAVITY * dt;
 		p.x += p.vx * dt;
 		p.y += p.vy * dt;
-		return (p.life -= dt) > 0;
+		// Spray falling back into the water is gone into it.
+		return (p.life -= dt) > 0 && !(p.vy > 0 && rain.depth > 0.6 && p.y > level(p.x));
 	});
 	rain.ripples = rain.ripples.filter((r) => (r.age += dt) < 0.6);
 }

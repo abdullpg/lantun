@@ -13,7 +13,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import {
+	import { PuzzleIcon,
 		ArrowLeft01Icon,
 		ArrowRight01Icon,
 		Refresh03Icon,
@@ -42,12 +42,13 @@
 	import { appIcon } from '$lib/appicon.svelte';
 	import * as api from '$lib/api';
 	import { leaveWindow } from '$lib/winfx';
-	import { net, np, openMiniPlayer, playback, prefs, refreshView, toast, ui } from '$lib/player.svelte';
+	import { net, np, openMiniPlayer, playback, prefs, refreshView, toast, ui, viewUp } from '$lib/player.svelte';
 	import { win } from '$lib/win.svelte';
 	import { zoom } from '$lib/zoom.svelte';
 	import { lt } from '$lib/lt.svelte';
 	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/menu';
 	import { t } from '$lib/i18n.svelte';
+	import { IS_MAC, MOD } from '$lib/shortcuts';
 	import { connectLastfm, disconnectLastfm, lastfm, watchLastfm } from '$lib/lastfm.svelte';
 	import { watchListenBrainz } from '$lib/listenbrainz.svelte';
 
@@ -149,15 +150,40 @@
 	onMount(watchLastfm);
 	onMount(watchListenBrainz);
 
+	let menuButton = $state<HTMLButtonElement | null>(null);
 	function openMenu(e: MouseEvent) {
 		anchor = anchorMenu(e, { align: 'right' });
 		menuOpen = !menuOpen;
 	}
 
+	/** Closes the menu and hands focus back to ⋯, so it doesn't fall to <body> with the menu. */
+	function closeMenu() {
+		menuOpen = false;
+		menuButton?.focus();
+	}
+
 	/** Every menu row closes the menu first, then does its thing. */
 	function run(action: () => unknown) {
-		menuOpen = false;
+		closeMenu();
 		action();
+	}
+
+	const ITEMS = '[role^=menuitem]:not(:disabled)';
+	// The first row takes focus on opening, a frame on so `fitMenu` has placed the menu.
+	const focusFirst = (menu: HTMLElement) => {
+		const frame = requestAnimationFrame(() => menu.querySelector<HTMLElement>(ITEMS)?.focus());
+		return () => cancelAnimationFrame(frame);
+	};
+
+	/** `role="menu"` promises arrows: ↑ / ↓ wrap, Home / End jump, Tab leaves and closes. */
+	function onMenuKey(e: KeyboardEvent) {
+		if (e.key === 'Tab') return closeMenu(); // then Tab moves on from ⋯
+		const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(ITEMS)];
+		const at = rows.indexOf(document.activeElement as HTMLElement);
+		const to = { ArrowDown: at + 1, ArrowUp: Math.max(at, 0) - 1, Home: 0, End: -1 }[e.key];
+		if (to === undefined) return;
+		e.preventDefault();
+		rows.at(to % rows.length)?.focus();
 	}
 
 	function onScrobbler() {
@@ -200,11 +226,11 @@
      window can still be dragged and closed with a dialog open (#427). pointer-events-auto because
      an open dialog sets `pointer-events: none` on <body>; `data-window-control` marks the buttons
      that don't dismiss it (`onWindowChrome`). -->
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && menuOpen && closeMenu()} />
 
 <header
 	data-tauri-drag-region
-	class="pointer-events-auto relative {ui.theaterOpen ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-2 pt-2 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
+	class="pointer-events-auto relative {viewUp.theater ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-2 pt-2 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
 >
 	<!-- macOS overlay style floats the traffic lights over the top-left of the webview, so the row
 	     starts clear of them. That 70px is an on-screen measurement: the lights are native and do not
@@ -218,7 +244,7 @@
 		style="padding-left:calc(0.5rem + {overlayInset}px)"
 	>
 		<!-- pointer-events-none: the logo is decoration; clicks on it should drag the window. -->
-		<img src={appIcon.src} alt="" class="pointer-events-none mx-1 hidden size-5 shrink-0 min-[720px]:block" />
+		<img data-app-mark src={appIcon.src} alt="" class="pointer-events-none mx-1 hidden size-5 shrink-0 min-[720px]:block" />
 		<button class={ICON} onclick={() => history.back()} disabled={depth === 0} title={t('common.back')} aria-label={t('common.back')}>
 			<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2.2} class="ico-back size-4" />
 		</button>
@@ -259,11 +285,11 @@
 					onclick={openSearch}
 					title={t('nav.search')}
 					aria-label={t('nav.search')}
-					class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+					class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/5 dark:bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 				>
 					<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
 					<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
-					<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">Ctrl K</kbd>
+					<kbd class="hidden shrink-0 rounded border border-foreground/10 px-1 text-xs min-[860px]:inline">{IS_MAC ? `${MOD}K` : 'Ctrl K'}</kbd>
 				</button>
 			{/if}
 		</div>
@@ -284,7 +310,7 @@
 		<button class="{ICON} {lt.role !== 'none' ? 'text-primary' : ''}" data-dialog-toggle onclick={() => ((ui.paletteOpen = ui.settingsOpen = false), (ui.ltOpen = !ui.ltOpen))} title={t('nav.listen_together')} aria-label={t('nav.listen_together')}>
 			<HugeiconsIcon icon={UserGroup02Icon} class="size-4" />
 		</button>
-		<button class={ICON} onclick={openMenu} title={t('a11y.app_menu')} aria-label={t('a11y.app_menu')} aria-haspopup="menu" aria-expanded={menuOpen}>
+		<button bind:this={menuButton} class={ICON} onclick={openMenu} title={t('a11y.app_menu')} aria-label={t('a11y.app_menu')} aria-haspopup="menu" aria-expanded={menuOpen}>
 			{#if connecting}
 				<LimusicLoader class="size-4" />
 			{:else}
@@ -311,7 +337,7 @@
 					<HugeiconsIcon icon={SquareIcon} altIcon={CopyIcon} showAlt={win.maximized} class="ico-grow size-3.5 {win.maximized ? 'rotate-180' : ''}" />
 				</button>
 			{/if}
-			<button class="{ICON} hover:bg-destructive/15 hover:text-destructive" data-window-control onclick={() => leaveWindow(() => w.close())} aria-label={t('common.close')}>
+			<button class="{ICON} hover:bg-destructive/15 hover:text-destructive" data-window-control onclick={() => leaveWindow(() => w.close(), 'away')} aria-label={t('common.close')}>
 				<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 			</button>
 		{/if}
@@ -326,10 +352,17 @@
 	></button>
 	<div
 		role="menu"
+		tabindex="-1"
+		onkeydown={onMenuKey}
+		{@attach focusFirst}
 		class="fixed z-50 w-64 animate-in rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
 	>
+		<button role="menuitem" class={ROW} onclick={() => run(() => (ui.pluginsOpen = true))}>
+			<HugeiconsIcon icon={PuzzleIcon} class="size-4 shrink-0" />
+			<span class="min-w-0 flex-1 truncate">{t('settings.tabs.plugins')}</span>
+		</button>
 		<button role="menuitem" class={ROW} onclick={() => run(() => (ui.linkOpen = true))}>
 			<HugeiconsIcon icon={Link04Icon} class="size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('dialogs.link.title')}</span>
@@ -338,7 +371,7 @@
 			<HugeiconsIcon icon={Presentation01Icon} class="size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('player.theater_mode')}</span>
 		</button>
-		<button role="menuitem" class={ROW} onclick={() => run(() => leaveWindow(openMiniPlayer))}>
+		<button role="menuitem" class={ROW} onclick={() => run(() => leaveWindow(openMiniPlayer, 'corner'))}>
 			<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-4 shrink-0" />
 			<span class="min-w-0 flex-1 truncate">{t('a11y.toggle_mini')}</span>
 		</button>

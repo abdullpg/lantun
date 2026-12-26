@@ -29,6 +29,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
+	import { nameSwitches } from '$lib/nameswitch';
 	import { Slider } from '$lib/components/ui/slider';
 	import { reveal } from '$lib/themereveal';
 	import * as Select from '$lib/components/ui/select';
@@ -254,18 +255,40 @@
 		fontName = { fontSans: '', fontHeading: '' };
 	}
 	import { SCENE_IDS } from '$lib/scenes';
+	import { CREDITS, isPlace, PLACES } from '$lib/rainplaces';
+	import { OWN_MAX, saveOwnVideo } from '$lib/ownvideo';
 	const SCENE_SLIDERS = ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const;
 	type SceneLabel =
 		| (typeof SCENE_SLIDERS)[number]
-		| `rain_${'view' | 'photo' | 'fill' | 'resolution' | 'fps' | 'everywhere' | 'volume'}`
+		| `rain_${'view' | 'photo' | 'video' | 'fill' | 'resolution' | 'fps' | 'everywhere' | 'volume'}`
 		| 'rainFall'
 		| 'rainLightning'
 		| 'rainClock'
 		| 'rainAuto';
 
+	// The places are filmed at night; only a still picture takes its colour from the hour.
+	const rainMain = $derived<('rainFall' | 'rainClock')[]>(appearance.rainView === 'cover' || appearance.rainView === 'photo' ? ['rainFall', 'rainClock'] : ['rainFall']);
 	// Lightning only goes with rain.
 	const rainSwitches = $derived<('rainLightning' | 'rainAuto')[]>(appearance.rainFall ? ['rainLightning', 'rainAuto'] : ['rainAuto']);
 	let photoInput: HTMLInputElement | undefined = $state();
+	let videoInput: HTMLInputElement | undefined = $state();
+	async function pickVideo(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		try {
+			if (!file.type.startsWith('video/') || file.size > OWN_MAX) throw new Error('unusable');
+			// One that can't be played here would only leave a black window.
+			const url = URL.createObjectURL(file);
+			const probe = Object.assign(document.createElement('video'), { src: url, muted: true, preload: 'auto' });
+			await new Promise((done, failed) => ((probe.onloadeddata = done), (probe.onerror = failed))).finally(() => URL.revokeObjectURL(url));
+			await saveOwnVideo(file);
+			window.dispatchEvent(new Event('rain-photo'));
+		} catch {
+			toast(t('settings.themes.rain_video_failed'));
+		}
+	}
 	/** The photo is kept small enough for local storage, cut to the window's shape. */
 	async function pickPhoto(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -297,17 +320,17 @@
 	<div data-setting-row class="px-4 py-3.5">
 		<div class="flex min-h-8 items-center justify-between gap-4">
 			<div class="flex min-w-0 items-center gap-2">
-				<span class="text-sm font-medium">{o.title}</span>
+				<span data-row-title class="text-sm font-medium">{o.title}</span>
 				{#if o.badge}
 					<span
-						class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
+						class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground"
 					>
 						{o.badge}
 					</span>
 				{/if}
 			</div>
 			{#if o.control}
-				<div class="shrink-0">{@render o.control()}</div>
+				<div class="shrink-0" {@attach nameSwitches}>{@render o.control()}</div>
 			{/if}
 		</div>
 		{#if o.desc}
@@ -346,7 +369,7 @@
 				<!-- Chips, not miniatures: the preview beside this column already shows the chosen
 				     palette in full. Each swatch carries the palette's own classes, so it is the
 				     preset's background and accent whatever is applied on top. -->
-				<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-2 p-4 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('a11y.theme')}>
+				<div use:slideMark class="flex flex-wrap gap-2 p-4 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('a11y.theme')}>
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
@@ -630,13 +653,13 @@
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
      the title, so a wide font or a long translation doesn't squeeze the title onto two lines. -->
 {#snippet modePicker()}
-	<div use:slideMark class="seg inline-flex rounded-lg bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
+	<div use:slideMark class="seg inline-flex rounded-full bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
 				onclick={(e) => pickMode(e, m.id)}
 				aria-pressed={userPrefersMode.current === m.id}
-				class="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {userPrefersMode.current ===
+				class="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors {userPrefersMode.current ===
 				m.id
 					? 'text-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
@@ -900,13 +923,13 @@
 		onCheckedChange={(on) => setAppearance({ openPlayerOnPlay: on })}
 	/>{/snippet}
 {#snippet backdropPicker()}
-	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each BACKDROPS as id (id)}
 			<button
 				type="button"
 				onclick={() => setAppearance({ backdrop: id })}
 				aria-pressed={appearance.backdrop === id}
-				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.backdrop ===
+				class="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors {appearance.backdrop ===
 				id
 					? 'text-primary-foreground'
 					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
@@ -920,7 +943,9 @@
 			{#if appearance.backdrop === 'rain'}
 				{@render sceneRow('rain_view', rainView)}
 				{#if appearance.rainView === 'photo'}{@render sceneRow('rain_photo', rainPhoto)}{/if}
-				{#each ['rainFall', 'rainClock'] as const as key (key)}
+				{#if appearance.rainView === 'video'}{@render sceneRow('rain_video', rainVideo)}{/if}
+				{#if isPlace(appearance.rainView)}<p class="text-[11px] text-muted-foreground">{CREDITS[appearance.rainView]}</p>{/if}
+				{#each rainMain as key (key)}
 					{#snippet toggle()}<Switch
 							checked={appearance[key]}
 							aria-label={t(`settings.themes.${key}`)}
@@ -970,7 +995,7 @@
 			{t(`settings.themes.rain_view_${appearance.rainView}`)}
 		</Select.Trigger>
 		<Select.Content>
-			{#each ['street', 'cover', 'photo'] as const as v (v)}
+			{#each [...PLACES, 'video', 'cover', 'photo'] as const as v (v)}
 				<Select.Item value={v} label={t(`settings.themes.rain_view_${v}`)}>{t(`settings.themes.rain_view_${v}`)}</Select.Item>
 			{/each}
 		</Select.Content>
@@ -979,6 +1004,10 @@
 {#snippet rainPhoto()}
 	<input bind:this={photoInput} type="file" accept="image/*" class="hidden" onchange={pickPhoto} />
 	<Button variant="secondary" size="sm" onclick={() => photoInput?.click()}>{t('settings.themes.rain_pick')}</Button>
+{/snippet}
+{#snippet rainVideo()}
+	<input bind:this={videoInput} type="file" accept="video/*" class="hidden" onchange={pickVideo} />
+	<Button variant="secondary" size="sm" onclick={() => videoInput?.click()}>{t('settings.themes.rain_video_pick')}</Button>
 {/snippet}
 {#snippet rainFill()}
 	<div class="flex min-w-0 flex-1 items-center gap-2">
@@ -1032,14 +1061,14 @@
 		onValueChange={(v) => setAppearance({ rainVolume: v })}
 	/>{/snippet}
 {#snippet lyricFontPicker()}
-	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each [{ label: t('settings.themes.lyric_font_theme'), value: '' }, ...fontOptions] as f (f.label)}
 			<button
 				type="button"
 				onclick={() => setAppearance({ lyricFont: f.value })}
 				aria-pressed={appearance.lyricFont === f.value}
 				style:font-family={f.value || null}
-				class="cursor-pointer rounded-md px-2.5 py-1.5 text-sm transition-colors {appearance.lyricFont === f.value
+				class="cursor-pointer rounded-full px-3 py-1.5 text-sm transition-colors {appearance.lyricFont === f.value
 					? 'text-primary-foreground'
 					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
@@ -1049,13 +1078,13 @@
 	</div>
 {/snippet}
 {#snippet lyricAlignPicker()}
-	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each LYRIC_ALIGNS as id (id)}
 			<button
 				type="button"
 				onclick={() => setAppearance({ lyricAlign: id })}
 				aria-pressed={appearance.lyricAlign === id}
-				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.lyricAlign === id
+				class="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors {appearance.lyricAlign === id
 					? 'text-primary-foreground'
 					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>
@@ -1065,13 +1094,13 @@
 	</div>
 {/snippet}
 {#snippet lyricFxPicker()}
-	<div use:slideMark={{ pull: false }} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each LYRIC_FX as id (id)}
 			<button
 				type="button"
 				onclick={() => setAppearance({ lyricFx: id })}
 				aria-pressed={appearance.lyricFx === id}
-				class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {appearance.lyricFx === id
+				class="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors {appearance.lyricFx === id
 					? 'text-primary-foreground'
 					: 'bg-foreground/[0.07] text-muted-foreground hover:text-foreground'}"
 			>

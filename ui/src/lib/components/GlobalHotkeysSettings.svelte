@@ -118,6 +118,7 @@
 				</div>
 				<div class="shrink-0">
 					<Switch
+						aria-label={t('settings.hotkeys.enable')}
 						checked={hotkeys.enabled}
 						onCheckedChange={(val) => hotkeys.toggleEnabled(val)}
 						disabled={hotkeys.saving}
@@ -218,6 +219,7 @@
 					</div>
 					<div class="shrink-0">
 						<Switch
+							aria-label={t('settings.hotkeys.playlist_notify')}
 							checked={hotkeys.notifyPlaylistToggle}
 							onCheckedChange={(val) => hotkeys.setNotifyPlaylistToggle(val)}
 							disabled={hotkeys.saving}

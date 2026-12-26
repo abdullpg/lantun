@@ -3,19 +3,20 @@
 	// several can go in at once; already-added rows show a tick instead of vanishing.
 	// ponytail: library only. Anything else in YouTube still gets there by dragging its card onto the
 	// grid, or ⋯ → Add to shortcuts — wire a search box in here if that turns out to be the common case.
-	import { fade, scale } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, Tick02Icon, Add01Icon } from '@hugeicons/core-free-icons';
 	import { thumb } from '$lib/thumb';
 	import { addPick, library, loadLibrary, personal } from '$lib/player.svelte';
 	import { mergeSaved } from '$lib/personal';
 	import { t } from '$lib/i18n.svelte';
-	import { windowCorners } from '$lib/win.svelte';
+	import * as Dialog from '$lib/components/ui/dialog';
 
 	let { onclose }: { onclose: () => void } = $props();
 
 	let filter = $state('');
+	let box = $state<HTMLInputElement | null>(null);
+	// Closed here, then `onclose` once the exit has played: the parent unmounts this on `onclose`.
+	let open = $state(true);
 	// Playlists saved on this machine count as library too: signed out they're all there is.
 	const matches = $derived(
 		mergeSaved(personal, library.items, 'playlist').filter((i) =>
@@ -27,30 +28,28 @@
 	loadLibrary(); // no-op once the sidebar has it
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
-<div
-	transition:fade={{ duration: 150 }}
-	class="fixed inset-0 z-[49] flex items-center justify-center bg-black/50 p-4 {windowCorners()}"
->
-	<div
-		transition:scale={{ duration: 180, start: 0.96, easing: cubicOut }}
-		class="flex max-h-[32rem] w-full max-w-sm flex-col rounded-xl border bg-card p-4 shadow-xl"
+<Dialog.Root bind:open onOpenChangeComplete={(o) => o || onclose()}>
+	<Dialog.Content
+		showCloseButton={false}
+		class="flex max-h-[32rem] flex-col gap-0 p-4 sm:max-w-sm"
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			requestAnimationFrame(() => box?.focus());
+		}}
 	>
 		<div class="mb-3 flex items-center justify-between">
-			<h2 class="font-heading text-base font-semibold">{t('home.add_shortcut')}</h2>
+			<Dialog.Title class="text-base leading-normal font-semibold">{t('home.add_shortcut')}</Dialog.Title>
 			<button
 				class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-				onclick={onclose}
+				onclick={() => (open = false)}
 				aria-label={t('a11y.close')}
 			>
 				<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 			</button>
 		</div>
-		<!-- svelte-ignore a11y_autofocus -->
 		<input
+			bind:this={box}
 			bind:value={filter}
-			autofocus
 			placeholder={t('common.filter_library')}
 			class="mb-2 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		/>
@@ -60,10 +59,12 @@
 			<div class="min-h-0 flex-1 overflow-y-auto">
 				{#each matches as item (item.id)}
 					{@const on = already(item.id)}
+					<!-- aria-disabled, not disabled: disabling the focused row would drop focus to <body>,
+					     outside the dialog, where the app's single-letter shortcuts answer again. -->
 					<button
-						class="flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10 disabled:cursor-default disabled:opacity-60"
-						disabled={on}
-						onclick={() => addPick(item)}
+						class="flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10 aria-disabled:cursor-default aria-disabled:opacity-60"
+						aria-disabled={on}
+						onclick={() => on || addPick(item)}
 					>
 						{#if item.thumbnail}
 							<img data-fallback
@@ -95,5 +96,5 @@
 				{filter.trim() ? t('common.nothing_matches') : t('library.no_playlists_hint')}
 			</p>
 		{/if}
-	</div>
-</div>
+	</Dialog.Content>
+</Dialog.Root>

@@ -8,6 +8,7 @@
 	import { createGlow, type Box, type Glow } from '$lib/ambient';
 	import { logUi } from '$lib/errlog';
 	import { prefs } from '$lib/player.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 	import { video, videoElement } from '$lib/video.svelte';
 
 	/** The picture's box in the player view. */
@@ -266,7 +267,7 @@
      otherwise read as a smudge rather than light. -->
 <canvas
 	bind:this={canvas}
-	out:fade={{ duration: 300 }}
+	out:fade={{ duration: motionMs(300) }}
 	aria-hidden="true"
 	class="pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500 {ready
 		? 'opacity-60 dark:opacity-100'

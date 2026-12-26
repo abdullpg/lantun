@@ -2854,7 +2854,7 @@ impl AppState {
                     self.emit_queue().await;
                     self.persist_queue().await;
                     self.lt_broadcast_queue().await;
-                    self.emit_notice(&format!("{} is no longer on your disk", item.title));
+                    self.emit_local_missing(&item.title);
                     if exhausted {
                         return false;
                     }
@@ -2930,11 +2930,14 @@ impl AppState {
             && self.queue.lock().await.starved.as_ref().is_some_and(|(id, _)| *id == item.video_id);
         // The reload is the same play: a pause pressed while its link resolved stays a pause.
         let resume = !(in_place && self.player.is_paused());
-        let faded = match if in_place {
-            self.player.load(&play_u, &data.headers, gain, seek, data.live).map(|()| false)
-        } else {
-            self.player.load_fading(&play_u, &data.headers, gain, seek, data.live)
-        } {
+        // `block_in_place`: a cold deck probes its effect chain first, up to 2 s.
+        let faded = match tokio::task::block_in_place(|| {
+            if in_place {
+                self.player.load(&play_u, &data.headers, gain, seek, data.live).map(|()| false)
+            } else {
+                self.player.load_fading(&play_u, &data.headers, gain, seek, data.live)
+            }
+        }) {
             Ok(faded) => faded,
             Err(e) => {
                 self.emit_error(&item.video_id, &e.to_string());
@@ -3214,6 +3217,12 @@ impl AppState {
             (_, None) => {}
         }
 
+        // With reverb or pitch on, a crossfade preload probes its filters first, up to 2 s on the
+        // calling thread. Done here, so `enqueue` below holds neither our locks nor the player's
+        // (which play and pause wait on) for that long.
+        let gain = self.track_gain(data.loudness_db);
+        tokio::task::block_in_place(|| self.player.prepare_next(gain));
+
         let _guard = self.reload_mutex.lock().await;
         if self.generation.load(Ordering::SeqCst) != gen {
             return;
@@ -3484,13 +3493,10 @@ impl AppState {
         // `load` replaces mpv's playlist; `prime_lookahead` below queues (and pins) the next again.
         self.unpin_karaoke(PinSlot::Next);
         self.karaoke_duck(is_karaoke);
-        if let Err(e) = self.player.load(
-            &play_u,
-            &data.headers,
-            self.track_gain(data.loudness_db),
-            Some(pos),
-            data.live,
-        ) {
+        if let Err(e) = tokio::task::block_in_place(|| {
+            let gain = self.track_gain(data.loudness_db);
+            self.player.load(&play_u, &data.headers, gain, Some(pos), data.live)
+        }) {
             self.emit_error(&item.video_id, &e.to_string());
             return;
         }
@@ -4254,7 +4260,8 @@ impl AppState {
         semitones: i32,
         reverb: player::Reverb,
     ) -> Result<(), String> {
-        self.player.set_playback_params(speed, semitones, reverb).map_err(|e| e.to_string())?;
+        tokio::task::block_in_place(|| self.player.set_playback_params(speed, semitones, reverb))
+            .map_err(|e| e.to_string())?;
         self.media_refresh_timing().await;
         let _ = self.app.emit(
             "playback-params",
@@ -4611,14 +4618,21 @@ impl AppState {
     fn emit_guest_hint(&self) {
         let _ = self.app.emit(
             "playback-notice",
-            serde_json::json!({ "message": "The host controls playback — click a song to add it to the session queue" }),
+            serde_json::json!({
+                "code": "lt_host_controls",
+                "message": "The host controls playback — click a song to add it to the session queue",
+            }),
         );
     }
 
-    /// A transient toast. Same channel as [`Self::emit_skip`], for messages that phrase themselves.
-    fn emit_notice(&self, message: &str) {
+    /// A deleted local file left the queue. `title` goes along for the UI's own wording.
+    fn emit_local_missing(&self, title: &str) {
+        let message = format!("{title} is no longer on your disk");
         tracing::info!(message, "playback notice");
-        let _ = self.app.emit("playback-notice", serde_json::json!({ "message": message }));
+        let _ = self.app.emit(
+            "playback-notice",
+            serde_json::json!({ "code": "local_missing", "title": title, "message": message }),
+        );
     }
 
     /// A track was auto-skipped because no client could resolve it — a transient toast, not the
@@ -5615,13 +5629,11 @@ impl AppState {
             if playing { position_ms + t0.elapsed().as_millis() as i64 } else { position_ms };
         let pos = target_ms as f64 / 1000.0;
         let stream_url = mpv_stream_url(&data);
-        if let Err(e) = self.player.load(
-            &stream_url,
-            &data.headers,
-            self.track_gain(data.loudness_db),
-            (pos > 0.5).then_some(pos),
-            data.live,
-        ) {
+        if let Err(e) = tokio::task::block_in_place(|| {
+            let gain = self.track_gain(data.loudness_db);
+            let start = (pos > 0.5).then_some(pos);
+            self.player.load(&stream_url, &data.headers, gain, start, data.live)
+        }) {
             self.emit_error(&track.id, &e.to_string());
             return;
         }

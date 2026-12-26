@@ -368,7 +368,7 @@
 
 <Popover.Root bind:open>
 	<Popover.Trigger
-		class="group -ml-2 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full py-0.5 pl-2 pr-1.5 transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/10 data-[state=open]:text-foreground"
+		class="group -ml-2 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full py-1 pl-2 pr-1.5 transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/10 data-[state=open]:text-foreground"
 		title={lyrics?.pinned ? t('lyrics.chosen') : lyrics?.authors?.length ? attribution : undefined}
 	>
 		{#if !lyrics}

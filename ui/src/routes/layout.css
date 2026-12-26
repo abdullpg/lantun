@@ -53,7 +53,7 @@
 	--secondary: oklch(0.915 calc(0.04 * var(--pc)) var(--ph));
 	--secondary-foreground: oklch(0.25 0.04 var(--ph));
 	--muted: oklch(0.94 0.012 var(--hue));
-	--muted-foreground: oklch(0.45 0.025 var(--hue));
+	--muted-foreground: oklch(0.41 0.025 var(--hue));
 	--accent: var(--secondary);
 	--accent-foreground: var(--secondary-foreground);
 	--destructive: oklch(0.56 0.21 27);
@@ -124,7 +124,7 @@
 	--secondary: oklch(0.33 calc(0.045 * var(--pc)) var(--ph));
 	--secondary-foreground: oklch(0.93 0.035 var(--ph));
 	--muted: oklch(0.262 0.018 var(--hue));
-	--muted-foreground: oklch(0.77 0.02 var(--hue));
+	--muted-foreground: oklch(0.83 0.018 var(--hue));
 	--destructive: oklch(0.72 0.17 22);
 	--border: oklch(1 0 0 / 10%);
 	--input: oklch(1 0 0 / 15%);
@@ -469,8 +469,8 @@ html [data-settings-nav] button {
 	border-radius: 1.25rem;
 	padding-block: 0.55rem;
 	transition:
-		border-radius 260ms cubic-bezier(0.2, 0, 0, 1),
-		background-color 180ms ease,
+		border-radius var(--dur-slow) cubic-bezier(0.2, 0, 0, 1),
+		background-color var(--dur-base) ease,
 		color 150ms ease;
 }
 html [data-settings-nav] button:active {
@@ -523,7 +523,7 @@ html [data-slot='input']:focus-visible {
 html [data-slot='button'] {
 	border-radius: 0.625rem;
 	transition:
-		background-color 180ms ease,
+		background-color var(--dur-base) ease,
 		color 150ms ease,
 		border-color 150ms ease,
 		transform 150ms ease,
@@ -534,7 +534,7 @@ html [data-slot='button'] {
 }
 html [data-slot='button']:active:not(:disabled) {
 	transition:
-		background-color 180ms ease,
+		background-color var(--dur-base) ease,
 		box-shadow var(--press-in),
 		scale var(--press-in),
 		translate var(--press-in),
@@ -547,7 +547,7 @@ html [data-slot='button'][data-variant='outline'] {
 	border-radius: 2rem;
 	transition:
 		border-radius 320ms cubic-bezier(0.2, 0, 0, 1),
-		background-color 220ms ease,
+		background-color var(--dur-base) ease,
 		transform 150ms ease;
 }
 .theme-material button[data-theater-play][data-playing='true'] {
@@ -562,7 +562,7 @@ html [data-grid] [data-pick] > [data-pick-tile] {
 	border-radius: 1rem;
 	background: color-mix(in oklab, var(--card) 55%, transparent);
 }
-html [data-grid] [data-pick] > [data-pick-tile]:hover {
+html [data-grid] [data-pick]:hover > [data-pick-tile] {
 	background: color-mix(in oklab, var(--popover) 75%, transparent);
 }
 html[data-glass='off'] [data-grid] [data-pick] > [data-pick-tile] {
@@ -574,8 +574,8 @@ html [data-card-play] {
 	color: var(--secondary-foreground);
 	transition:
 		opacity calc(var(--dur-slow) * 1.25) ease,
-		border-radius 240ms cubic-bezier(0.2, 0, 0, 1),
-		background-color 180ms ease;
+		border-radius var(--dur-base) cubic-bezier(0.2, 0, 0, 1),
+		background-color var(--dur-base) ease;
 }
 html [data-card-play]:active {
 	border-radius: 0.5625rem;
@@ -1501,6 +1501,16 @@ input[type='range'].range.thumb-always::-webkit-slider-thumb {
 	}
 }
 
+/* Motion off: a dialog or menu is simply there, and simply gone (tw-animate's enter/exit). */
+html[data-motion='off'] :is([data-slot$='-content'], [data-slot$='-overlay']) {
+	animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	:is([data-slot$='-content'], [data-slot$='-overlay']) {
+		animation: none !important;
+	}
+}
+
 /* Rising into place, a few at a time: `class="enter" style="--i:{n}"` (n counts from 0, capped at 6).
    It plays once and stops on its own. */
 .enter {
@@ -1754,6 +1764,10 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 :is(.tab-in, [data-slot='tabs-content']) .tab-stagger > * {
 	animation: none;
 }
+/* The same inside a drawer (drawer.ts): a part arrives whole, its rows do not rise a second time. */
+[data-reveal-from] .tab-stagger > * {
+	animation: none;
+}
 
 /* Scroll reveal (scrollreveal.ts): waiting below the fold, then up into place in turn. A shelf's
    cards follow their section, one by one. */
@@ -1769,7 +1783,7 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	animation: content-in var(--dur-slow) var(--ease-out) backwards;
 }
 /* Cards, not the columns that hold them: moving a grid inside a grid moved everything twice. */
-[data-reveal='in'] :is(.snap-start, .columns-1 > *, .grid:not(:has(.grid, .snap-start)) > *) {
+[data-reveal='in'] :is(.snap-start, .columns-1 > *, [data-rise]) {
 	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
 	animation-delay: calc(min(var(--i, 6), 6) * var(--step) * 0.75);
 }
@@ -2307,7 +2321,8 @@ html [data-slot='dialog-content']:has([data-settings-card]) {
 	background-color: var(--popover);
 	background-image: none;
 }
-/* Nothing darkens the app behind a dialog: the sheet's own shadow lifts it. */
+/* The overlay paints nothing of its own, so with Glass or Motion off the app stays undimmed; with both
+   on, the depth-of-field block further down dims it. */
 html :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) {
 	background-color: transparent;
 }
@@ -2447,6 +2462,14 @@ html:is(.theme-amoled, .theme-mono, [data-popup-light='off']) :is(.bg-popover, [
 [data-bare] [data-lyrics-scroll] > div:has(> [data-line]) {
 	padding-inline: 12.5%;
 }
+/* A shelf running past its edge fades its own cards out. A shade of the page colour painted over
+   them showed as a hard-edged box wherever the page is not one flat colour: a video, artwork.
+   Every engine, so Linux looks as Windows does; only on a row that has somewhere to scroll. */
+.shelf-faded {
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+}
+
 /* Lines fade out at the top and bottom instead of being sliced by the scroller's edge. Chromium only:
    WebKitGTK buffers a masked scroller offscreen on every frame (docs/UI-PERFORMANCE.md). */
 html.chromium [data-lyrics-scroll] {
@@ -2659,6 +2682,15 @@ html[data-cursor='on']
 	cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 3 14.5 7.6 24.4 17.5a4.9 4.9 0 0 1-6.9 6.9L7.6 14.5Z' fill='%237fe0c6' stroke='%23101214' stroke-width='1.6' stroke-linejoin='round'/><path d='M11.5 14.5 14.5 11.5M14.5 17.5 17.5 14.5' stroke='%23101214' stroke-width='1.4' stroke-linecap='round'/><circle cx='20.6' cy='20.6' r='2.3' fill='white'/></svg>") 3 3, pointer;
 }
 
+/* The animated pointer is drawn in the page (LantunPointer.svelte), so the still one steps aside
+   wherever it was used. */
+html[data-cursor='on'][data-pointer='live'],
+html[data-cursor='on'][data-pointer='live'] .cursor-default,
+html[data-cursor='on'][data-pointer='live']
+	:is(a[href], button:not(:disabled), summary, label[for], [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .cursor-pointer, input[type='range']) {
+	cursor: none;
+}
+
 /* A pressed line lights up at once, so a click to jump there answers before the scroll does. */
 .lyric-line[data-line]:active {
 	opacity: 1;
@@ -2754,23 +2786,99 @@ html[data-glass='off'] [data-marks] > .slide-mark::after {
 
 
 
-/* Directional icons lean the way they act under the pointer. In the base layer, so an icon with its
-   own transition keeps it. */
+/* Every icon answers the pointer, with a gesture that says what it does (`ico-*`), or a small lift
+   when it has none. One-shot, `translate`/`rotate`/`scale` only, and in the base layer so an icon with
+   its own utility (a hidden play/pause state) keeps it. Rows that are themselves `role=button` are
+   left out: hovering a song must not set off all its icons at once. */
 @layer base {
 	@media (prefers-reduced-motion: no-preference) {
-	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-next {
-		translate: 2px 0;
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg[viewBox='0 0 24 24']:not([class*='ico-']) {
+		scale: 1.14;
+		rotate: -6deg;
 	}
-	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-prev {
-		translate: -2px 0;
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-fwd {
+		translate: calc(3px * var(--motion-k, 1)) 0;
 	}
-	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-spin {
-		rotate: 35deg;
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-next {
+		translate: calc(3px * var(--motion-k, 1)) 0;
 	}
-	html:not([data-motion='off']) :where(button:not(:disabled)):hover svg.ico-turn {
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-back {
+		translate: calc(-3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-prev {
+		translate: calc(-3px * var(--motion-k, 1)) 0;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-turn {
 		rotate: 90deg;
 	}
-	:where(button, a, [role='button'], summary) svg {
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-spin {
+		rotate: 45deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-gear {
+		rotate: 60deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-sleep {
+		rotate: -18deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-grow {
+		scale: 1.2;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-shrink {
+		scale: 0.82;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-more {
+		scale: 1.25;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-share {
+		translate: 2px -2px;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-drop {
+		translate: 0 3px;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-dislike {
+		translate: 0 2px; rotate: -10deg;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-lyrics {
+		translate: 0 -2px; scale: 1.1;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-queue {
+		translate: 0 -2px; scale: 1.1;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-search {
+		animation: g-search calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-like {
+		animation: g-beat calc(var(--dur-slow) * 1.60) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-download {
+		animation: g-bob calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-queueadd {
+		animation: g-add calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-flip {
+		animation: g-flip calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-volume {
+		animation: g-pulse calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-eq {
+		animation: g-eq calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-pip {
+		animation: g-pip calc(var(--dur-slow) * 1.44) var(--ease-out);
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):is(:hover, :focus-visible) svg.ico-mic {
+		animation: g-wobble calc(var(--dur-slow) * 1.76) var(--ease-out);
+	}
+	/* Pressed: the icon gives under the finger, and the control with it. */
+	html:not([data-motion='off']) :where(button:not(:disabled), a[href], [role='menuitem']):active svg[viewBox='0 0 24 24'] {
+		scale: 0.82;
+	}
+	html:not([data-motion='off']) :where(button:not(:disabled), a[data-slot='button'], [role='switch']):active {
+		scale: 0.96;
+	}
+	:where(button, a, [role='button'], [role='menuitem'], summary) svg {
 		transition:
 			translate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
 			rotate calc(var(--dur-base, 220ms) * 1.8) var(--ease-spring),
@@ -2778,6 +2886,43 @@ html[data-glass='off'] [data-marks] > .slide-mark::after {
 			fill var(--dur-fast, 150ms) var(--ease-out);
 	}
 	}
+}
+@keyframes g-search {
+	25% { translate: -2px -1px; rotate: -12deg; }
+	60% { translate: 2px 1px; rotate: 10deg; }
+}
+@keyframes g-beat {
+	30% { scale: 1.35; }
+	55% { scale: 0.92; }
+	75% { scale: 1.15; }
+}
+@keyframes g-bob {
+	35% { translate: 0 3px; }
+	65% { translate: 0 -2px; }
+}
+@keyframes g-add {
+	35% { scale: 1.25; translate: 0 -2px; }
+}
+@keyframes g-flip {
+	from { rotate: x 0deg; }
+	to { rotate: x 360deg; }
+}
+@keyframes g-pulse {
+	35% { scale: 1.25; }
+	65% { scale: 0.95; }
+}
+@keyframes g-eq {
+	25% { scale: 1 1.3; }
+	50% { scale: 1.2 0.8; }
+	75% { scale: 1 1.15; }
+}
+@keyframes g-pip {
+	40% { translate: 2px 2px; scale: 0.85; }
+}
+@keyframes g-wobble {
+	25% { rotate: -16deg; }
+	55% { rotate: 12deg; }
+	80% { rotate: -5deg; }
 }
 
 /* A compact bar dropping in under the titlebar. */
@@ -2871,16 +3016,19 @@ html.dark:not(.theme-material) .seg > .slide-mark {
 	background: var(--ios-glass-pill);
 }
 
-/* Depth of field: behind a popup the app steps back and softens, under a lighter dim so it can be
-   seen. The titlebar stays sharp. Off with the glass switch. */
+/* Depth of field: behind a popup the app steps back under a lighter dim, so it can be seen, and on
+   Chromium (Windows) softens too. The titlebar stays sharp. Off with the glass switch. No blur on
+   WebKitGTK: it is a filter over the whole page, with the lyrics redrawing under it. */
 @media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion='off']) [data-shell-row] {
 		transition:
-			scale 450ms var(--ease-out),
-			filter 450ms var(--ease-out);
+			scale var(--dur-enter) var(--ease-out),
+			filter var(--dur-enter) var(--ease-out);
 	}
 	html:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
 		scale: var(--ios-dof-scale);
+	}
+	html.chromium:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
 		filter: var(--ios-dof-blur);
 	}
 	html:not([data-motion='off']):not([data-glass='off']) body > [data-slot$='-overlay'] {
@@ -3059,26 +3207,23 @@ html[data-route='back']::view-transition-new(page) {
 	opacity: 0.7;
 }
 
-/* The round buttons that come up over a cover: dark glass with a lit rim, as over a photo on iOS. */
+/* The round buttons that come up over a cover: dark, see-through, with a lit rim. No backdrop-filter: every card in a
+   scrolling shelf carries one of these, hidden until hover. */
 .card-glass {
 	transition:
 		opacity calc(var(--dur-slow) * 1.25) ease,
 		background-color var(--dur-base) ease,
 		scale var(--dur-base) var(--ease-spring);
-	background: rgb(20 20 24 / 0.55);
+	background: rgb(20 20 24 / 0.7);
 	box-shadow:
 		inset 0 1px 0 rgb(255 255 255 / 0.28),
 		inset 0 0 0 1px rgb(255 255 255 / 0.12),
 		0 4px 12px rgb(0 0 0 / 0.3);
 }
-html.chromium .card-glass {
-	backdrop-filter: var(--ios-blur-md);
-}
 .card-glass:hover {
 	background: rgb(60 60 68 / 0.6);
 }
 html[data-glass='off'] .card-glass {
-	backdrop-filter: none;
 	background: rgb(20 20 24 / 0.8);
 }
 
@@ -3173,8 +3318,9 @@ html [data-slot='dialog-content'] {
 html [data-slot='dialog-content'] section > [data-settings-card] {
 	border-radius: 0.875rem;
 }
+/* Pills, as the top bar's tabs and every choice group here. */
 html [data-settings-nav] button {
-	border-radius: 0.625rem;
+	border-radius: 999px;
 }
 /* Headings sit tighter and heavier; figures share one width, so times and counts don't jitter. */
 html {
@@ -3353,4 +3499,101 @@ html:not(.dark) [data-np-rain] :is([data-np-side], [data-player-bar]) {
 :root:not(.dark) [data-np-rain],
 :root:not(.dark) [data-under-rain] {
 	text-shadow: 0 0 6px rgb(255 255 255 / 0.8), 0 1px 2px rgb(255 255 255 / 0.6);
+}
+
+/* --- Contrast over the rain ----------------------------------------------------------------------- */
+/* The unpicked tabs of the stage and the player view: the muted grey fell to 3.9:1 over the scene. */
+html :is(.stage-seg, [data-np-side]) [data-slot='tabs-trigger']:not([data-state='active']) {
+	color: color-mix(in oklab, var(--foreground) 82%, transparent);
+}
+/* The picked tab wears the sliding marker alone, as the stage's does. The player view's also painted
+   its own fill over it, two light sheets whose white text fell to 3.8:1 in the dark. */
+html .stage-seg[data-marks] [data-slot='tabs-trigger'][data-state='active'] {
+	background: transparent;
+	box-shadow: none;
+}
+/* The unplayed track of the volume slider: --muted is all but the glass's own colour there. */
+html [data-deck] input[type='range'].range:not(.m3-seek input):not(.on-art)::-webkit-slider-runnable-track {
+	background: linear-gradient(to right, var(--primary) var(--pct, 0%), color-mix(in oklab, var(--foreground) 38%, transparent) var(--pct, 0%));
+}
+
+/* --- Windows contrast themes ----------------------------------------------------------------------
+   Forced colors repaints every background as Canvas and drops shadows, which erased the switches, the
+   picked segment and the slider fills. They get system colours and edges of their own. !important:
+   these have to beat every theme's switch and slider rules. */
+@media (forced-colors: active) {
+	/* An outline, not a border: it takes no room, so the knob stays where each theme puts it. */
+	[data-slot='switch'] {
+		forced-color-adjust: none;
+		background: ButtonFace !important;
+		border-color: ButtonText !important;
+		outline: 1px solid ButtonText;
+		outline-offset: -1px;
+	}
+	[data-slot='switch'][data-state='checked'] {
+		background: Highlight !important;
+		border-color: Highlight !important;
+		outline-color: Highlight;
+	}
+	[data-slot='switch'] [data-slot='switch-thumb'] {
+		background: ButtonText !important;
+	}
+	[data-slot='switch'][data-state='checked'] [data-slot='switch-thumb'] {
+		background: HighlightText !important;
+	}
+	[data-slot='switch']:focus-visible {
+		outline: 2px solid CanvasText;
+		outline-offset: 2px;
+	}
+
+	/* The picked one of a group. The marker too, for groups whose items it does not match. */
+	.slide-mark,
+	:is(button, a, [role='tab'], [role='radio']):is([data-active], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true']:not([data-slot='switch']), [data-state='active'], [data-nav-active], [aria-current]:not([aria-current='false'])) {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+
+	[data-slot='slider-track'] {
+		outline: 1px solid ButtonText;
+	}
+	[data-slot='slider-range'] {
+		forced-color-adjust: none;
+		background: Highlight !important;
+	}
+	[data-slot='slider-thumb'] {
+		forced-color-adjust: none;
+		background: ButtonText !important;
+		border-color: ButtonFace !important;
+	}
+	input[type='range'].range:not(.m3-seek input) {
+		forced-color-adjust: none;
+	}
+	input[type='range'].range:not(.m3-seek input)::-webkit-slider-runnable-track {
+		background: linear-gradient(to right, Highlight var(--pct, 0%), Canvas var(--pct, 0%)) !important;
+		box-shadow: inset 0 0 0 1px ButtonText;
+	}
+	input[type='range'].range:not(.m3-seek input)::-webkit-slider-thumb {
+		background: ButtonText !important;
+	}
+}
+
+/* The light that leaves the spot a view grows from (drawer.ts). One soft edge on a small layer,
+   scaled up by the animation; it lives only as long as that. */
+.grow-ring {
+	position: fixed;
+	z-index: 60;
+	width: 600px;
+	height: 600px;
+	border-radius: 50%;
+	pointer-events: none;
+	opacity: 0;
+	will-change: transform, opacity;
+	transform: translate(-50%, -50%) scale(0);
+	background: radial-gradient(
+		closest-side,
+		transparent 72%,
+		color-mix(in oklab, var(--primary) 34%, transparent) 90%,
+		color-mix(in oklab, var(--foreground) 55%, transparent) 95%,
+		transparent 100%
+	);
 }

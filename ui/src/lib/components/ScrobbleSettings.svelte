@@ -26,6 +26,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
+	import { nameSwitches } from '$lib/nameswitch';
 	import { Slider } from '$lib/components/ui/slider';
 	import * as Select from '$lib/components/ui/select';
 	import * as Popover from '$lib/components/ui/popover';
@@ -351,9 +352,9 @@
 {#snippet row_(o: { title: string; desc?: string; control?: Snippet; below?: Snippet })}
 	<div data-setting-row class="px-4 py-3.5">
 		<div class="flex items-center justify-between gap-4">
-			<span class="min-w-0 text-sm font-medium">{o.title}</span>
+			<span data-row-title class="min-w-0 text-sm font-medium">{o.title}</span>
 			{#if o.control}
-				<div class="shrink-0">{@render o.control()}</div>
+				<div class="shrink-0" {@attach nameSwitches}>{@render o.control()}</div>
 			{/if}
 		</div>
 		{#if o.desc}
@@ -639,7 +640,7 @@
 								</Select.Root>
 								{#if preview?.rules.includes(i)}
 									<span
-										class="truncate rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
+										class="truncate rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground"
 									>
 										{t('settings.scrobbling.rule_applied')}
 									</span>
@@ -803,7 +804,7 @@
 			<h3 class="text-[11px] font-semibold text-muted-foreground">
 				{t('settings.discord.preview')}
 			</h3>
-			<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+			<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
 				{source === 'picked'
 					? t('settings.scrobbling.preview_picked')
 					: source === 'live'
@@ -833,17 +834,17 @@
 			{#if preview && (preview.edit !== null || preview.split || preview.rules.length)}
 				<div class="mt-2 flex flex-wrap gap-1">
 					{#if preview.edit !== null}
-						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
 							{t('settings.scrobbling.applied_edit')}
 						</span>
 					{/if}
 					{#if preview.split}
-						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
 							{t('settings.scrobbling.applied_split')}
 						</span>
 					{/if}
 					{#each preview.rules as r (r)}
-						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+						<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
 							{t('settings.scrobbling.applied_rule', { n: r + 1 })}
 						</span>
 					{/each}
@@ -866,7 +867,7 @@
 				{/each}
 				<div class="mt-1 flex items-center justify-between gap-3">
 					<span class="text-sm">{t('settings.scrobbling.skip_track')}</span>
-					<Switch bind:checked={draft.skip} />
+					<Switch bind:checked={draft.skip} aria-label={t('settings.scrobbling.skip_track')} />
 				</div>
 				<p class="text-xs leading-relaxed text-muted-foreground">{t('settings.scrobbling.edit_hint')}</p>
 				<div class="mt-1 flex items-center gap-2">

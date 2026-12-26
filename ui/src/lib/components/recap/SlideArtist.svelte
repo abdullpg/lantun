@@ -9,7 +9,7 @@
 	import { kicker } from './parts.svelte';
 	import { getRecap } from './context';
 	import { percent, tag as localeTag } from './format';
-	import { COL, H2, SPLIT } from './ui';
+	import { COL, SPLIT } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -19,7 +19,8 @@
 </script>
 
 <!-- Their name, faint, sliding past behind them. -->
-<div class="pointer-events-none absolute inset-0 flex flex-col justify-around overflow-hidden opacity-[0.05]" aria-hidden="true">
+<div class="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.06]" aria-hidden="true">
+	<div class="absolute -inset-x-[10%] inset-y-0 flex -rotate-8 flex-col justify-around">
 	{#each [false, true] as back (back)}
 		<div class="marquee flex w-max text-[clamp(4rem,17vh,12rem)] font-semibold leading-none {back ? 'back' : ''}">
 			{#each [0, 1] as copy (copy)}
@@ -27,24 +28,27 @@
 			{/each}
 		</div>
 	{/each}
+	</div>
 </div>
 <div class={SPLIT}>
-	<div class="pop relative h-[min(58vh,35rem)] w-[min(46vh,27.5rem,36vw)] justify-self-center overflow-hidden rounded-[1.75rem] shadow-[0_30px_60px_rgb(0_0_0/0.55)]" style="--d:3">
-		<Cover src={r.data.artistArt(top)} cls="size-full !rounded-[1.75rem]" />
-		<div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-7 pb-6 pt-24">
-			<p class="text-sm opacity-65">#1</p>
-			<h2 class="line-clamp-2 text-[clamp(1.75rem,3.2vw,2.75rem)] {H2}">{top.name}</h2>
-			<p class="mt-1 text-sm opacity-75">
-				{t('recap.artist_fact', {
-					time: listened(top.secs, tag),
-					percent: percent(stats.secs ? top.secs / stats.secs : 0)
-				})}
-			</p>
+	<div class="relative justify-self-center">
+		<div class="pop h-[min(54vh,33rem)] w-[min(44vh,26rem,34vw)] -rotate-4 overflow-hidden rounded-[1.75rem] shadow-[0_30px_60px_rgb(0_0_0/0.55)]" style="--d:3">
+			<Cover src={r.data.artistArt(top)} cls="size-full !rounded-[1.75rem]" />
 		</div>
+		<h2 class="slap ink-sticker absolute -bottom-5 left-1/2 w-max max-w-[120%] -translate-x-1/2 -rotate-6 px-6 py-3 text-center leading-[0.95] tracking-[-0.04em]" style="--d:7;font-size:clamp(2rem,min(4.6vw,7vh),4rem)">
+			<span class="line-clamp-2 pb-1">{top.name}</span>
+		</h2>
+		<span class="slap pop-sticker absolute -right-5 -top-5 inline-block rotate-12 px-4 py-2 text-2xl" style="--d:9">#1</span>
 	</div>
 	<div class={COL}>
 		{@render kicker(t('recap.artist_kicker'), 1)}
-		<p class="rise mt-2 opacity-65" style="--d:2">{t('recap.artist_lead')}</p>
+		<p class="rise mt-3 opacity-65" style="--d:2">{t('recap.artist_lead')}</p>
+		<p class="rise mt-1 text-xl font-bold tracking-tight" style="--d:3">
+			{t('recap.artist_fact', {
+				time: listened(top.secs, tag),
+				percent: percent(stats.secs ? top.secs / stats.secs : 0)
+			})}
+		</p>
 		{#if stats.topArtists.length > 1}
 			<ol class="rise plate mt-5 divide-y divide-white/8 rounded-3xl px-6 py-2" style="--d:4">
 				{#each stats.topArtists.slice(1, 5) as a, i (a.id ?? a.name)}

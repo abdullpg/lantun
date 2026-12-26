@@ -62,6 +62,9 @@ const ARROW_OWNERS =
 /** Focused things where a bare letter is type-ahead or belongs to a layer on top. */
 const LETTER_OWNERS = '[role=dialog],[role=alertdialog],[role=menu],[role=listbox]';
 
+/** Focused things Space presses. A click leaves no focus behind (`onFocus`), so this is the keyboard's. */
+const SPACE_OWNERS = 'button,a[href],summary,[role=button],[role=tab],[role=switch],[role=checkbox],[role=option],[role^=menuitem]';
+
 /** Percent per press, matching a step of the volume slider's arrow keys. */
 const VOLUME_STEP = 5;
 
@@ -87,6 +90,12 @@ const KEEPS_FOCUS =
 /** `mini` = the mini-player window: same transport keys, minus the ones that toggle a piece of
  *  chrome that window doesn't render (palette, shortcut list, now-playing view). */
 export function initShortcuts(mini = false) {
+	// F and Ctrl+E are one switch. Not under theater mode or the recap, which cover the view, and
+	// not with nothing playing: there is no view to open, and the flag would ambush the next play.
+	const togglePlayer = () => {
+		if (ui.theaterOpen || ui.recapOpen || !playback.now) return;
+		np.open = !np.open;
+	};
 	const onKey = (e: KeyboardEvent) => {
 		// Focused controls (including track selection) have already handled this key.
 		if (e.defaultPrevented) return;
@@ -118,7 +127,7 @@ export function initShortcuts(mini = false) {
 				if (e.target instanceof HTMLElement && e.target.closest(LETTER_OWNERS)) return;
 				if (!playback.now) return; // both need a song to show
 				if (letter === 't') ui.theaterOpen = !ui.theaterOpen;
-				else if (!ui.theaterOpen) np.open = !np.open;
+				else togglePlayer();
 				e.preventDefault();
 				return;
 			}
@@ -126,6 +135,7 @@ export function initShortcuts(mini = false) {
 			// way once we know it isn't being typed.
 			if (e.key !== ' ' && e.key !== ';') return;
 			if (typing(e.target) || e.altKey || e.shiftKey) return;
+			if (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest(SPACE_OWNERS)) return;
 			api.togglePause();
 			e.preventDefault();
 			return;
@@ -159,10 +169,8 @@ export function initShortcuts(mini = false) {
 				ui.paletteOpen = !ui.paletteOpen;
 				break;
 			case 'e':
-				// With nothing playing there is no view to open (the layout renders it behind
-				// `playback.now`), and flipping the flag anyway would ambush the next play.
 				if (!playback.now) return;
-				np.open = !np.open;
+				if (!e.repeat) togglePlayer();
 				break;
 			case 'f':
 				api.nextTrack();

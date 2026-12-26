@@ -7,28 +7,42 @@ let leaving = false;
 // The exit, held until the window is back: it returns already small, so entering never flashes.
 let held: Animation | undefined;
 const shell = () => document.querySelector<HTMLElement>('[data-app-shell]');
-const SMALL = { opacity: 0, transform: 'scale(0.94) translateY(12px)' };
-const FULL = { opacity: 1, transform: 'none' };
+/** Which way the window goes: down to the taskbar, into the corner the mini player takes, or away
+ *  where it stands. It comes back the same way. */
+export type Way = 'taskbar' | 'corner' | 'away';
+let way: Way = 'taskbar';
+const SMALL: Record<Way, Keyframe> = {
+	taskbar: { opacity: 0, transform: 'translateY(38%) scale(0.3, 0.18)', transformOrigin: '50% 100%' },
+	corner: { opacity: 0, transform: 'scale(0.28)', transformOrigin: '100% 100%' },
+	away: { opacity: 0, transform: 'scale(0.86)', transformOrigin: '50% 50%' }
+};
+const full = (to: Way): Keyframe => ({ opacity: 1, transform: 'none', transformOrigin: SMALL[to].transformOrigin });
 
-/** The window has just been shown. */
+/** The window has just been shown: out of where it went, a touch past and back. */
 export function enterWindow(): void {
 	away = false;
 	held?.cancel();
 	held = undefined;
-	const ms = motionMs(260);
-	if (ms) shell()?.animate([SMALL, FULL], { duration: ms, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+	const ms = motionMs(480);
+	if (!ms) return;
+	shell()?.animate(
+		[SMALL[way], { opacity: 1, transform: 'scale(1.012)', transformOrigin: SMALL[way].transformOrigin, offset: 0.72 }, full(way)],
+		{ duration: ms, easing: 'cubic-bezier(0.22, 0.9, 0.24, 1)' }
+	);
+	way = 'taskbar';
 }
 
 /** Play the exit, then do `act` (close, minimize, open the mini player). */
-export async function leaveWindow(act: () => unknown): Promise<void> {
-	const ms = motionMs(160);
+export async function leaveWindow(act: () => unknown, to: Way = 'taskbar'): Promise<void> {
+	const ms = motionMs(260);
 	const el = shell();
 	if (!ms || !el) return void (await act());
 	// One exit at a time: a second click would leave a first fill behind that nothing cancels,
 	// and the shell stays invisible.
 	if (leaving) return;
 	leaving = true;
-	const out = el.animate([FULL, SMALL], { duration: ms, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+	way = to;
+	const out = el.animate([full(to), SMALL[to]], { duration: ms, easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)', fill: 'forwards' });
 	try {
 		await out.finished;
 		await act();

@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
+	import { nameSwitches } from '$lib/nameswitch';
 	import * as Select from '$lib/components/ui/select';
 	import * as api from '$lib/api';
 	import { playback, prefs, toast } from '$lib/player.svelte';
@@ -145,9 +146,9 @@
 	     the whole width under it and turned every one into six short lines. -->
 	<div data-setting-row class="px-4 py-3.5">
 		<div class="flex items-center justify-between gap-4">
-			<span class="min-w-0 text-sm font-medium">{o.title}</span>
+			<span data-row-title class="min-w-0 text-sm font-medium">{o.title}</span>
 			{#if o.control}
-				<div class="shrink-0">{@render o.control()}</div>
+				<div class="shrink-0" {@attach nameSwitches}>{@render o.control()}</div>
 			{/if}
 		</div>
 		{#if o.desc}
@@ -292,7 +293,7 @@
 			<h3 class="text-[11px] font-semibold text-muted-foreground">
 				{t('settings.discord.preview')}
 			</h3>
-			<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+			<span class="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
 				{playback.now ? t('settings.discord.preview_live') : t('settings.discord.preview_sample')}
 			</span>
 		</div>

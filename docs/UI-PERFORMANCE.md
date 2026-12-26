@@ -426,3 +426,20 @@ Rules learned from the same runs:
 - **A tab marker that is pulled (`slidemark.ts`) is for small groups.** A group whose pick also swaps a
   page (`pull: false`) keeps the plain slide.
 
+## 2026-12-25, the player view and theater as drawers
+
+Both run one Web Animations timeline (`lib/drawer.ts`): the panel slides in from the left, its parts
+(`data-reveal`) follow, and closing is the same played backwards. `transform`, `translate` and
+`opacity` only, all one-shot, under a second. At full motion the page underneath also scales to 0.94
+and dims, and a painted gradient lights the panel's leading edge; calm and off drop both. The panel
+is a viewport-sized moving layer for that long, which "Full-screen elements hold still" otherwise
+rules out. **Not measured on WebKitGTK.** If opening stutters there, drop `recede()` first.
+
+## 2026-12-26, `:has()` membuat seluruh halaman dihitung ulang
+
+Selektor `:has()` yang subjeknya menurun, termasuk varian Tailwind `group-has-*`, memaksa
+Chromium menghitung ulang gaya 1.700 sampai 2.200 elemen pada setiap perubahan DOM. Biangnya
+satu aturan scroll reveal di `layout.css` ditambah beberapa komponen UI. Sekarang penandaannya
+lewat atribut (`data-rise`, `scrollreveal.ts`). Buka teater turun dari 194 ms ke sekitar 70 ms.
+Sebelum menambah `:has()` atau `group-has-*`, ukur dulu.
+

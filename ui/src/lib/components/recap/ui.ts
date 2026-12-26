@@ -1,6 +1,8 @@
 // Class strings and a sizing helper the slides share.
 
 export const H2 = 'text-balance font-semibold leading-[1.05] tracking-[-0.025em]';
+/** A headline set as a poster: tight, and on a slant (`.poster` in Recap.svelte). */
+export const POSTER = 'poster text-balance font-bold';
 export const LEAD = 'text-balance text-[clamp(1.25rem,2.2vw,1.75rem)] font-medium leading-snug tracking-[-0.01em]';
 /** A picture and its words side by side. */
 export const SPLIT =
@@ -16,6 +18,6 @@ export const BTN =
  *  three lines in a narrow column and was cut off, short as it was. */
 export function fit(text: string): string {
 	const n = [...text].length;
-	const cq = n <= 8 ? 16 : n <= 14 ? 12 : n <= 22 ? 9.5 : n <= 34 ? 7.5 : n <= 50 ? 6 : 5;
-	return `font-size:clamp(1.75rem,${cq}cqi,4.5rem)`;
+	const cq = n <= 8 ? 23 : n <= 14 ? 17 : n <= 22 ? 13 : n <= 34 ? 10 : n <= 50 ? 8 : 6.5;
+	return `font-size:clamp(2rem,min(${cq}cqi,15vh),7rem)`;
 }

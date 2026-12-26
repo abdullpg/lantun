@@ -8,7 +8,7 @@ Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic)
 
 > Semua tangkapan layar di halaman ini adalah antarmuka Lantun 1.2.1 (tampilan 1.3.0 bisa sedikit berbeda) yang dirender di browser dengan **data contoh**: lagu, artis, sampul, dan angka meternya rekaan. Di aplikasi terpasang, isinya dari YouTube Music. Antarmuka juga tersedia dalam bahasa Indonesia.
 
-**Isi:** [Unduh](#unduh) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
+**Isi:** [Unduh](#unduh) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Plugin](#plugin) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
 
 ## Unduh
 
@@ -71,6 +71,21 @@ Halaman **Audio** punya tiga cara mengatur equalizer.
 - **Full boost** melepas limiter pengaman untuk EQ dan bass yang lebih kuat. Bagian lagu yang keras bisa pecah
 - Spektrum FFT di Linux
 
+## Plugin
+
+Lantun bisa kamu tambah sendiri: tema, panel pengaturan, suasana suara, catatan di lirik, filter lagu, sampai info dari internet. Buka **Ctrl+K → Plugin** (atau menu **⋯**, atau Settings).
+
+| Tab | Isinya |
+| --- | --- |
+| Terpasang | nyalakan, atur, lihat isinya, perbarui, hapus |
+| Jelajah | plugin dari daftar resmi dan daftar yang kamu tambahkan |
+| Sumber | alamat daftar; folder GitHub bisa langsung ditempel |
+| Aktivitas | catatan semua akses internet, file, dan tautan oleh plugin |
+
+Soal aman: plugin jalan terkurung (WebAssembly), wajib bertanda tangan pembuatnya, dan hanya melakukan yang kamu setujui. Program tidak pernah bisa dijalankan. Yang minta internet, file, atau tautan disetujui tiga langkah, dan isinya bisa dibaca dulu (termasuk teks yang disamarkan). Tanda tangan membuktikan siapa pembuatnya, bukan bahwa niatnya baik, jadi pasang dari orang yang kamu percaya.
+
+Mau bikin sendiri? Kerangkanya sekali perintah. Lihat [abdullpg/data, folder `@lantun`](https://github.com/abdullpg/data/tree/main/@lantun) dan [docs/PLUGINS.md](docs/PLUGINS.md).
+
 ## Mini player
 
 Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. Klik sampulnya, atau tombol di sebelah menu `…`, untuk kembali ke Lantun.
@@ -99,6 +114,7 @@ Di macOS, `Ctrl` diganti `⌘`.
 | `F` | Layar penuh (di mode teater: video penuh) |
 | `T` | Mode teater |
 | `Ctrl+H` (macOS `⌘/`) | Daftar semua shortcut |
+| `Ctrl+Alt+Shift+P` | Matikan semua plugin |
 | `Ctrl+Q` | Keluar |
 
 ## Fitur lain
@@ -128,11 +144,25 @@ Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proye
 - Jeda instrumental ditandai, piringan keluar saat musik main, ikon bergerak sesuai aksinya, dan perpindahan halaman, tab, dan panel bergeser
 - Menu lagu ringkas dengan aksi cepat; tahan untuk membandingkan suara tanpa efek di halaman Audio
 - Tur fitur untuk pengguna baru, dialog Apa yang baru, dan pointer bergaya lengan piringan (mati secara bawaan)
-- Simpan baris lirik (klik kanan) dan putar lagi dari baris itu lewat `Ctrl+K`; lanjut dari awal baris setelah aplikasi dibuka lagi
+- Simpan baris lirik (klik kanan); semuanya ada di tab Lirik tersimpan di Library, dan bisa diputar dari baris itu
+- Plugin buatan sendiri atau orang lain, lihat di atas
 - Geser baris lagu untuk menambah ke antrean atau menyukai
 - Visualizer di player dihapus; analyzer di halaman Audio tetap ada
 
 Rincian per versi ada di [CHANGELOG.md](CHANGELOG.md).
+
+## Build di Windows
+
+Taruh `libmpv-2.dll` dan pustaka impornya di folder `.libmpv`, lalu:
+
+```powershell
+cargo install tauri-cli
+cd ui; npm install; cd ..
+$env:RUSTFLAGS = '-L native=<folder repo>\.libmpv'
+cargo tauri build
+```
+
+Installer `.exe` dan `.msi` ada di `target\release\bundle`. Tes: `npm test` di folder `ui`, dan `cargo test --workspace` dengan `RUSTFLAGS` yang sama.
 
 ## Build dari sumber (Ubuntu)
 

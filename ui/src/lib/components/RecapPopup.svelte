@@ -13,6 +13,7 @@
 	import { playback, ui } from '$lib/player.svelte';
 	import { RECAP_SEEN_KEY, recapYear, yearWindow } from '$lib/recap';
 	import { thumb } from '$lib/thumb';
+	import { motionMs } from '$lib/theme.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -42,7 +43,7 @@
 	<!-- Clears the player bar like Home's back-to-top button, which hides while this is up.
 	     z-10 keeps it under the queue/lyrics overlays. -->
 	<section
-		transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
+		transition:fly={{ y: 16, duration: motionMs(220), easing: cubicOut }}
 		aria-label={t('recap.banner_title', { year: year ?? '' })}
 		class="fixed right-6 z-10 w-80 rounded-2xl border border-white/10 bg-popover p-4 text-popover-foreground shadow-lg {playback.now
 			? 'bottom-24'

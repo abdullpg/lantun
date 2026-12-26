@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { view as view_ } from '$lib/video.svelte';
 	import { spin, tuck } from '$lib/spin';
-	import { unfold } from '$lib/np-motion';
+	import { onMount, untrack } from 'svelte';
+	import { drawer, recede, type Extra } from '$lib/drawer';
+	import type { Spot } from '$lib/origin';
+	import { FADE, LAND, partCue, SLIDE } from '$lib/drawertime';
 	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -35,6 +38,7 @@
 		prefs,
 		toggleNowPlayingRating,
 		ui,
+		viewUp,
 		wheelVolume, prefs as playerPrefs } from '$lib/player.svelte';
 	import {
 		canSwitch,
@@ -64,6 +68,11 @@
 	import Deferred from './Deferred.svelte';
 	import Dock from './player/Dock.svelte';
 	import { STAGE_MIN_WIDTH } from '$lib/stage';
+
+	/** Wanted on screen. False while it is still on its way out (see +layout). */
+	let { open }: { open: boolean } = $props();
+	// Only a change of answer drives the view: the parent's expression re-reads the track.
+	const shown = $derived(open);
 
 	// Going somewhere means the user wants that page, not this one: minimise. The stage brings
 	// it back. beforeNavigate (not a pathname effect) so clicking the tab you're already on counts.
@@ -97,7 +106,7 @@
 	// over this one already took the key (bits-ui preventDefaults it), and theater mode, which
 	// covers this view, has its own Esc.
 	function onKey(e: KeyboardEvent) {
-		if (e.key !== 'Escape' || e.defaultPrevented || ui.theaterOpen || typing(e.target)) return;
+		if (!shown || e.key !== 'Escape' || e.defaultPrevented || ui.theaterOpen || typing(e.target)) return;
 		e.preventDefault();
 		if (big) big = false;
 		else np.open = false;
@@ -184,36 +193,73 @@
 		toggleNowPlayingRating();
 	}
 
-	// Linux: the picture is drawn by mpv underneath the page, and the box below is a hole it shows
-	// through (src-tauri/src/nativevideo.rs). Not while the view flies in or out: the box moves every
-	// frame then, and the picture underneath cannot follow. The end of the fly is what settles it,
-	// never a timer: the fly starts only once the view's first frame is out, so after a slow one a
-	// 340 ms timer measured the box mid-flight, and a transform fires no observer to correct it
-	// (the picture sat 186 px low). Reopened mid-flight out, the view is the same component flying
-	// back in, and that fly's end settles it the same way.
-	// Closing pauses this component, and a paused component runs no effects or class updates until
-	// the fly is over, so the picture stayed up for all of it. The outro's start is an event, which
-	// still fires: it takes the hole away itself, and `inert:` (Svelte sets it on the view for the
-	// fly out) paints the view and the box over the picture meanwhile.
+	// Entering and leaving (`drawer.ts`): the panel grows out of the pointer, then the parts marked
+	// `data-reveal` arrive in turn. Leaving is the same played backwards, and either can be turned
+	// round mid-way.
+	//
+	// `settled`: fully in. Only then is the page under it taken out of rendering, and only then is
+	// the hole cut for mpv's picture (Linux and Windows draw it under the page): the box moves on
+	// every frame before that, and the picture underneath cannot follow. Both go the moment the way
+	// out starts, never on a timer.
 	let settled = $state(false);
 	let view: HTMLElement;
-	$effect(() => {
-		// Mounted without a fly (the intro only plays when the view itself opens), so no introend
-		// is coming. By the first frame Svelte has started the fly if there is one.
-		const frame = requestAnimationFrame(() => {
-			if (!view.getAnimations().length) settled = pageCover.player = true;
+	let motion: ReturnType<typeof drawer>;
+
+	/** What goes on the timeline besides the panel and its parts. The page under it steps back. In
+	 *  the rain the view is see-through, so it slides in on a ground of its own, which then clears
+	 *  to the window: the page goes while the ground still hides it, and the window's rain (when it
+	 *  is not behind the pages anyway) comes up with the panel. */
+	function extras(at: Spot): Extra[] {
+		const page = view.parentElement?.querySelectorAll(':scope > [data-stage], :scope > [data-app-main]');
+		const list = recede(page ?? [], at, rainRoom);
+		// The record slides out of its sleeve once the sleeve is there. `translate`: it turns on
+		// `transform`.
+		if (appearance.motion === 'full')
+			list.push({
+				el: view.querySelector('.stage-vinyl'),
+				frames: [{ translate: '-3.5rem 0', opacity: 0 }, {}],
+				...partCue(3)
+			});
+		if (rainRoom)
+			list.push(
+				{ el: view.querySelector('[data-np-ground]'), frames: [{ opacity: 1 }, { opacity: 0 }], delay: LAND + 20, duration: FADE },
+				{
+					el: appearance.rainEverywhere ? null : document.querySelector('[data-rain-sheet]'),
+					frames: [{ opacity: 0 }, { opacity: 1 }],
+					delay: 0,
+					duration: SLIDE
+				}
+			);
+		return list;
+	}
+	onMount(() => {
+		motion = drawer(view, {
+			extras,
+			done: (opened) => {
+				if (opened) settled = pageCover.player = true;
+				else viewUp.player = false;
+			}
 		});
+		motion.begin();
 		return () => {
-			cancelAnimationFrame(frame);
-			pageCover.player = false;
+			motion.destroy();
+			pageCover.player = viewUp.player = false;
 		};
+	});
+	$effect(() => {
+		const next = shown;
+		untrack(() => {
+			viewUp.player = true;
+			settled = pageCover.player = false;
+			motion.set(next);
+		});
 	});
 
 	/** Report the hole's box whenever it moves, and none while the window is hidden (the tray, the
 	 *  mini player): mpv then stops decoding the picture, and picks it up in step on the way back. */
 	function holeFor(el: HTMLElement) {
 		// Theater mode paints over the whole window, so nobody would see the picture.
-		if (!settled || ui.theaterOpen || !windowView.visible) return;
+		if (!settled || viewUp.theater || !windowView.visible) return;
 		const measure = () => {
 			if (document.hidden) return setHole(null);
 			const r = el.getBoundingClientRect();
@@ -317,12 +363,12 @@
 				></div>
 			{/if}
 		{:else}
-			<!-- Not while theater mode is up: it borrows the picture, and this takes it back when
-			     theater closes (the attachment re-runs on the flag). -->
+			<!-- Not while theater mode is up: it borrows the picture, and this takes it back once
+			     theater is gone (the attachment re-runs on the flag). -->
 			<div
 				class="contents"
 				{@attach (box: HTMLElement) => {
-					if (ui.theaterOpen) return;
+					if (viewUp.theater) return;
 					claimVideo(box);
 					return () => parkVideo(box);
 				}}
@@ -332,7 +378,7 @@
 		     settles in from a little smaller: the one motion there, and it says the song changed. -->
 		{#if !showVideo()}
 			{#key playback.now?.videoId}
-					<div in:scale={{ start: 0.96, duration: motionMs(360), easing: cubicOut }} class="relative" data-np-cover>
+					<div in:scale={{ start: 0.96, duration: motionMs(360), easing: cubicOut }} class="relative">
 						{@render cover()}
 						<!-- A hairline round the edge, so a cover that is mostly the background's colour
 						     still has one. A ring, not a shadow: the glow behind it is the depth. -->
@@ -352,7 +398,6 @@
 		     picture for as long as this one's fetch takes (#77): 720 is a size nothing else in the
 		     app asks for, so it is always a cold request. -->
 		<img
-			data-flip-cover
 			{src}
 			alt=""
 			onerror={imgFailed}
@@ -378,6 +423,8 @@
 	<div
 		in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }}
 		data-np-side
+		data-reveal="4"
+		data-reveal-from="translateX(64px)"
 		class="relative z-0 flex min-h-0 flex-col {big
 			? 'flex-1 bg-background/45'
 			: 'w-full border-l border-foreground/10 bg-background/55 md:w-[22rem] xl:w-[26rem]'}"
@@ -440,15 +487,15 @@
 			     leave LyricsView fetching lyrics for every track you never asked to see. -->
 			{#if np.tab === 'queue'}
 				<Tabs.Content value="queue" class="flex min-h-0 flex-col">
-					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><QueueList /></Deferred>
+					<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col"><QueueList /></Deferred>
 				</Tabs.Content>
 			{:else if np.tab === 'comments'}
 				<Tabs.Content value="comments" class="flex min-h-0 flex-col">
-					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><CommentsView /></Deferred>
+					<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col"><CommentsView /></Deferred>
 				</Tabs.Content>
 			{:else}
 				<Tabs.Content value="lyrics" class="flex min-h-0 flex-col">
-					<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded={big} /></Deferred>
+					<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded={big} /></Deferred>
 				</Tabs.Content>
 			{/if}
 		</Tabs.Root>
@@ -457,13 +504,13 @@
 
 <!-- Three columns: the lyrics have the middle, and stay mounted whatever the side column shows. -->
 {#snippet lyricsColumn()}
-	<div data-np-lyrics data-np-keep class="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
-		<Deferred delay={settled ? 120 : 520} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded /></Deferred>
+	<div data-np-lyrics data-np-keep data-reveal="3" data-reveal-from="translateY(48px) scale(0.95)" class="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
+		<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded /></Deferred>
 	</div>
 {/snippet}
 
 {#snippet side()}
-	<div data-np-side in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }} data-np-keep class="relative z-0 flex min-h-0 w-80 shrink-0 flex-col pt-4 pr-2">
+	<div data-np-side in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }} data-np-keep data-reveal="4" data-reveal-from="translateX(64px)" class="relative z-0 flex min-h-0 w-80 shrink-0 flex-col pt-4 pr-2">
 		<div class="flex shrink-0 items-center gap-2 px-3 pb-2">
 			<Tabs.Root value={sideTab} onValueChange={(v) => (np.tab = v as typeof np.tab)} class="min-w-0 flex-1">
 				<Tabs.List class="stage-seg">
@@ -481,7 +528,7 @@
 				<HugeiconsIcon icon={SidebarRight01Icon} class="h-4 w-4" />
 			</button>
 		</div>
-		<Deferred delay={settled ? 120 : 720} class="flex min-h-0 flex-1 flex-col">
+		<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col">
 			{#if sideTab === 'queue'}<QueueList />{:else}<CommentsView />{/if}
 		</Deferred>
 	</div>
@@ -492,6 +539,8 @@
 	<div
 		in:fade={{ duration: motionMs(200) }}
 		data-np-side
+		data-reveal="4"
+		data-reveal-from="translateX(56px)"
 		class="relative z-0 flex w-14 shrink-0 flex-col items-center gap-1 border-l border-foreground/10 bg-background/55 pt-3"
 		data-np-keep
 	>
@@ -518,23 +567,26 @@
 {/snippet}
 
 <!-- Covers the stage and the page, not the capsule. The dock at its foot is the transport.
-     z-20 matches the highest a page uses for its own chrome and wins the tie on DOM order, since
-     <main> is static. Its shrink button, E and Esc minimise it; clicking the backdrop does not. -->
+     z-30 ties the stage rail, the highest thing under it, and wins on DOM order; lower, the rail
+     painted over the sliding panel. Its shrink button, F and Esc minimise it; clicking the backdrop
+     does not. `inert` on the way out: the app under it takes the pointer again at once. -->
 <div
-	in:unfold={{ ms: motionMs(460) }}
-	out:unfold={{ ms: motionMs(380), closing: true }}
-	onoutrostart={() => ((settled = pageCover.player = false), setHole(null))}
-	onintroend={() => (settled = pageCover.player = true)}
 	bind:this={view}
+	inert={!shown}
 	data-np-view
 	data-np-rain={rainRoom || undefined}
-	class="absolute inset-2 z-20 flex flex-col overflow-hidden rounded-[1.5rem] {rainRoom
+	class="absolute inset-2 z-30 flex flex-col overflow-hidden rounded-[1.5rem] {rainRoom
 		? ''
 		: 'ring-1 ring-foreground/10 inert:bg-background'} {video.hole || rainRoom ? '' : 'bg-background'}"
 >
+	{#if rainRoom}
+		<div data-np-ground aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-background opacity-0"></div>
+	{/if}
+
+
 	<!-- The ambient light (Settings > Video): the video's colours spilling into the view around it. Not
 	     under theater mode, which covers this view. -->
-	{#if prefs.ambient && showVideo() && picBox && !ui.theaterOpen}
+	{#if prefs.ambient && showVideo() && picBox && !pageCover.theater}
 		<Ambient box={picBox} />
 	{/if}
 
@@ -546,7 +598,7 @@
 	     around mpv's picture is painted by +layout, so a layer here would cover the picture. -->
 		<!-- Rain is drawn by +layout across the whole window, so the view stays clear over it. -->
 		{#if appearance.backdrop !== 'auto' && appearance.backdrop !== 'rain' && !showVideo()}
-			{#if !ui.theaterOpen}
+			{#if !pageCover.theater}
 				<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
 				<div
 					class="pointer-events-none absolute inset-0 bg-[radial-gradient(100%_95%_at_35%_42%,transparent_25%,var(--background)_100%)]"
@@ -580,7 +632,7 @@
 			>
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
-					<div data-np-row class="flex h-9 shrink-0 items-center justify-center">
+					<div data-reveal="0" data-reveal-from="translateY(-20px)" class="flex h-9 shrink-0 items-center justify-center">
 						<div use:slideMark class="seg flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
@@ -599,6 +651,9 @@
 						<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 						<div
 								bind:this={picBox}
+								data-reveal="0"
+								data-reveal-from="translateY(28px) scale(0.86)"
+								data-reveal-spring
 								class="relative {showVideo() ? '' : 'cover-rest'} {appearance.livingCover ? 'living-cover' : ''}"
 								data-paused={playback.paused ? '' : undefined}
 								onwheel={onWheel}
@@ -609,6 +664,8 @@
 								     repaint. -->
 								<div
 									data-np-glow
+									data-reveal="2"
+									data-reveal-from="scale(0.6)"
 									class="pointer-events-none absolute -inset-[14%] -z-10 opacity-60 dark:opacity-75"
 									style="background-image:{room.glow}"
 								></div>
@@ -625,7 +682,7 @@
 							<!-- Folds away and back, so the cover and title glide to their new places. Not
 							     under a video: mpv's picture on Linux cannot follow a moving box. -->
 							<div
-								data-np-row
+								data-reveal="1"
 								transition:slide={{ duration: showVideo() ? 0 : motionMs(320), easing: cubicOut }}
 							>
 								<CoverLyric onopen={openLyrics} />
@@ -637,10 +694,12 @@
 						     than a caption. Without the lyric line it keeps the gap that line's closed
 						     slot plus this margin add up to. -->
 						<div
+							data-reveal="2"
+							data-reveal-from="translateY(32px)"
 							class="{appearance.coverLyric ? 'mt-3' : 'mt-6'} flex items-start gap-3"
 						>
 							{#key playback.now?.videoId}
-							<div data-np-row class="enter min-w-0 flex-1">
+							<div class="enter min-w-0 flex-1">
 								<h1
 									class="focus-in font-heading leading-[1.15] font-bold tracking-tight [overflow-wrap:anywhere]"
 									style="font-size:clamp(1.5rem, var(--side) * 0.09, 2rem)"
@@ -697,7 +756,7 @@
 							{/key}
 							<!-- Like, and the same ⋮ menu as the player bar's (save to playlist, radio,
 							     go to, tempo). Right-clicking the picture or the title opens it too. -->
-							<div data-np-row class="flex shrink-0 items-center gap-0.5">
+							<div class="flex shrink-0 items-center gap-0.5">
 								{#if playback.now && !local}
 									<button
 										type="button"

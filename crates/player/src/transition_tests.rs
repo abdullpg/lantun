@@ -113,7 +113,7 @@ fn reverb_and_speed_adapter_preserve_rubberband_sample_count() {
                 // Run exactly the same FFmpeg stretcher alone, at mpv speed 1 so its
                 // automatic pitch correction cannot stretch the reference a second time.
                 let chain = format!("lavfi=[{}anull]", lavfi_stretch(speed, 0));
-                set_filter_chain(p.mpv(), &chain).unwrap();
+                set_filter_chain(&p.decks, p.mpv(), &chain, None).unwrap();
             }
             // Player::load reapplies the session filters; load the reference directly.
             p.mpv().command("loadfile", &[&quoted(source), "replace"]).unwrap();
@@ -956,4 +956,230 @@ fn buffering_after_seeks_is_not_starving() {
     // Otherwise this passes on a link that never ran dry at all.
     assert!(dry_outs >= 2 * super::starve::COUNT, "only {dry_outs} dry-outs");
     assert_eq!(starving(&seen), 0, "{seen:?}");
+}
+
+/// Rubber Band raises the peaks of a loud master (+6 dB on this signal); nothing may leave the
+/// chain above full scale.
+#[test]
+fn pitch_and_tempo_never_exceed_full_scale() {
+    let dir = tempfile::tempdir().unwrap();
+    let hot = dir.path().join("hot.wav");
+    wav(&hot, 3.0, |t| {
+        let v = 1.6 * (690.0 * t).sin() + 0.9 * (3100.0 * t).sin() + 0.7 * (9000.0 * t).sin();
+        v.clamp(-0.98, 0.98) * (32767.0 / 8000.0)
+    });
+    for (speed, pitch) in [(1.0, 2), (1.25, 0), (0.8, 2)] {
+        let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+        let output = dir.path().join("peak.pcm");
+        pcm(p.mpv(), &output);
+        // Float, or the output itself would clip and hide the overshoot.
+        p.mpv().set_property("audio-format", "float").unwrap();
+        p.mpv().set_property("keep-open", true).unwrap();
+        p.set_playback_params(speed, pitch, Reverb::default()).unwrap();
+        p.load(hot.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+        p.play().unwrap();
+        wait_for("EOF", 10.0, || p.mpv().get_property::<bool>("eof-reached").unwrap_or(false));
+        p.stop().unwrap();
+        wait_for("unload", 2.0, || p.mpv().get_property::<String>("path").is_err());
+        let peak = std::fs::read(&output)
+            .unwrap()
+            .chunks_exact(4)
+            .map(|s| f32::from_le_bytes(s.try_into().unwrap()).abs())
+            .fold(0.0f32, f32::max);
+        eprintln!("speed {speed}, pitch {pitch}: peak {peak:.4}");
+        assert!((0.5..=1.0001).contains(&peak), "speed {speed}, pitch {pitch}: peak {peak}");
+    }
+}
+
+/// A queue that starts on a mono 22 kHz file must not play the stereo 48 kHz one after it that way.
+#[test]
+fn a_gapless_advance_takes_the_next_tracks_rate_and_channels() {
+    let dir = tempfile::tempdir().unwrap();
+    let mono = dir.path().join("mono.wav");
+    let stereo = dir.path().join("stereo.wav");
+    // `wav` writes stereo 48 kHz; this is 1 s of mono 22.05 kHz.
+    let rate = 22_050u32;
+    let mut data = b"RIFF".to_vec();
+    data.extend((36 + rate * 2).to_le_bytes());
+    data.extend(b"WAVEfmt ");
+    for v in [16, 0x0001_0001, rate, rate * 2, 0x0010_0002, u32::from_le_bytes(*b"data"), rate * 2]
+    {
+        data.extend(v.to_le_bytes());
+    }
+    data.resize(data.len() + rate as usize * 2, 0);
+    std::fs::write(&mono, data).unwrap();
+    wav(&stereo, 5.0, |t| tone(440.0, t));
+
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    p.mpv().set_property("ao", "null").unwrap();
+    p.mpv().set_property("ao-null-untimed", false).unwrap();
+    let format = || {
+        let get = |key| p.mpv().get_property::<i64>(key).ok();
+        (get("audio-out-params/samplerate"), get("audio-out-params/channel-count"))
+    };
+    p.load(mono.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+    p.enqueue(stereo.to_str().unwrap()).unwrap();
+    p.play().unwrap();
+    wait_for("mono output", 5.0, || format() == (Some(22_050), Some(1)));
+    // An effect switched mid-track changes what the chain puts out, not the open output.
+    wait_for("playing", 5.0, || p.clock().is_some_and(|c| c > 0.1));
+    p.set_spectrum(true).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(format(), (Some(22_050), Some(1)), "an effect reopened the output");
+    p.set_spectrum(false).unwrap();
+    wait_for("second track", 5.0, || p.path().is_some_and(|x| x.ends_with("stereo.wav")));
+    wait_for("output follows the track", 3.0, || format() == (Some(48_000), Some(2)));
+    p.stop().unwrap();
+}
+
+/// The other half of following the track's format: one format throughout means one output, sample for
+/// sample. Reopening it would truncate this file.
+#[test]
+fn tracks_of_one_format_still_join_without_reopening_the_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("a.wav");
+    let second = dir.path().join("b.wav");
+    wav(&first, 1.0, |t| tone(440.0, t));
+    wav(&second, 1.0, |t| tone(880.0, t));
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    let output = dir.path().join("joined.pcm");
+    p.mpv().set_property("ao", "pcm").unwrap();
+    p.mpv().set_property("ao-pcm-file", output.to_str().unwrap()).unwrap();
+    p.mpv().set_property("ao-pcm-waveheader", false).unwrap();
+    p.load(first.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+    p.enqueue(second.to_str().unwrap()).unwrap();
+    p.play().unwrap();
+    wait_for("both played", 10.0, || {
+        p.is_idle() && p.mpv().get_property::<String>("path").is_err()
+    });
+    let mut frames = 0;
+    wait_for("output flushed", 2.0, || {
+        frames = std::fs::metadata(&output).map_or(0, |m| m.len() / 4);
+        frames >= 2 * RATE as u64
+    });
+    assert_eq!(frames, 2 * RATE as u64);
+}
+
+/// The slider during an overlap: the incoming deck is the live one but still quiet, so writing the
+/// full level to it was a jump.
+#[test]
+fn set_volume_mid_fade_leaves_the_ramp_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("outgoing.wav");
+    let second = dir.path().join("incoming.wav");
+    wav(&first, 30.0, |t| tone(440.0, t));
+    wav(&second, 30.0, |t| tone(880.0, t));
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    two_null_decks(&p);
+    p.set_crossfade(Some(6.0));
+    p.load(first.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+    p.play().unwrap();
+    wait_for("first playing", 5.0, || p.mpv().get_property::<f64>("time-pos").unwrap_or(0.0) > 0.2);
+    p.load_fading(second.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+    wait_for("fade", 5.0, || p.is_crossfading());
+    let level = || p.mpv().get_property::<f64>("volume").unwrap();
+    p.set_volume(80).unwrap();
+    let full = perceptual_to_mpv(80);
+    assert!(level() < full * 0.9, "jumped to {} of {full}", level());
+    wait_for("fade done", 10.0, || !p.is_crossfading());
+    assert!((level() - full).abs() < 0.01, "ended at {} instead of {full}", level());
+    p.stop().unwrap();
+}
+
+/// A gain change mid-stream retunes the graph without rebuilding it, and survives the rebuilds mpv
+/// does itself: a seek, and the next file of the playlist.
+#[test]
+fn a_gain_change_retunes_the_running_graph_and_survives_rebuilds() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("a.wav");
+    let second = dir.path().join("b.wav");
+    wav(&first, 8.0, |t| tone(440.0, t));
+    wav(&second, 8.0, |t| tone(440.0, t));
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    p.mpv().set_property("ao", "null").unwrap();
+    p.mpv().set_property("ao-null-untimed", false).unwrap();
+    p.load(first.to_str().unwrap(), &HashMap::new(), Some(-20.0), None, false).unwrap();
+    p.enqueue(second.to_str().unwrap()).unwrap();
+    p.play().unwrap();
+    p.set_meters(true).unwrap();
+    // RMS out of the rack. The meters sit ahead of the gain, so read the analyzer behind it.
+    p.set_spectrum(true).unwrap();
+    let rms = || {
+        std::thread::sleep(Duration::from_millis(500));
+        let mut node = None;
+        wait_for("analyzer metadata", 5.0, || {
+            node = p.mpv().get_property::<MpvNode>("af-metadata/viz").ok();
+            node.is_some()
+        });
+        let map = node.unwrap().map().unwrap();
+        map.into_iter()
+            .find(|(k, _)| *k == "lavfi.astats.1.RMS_level")
+            .and_then(|(_, v)| v.str().and_then(|s| s.parse::<f64>().ok()))
+            .expect("no RMS in af-metadata/viz")
+    };
+    let quiet = rms();
+    let stored = p.mpv().get_property::<String>("af").unwrap();
+    p.set_gain(Some(-8.0)).unwrap();
+    assert_eq!(p.mpv().get_property::<String>("af").unwrap(), stored, "the graph was rebuilt");
+    let loud = |what: &str| {
+        let got = rms() - quiet;
+        assert!((got - 12.0).abs() < 0.5, "{what}: {got:+.2} dB, want +12");
+    };
+    loud("retune");
+    p.seek(2.0).unwrap();
+    loud("after a seek");
+    p.set_gain(Some(-20.0)).unwrap();
+    p.set_gain(Some(-8.0)).unwrap();
+    wait_for("second track", 12.0, || p.path().is_some_and(|x| x.ends_with("b.wav")));
+    loud("on the next file");
+    let stored = p.mpv().get_property::<String>("af").unwrap();
+    assert!(stored.contains("volume=-8dB"), "the next file was built from a stale chain: {stored}");
+    p.stop().unwrap();
+}
+
+/// A track that faded in had its silent start cut by a filter a seek would arm again, so seeking
+/// into a quiet passage jumped past it.
+#[test]
+fn a_seek_into_silence_stays_there_after_a_fade_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("quiet-middle.wav");
+    wav(&path, 20.0, |t| if (2.0..15.0).contains(&t) { 0.0 } else { tone(440.0, t) });
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    p.mpv().set_property("ao", "null").unwrap();
+    p.mpv().set_property("ao-null-untimed", false).unwrap();
+    p.load(path.to_str().unwrap(), &HashMap::new(), None, None, false).unwrap();
+    skip_lead(p.mpv());
+    p.play().unwrap();
+    wait_for("playing", 5.0, || p.clock().is_some_and(|c| c > 0.2));
+    p.seek(6.0).unwrap();
+    std::thread::sleep(Duration::from_millis(700));
+    let at = p.mpv().get_property::<f64>("time-pos").unwrap();
+    assert!((6.0..9.0).contains(&at), "seek to 6 s landed at {at:.2}");
+    p.stop().unwrap();
+}
+
+/// `play` and `pause` wait on the lock `enqueue` preloads under, so the probe has to have happened
+/// before it.
+#[test]
+fn a_prepared_preload_starts_no_probe() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("a.wav");
+    let second = dir.path().join("b.wav");
+    wav(&first, 10.0, |t| tone(440.0, t));
+    wav(&second, 10.0, |t| tone(880.0, t));
+    let p = Player::new(dir.path().to_str().unwrap()).unwrap();
+    two_null_decks(&p);
+    p.set_playback_params(1.0, 2, effects()).unwrap();
+    p.set_crossfade(Some(1.5));
+    p.load(first.to_str().unwrap(), &HashMap::new(), Some(-6.0), None, false).unwrap();
+    // Another gain than the one already probed: the same chain shape all the same.
+    p.set_next_gain(Some(-3.0));
+    p.prepare_next(Some(-3.0));
+    let probes = FILTER_PROBES.get();
+    p.enqueue(second.to_str().unwrap()).unwrap();
+    assert_eq!(FILTER_PROBES.get(), probes, "enqueue probed under the swap lock");
+    wait_for("incoming preload", 5.0, || p.decks.preloaded.load(Ordering::Acquire));
+    let chain = p.decks.mpv(1).unwrap().get_property::<String>("af").unwrap();
+    assert!(chain.contains("volume=-3dB") && chain.contains("afir"), "{chain}");
+    p.stop().unwrap();
 }

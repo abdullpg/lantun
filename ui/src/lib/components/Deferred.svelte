@@ -7,7 +7,9 @@
 
 	/** `delay`: how long to hold back, for content that would otherwise build in the middle of an
 	 *  animation around it. */
-	let { children, class: className = '', delay = 120 }: { children: Snippet; class?: string; delay?: number } = $props();
+	let { children, class: className = '', delay = 120, quiet = false }: { children: Snippet; class?: string; delay?: number; quiet?: boolean } = $props();
+	/** No rise of its own: something around it is already bringing it in. Read once, at mount. */
+	const still = untrack(() => quiet);
 	let ready = $state(false);
 	$effect(() => {
 		let frame = 0;
@@ -22,4 +24,4 @@
 	});
 </script>
 
-{#if ready}<div class="tab-in {className}">{@render children()}</div>{/if}
+{#if ready}<div class="{still ? '' : 'tab-in'} {className}">{@render children()}</div>{/if}

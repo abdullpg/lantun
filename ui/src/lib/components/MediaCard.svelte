@@ -131,27 +131,6 @@
 				{#if item.live}
 					<div class="absolute left-2 top-2"><LiveBadge onArt /></div>
 				{/if}
-				{#if item.kind !== 'artist'}
-					<!-- A fade only: the slide it used to have is a transform transition (see above). -->
-					<button
-						data-card-play
-						class="absolute flex cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-opacity duration-200 ease-out group-hover:shown focus-visible:shown {compact
-							? 'bottom-1.5 right-1.5 h-7 w-7'
-							: 'bottom-2 right-2 h-9 w-9'} {playing ? 'shown!' : ''}"
-						disabled={playing}
-						aria-label={t('player.play')}
-						onclick={(e) => {
-							e.stopPropagation();
-							playNow();
-						}}
-					>
-						{#if playing}
-							<LimusicLoader class="{compact ? 'size-5' : 'size-6'} text-primary-foreground" />
-						{:else}
-							<HugeiconsIcon icon={PlayIcon} class={compact ? 'h-3 w-3' : 'h-4 w-4'} />
-						{/if}
-					</button>
-				{/if}
 			</div>
 		</div>
 		<div class="min-w-0 {round ? 'text-center' : ''}">
@@ -170,6 +149,31 @@
 			{/if}
 		</div>
 	</div>
+	<!-- Play sits on the cover but outside `role="button"`: a screen reader reads that as one control and
+	     skips a button inside it. This box repeats the cover's (the padding in, square). -->
+	{#if item.kind !== 'artist'}
+		<div class="pointer-events-none absolute z-[3] aspect-square {compact ? 'inset-x-1.5 top-1.5' : 'inset-x-2 top-2'}">
+			<!-- A fade only: the slide it used to have is a transform transition (see above). -->
+			<button
+				data-card-play
+				class="pointer-events-auto absolute flex cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-opacity duration-200 ease-out group-hover:shown focus-visible:shown {compact
+					? 'bottom-1.5 right-1.5 h-7 w-7'
+					: 'bottom-2 right-2 h-9 w-9'} {playing ? 'shown!' : ''}"
+				disabled={playing}
+				aria-label={t('a11y.play_item', { title: item.title })}
+				onclick={(e) => {
+					e.stopPropagation();
+					playNow();
+				}}
+			>
+				{#if playing}
+					<LimusicLoader class="{compact ? 'size-5' : 'size-6'} text-primary-foreground" />
+				{:else}
+					<HugeiconsIcon icon={PlayIcon} class={compact ? 'h-3 w-3' : 'h-4 w-4'} />
+				{/if}
+			</button>
+		</div>
+	{/if}
 	<!-- Glass on Chromium only (layout.css): WebKit would snapshot the cover for it. -->
 	<ItemMenu
 		{item}

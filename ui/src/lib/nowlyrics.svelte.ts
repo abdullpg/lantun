@@ -1,4 +1,5 @@
 import * as api from './api';
+import { annotate } from './plugins.svelte';
 import { currentLocale, pushLocaleToRust } from './i18n.svelte';
 import { playback, prefs } from './player.svelte';
 
@@ -99,7 +100,7 @@ async function ask(first: api.NowPlaying): Promise<api.Lyrics | null> {
 	const now =
 		first.duration || first.streamClient !== 'loading' ? first : await resolved(first.videoId);
 	if (!now) return null;
-	return api.getLyrics({
+	const lyrics = await api.getLyrics({
 		videoId: now.videoId,
 		title: now.title,
 		artists: now.artists,
@@ -110,6 +111,7 @@ async function ask(first: api.NowPlaying): Promise<api.Lyrics | null> {
 		// value for a moment after a track change.
 		duration: durationSecs(now.duration)
 	});
+	return annotate(lyrics, now);
 }
 
 // Translation switched on (also by the settings arriving at startup) or the app's language changed:

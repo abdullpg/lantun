@@ -113,6 +113,6 @@
 			<canvas width="96" height="96" data-flow={living ? (flip ? 'flip' : 'wash') : undefined} class="absolute inset-0 size-full opacity-40 dark:opacity-70" transition:fade={{ duration: motionMs(800) }} {@attach wash(thumb(src, 96)!)}></canvas>
 		{/key}
 		<!-- A veil, so text keeps its contrast over a loud cover. -->
-		<div class="absolute inset-0 bg-gradient-to-b from-background/20 via-background/35 to-background/60"></div>
+		<div class="absolute inset-0 bg-gradient-to-b from-background/45 via-background/55 to-background/70"></div>
 	</div>
 {/if}

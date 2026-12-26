@@ -1,0 +1,11 @@
+[package]
+name = "lantun-plugin-api"
+version = "0.2.0"
+edition = "2021"
+# MIT, unlike the app: a plugin links to this and should be free to pick its own licence.
+license = "MIT"
+description = "What a Lantun plugin and the app say to each other."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

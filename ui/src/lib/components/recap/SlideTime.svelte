@@ -1,5 +1,6 @@
 <script lang="ts">
-	// The minutes, rolled up, and three facts about the days.
+	// The minutes, rolled up and set as big as the window takes, what they come to in days, and
+	// three facts stuck on like notes.
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import { Calendar03Icon, FireIcon, MusicNote01Icon } from '@hugeicons/core-free-icons';
 	import RecapOdometer from '../RecapOdometer.svelte';
@@ -8,14 +9,17 @@
 	import { backToBack, biggestDay, longestRun } from '$lib/recap';
 	import { listened } from '$lib/stats';
 	import { getRecap } from './context';
+	import { kicker } from './parts.svelte';
 	import { fmt, long, num, tag as localeTag, unitWord } from './format';
-	import { CENTER, LEAD } from './ui';
+	import { CENTER, POSTER } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
 	const r = getRecap();
 	const tag = $derived(localeTag());
 	const minutes = $derived(Math.round(stats.secs / 60));
+	// A number of minutes is hard to picture; a number of days isn't. From two days up.
+	const fullDays = $derived(Math.floor(stats.secs / 86400));
 	const days = $derived(stats.days);
 	const big = $derived(biggestDay(days));
 	const streak = $derived(longestRun(days));
@@ -38,30 +42,39 @@
 	});
 </script>
 
-{#snippet fact(icon: IconSvgElement, label: string, value: string, detail: string | undefined, d: number)}
-	<div class="rise plate rounded-3xl px-6 py-5 text-left" style="--d:{d}">
-		<div class="flex items-center gap-2 text-sm opacity-65">
-			<HugeiconsIcon {icon} class="size-4 text-(--pop)" />{label}
+{#snippet fact(icon: IconSvgElement, label: string, value: string, detail: string | undefined, d: number, lean: string)}
+	<div class={lean}>
+		<div class="drop plate h-full rounded-3xl px-6 py-5 text-left" style="--d:{d}">
+			<div class="flex items-center gap-2 text-sm opacity-65">
+				<HugeiconsIcon {icon} class="size-4 text-(--pop)" />{label}
+			</div>
+			<div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">{value}</div>
+			{#if detail}<div class="mt-1 text-sm opacity-65">{detail}</div>{/if}
 		</div>
-		<div class="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
-		{#if detail}<div class="mt-1 text-sm opacity-65">{detail}</div>{/if}
 	</div>
 {/snippet}
 
 <div class={CENTER}>
-	<p class="rise {LEAD}" style="--d:0">{t('recap.time_lead')}</p>
-	<p class="pop mt-2 flex items-baseline justify-center gap-4" style="--d:1">
-		<span class="odometer text-[clamp(4.5rem,13vw,12.5rem)] font-semibold tracking-[-0.04em]">
+	{@render kicker(t('recap.time_lead'), 0)}
+	<div class="pop relative mt-2 -rotate-5" style="--d:1">
+		<p class="odometer text-[clamp(5rem,min(21vw,30vh),19rem)] font-bold leading-none tracking-[-0.06em]">
 			<RecapOdometer value={minutes} {tag} run={rolled || still} />
+		</p>
+		<span class="slap pop-sticker absolute -bottom-5 -right-10 inline-block rotate-9 px-4 py-1.5 text-[clamp(1.25rem,2.6vw,2.25rem)]" style="--d:8">
+			{unitWord('minute', minutes)}
 		</span>
-		<span class="text-[clamp(1.25rem,2.6vw,2.5rem)] font-medium opacity-70">{unitWord('minute', minutes)}</span>
-	</p>
-	<p class="rise mt-3 max-w-2xl text-lg opacity-70" style="--d:9">
+	</div>
+	{#if fullDays >= 2}
+		<p class="rise mt-6 {POSTER} origin-center!" style="--d:9;font-size:clamp(1.75rem,min(4.4vw,7vh),3.75rem)">
+			{t('recap.time_days', { days: long('day', fullDays) })}
+		</p>
+	{/if}
+	<p class="rise mt-3 max-w-2xl text-lg opacity-70" style="--d:10">
 		{repeats >= 2 && topSong
 			? t('recap.time_repeat', { song: topSong.song.title, count: num(repeats) })
 			: t('recap.time_hours', { hours: long('hour', Math.round(minutes / 60)) })}
 	</p>
-	<div class="mt-8 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
+	<div class="mt-6 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
 		{@render fact(
 			Calendar03Icon,
 			t('recap.active_days'),
@@ -69,16 +82,18 @@
 			days.length >= dayCount
 				? t('recap.every_day')
 				: t('recap.active_days_of', { count: num(dayCount) }),
-			10
+			11,
+			'-rotate-3'
 		)}
-		{@render fact(FireIcon, t('recap.longest_streak'), long('day', streak), undefined, 11)}
+		{@render fact(FireIcon, t('recap.longest_streak'), long('day', streak), undefined, 12, 'translate-y-3 rotate-2')}
 		{#if big}
 			{@render fact(
 				MusicNote01Icon,
 				t('recap.biggest_day'),
 				fmt({ month: 'long', day: 'numeric' }).format(big.date),
 				`${listened(big.secs, tag)}. ${t('recap.biggest_day_hint')}`,
-				12
+				13,
+				'-rotate-1'
 			)}
 		{/if}
 	</div>

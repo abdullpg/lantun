@@ -139,7 +139,7 @@
 						<HugeiconsIcon icon={HistoryIcon} class="h-8 w-8" />
 					</div>
 				{/if}
-				<div class="min-w-0 flex-1">
+				<div class="min-w-52 flex-1">
 					<h1 class="page-title">{t('history.title')}</h1>
 					<p class="mt-0.5 text-sm text-muted-foreground">
 						{filtering

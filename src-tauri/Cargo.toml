@@ -17,6 +17,8 @@ tauri-build = { version = "2", features = [] }
 serde = { workspace = true }
 notify = { workspace = true }
 serde_json = { workspace = true }
+lantun-plugin-api = { path = "../crates/plugin-api" }
+lantun-plugin-host = { path = "../crates/plugin-host" }
 tokio = { workspace = true, features = ["net", "io-util", "sync"] }
 tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

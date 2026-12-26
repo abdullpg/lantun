@@ -112,7 +112,7 @@ pub fn client_no_redirect() -> Result<&'static reqwest::Client, String> {
     Ok(HTTP.get_or_init(|| client))
 }
 
-fn proxied_builder() -> reqwest::ClientBuilder {
+pub(crate) fn proxied_builder() -> reqwest::ClientBuilder {
     let mut b = reqwest::Client::builder();
     if let Some(p) = PROXY.get() {
         match reqwest::Proxy::all(p.as_str()) {

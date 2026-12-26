@@ -1259,7 +1259,8 @@
 					</button>
 				</PinnedTitle>
 			{/if}
-			<div {@attach header} class="relative flex shrink-0 items-end gap-6 overflow-hidden p-6 {appearance.blurPlaylistHeader ? 'min-h-[38vh] max-lg:pt-20' : 'pt-14'}">
+			<!-- Arranged as the album page: cover beside the title, then the description and controls. -->
+			<div {@attach header} class="relative flex shrink-0 flex-col justify-end gap-5 p-6 {appearance.blurPlaylistHeader ? 'min-h-[38vh] max-lg:pt-20' : 'pt-14'}">
 				<!-- Off by default: the playing song's light is the page's wash. -->
 				{#if appearance.blurPlaylistHeader}
 					<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
@@ -1281,147 +1282,149 @@
 						<div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent"></div>
 					</div>
 				{/if}
-				<DetailCover src={isOnRepeat ? null : art}>
-					{#snippet fallback()}
-						{#if isOnRepeat}
-							<div class="flex size-full items-center justify-center bg-primary/10 text-primary">
-								<HugeiconsIcon icon={ListRestartIcon} class="h-20 w-20" />
-							</div>
-						{/if}
-					{/snippet}
-				</DetailCover>
-				<div class="relative min-w-0 flex-1">
-					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						{t('common.playlist_singular')}
-						{#if isLocalList}
-							<span
-								class="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
-								title={t('library.on_this_device_tooltip')}
-							>
-								<HugeiconsIcon icon={ComputerIcon} class="h-3 w-3" />
-								{t('library.on_this_device')}
-							</span>
-						{/if}
-						{#if pl.collaborative}
-							<span
-								class="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
-								title={t('library.collab_tooltip')}>{t('library.collab')}</span
-							>
-						{/if}
-						{#if spotify && (pl.owned || isLocalList)}
-							<button
-								class="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary transition-colors hover:bg-primary/25 disabled:cursor-default disabled:opacity-60"
-								title={t('import.update_tooltip')}
-								disabled={updatingFromSpotify}
-								onclick={() => updateFromSpotify(id)}
-							>
-								<HugeiconsIcon icon={SpotifyIcon} class="h-3 w-3" />
-								<span>{t('import.from_spotify')}</span>
-								<span class="opacity-70">{updatingFromSpotify ? t('import.updating') : t('import.update')}</span>
-							</button>
-						{/if}
-					</div>
-					<h1 class="mt-1 font-heading text-[clamp(2rem,4vw,3rem)] leading-tight font-semibold tracking-tight">
-						{pl.title ?? t('common.playlist_singular')}
-					</h1>
-					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}
-					{#if pl.description}
-						<!-- Two lines, then More/Less, same as the album page. -->
-						<div class="mt-2 max-w-2xl">
-							<p class="whitespace-pre-line text-sm text-foreground/80 {expanded ? '' : 'line-clamp-2'}">
-								{pl.description}
-							</p>
-							{#if longDescription}
-								<button
-									class="mt-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground"
-									onclick={() => (expanded = !expanded)}
+				<div class="relative flex items-end gap-8">
+					<DetailCover src={isOnRepeat ? null : art}>
+						{#snippet fallback()}
+							{#if isOnRepeat}
+								<div class="flex size-full items-center justify-center bg-primary/10 text-primary">
+									<HugeiconsIcon icon={ListRestartIcon} class="h-20 w-20" />
+								</div>
+							{/if}
+						{/snippet}
+					</DetailCover>
+					<div class="relative min-w-0 flex-1">
+						<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+							{t('common.playlist_singular')}
+							{#if isLocalList}
+								<span
+									class="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
+									title={t('library.on_this_device_tooltip')}
 								>
-									{expanded ? t('common.less') : t('common.more')}
+									<HugeiconsIcon icon={ComputerIcon} class="h-3 w-3" />
+									{t('library.on_this_device')}
+								</span>
+							{/if}
+							{#if pl.collaborative}
+								<span
+									class="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
+									title={t('library.collab_tooltip')}>{t('library.collab')}</span
+								>
+							{/if}
+							{#if spotify && (pl.owned || isLocalList)}
+								<button
+									class="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary transition-colors hover:bg-primary/25 disabled:cursor-default disabled:opacity-60"
+									title={t('import.update_tooltip')}
+									disabled={updatingFromSpotify}
+									onclick={() => updateFromSpotify(id)}
+								>
+									<HugeiconsIcon icon={SpotifyIcon} class="h-3 w-3" />
+									<span>{t('import.from_spotify')}</span>
+									<span class="opacity-70">{updatingFromSpotify ? t('import.updating') : t('import.update')}</span>
 								</button>
 							{/if}
 						</div>
-					{/if}
-					<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
-						<div class="flex items-center gap-2">
-							<Button
-								class="gap-2"
-								onclick={() => playAll(null)}
-								disabled={!pl.items.length || preparing || resorting}
+						<h1 class="mt-1 font-heading text-[clamp(2rem,4vw,3rem)] leading-tight font-semibold tracking-tight">
+							{pl.title ?? t('common.playlist_singular')}
+						</h1>
+						{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}
+					</div>
+				</div>
+				{#if pl.description}
+					<!-- Two lines, then More/Less, same as the album page. -->
+					<div class="relative max-w-2xl">
+						<p class="whitespace-pre-line text-sm text-foreground/80 {expanded ? '' : 'line-clamp-2'}">
+							{pl.description}
+						</p>
+						{#if longDescription}
+							<button
+								class="mt-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground"
+								onclick={() => (expanded = !expanded)}
 							>
-								<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
-								{preparing || resorting ? t('common.sorting') : t('player.play')}
-							</Button>
-							<!-- #416. Not held by a sort like Play: the backend shuffles the real order. The
-							     icons sit edge to edge as one group, set apart from Play by the row's gap.
-							     Opens the Shuffle / Dynamic shuffle menu where dynamic is on offer. -->
-							<ShuffleMenu
-								dynamic={dynamicOffered}
-								active={shuffleMode}
-								onpick={shufflePlay}
-								label={t('player.shuffle_play')}
-								disabled={!pl.items.length}
-								class={cn(
-									buttonVariants({ variant: 'ghost', size: 'icon' }),
-									shuffling
-										? 'bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary dark:hover:bg-primary/25'
-										: 'text-muted-foreground'
-								)}
-							>
-								<ShuffleMark dynamic={shuffleMode === 'dynamic'} class="h-5 w-5" />
-							</ShuffleMenu>
-							<Button
-								variant="ghost"
-								size="icon"
-								class="-ml-2 text-muted-foreground"
-								aria-label={t('a11y.playlist_options')}
-								onclick={openMenu}
-							>
-								<HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-5 w-5" />
-							</Button>
-							<TrackSelectButton
-								{selection}
-								class="-ml-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition hover:bg-muted hover:text-foreground"
+								{expanded ? t('common.less') : t('common.more')}
+							</button>
+						{/if}
+					</div>
+				{/if}
+				<div class="relative flex flex-wrap items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<Button
+							class="h-10 gap-2 rounded-full! px-6 font-semibold"
+							onclick={() => playAll(null)}
+							disabled={!pl.items.length || preparing || resorting}
+						>
+							<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
+							{preparing || resorting ? t('common.sorting') : t('player.play')}
+						</Button>
+						<!-- #416. Not held by a sort like Play: the backend shuffles the real order. The
+						     icons sit edge to edge as one group, set apart from Play by the row's gap.
+						     Opens the Shuffle / Dynamic shuffle menu where dynamic is on offer. -->
+						<ShuffleMenu
+							dynamic={dynamicOffered}
+							active={shuffleMode}
+							onpick={shufflePlay}
+							label={t('player.shuffle_play')}
+							disabled={!pl.items.length}
+							class={cn(
+								buttonVariants({ variant: 'ghost', size: 'icon' }),
+								shuffling
+									? 'bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary dark:hover:bg-primary/25'
+									: 'text-muted-foreground'
+							)}
+						>
+							<ShuffleMark dynamic={shuffleMode === 'dynamic'} class="h-5 w-5" />
+						</ShuffleMenu>
+						<Button
+							variant="ghost"
+							size="icon"
+							class="-ml-2 text-muted-foreground"
+							aria-label={t('a11y.playlist_options')}
+							onclick={openMenu}
+						>
+							<HugeiconsIcon icon={MoreVerticalIcon} class="ico-more h-5 w-5" />
+						</Button>
+						<TrackSelectButton
+							{selection}
+							class="-ml-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition hover:bg-muted hover:text-foreground"
+						/>
+					</div>
+					<!-- Pushed to the far end of the header, away from the play controls. At the narrowest window a
+					     long sort label (another language, "Newest first") would clip it, so the row wraps and
+					     this keeps to the right on its own line. -->
+					<div class="ml-auto flex items-center">
+						<Button
+							variant="ghost"
+							size="sm"
+							class="gap-2 {sort === 'default' ? 'text-muted-foreground' : ''}"
+							onclick={openSort}
+							disabled={!pl.items.length}
+						>
+							<HugeiconsIcon icon={Sorting01Icon} class="h-4 w-4" />
+							{sortLabel}
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class={desc ? '' : 'text-muted-foreground'}
+							aria-label={t('sort.direction', { dir: desc ? t('sort.descending') : t('sort.ascending') })}
+							onclick={toggleDesc}
+							disabled={!pl.items.length}
+						>
+							<HugeiconsIcon icon={ArrowUpDownIcon} class="h-4 w-4" />
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class="text-muted-foreground"
+							aria-label={t('player.scroll_to_end')}
+							title={t('player.scroll_to_end')}
+							onclick={scrollToEnd}
+							disabled={scrollingToEnd || !pl.items.length}
+						>
+							<HugeiconsIcon
+								icon={ArrowDownBigIcon}
+								class="h-4 w-4 {scrollingToEnd ? 'animate-pulse' : ''}"
 							/>
-						</div>
-						<!-- Pushed to the far end of the header, away from the play controls. At the narrowest window a
-						     long sort label (another language, "Newest first") would clip it, so the row wraps and
-						     this keeps to the right on its own line. -->
-						<div class="ml-auto flex items-center">
-							<Button
-								variant="ghost"
-								size="sm"
-								class="gap-2 {sort === 'default' ? 'text-muted-foreground' : ''}"
-								onclick={openSort}
-								disabled={!pl.items.length}
-							>
-								<HugeiconsIcon icon={Sorting01Icon} class="h-4 w-4" />
-								{sortLabel}
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								class={desc ? '' : 'text-muted-foreground'}
-								aria-label={t('sort.direction', { dir: desc ? t('sort.descending') : t('sort.ascending') })}
-								onclick={toggleDesc}
-								disabled={!pl.items.length}
-							>
-								<HugeiconsIcon icon={ArrowUpDownIcon} class="h-4 w-4" />
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								class="text-muted-foreground"
-								aria-label={t('player.scroll_to_end')}
-								title={t('player.scroll_to_end')}
-								onclick={scrollToEnd}
-								disabled={scrollingToEnd || !pl.items.length}
-							>
-								<HugeiconsIcon
-									icon={ArrowDownBigIcon}
-									class="h-4 w-4 {scrollingToEnd ? 'animate-pulse' : ''}"
-								/>
-							</Button>
-						</div>
+						</Button>
 					</div>
 				</div>
 				<div class="absolute right-6 top-6">

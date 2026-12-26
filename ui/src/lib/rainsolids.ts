@@ -75,8 +75,8 @@ export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
 		return box.top < clip.top || box.bottom > clip.bottom;
 	};
 	const shown = (el: Element) => !el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-	const put = (key: unknown, box: DOMRect, round: number, ink?: Solid['ink']) =>
-		out.push({ key, x: box.left - frame.left, y: box.top - frame.top, w: box.width, h: box.height, round, ink });
+	const put = (key: unknown, box: DOMRect, round: number, ink?: Solid['ink'], lift?: Solid['lift']) =>
+		out.push({ key, x: box.left - frame.left, y: box.top - frame.top, w: box.width, h: box.height, round, ink, lift });
 
 	const whole = new Set<Element>();
 	for (const el of room.querySelectorAll<HTMLElement>(BOXES)) {
@@ -86,7 +86,13 @@ export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
 		if (hidden(el, box) || !shown(el)) continue;
 		if (el instanceof HTMLInputElement) {
 			// The line the eye sees, not the taller area that catches the pointer. Upright ones are a rail.
-			if (box.width > box.height) put(el, new DOMRect(box.x, box.y + box.height / 2 - 2.5, box.width, 5), 2.5);
+			if (box.width > box.height) {
+				// The seek line is a running wave (M3SeekWave.svelte): water lies on the wave, not on the
+				// straight line under it.
+				const wave = el.parentElement?.querySelector<SVGSVGElement & { lift?: (x: number) => number }>('.m3-seek-svg');
+				const off = wave ? box.x - wave.getBoundingClientRect().x : 0;
+				put(el, new DOMRect(box.x, box.y + box.height / 2 - 2.5, box.width, 5), 2.5, undefined, wave?.lift && ((x) => wave.lift!(x + off)));
+			}
 			continue;
 		}
 		if (!(el instanceof HTMLImageElement) && !el.classList.contains('stage-vinyl') && !boxed(getComputedStyle(el))) continue;

@@ -5,7 +5,7 @@
 	import { listened } from '$lib/stats';
 	import { kicker } from './parts.svelte';
 	import { fmt, tag } from './format';
-	import { CENTER, H2 } from './ui';
+	import { CENTER, POSTER } from './ui';
 	import type { SlideProps } from './types';
 
 	let { stats }: SlideProps = $props();
@@ -19,7 +19,7 @@
 	{@render kicker(t('recap.weekdays_title'))}
 	{#if w.busiest !== null}
 		<p class="rise mt-4 text-sm opacity-65" style="--d:1">{t('recap.busiest_weekday')}</p>
-		<h2 class="rise {H2}" style="--d:1;font-size:clamp(2.5rem,min(7vw,10vh),5rem)">{name(w.busiest)}</h2>
+		<h2 class="slap {POSTER} origin-center!" style="--d:2;font-size:clamp(3.5rem,min(11vw,17vh),10rem)">{name(w.busiest)}</h2>
 	{/if}
 	<ol class="plate mt-6 flex w-full max-w-3xl flex-col gap-[min(1.6vh,0.875rem)] rounded-3xl px-8 py-6 text-left">
 		{#each w.secs as secs, d (d)}

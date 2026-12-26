@@ -5,6 +5,9 @@ import { toastStack } from './toaststack';
 import { clampSidebar } from './sidebar';
 import { setWebPref } from './webprefs';
 import { browser } from '$app/env';
+import { listen } from '@tauri-apps/api/event';
+import { eventText, type CodedMessage } from './eventtext';
+import { fadeSkip } from './fadeskip';
 import { sameAccount } from './account';
 import * as api from './api';
 import type {
@@ -95,6 +98,10 @@ function clearPendingPlay() {
 /** Which views are fully over the routed page: set once a view's fly or fade in is done, cleared
  *  when its way out starts. While either holds, the layout takes the page out of rendering. */
 export const pageCover = $state({ player: false, theater: false, recap: false });
+
+/** Whether a view is in the DOM: from the moment it opens until its way out has finished, which
+ *  is later than the flag that asked for it (`np.open`, `ui.theaterOpen`). Set by the view. */
+export const viewUp = $state({ player: false, theater: false });
 
 /** The webview's own connectivity signal — not `reconnect.ts`'s real probe (that one asks whether
  *  YouTube Music itself answers), just whether the OS reports a network at all. Good enough to grey
@@ -1222,6 +1229,7 @@ export function toggleNowPlayingRating(want: 'like' | 'dislike' = 'like'): Promi
 let volFrame: number | null = null;
 
 export function dragVolume(v: number) {
+	fading?.stop(false);
 	playback.volume = v;
 	if (volFrame !== null) return;
 	volFrame = requestAnimationFrame(() => {
@@ -1232,6 +1240,7 @@ export function dragVolume(v: number) {
 
 /** Pointer released: always send the final value, pending frame or not. */
 export function commitVolume(v: number) {
+	fading?.stop(false);
 	if (volFrame !== null) {
 		cancelAnimationFrame(volFrame);
 		volFrame = null;
@@ -1269,37 +1278,32 @@ export function wheelVolume(e: WheelEvent) {
 /**
  * Hold the Next button to fade out before it skips, instead of cutting the track dead — the same
  * linear-ramp shape the sleep timer's fade uses (sleepTimer.svelte.ts), just a couple of seconds
- * instead of ten. Restores the volume right after `nextTrack`, so the song it lands on plays at
- * the level you left it, not faded.
+ * instead of ten. See fadeskip.ts for when the volume comes back.
  */
-const FADE_SKIP_MS = 1200;
-let fadeSkipTimer: ReturnType<typeof setInterval> | undefined;
 export const fadingOutToSkip = $state({ active: false });
+let fading: ReturnType<typeof fadeSkip> | undefined;
 
 export function fadeOutAndSkip() {
-	if (fadeSkipTimer) return; // already fading from a previous hold
-	const restore = playback.volume;
-	if (restore === 0) {
-		api.nextTrack();
+	if (fading) return; // already fading from a previous hold
+	const next = () => api.nextTrack().catch((e) => toast.error(String(e)));
+	if (playback.volume === 0) {
+		next();
 		return;
 	}
 	fadingOutToSkip.active = true;
-	const startedAt = Date.now();
-	fadeSkipTimer = setInterval(() => {
-		const left = FADE_SKIP_MS - (Date.now() - startedAt);
-		if (left <= 0) {
-			clearInterval(fadeSkipTimer);
-			fadeSkipTimer = undefined;
+	fading = fadeSkip({
+		volume: () => playback.volume,
+		setVolume: (v) => {
+			playback.volume = v;
+			api.setVolume(v);
+		},
+		track: () => playback.now,
+		next,
+		done: () => {
+			fading = undefined;
 			fadingOutToSkip.active = false;
-			playback.volume = restore;
-			api.setVolume(restore);
-			api.nextTrack();
-			return;
 		}
-		const level = Math.round((restore * left) / FADE_SKIP_MS);
-		playback.volume = level;
-		api.setVolume(level);
-	}, 100);
+	});
 }
 
 /**
@@ -1397,6 +1401,7 @@ export function playAt(videoId: string, secs: number, title?: string) {
 let preMute = 100;
 
 export function toggleMute() {
+	fading?.stop(true); // mute the level they had, not one halfway down a fade
 	const muted = playback.volume === 0;
 	if (!muted) preMute = playback.volume;
 	commitVolume(muted ? preMute || 100 : 0);
@@ -1442,15 +1447,16 @@ async function rate(song: SongItem, next: Rating, msg?: string) {
  */
 export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	const prev = ratingOf(song);
-	const isNow = playback.now?.videoId === song.video_id;
+	// Asked afresh each time: the write is a network wait, long enough for the song to change.
+	const isNow = () => playback.now?.videoId === song.video_id;
 	ratings[song.video_id] = next;
 	capOverrides(ratings);
-	if (isNow) playback.rating = next;
+	if (isNow()) playback.rating = next;
 	try {
 		await api.rate(song.video_id, next);
 	} catch (e) {
 		ratings[song.video_id] = prev;
-		if (isNow) playback.rating = prev;
+		if (isNow()) playback.rating = prev;
 		throw e;
 	}
 	// Keep the index in step: it outlives this override on a reload, and the crawl that would
@@ -1460,20 +1466,20 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	// Library ▸ Songs *is* the liked-videos browse, and its tab paints from the cache without
 	// revalidating, so a like from anywhere else has to drop it or the row is missing for 5 min.
 	invalidateCached(LIBRARY_SONGS_KEY);
-	if (next === 'dislike') dropDisliked(song.video_id, isNow);
+	if (next === 'dislike') dropDisliked(song.video_id);
 }
 
 /** A disliked track shouldn't keep playing, or sit waiting to. Skip it if it's playing, and drop
  *  every upcoming copy of it from the queue (back to front, so the indices stay valid).
  *  Already-played entries stay: the history is what happened, not what you'd pick again. */
-async function dropDisliked(videoId: string, isNow: boolean) {
+async function dropDisliked(videoId: string) {
 	const { items, currentIndex } = playback.queue;
 	// Removals first, and only above the playing row, so `currentIndex` never shifts under us and
 	// the skip lands on a track that survived. Sequential: each one renumbers the backend's queue.
 	for (let i = items.length - 1; i > currentIndex; i--) {
 		if (items[i]?.video_id === videoId) await api.removeFromQueue(i).catch(() => {});
 	}
-	if (isNow) api.nextTrack().catch((e) => toast.error(String(e)));
+	if (playback.now?.videoId === videoId) api.nextTrack().catch((e) => toast.error(String(e)));
 }
 
 // Library membership for songs, overriding what the row was fetched with — the same trick as
@@ -1605,6 +1611,23 @@ export function toggleRating(song: SongItem, want: 'like' | 'dislike') {
  */
 let pendingRecent: { source: BrowseItem; sourceId: string } | null = null;
 
+const pictureAsked = new Set<string>();
+/** A recent artist stored with no picture gets theirs, once a session. */
+export function fillArtistPicture(id: string): void {
+	if (pictureAsked.has(id) || !personal.recent[id] || id.startsWith('local')) return;
+	pictureAsked.add(id);
+	api
+		.getArtist(id)
+		.then((a) => {
+			const picture = a.avatar ?? a.thumbnail;
+			const row = personal.recent[id];
+			if (!picture || !row || row.thumbnail) return;
+			row.thumbnail = picture;
+			savePersonal();
+		})
+		.catch(() => pictureAsked.delete(id));
+}
+
 function landRecent(sourceId?: string | null) {
 	if (!pendingRecent || sourceId !== pendingRecent.sourceId) return;
 	pl.noteRecent(personal, pendingRecent.source);
@@ -1729,6 +1752,8 @@ export const ui = $state({
 	share: null as BrowseItem | null, // the share modal's target
 	toasts: [] as Toast[],
 	settingsOpen: false, // the settings modal
+	pluginsOpen: false, // the plugin window
+	pluginPanel: '', // the plugin whose own controls are up, by id
 	tempoPitchOpen: false, // playback effects stay open when the current track menu is replaced
 	settingsFocus: null as 'lyrics' | 'limusic' | 'scrobbling' | 'devices' | 'karaoke' | null, // a section to open settings on, once
 	scrobbleTrack: null as SongItem | null, // "Edit scrobble" from a track menu: the track to edit
@@ -2305,15 +2330,17 @@ export function initApp(mini = false): () => void {
 				st.error = undefined;
 			}
 		}),
-		api.onPlaybackError((msg, videoId) => {
-			toast.error(msg);
+		listen<CodedMessage>('playback-error', ({ payload }) => {
+			toast.error(eventText(payload, t));
 			// No `now-playing` follows a failed load: without this the track stays "loading", its play
 			// button spinning and its lyrics waiting (nowlyrics) until another song starts.
-			if (playback.now?.videoId === videoId && playback.now.streamClient === 'loading')
+			if (playback.now && playback.now.videoId === payload.videoId && playback.now.streamClient === 'loading')
 				playback.now.streamClient = 'failed';
 		}),
-		api.onPlaybackNotice((msg) => toast(msg)), // auto-skipped an unplayable track
-		api.onCoverError((msg) => toast.error(msg)), // playlist artwork YouTube wouldn't take
+		// auto-skipped an unplayable track
+		listen<CodedMessage>('playback-notice', ({ payload }) => toast(eventText(payload, t))),
+		// playlist artwork YouTube wouldn't take
+		listen<CodedMessage>('cover-error', ({ payload }) => toast.error(eventText(payload, t))),
 		api.onPlaylistToggled((e) => {
 			if (e.added) {
 				noteSavedIn(e.playlistId, [e.song.video_id]);

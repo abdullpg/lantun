@@ -3,6 +3,7 @@
 	import { FRAME } from '$lib/ballistics';
 	import { view } from '$lib/video.svelte';
 	import { heightAt, newWater, poke, still, stepWater, type Water } from '$lib/waterline';
+	import { AMP, travel } from '$lib/seekwave';
 
 	let {
 		pct,
@@ -12,7 +13,7 @@
 		strokeWidth = 3.5,
 		thumbWidth = 4,
 		thumbHeight = 18,
-		maxAmp = 2.8
+		maxAmp = AMP
 	}: {
 		pct: number;
 		paused: boolean;
@@ -35,7 +36,8 @@
 	let thumbEl: SVGLineElement | undefined = $state();
 	let seekW = 0;
 	let seekH = 16;
-	let wavePhase = 0;
+	/** Seconds the wave has been running. */
+	let waveTime = 0;
 	let waveAmp = 0;
 	let curPct = 0;
 	let displayPct = 0;
@@ -43,9 +45,20 @@
 	let curDuration = 0;
 	let curDragging = false;
 	let kickWave: () => void = () => {};
-	// The line is water (`waterline.ts`). The playhead bobs in it while the song plays, so its waves
-	// run away from it; paused, the ones already under way travel on and die out.
+	// The played part carries running water waves (`seekwave.ts`). On top of it the whole line is water
+	// (`waterline.ts`), which rain and the pointer ripple.
 	let water: Water = newWater(1);
+
+	/** What was last drawn, for `lift`. */
+	const drawn = { x0: 0, x1: 0, end: 0, a: 0 };
+	/** How far the line stands above its flat self at `x`: what rain lands and rolls on. */
+	function lift(x: number): number {
+		const { x0, x1, end, a } = drawn;
+		const played = x <= x1;
+		const pin = Math.min(1, Math.max(0, Math.min(x - x0, end - x) / 10));
+		const ripple = Math.max(-4.5, Math.min(4.5, heightAt(water, x))) * pin * (played ? 1 - 0.7 * a : 0.55);
+		return ripple + (played && a ? maxAmp * a * travel(x, waveTime, x0, x1) : 0);
+	}
 
 	/** Where the playhead sits along the line. */
 	function headAt(width: number, progress: number) {
@@ -53,16 +66,17 @@
 		return x0 + Math.min(1, Math.max(0, progress)) * Math.max(0, width - x0 * 2);
 	}
 	function advance(dt: number) {
-		if (waveAmp > 0) wavePhase = (wavePhase + (dt * Math.PI * 2) / 0.45) % (Math.PI * 2);
-		const a = waveAmp * waveAmp * (3 - 2 * waveAmp);
-		stepWater(water, dt, a > 0.01 ? { x: headAt(seekW, displayPct), height: maxAmp * a * Math.sin(wavePhase) } : undefined);
+		if (waveAmp > 0) waveTime += dt;
+		stepWater(water, dt);
 	}
-	/** The surface from `from` to `to`, pinned where the line starts and ends. */
-	function surface(from: number, to: number, cy: number, x0: number, end: number, scale: number) {
+	/** The line from `from` to `to`, pinned where it starts and ends. `tall` is the height of the
+	 *  wave on it, none for what is still to be played. */
+	function surface(from: number, to: number, cy: number, x0: number, end: number, scale: number, tall = 0) {
 		let d = '';
 		for (let x = from; ; x = Math.min(to, x + 2)) {
 			const pin = Math.min(1, Math.max(0, Math.min(x - x0, end - x) / 10));
-			const y = cy - Math.max(-maxAmp * 1.6, Math.min(maxAmp * 1.6, heightAt(water, x))) * pin * scale;
+			const ripple = Math.max(-4.5, Math.min(4.5, heightAt(water, x))) * pin * scale;
+			const y = cy - ripple - (tall ? tall * travel(x, waveTime, from, to) : 0);
 			d += `${d ? ' L' : 'M'} ${x.toFixed(1)} ${y.toFixed(2)}`;
 			if (x >= to) return d;
 		}
@@ -87,7 +101,9 @@
 		const ux2 = width - x0;
 		unplayedEl.setAttribute('d', ux2 > ux1 + 0.5 ? surface(ux1, ux2, cy, x0, ux2, 0.55) : '');
 		const x1 = thumbX - gap;
-		pathEl.setAttribute('d', x1 > x0 + 0.5 ? surface(x0, x1, cy, x0, ux2, 1) : '');
+		const a = waveAmp * waveAmp * (3 - 2 * waveAmp);
+		pathEl.setAttribute('d', x1 > x0 + 0.5 ? surface(x0, x1, cy, x0, ux2, 1 - 0.7 * a, maxAmp * a) : '');
+		Object.assign(drawn, { x0, x1, end: ux2, a });
 	}
 
 	$effect(() => {
@@ -110,6 +126,7 @@
 		// Read first so the effect depends on it: nothing runs for a window hidden to the tray.
 		if (!view.visible || !svgEl || !pathEl) return;
 		const svg = svgEl;
+		Object.assign(svg, { lift });
 		let raf = 0;
 		let lastT = 0;
 
@@ -171,11 +188,8 @@
 				seekH = h;
 				if (wider) {
 					water = newWater(w, { c: 90, damping: 0.9, beach: 8 });
-					// Already under way, not a flat line that starts rippling from the playhead.
-					if (curPlaying && motionMs(1000)) {
-						waveAmp = 1;
-						for (let i = 0; i < 180; i++) advance(1 / 60);
-					}
+					// Already under way, not a flat line that starts to rise.
+					if (curPlaying && motionMs(1000)) waveAmp = 1;
 				}
 				kickWave();
 			}

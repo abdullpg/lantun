@@ -25,8 +25,10 @@
 </script>
 
 <div class={SPLIT}>
-	<div class="slap plate grid size-[min(48vh,26rem,34vw)] place-items-center justify-self-center rounded-full" style="--d:1">
-		<span class="px-[12%] text-center text-[clamp(2rem,5vh,3.25rem)] {H2} text-(--pop)">{t(`recap.types.${kind}.name`)}</span>
+	<div class="slap grid size-[min(52vh,29rem,36vw)] -rotate-12 place-items-center justify-self-center rounded-full border-[6px] border-(--pop) p-3 text-(--pop)" style="--d:8">
+		<div class="grid size-full place-items-center rounded-full border-2 border-dashed border-(--pop)">
+			<span class="px-[9%] text-center text-[clamp(2.25rem,min(5.4vw,8vh),5rem)] {H2} font-bold! uppercase">{t(`recap.types.${kind}.name`)}</span>
+		</div>
 	</div>
 	<div class={COL}>
 		{@render kicker(t('recap.type_kicker'), 2)}

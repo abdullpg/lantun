@@ -50,3 +50,15 @@ on Linux/macOS next to the library in `<app data dir>/runtime/onnxruntime-1.24.4
 ## Microsoft Visual C++ Redistributable (Windows)
 
 - Limusic ships four Microsoft Visual C++ runtime DLLs in the Windows installer, in the `vcruntime` folder next to the app: vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll and msvcp140_1.dll (under 1 MB in total, version 14.44 or newer), unmodified, copied from the Visual Studio redistributable folder that Microsoft's licence terms allow applications to redistribute. `onnxruntime.dll` needs them. They are only loaded when karaoke is turned on; the loader refuses a copy older than 14.44, and if the folder is missing it uses the system's copy instead (the Microsoft Visual C++ Redistributable 14.44 or newer), showing a message with Microsoft's download link when that is missing or older.
+
+# Third-party notices: plugins
+
+Built into the app (`crates/plugin-host`), unmodified, from crates.io:
+
+- [wasmi](https://github.com/wasmi-labs/wasmi), MIT OR Apache-2.0: runs plugin code.
+- [wasmprinter](https://github.com/bytecodealliance/wasm-tools), Apache-2.0 WITH LLVM-exception OR
+  Apache-2.0 OR MIT: turns a plugin's module back into text for reading.
+- [rust-cssparser](https://github.com/servo/rust-cssparser), MPL-2.0: reads plugin CSS.
+- [ring](https://github.com/briansmith/ring), Apache-2.0 AND ISC: checks plugin signatures.
+- [zip](https://github.com/zip-rs/zip2), MIT: reads plugin packages.
+

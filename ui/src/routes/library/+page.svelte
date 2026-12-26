@@ -29,6 +29,7 @@
 	import DownloadsList from '$lib/components/DownloadsList.svelte';
 	import LibrarySongs from '$lib/components/LibrarySongs.svelte';
 	import LocalMusic from '$lib/components/LocalMusic.svelte';
+	import SavedLines from '$lib/components/SavedLines.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import PlaylistMenu from '$lib/components/PlaylistMenu.svelte';
 	import LogoMark from '$lib/components/LogoMark.svelte';
@@ -60,6 +61,11 @@
 	let tab = $state(page.url.searchParams.get('tab') ?? lastTab);
 	$effect(() => {
 		lastTab = tab;
+	});
+	// Sent here again while already here (the palette's "all saved lines").
+	$effect(() => {
+		const asked = page.url.searchParams.get('tab');
+		if (asked) untrack(() => (tab = asked));
 	});
 	// Uploads splits three ways (all / songs / albums): YouTube Music takes uploaded albums too, and
 	// they are a card grid rather than rows, so they can't just join the track list.
@@ -306,6 +312,9 @@
 			<Tabs.Trigger value="downloads">
 				 {t('library.downloads_tab')}
 			</Tabs.Trigger>
+			<Tabs.Trigger value="lines">
+				 {t('quotes.title')}
+			</Tabs.Trigger>
 			<a href="/history" data-slot="tabs-trigger" class="inline-flex h-full items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap hover:text-foreground">
 				{t('history.title')}
 			</a>
@@ -391,8 +400,9 @@
 				<LibrarySongs downloads />
 			{/if}
 		</Tabs.Content>
-		{#if tab === 'local' || tab === 'songs' || tab === 'uploads' || tab === 'downloads'}
-			<!-- nothing else: the grid states below have no bearing on these four -->
+		<Tabs.Content value="lines">{#if tab === 'lines'}<SavedLines />{/if}</Tabs.Content>
+		{#if tab === 'local' || tab === 'songs' || tab === 'uploads' || tab === 'downloads' || tab === 'lines'}
+			<!-- nothing else: the grid states below have no bearing on these five -->
 		{:else if loading}
 			<div use:scrollReveal class="card-grid">
 				{#each Array(12) as _, i (i)}

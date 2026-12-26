@@ -1,21 +1,26 @@
 <script lang="ts">
 	import * as api from '$lib/api';
+	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { refreshNowLyricsTranslation } from '$lib/nowlyrics.svelte';
 	import * as Select from '$lib/components/ui/select';
 
 	// The codes `translate.rs`'s TARGETS accepts, named by the platform.
 	const targets = 'id en ms ja ko zh-CN zh-TW es pt fr de it ru ar hi th vi tr pl uk nl'.split(' ');
-	const names = new Intl.DisplayNames(['id'], { type: 'language' });
+	// Catalog ids use `_` (pt_BR), the platform wants `-`.
+	const names = $derived(
+		new Intl.DisplayNames([currentLocale.id.replace('_', '-')], { type: 'language' })
+	);
 	const directions = [
-		{ key: 'lyrics_translate_id_to', label: 'Lirik Indonesia ke', fallback: 'en' },
-		{ key: 'lyrics_translate_to', label: 'Lirik bahasa lain ke', fallback: 'id' }
-	];
+		{ key: 'lyrics_translate_id_to', label: 'settings.translator.from_indonesian', fallback: 'en' },
+		{ key: 'lyrics_translate_to', label: 'settings.translator.from_other', fallback: 'id' }
+	] as const;
 
 	let { settings }: { settings: Record<string, string> } = $props();
 	let models = $state<string[]>([]);
 	let key = $state('');
 	let loading = $state(false);
-	let message = $state('');
+	// Worded on render, so a language switch re-words it too.
+	let message = $state<(() => string) | null>(null);
 	let autoLoaded = $state(false);
 
 	const provider = $derived(settings.lyrics_translate_provider ?? 'google');
@@ -43,13 +48,14 @@
 
 	async function loadModels() {
 		loading = true;
-		message = '';
+		message = null;
 		try {
 			models = await api.groqModels();
 			if (models.length && !models.includes(settings.lyrics_translate_model ?? '')) {
 				await save('lyrics_translate_model', models[0]);
 			}
-			message = `${models.length} model tersedia`;
+			const count = models.length;
+			message = () => t('settings.translator.models_available', { count });
 		} catch (e) {
 			message = explain(e);
 		} finally {
@@ -58,19 +64,18 @@
 	}
 
 	/** Groq's refusals in words; anything else as it came (the key is never part of it). */
-	function explain(e: unknown): string {
+	function explain(e: unknown): () => string {
 		const text = String(e);
-		if (text.includes('401')) return 'Groq menolak key ini. Periksa lagi di console.groq.com/keys.';
-		if (text.includes('429')) return 'Batas pemakaian Groq tercapai. Coba lagi sebentar.';
-		if (text.includes('format is invalid'))
-			return 'Ini bukan key Groq. Key Groq diawali gsk_ (dibuat di console.groq.com), bukan key Grok/xAI.';
-		return text;
+		if (text.includes('401')) return () => t('settings.translator.key_refused');
+		if (text.includes('429')) return () => t('settings.translator.rate_limited');
+		if (text.includes('format is invalid')) return () => t('settings.translator.not_groq_key');
+		return () => text;
 	}
 
 	// Not through `save`: the key must stay out of `settings`, and a refusal has to be said.
 	async function saveKey(value: string) {
 		loading = true;
-		message = '';
+		message = null;
 		try {
 			await api.setSetting('groq_api_key', value);
 		} catch (e) {
@@ -85,7 +90,7 @@
 		refreshNowLyricsTranslation();
 		if (value) await loadModels();
 		else {
-			message = 'Key dihapus dari perangkat ini.';
+			message = () => t('settings.translator.key_removed');
 			loading = false;
 		}
 	}
@@ -93,38 +98,35 @@
 
 <div class="space-y-3 border-t border-border/60 px-4 py-3.5">
 	<div>
-		<p class="text-sm font-medium">Penerjemah lirik</p>
-		<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-			Google tanpa key, hanya menerima teks lirik. Groq memakai API key Anda (disimpan terenkripsi)
-			dan menerima lirik beserta judul, artis, dan album agar lebih akurat.
-		</p>
+		<p class="text-sm font-medium">{t('settings.translator.title')}</p>
+		<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{t('settings.translator.hint')}</p>
 	</div>
 	<div class="grid gap-2 sm:grid-cols-2">
 		{#each directions as d (d.key)}
 			<label class="grid gap-1 text-xs text-muted-foreground">
-				<span>{d.label}</span>
+				<span>{t(d.label)}</span>
 				{@render choice(
-					d.label,
+					t(d.label),
 					settings[d.key] ?? d.fallback,
-					[['off', 'Tidak diterjemahkan'], ...targets.map((code) => [code, names.of(code) ?? code])],
+					[['off', t('settings.translator.off')], ...targets.map((code) => [code, names.of(code) ?? code])],
 					(v) => save(d.key, v)
 				)}
 			</label>
 		{/each}
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		Lirik yang bahasanya sudah sama dengan tujuan tidak diterjemahkan.
+		{t('settings.translator.same_language')}
 	</p>
 	<div class="grid gap-2 sm:grid-cols-2">
 		<label class="grid gap-1 text-xs text-muted-foreground">
-			<span>Provider</span>
-			{@render choice('Provider', provider, [['google', 'Google Translate'], ['groq', 'Groq Console Cloud']], (v) => save('lyrics_translate_provider', v))}
+			<span>{t('settings.translator.provider')}</span>
+			{@render choice(t('settings.translator.provider'), provider, [['google', 'Google Translate'], ['groq', 'Groq Console Cloud']], (v) => save('lyrics_translate_provider', v))}
 		</label>
 		{#if provider === 'groq'}
 			<label class="grid gap-1 text-xs text-muted-foreground">
-				<span>Model</span>
+				<span>{t('settings.translator.model')}</span>
 				{@render choice(
-					'Model',
+					t('settings.translator.model'),
 					settings.lyrics_translate_model ?? 'openai/gpt-oss-120b',
 					['openai/gpt-oss-120b', ...models.filter((m) => m !== 'openai/gpt-oss-120b')].map((m) => [m, m]),
 					(v) => save('lyrics_translate_model', v)
@@ -137,7 +139,8 @@
 			<input
 				class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm text-foreground"
 				type="password"
-				placeholder={configured ? 'API key tersimpan — isi untuk mengganti' : 'gsk_...'}
+				placeholder={configured ? t('settings.translator.key_saved_placeholder') : 'gsk_...'}
+				aria-label="Groq API key"
 				autocomplete="off"
 				spellcheck="false"
 				bind:value={key}
@@ -147,7 +150,7 @@
 				disabled={!key.trim() || loading}
 				onclick={() => saveKey(key.trim())}
 			>
-				Simpan & model
+				{t('settings.translator.save_key')}
 			</button>
 			{#if configured}
 				<button
@@ -155,12 +158,12 @@
 					disabled={loading}
 					onclick={() => saveKey('')}
 				>
-					Hapus
+					{t('common.remove')}
 				</button>
 			{/if}
 		</div>
-		{#if configured && !key}<p class="text-[11px] text-muted-foreground">API key sudah dikonfigurasi.</p>{/if}
-		{#if message}<p class="text-[11px] text-muted-foreground">{message}</p>{/if}
+		{#if configured && !key}<p class="text-[11px] text-muted-foreground">{t('settings.translator.key_configured')}</p>{/if}
+		{#if message}<p class="text-[11px] text-muted-foreground">{message()}</p>{/if}
 	{/if}
 </div>
 

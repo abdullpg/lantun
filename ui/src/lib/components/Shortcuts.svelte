@@ -37,6 +37,7 @@
 	import { freshen, MAX_PICKS } from '$lib/personal';
 	import { getDragItem, isDragItem, setDragItem } from '$lib/dnd';
 	import { t } from '$lib/i18n.svelte';
+	import { motionMs } from '$lib/theme.svelte';
 	import ItemMenu from './ItemMenu.svelte';
 
 	// Tiles are stored as a snapshot of the card, so a playlist that has gained tracks since it was
@@ -157,13 +158,13 @@
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}
 					<!-- group/pick, not `group`: nested unnamed groups would fire each other's hovers. -->
-					<div class="group/pick relative {big ? 'xl:row-span-2' : ''}" data-ctx data-pick={item.id} animate:flip={{ duration: 200 }}>
+					<div class="group/pick relative {big ? 'xl:row-span-2' : ''}" data-ctx data-pick={item.id} animate:flip={{ duration: motionMs(200) }}>
 						<!-- Where the drop lands: a bar down the leading edge of the tile it goes in front of. -->
 						{#if before === item.id}
 							<div class="absolute -left-1 bottom-0 top-0 z-20 w-0.5 rounded-full bg-primary"></div>
 						{/if}
 						<div
-							class="flex {big ? 'h-18 gap-3 p-2 xl:h-full xl:min-h-36 xl:gap-4 xl:p-3' : 'h-18 gap-3 p-2'} cursor-pointer items-center overflow-hidden rounded-2xl border border-foreground/[0.06] bg-foreground/5 text-left transition-colors hover:bg-foreground/10"
+							class="flex {big ? 'h-18 gap-3 p-2 xl:h-full xl:min-h-36 xl:gap-4 xl:p-3' : 'h-18 gap-3 p-2'} cursor-pointer items-center overflow-hidden rounded-2xl border border-foreground/[0.06] bg-foreground/5 text-left transition-colors group-hover/pick:bg-foreground/10"
 							data-pick-tile
 							role="button"
 							tabindex="0"
@@ -180,8 +181,9 @@
 							title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
 						>
 							<!-- Art bleeds into the tile's leading edge (a circle can't, so an artist's is
-							     inset). Play lives *on* the cover rather than as a third control on the right:
-							     no reserved gutter, and it puts the action where the eye already is. -->
+							     inset). Play lives *on* the cover (below, outside the tile) rather than as a
+							     third control on the right: no reserved gutter, and it puts the action where
+							     the eye already is. -->
 							<div
 								class="relative shrink-0 overflow-hidden bg-muted {round
 									? 'rounded-full'
@@ -209,23 +211,6 @@
 										{/if}
 									</div>
 								{/if}
-								{#if !round}
-									<button
-										class="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/60 focus-visible:shown group-hover/pick:shown {busy === item.id ? 'shown!' : ''}"
-										disabled={busy === item.id}
-										aria-label={t('a11y.play_item', { title: item.title })}
-										onclick={(e) => {
-											e.stopPropagation();
-											play(item);
-										}}
-									>
-										{#if busy === item.id}
-											<LimusicLoader class="size-7 text-white" />
-										{:else}
-											<HugeiconsIcon icon={PlayIcon} class="h-5 w-5" />
-										{/if}
-									</button>
-								{/if}
 							</div>
 							<!-- pr-14 keeps the title clear of the ⋯ and remove buttons in the corner. -->
 							<div class="min-w-0 flex-1 pr-14">
@@ -235,6 +220,25 @@
 								{/if}
 							</div>
 						</div>
+						<!-- A sibling of the tile, laid over its cover: a button inside `role="button"` is
+						     read as part of the tile by a screen reader, and skipped. The offsets are the
+						     tile's padding plus its 1px border. -->
+						{#if !round}
+							<button
+								class="absolute inset-y-0 my-auto flex cursor-pointer items-center justify-center rounded-xl bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/60 focus-visible:shown group-hover/pick:shown {big
+									? 'left-[9px] size-14 xl:left-[13px] xl:size-28'
+									: 'left-[9px] size-14'} {busy === item.id ? 'shown!' : ''}"
+								disabled={busy === item.id}
+								aria-label={t('a11y.play_item', { title: item.title })}
+								onclick={() => play(item)}
+							>
+								{#if busy === item.id}
+									<LimusicLoader class="size-7 text-white" />
+								{:else}
+									<HugeiconsIcon icon={PlayIcon} class="h-5 w-5" />
+								{/if}
+							</button>
+						{/if}
 						<ItemMenu
 							{item}
 							triggerClass="absolute right-7 top-1 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:shown focus-visible:ring-2 focus-visible:ring-ring group-hover/pick:shown"

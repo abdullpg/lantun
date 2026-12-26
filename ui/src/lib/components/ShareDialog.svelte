@@ -3,8 +3,6 @@
 	// see what you're about to send. Opened from any ⋯ menu via `openShare`, mounted once in the
 	// layout like AddToPlaylist.
 	import { untrack } from 'svelte';
-	import { fade, scale } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, Copy01Icon, Tick02Icon, Alert02Icon } from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
@@ -16,8 +14,12 @@
 	import { thumb } from '$lib/thumb';
 	import { formatClock, parseClock } from '$lib/timecode';
 	import { playback, ui, toast } from '$lib/player.svelte';
-	import { windowCorners } from '$lib/win.svelte';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import { t } from '$lib/i18n.svelte';
+
+	// What is being shared, kept while the dialog fades out: closing clears `ui.share` first.
+	let last: BrowseItem | null = null;
+	const item = $derived((last = ui.share ?? last));
 
 	// Playlist browseIds carry a `VL` prefix that the watch/playlist URLs don't take.
 	function shareUrl(item: BrowseItem, start?: number | null): string {
@@ -43,7 +45,7 @@
 	// song's only while it is still the one playing: the track can change under an open dialog.
 	let openLength = $state(0);
 	const trackLength = $derived(
-		ui.share?.id === playback.now?.videoId ? playback.duration || openLength : openLength
+		item?.id === playback.now?.videoId ? playback.duration || openLength : openLength
 	);
 	const parsedStart = $derived(canStartAt && atTime ? parseClock(startText) : null);
 	// A switched-on box that doesn't parse, or points past the end of the track, is flagged with a
@@ -58,7 +60,7 @@
 	});
 	const startSecs = $derived(startError ? null : parsedStart);
 
-	const url = $derived(ui.share ? shareUrl(ui.share, startSecs) : '');
+	const url = $derived(item ? shareUrl(item, startSecs) : '');
 	let copied = $state(false);
 
 	// A private playlist's link 404s for everyone else, so the modal has to say so before the link
@@ -69,10 +71,12 @@
 	// Keeps the toggle on screen after it has been flipped public, so the flip can be undone.
 	let wasPrivate = $state(false);
 	// Liked Music reports as owned but has no editable privacy (same carve-out as the playlist page).
-	const canToggle = $derived(owned && ui.share?.id.replace(/^VL/, '') !== 'LM');
+	const canToggle = $derived(owned && item?.id.replace(/^VL/, '') !== 'LM');
 
 	$effect(() => {
 		const item = ui.share;
+		if (!item) return; // closing: leave the sheet as it is while it fades
+		copied = false;
 		privacy = undefined;
 		owned = false;
 		wasPrivate = false;
@@ -81,10 +85,10 @@
 		// every position tick, and not when the track changes under it, which would drop the row
 		// and whatever was typed into it.
 		const playing = untrack(() => playback.now?.videoId);
-		canStartAt = !!item && item.kind === 'song' && item.id === playing;
+		canStartAt = item.kind === 'song' && item.id === playing;
 		startText = canStartAt ? formatClock(untrack(() => playback.position)) : '';
 		openLength = canStartAt ? untrack(() => playback.duration) : 0;
-		if (!item || item.kind !== 'playlist') return;
+		if (item.kind !== 'playlist') return;
 		const key = `playlist:${item.id}`;
 		const apply = (p: PlaylistPage) => {
 			// The modal may have been closed or retargeted while the fetch was in flight.
@@ -127,7 +131,6 @@
 
 	function close() {
 		ui.share = null;
-		copied = false;
 	}
 
 	function copy() {
@@ -141,27 +144,11 @@
 	}
 </script>
 
-<svelte:window
-	onkeydown={(e) => {
-		if (ui.share && e.key === 'Escape') close();
-	}}
-/>
-
-{#if ui.share}
-	<div
-		transition:fade={{ duration: 150 }}
-		class="fixed inset-0 z-[49] flex items-center justify-center bg-black/15 p-4 {windowCorners()}"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) close();
-		}}
-	>
-		<div
-			transition:scale={{ duration: 180, start: 0.96, easing: cubicOut }}
-			class="w-full max-w-md rounded-xl border bg-card p-4 shadow-xl"
-		>
+<Dialog.Root open={!!ui.share} onOpenChange={(open) => open || close()}>
+	<Dialog.Content showCloseButton={false} class="block p-4">
+		{#if item}
 			<div class="mb-4 flex items-center justify-between">
-				<h2 class="text-base font-semibold">{t('dialogs.share.title')}</h2>
+				<Dialog.Title class="font-sans text-base leading-normal font-semibold">{t('dialogs.share.title')}</Dialog.Title>
 				<button
 					class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 					onclick={close}
@@ -172,11 +159,11 @@
 			</div>
 
 			<div class="flex items-center gap-4">
-				{#if ui.share.thumbnail}
+				{#if item.thumbnail}
 					<img data-fallback
-						src={thumb(ui.share.thumbnail, 400)}
+						src={thumb(item.thumbnail, 400)}
 						alt=""
-						class="h-20 w-20 shrink-0 object-cover {ui.share.kind === 'artist'
+						class="h-20 w-20 shrink-0 object-cover {item.kind === 'artist'
 							? 'rounded-full'
 							: 'rounded-lg'}"
 					/>
@@ -184,9 +171,9 @@
 					<div class="h-20 w-20 shrink-0 rounded-lg bg-muted"></div>
 				{/if}
 				<div class="min-w-0">
-					<div class="truncate font-medium">{ui.share.title}</div>
-					{#if ui.share.subtitle}
-						<div class="truncate text-sm text-muted-foreground">{ui.share.subtitle}</div>
+					<div class="truncate font-medium">{item.title}</div>
+					{#if item.subtitle}
+						<div class="truncate text-sm text-muted-foreground">{item.subtitle}</div>
 					{/if}
 				</div>
 			</div>
@@ -261,6 +248,6 @@
 					/>
 				</div>
 			{/if}
-		</div>
-	</div>
-{/if}
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>
