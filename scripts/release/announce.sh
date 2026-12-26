@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Post a finished release to the Limusic Discord: the first paragraph of its notes, a link to the
+# Post a finished release to the Lantun Discord: the first paragraph of its notes, a link to the
 # rest, and a ping for the members who opted in. A release goes to #announcements and pings Desktop
 # Pings; a release candidate goes to #betas and pings Desktop Beta Pings.
 #
 # release.sh runs this once the release is verified complete. If that run stopped early (Ctrl-C, a
 # failed build re-dispatched by hand), post it yourself once every binary is attached:
-#   scripts/announce.sh v1.4.0
+#   scripts/release/announce.sh v1.4.0
 #
 # The webhook URLs stay out of the repo: one line each in ~/.config/limusic/discord-releases and
 # ~/.config/limusic/discord-betas. Without the file this does nothing, so it never posts from
@@ -17,7 +17,7 @@ TITLE="Lantun"
 RELEASE_ROLE="1571649724526633040" # Desktop Pings
 BETA_ROLE="1571660378113446048"    # Desktop Beta Pings
 BETA_SETTING="Settings ▸ About ▸ Beta versions"
-TAG="${1:?usage: scripts/announce.sh <tag>}"
+TAG="${1:?usage: scripts/release/announce.sh <tag>}"
 
 REL="$(gh release view "$TAG" --repo "$REPO" --json isPrerelease,url,body)"
 if [ "$(jq -r .isPrerelease <<<"$REL")" = true ]; then

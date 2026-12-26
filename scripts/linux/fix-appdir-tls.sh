@@ -99,18 +99,18 @@
 #   - It must not be a plugin directory. Host gio modules are built against the host's GLib; that
 #     half of v0.2.11 is what produced the gvfs errors, and defect 4 is the last of it.
 #
-# Usage:  scripts/fix-appdir-tls.sh [bundle-dir]     (default: target/release/bundle/appimage)
+# Usage:  scripts/linux/fix-appdir-tls.sh [bundle-dir]     (default: target/release/bundle/appimage)
 # Runs from CI (.github/workflows/linux-release.yml) and by hand after a local
 # `cargo tauri build --bundles appimage` when you want to test the repaired AppDir.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 BUNDLE="${1:-target/release/bundle/appimage}"
-APPDIR="$(readlink -f "$BUNDLE/limusic.AppDir" 2>/dev/null || true)"
+APPDIR="$(readlink -f "$BUNDLE/Lantun.AppDir" 2>/dev/null || true)"
 [ -n "$APPDIR" ] && [ -d "$APPDIR" ] || {
-  echo "no AppDir at $BUNDLE/limusic.AppDir — run \`cargo tauri build --bundles appimage\` first"; exit 1; }
-APPIMAGE="$(ls "$BUNDLE"/limusic_*.AppImage 2>/dev/null | head -1 || true)"
-[ -n "$APPIMAGE" ] || { echo "no limusic_*.AppImage in $BUNDLE"; exit 1; }
+  echo "no AppDir at $BUNDLE/Lantun.AppDir — run \`cargo tauri build --bundles appimage\` first"; exit 1; }
+APPIMAGE="$(ls "$BUNDLE"/Lantun_*.AppImage 2>/dev/null | head -1 || true)"
+[ -n "$APPIMAGE" ] || { echo "no Lantun_*.AppImage in $BUNDLE"; exit 1; }
 APPIMAGE="$(readlink -f "$APPIMAGE")"
 
 # Libraries that must come from the HOST, never from us. Bundling one of these shadows the host's
@@ -238,7 +238,7 @@ done
 #     plays one muted video-only VP9 stream. The set below is that pipeline, plus mp4 and the audio
 #     decoders in case a stream ever carries sound, plus an audio sink because WebKit builds one
 #     either way. If WebKit turns out to want something else, the element check in
-#     scripts/appdir-foreign-check.sh is what will say so.
+#     scripts/linux/appdir-foreign-check.sh is what will say so.
 GST_PLUGINS="libgstcoreelements.so libgsttypefindfunctions.so libgstplayback.so libgstapp.so
              libgstaudioconvert.so libgstaudioresample.so libgstvolume.so
              libgstvideoconvertscale.so libgstmatroska.so libgstisomp4.so libgstvpx.so
@@ -345,7 +345,7 @@ echo "==> Overriding GIO_EXTRA_MODULES with the bundled module dirs…"
 # silently leave half the fix out.
 grep -q 'GIO_MODULE_DIR' "$HOOK" || cat >> "$HOOK" <<'EOF'
 
-# Limusic: the value written above is unusable — it contains a literal newline and an absolute path
+# Lantun: the value written above is unusable — it contains a literal newline and an absolute path
 # into the build machine's target/ dir. Bundled dirs only: host modules are built against the host's
 # GLib and fail to load into ours (gvfs wants g_variant_builder_init_static, GLib >= 2.84).
 export GIO_EXTRA_MODULES="$APPDIR/usr/lib/gio/modules:$APPDIR/usr/lib64/gio/modules"
@@ -378,7 +378,7 @@ echo "==> bundled gio modules: $MODS"
 #     fallback.
 grep -q 'gnutls-fallback' "$HOOK" || cat >> "$HOOK" <<'EOF'
 
-# Limusic: the gnutls stack is deliberately off the library path (defect 6). Ubuntu's gnutls
+# Lantun: the gnutls stack is deliberately off the library path (defect 6). Ubuntu's gnutls
 # hardcodes /etc/ssl/certs/ca-certificates.crt as its trust store, so on a host that keeps its CA
 # bundle anywhere else (openSUSE) ours leaves the webview trusting nothing. The host's own gnutls
 # knows where the host's trust store is.
@@ -391,7 +391,7 @@ grep -q 'gnutls-fallback' "$HOOK" || cat >> "$HOOK" <<'EOF'
 #   - otherwise the host's gnutls plus our nettle 3 alone, for the bundled libarchive and libsrt.
 #     openSUSE, on nettle 4.0 without that file. Our symbols are NETTLE_8 and the host's NETTLE_9,
 #     so the two never bind each other's.
-# Whatever this picks, scripts/appdir-foreign-check.sh counts the trust anchors that come out of it.
+# Whatever this picks, scripts/linux/appdir-foreign-check.sh counts the trust anchors that come out of it.
 _has() {
   for _d in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib /lib64 /lib/x86_64-linux-gnu; do
     [ -e "$_d/$1" ] && return 0
@@ -416,7 +416,7 @@ EOF
 #     this block silently skip itself there.
 grep -q 'GST_PLUGIN_SYSTEM_PATH_1_0' "$HOOK" || cat >> "$HOOK" <<'EOF'
 
-# Limusic: WebKit decodes <video> through GStreamer, and the plugins travel with us (defect 5).
+# Lantun: WebKit decodes <video> through GStreamer, and the plugins travel with us (defect 5).
 # _1_0 is the versioned spelling GStreamer 1.x reads first, and SYSTEM_PATH replaces the compiled-in
 # /usr/lib/x86_64-linux-gnu/gstreamer-1.0 rather than adding to it, so a Debian host's own plugins
 # are never loaded into the older GStreamer we ship.

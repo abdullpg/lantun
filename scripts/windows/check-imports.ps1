@@ -7,7 +7,7 @@
   The karaoke runtime (ONNX Runtime, DirectML, D3D12/DXGI, the C++ runtime) must never show up
   here: it is loaded by full path only when karaoke is turned on. A delay-load section fails too.
 
-  Usage: scripts\check-windows-imports.ps1 -Exe target\release\limusic-app.exe
+  Usage: scripts\windows\check-imports.ps1 -Exe target\release\limusic-app.exe
   Compare a build made the way releases are (the tauri CLI, or STATIC_VCRUNTIME=true): a plain
   `cargo build` links the VC runtime dynamically and adds vcruntime140*.dll.
 
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
-if (-not $AllowList) { $AllowList = Join-Path (Split-Path -Parent $PSScriptRoot) '.github\windows-exe-imports.txt' }
+if (-not $AllowList) { $AllowList = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.github\windows-exe-imports.txt' }
 
 function Find-Dumpbin {
     $cmd = Get-Command dumpbin.exe -ErrorAction SilentlyContinue

@@ -27,7 +27,7 @@ name: Linux release binaries
 # missing GLIBC symbol. Built here it matches the AppImage's 2.39, which is what the hand-written
 # `libc6 (>= 2.39)` in tauri.conf.json claims.
 #
-# scripts/release.sh (run on Fedora) still builds and publishes the .rpm — an rpm links against the
+# scripts/release/release.sh (run on Fedora) still builds and publishes the .rpm — an rpm links against the
 # host's system libs, so Fedora is the correct place to build it.
 #
 # It can also be run by hand against an older tag to backfill:
@@ -42,7 +42,7 @@ name: Linux release binaries
 # by a release executes on the *tag* ref, so every such build wrote a cache no later run could ever
 # read and then recompiled from scratch. Windows was paying 11m25s of cold Rust compile on every
 # single release because of it. A dispatched run executes on master, so the cache is shared, while
-# the checkout below still pins the build to the tag. scripts/release.sh dispatches both workflows.
+# the checkout below still pins the build to the tag. scripts/release/release.sh dispatches both workflows.
 # Consequence: publishing a release from the GitHub UI builds nothing. Use the script.
 on:
   workflow_dispatch:
@@ -271,7 +271,7 @@ jobs:
           # coupled to the build host's config and leave the webview with no TLS backend anywhere
           # else. Repacking invalidates the bundler's signature, so the script re-signs — which is
           # why it runs inside this step, where the key is in scope.
-          scripts/fix-appdir-tls.sh
+          scripts/linux/fix-appdir-tls.sh
 
       # v0.2.11 shipped an AppImage that couldn't start on a host without JACK, because libmpv
       # DT_NEEDs libjack.so.0 and linuxdeploy excludes it. Everything the bundle links must either be
@@ -311,7 +311,7 @@ jobs:
           done < /tmp/needed.txt
           if [ -n "$MISSING" ]; then
             echo "::error::bundle links libraries it neither ships nor can assume:$MISSING"
-            echo "Bundle them in scripts/fix-appdir-tls.sh, or add them to HOST_BASELINE if every distro really has them."
+            echo "Bundle them in scripts/linux/fix-appdir-tls.sh, or add them to HOST_BASELINE if every distro really has them."
             exit 1
           fi
           echo "every DT_NEEDED is either bundled or a host baseline library"
@@ -334,7 +334,7 @@ jobs:
         run: |
           set -euo pipefail
           APPDIR="$PWD/target/release/bundle/appimage/limusic.AppDir"
-          CHECK="$PWD/scripts/appdir-foreign-check.sh"
+          CHECK="$PWD/scripts/linux/appdir-foreign-check.sh"
           IMAGES="debian:sid archlinux:latest opensuse/tumbleweed"
 
           pids=""
@@ -614,7 +614,7 @@ jobs:
 
           # semver_gt A B: A ranks above B. x.y.z numerically, then a release above its own
           # prereleases, then prerelease suffixes by version sort. `sort -V` alone gets the middle
-          # rule backwards (it puts 1.1.0-rc.1 after 1.1.0). Same function as scripts/release.sh.
+          # rule backwards (it puts 1.1.0-rc.1 after 1.1.0). Same function as scripts/release/release.sh.
           semver_gt() {
             [ "$1" != "$2" ] || return 1
             local a="${1%%-*}" b="${2%%-*}"
@@ -626,7 +626,7 @@ jobs:
             [ "$2" != "$b" ] || return 1
             [ "$(printf '%s\n%s\n' "${1#*-}" "${2#*-}" | sort -V | tail -1)" = "${1#*-}" ]
           }
-          # Created once by hand (RELEASING.md §8), and scripts/release.sh refuses to run without it.
+          # Created once by hand (RELEASING.md §8), and scripts/release/release.sh refuses to run without it.
           # An RC exists for the beta channel, so it fails without one; a stable release is complete
           # without it and only warns.
           if ! BETA_ID="$(retry 3 gh api "repos/$GITHUB_REPOSITORY/releases/tags/beta" --jq .id)"; then

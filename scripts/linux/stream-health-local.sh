@@ -8,8 +8,8 @@
 # no amount of session work fixes it. A home connection gets the real answer, which is also the
 # answer the users get. The other live tests are IP-agnostic and stay in the workflow.
 #
-#   scripts/stream-health-local.sh            # run once, notify only if something broke
-#   scripts/stream-health-local.sh --install  # set up the daily systemd user timer
+#   scripts/linux/stream-health-local.sh            # run once, notify only if something broke
+#   scripts/linux/stream-health-local.sh --install  # set up the daily systemd user timer
 #   systemctl --user list-timers limusic-stream-health.timer
 #
 # It tests `origin/dev` in a worktree of its own, never the checkout this script sits in: that one
@@ -31,7 +31,7 @@
 # `gh issue create` in the red branch, not a service.
 set -uo pipefail
 
-REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/limusic"
 LOG="$STATE/stream-health.log"
 HISTORY="$STATE/stream-health.history"
@@ -42,16 +42,16 @@ if [[ "${1:-}" == "--install" ]]; then
   mkdir -p "$UNITS"
   cat > "$UNITS/limusic-stream-health.service" <<EOF
 [Unit]
-Description=Limusic: can YouTube still stream a whole track
+Description=Lantun: can YouTube still stream a whole track
 After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=$REPO/scripts/stream-health-local.sh
+ExecStart=$REPO/scripts/linux/stream-health-local.sh
 EOF
   cat > "$UNITS/limusic-stream-health.timer" <<'EOF'
 [Unit]
-Description=Daily Limusic stream health check
+Description=Daily Lantun stream health check
 
 [Timer]
 OnCalendar=daily
@@ -139,17 +139,17 @@ kept="$STATE/stream-health-$(date +%F-%H%M%S).log"
 why=$(grep -A1 'panicked at' <<< "$main" | grep -v -e 'panicked at' -e '^--$' | cut -c1-160 | head -3)
 case $verdict in
   ok)
-    [[ $cap == lifted ]] && notify-send "Limusic: the #292 rustypipe cap has lifted" \
+    [[ $cap == lifted ]] && notify-send "Lantun: the #292 rustypipe cap has lifted" \
       "rustypipe URLs stream to the end again. Drop the rustypipe_url_streams_to_the_end skip from stream-health.yml." 2>/dev/null
     exit 0 ;;
   build)
-    notify-send -u critical "Limusic: stream check did not build" \
+    notify-send -u critical "Lantun: stream check did not build" \
       "origin/dev $sha does not compile, so nothing was asked of YouTube. See $kept" 2>/dev/null ;;
   flagged)
-    notify-send -u critical "Limusic: YouTube is bot-challenging this IP" \
+    notify-send -u critical "Lantun: YouTube is bot-challenging this IP" \
       "Not a code break, and it lifts on its own. Keep live testing off this IP meanwhile. See $kept" 2>/dev/null ;;
   red)
-    notify-send -u critical "Limusic: YouTube stream check failed" \
+    notify-send -u critical "Lantun: YouTube stream check failed" \
       "${why:-${note:-no panic message}} (dev $sha, $kept)" 2>/dev/null ;;
 esac
 exit "$status"

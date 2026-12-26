@@ -12,7 +12,7 @@ name: Stream health
 # `crates/innertube/tests/live_smoke.rs` says in its failure message which part of the chain went.
 #
 # THE TWO TESTS THAT ASK FOR AUDIO BYTES DO NOT RUN HERE, they run from a home connection via
-# `scripts/stream-health-local.sh`. YouTube answers a GitHub runner's `/player` with UNPLAYABLE
+# `scripts/linux/stream-health-local.sh`. YouTube answers a GitHub runner's `/player` with UNPLAYABLE
 # "Sign in to confirm you're not a bot", and rustypipe's resolve with the same sentence, because
 # Actions runners sit in Azure ranges. Measured 2026-09-24 over three runs: the runner bootstraps a
 # perfectly good visitorData (520 chars, same length as a working one here) and is refused anyway,
@@ -72,7 +72,7 @@ jobs:
       #
       # `direct_clients_resolve_and_stream` and `rustypipe_url_is_fetchable` are skipped for the
       # reason in the header: they are bot-challenged from any runner IP. They are the two
-      # `scripts/stream-health-local.sh` runs, so keep the two lists in step if either name moves.
+      # `scripts/linux/stream-health-local.sh` runs, so keep the two lists in step if either name moves.
       - name: Live extraction suite
         run: >-
           cargo test -p innertube --features integration-tests --
@@ -84,4 +84,4 @@ jobs:
         run: |
           echo "::notice::A red run usually means YouTube changed something, not that a commit broke."
           echo "::notice::cipher_registries red: YouTube rotated player.js and the registries are behind."
-          echo "::notice::Whether a track still streams is not answered here: scripts/stream-health-local.sh."
+          echo "::notice::Whether a track still streams is not answered here: scripts/linux/stream-health-local.sh."

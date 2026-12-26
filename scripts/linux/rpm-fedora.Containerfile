@@ -1,4 +1,4 @@
-# Build host for the release rpm (scripts/rpm-fedora.sh). Fedora 44: glibc 2.43 and OpenSSL 3, the
+# Build host for the release rpm (scripts/linux/rpm-fedora.sh). Fedora 44: glibc 2.43 and OpenSSL 3, the
 # floor every rpm had while releases were cut on a Fedora machine. No node: the SPA is built on the
 # host and handed in.
 FROM registry.fedoraproject.org/fedora:44

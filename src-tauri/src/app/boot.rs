@@ -125,7 +125,7 @@ pub(crate) fn prepare_process() {
     #[cfg(target_os = "linux")]
     {
         // The AppImage's AppRun hook (linuxdeploy-plugin-gtk, shipped by Tauri's bundler) exports
-        // GDK_BACKEND=x11 over whatever the user set. `scripts/fix-appdir-tls.sh` deletes that line,
+        // GDK_BACKEND=x11 over whatever the user set. `scripts/linux/fix-appdir-tls.sh` deletes that line,
         // so the AppImage picks its backend the way GTK does: Wayland on a Wayland session. Through
         // XWayland a frame costs more to present: `ui/perf/framecost.py`, one small animation at
         // 1300x720, CPU per frame across the UI process, the web compositor and Xwayland, 6.5 ms on

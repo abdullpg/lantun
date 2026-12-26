@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Check a Limusic AppDir on a distro that isn't the build host. Runs INSIDE a container, with the
+# Check a Lantun AppDir on a distro that isn't the build host. Runs INSIDE a container, with the
 # AppDir mounted at /app, and installs the desktop packages it needs itself.
 #
-#   podman run --rm -v "$PWD/target/release/bundle/appimage/limusic.AppDir:/app:ro,z" \
-#     -v "$PWD/scripts/appdir-foreign-check.sh:/check.sh:ro,z" debian:sid bash /check.sh
+#   podman run --rm -v "$PWD/target/release/bundle/appimage/Lantun.AppDir:/app:ro,z" \
+#     -v "$PWD/scripts/linux/appdir-foreign-check.sh:/check.sh:ro,z" debian:sid bash /check.sh
 #
 # Also runs against a published release: extract it with `--appimage-extract` and mount
 # squashfs-root instead. CI calls it for debian:sid, archlinux and opensuse/tumbleweed on every
@@ -37,7 +37,7 @@
 set -uo pipefail
 
 APPDIR=/app
-BIN="$APPDIR/usr/bin/limusic-app"
+BIN="$APPDIR/usr/bin/lantun"
 FAIL=0
 step() { printf '\n── %s\n' "$1"; }
 bad()  { echo "   FAIL: $1"; FAIL=1; }
@@ -139,7 +139,7 @@ for d in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib; do
   done
 done
 if [ "$BROKEN" = 1 ]; then
-  bad "the AppDir breaks host libraries the app loads at runtime — drop the shadowing library from the AppDir in scripts/fix-appdir-tls.sh"
+  bad "the AppDir breaks host libraries the app loads at runtime — drop the shadowing library from the AppDir in scripts/linux/fix-appdir-tls.sh"
 else
   echo "   clean"
 fi

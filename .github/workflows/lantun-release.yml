@@ -286,7 +286,7 @@ jobs:
 
       - name: Import table check
         shell: pwsh
-        run: ./scripts/check-windows-imports.ps1 -Exe target/release/lantun.exe
+        run: ./scripts/windows/check-imports.ps1 -Exe target/release/lantun.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -682,11 +682,6 @@ jobs:
       # recreate it from repo secrets. Missing secrets are a warning, not a failure: the app is
       # fully functional without Last.fm.
 
-      - name: Point the upstream AppDir scripts at Lantun's names
-        run: |
-          sed -i 's/limusic\.AppDir/Lantun.AppDir/g; s/limusic_\*\.AppImage/Lantun_*.AppImage/g' scripts/fix-appdir-tls.sh
-          sed -i 's#usr/bin/limusic-app#usr/bin/lantun#g' scripts/appdir-foreign-check.sh
-
       - name: Build the AppImage
         env:
           NO_STRIP: "true"
@@ -695,7 +690,7 @@ jobs:
           set -euo pipefail
           (cd ui && pnpm build)
           tauri build --bundles appimage --config '{"build":{"beforeBuildCommand":""}}'
-          scripts/fix-appdir-tls.sh
+          scripts/linux/fix-appdir-tls.sh
 
       - name: Check nothing is missing from the bundle
         run: |
@@ -730,7 +725,7 @@ jobs:
           done < /tmp/needed.txt
           if [ -n "$MISSING" ]; then
             echo "::error::bundle links libraries it neither ships nor can assume:$MISSING"
-            echo "Bundle them in scripts/fix-appdir-tls.sh, or add them to HOST_BASELINE if every distro really has them."
+            echo "Bundle them in scripts/linux/fix-appdir-tls.sh, or add them to HOST_BASELINE if every distro really has them."
             exit 1
           fi
           echo "every DT_NEEDED is either bundled or a host baseline library"
@@ -754,7 +749,7 @@ jobs:
         run: |
           set -euo pipefail
           APPDIR="$PWD/target/release/bundle/appimage/Lantun.AppDir"
-          CHECK="$PWD/scripts/appdir-foreign-check.sh"
+          CHECK="$PWD/scripts/linux/appdir-foreign-check.sh"
           IMAGES="debian:sid archlinux:latest opensuse/tumbleweed"
 
           pids=""

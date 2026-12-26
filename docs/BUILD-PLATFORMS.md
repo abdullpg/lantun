@@ -53,7 +53,7 @@ cargo tauri build --bundles deb   # → target/release/bundle/deb/limusic_*.deb
   new, add it there by hand. A forgotten entry produces a package that installs cleanly and then
   refuses to start, so the workflow's `Verify the .deb installs and resolves its libraries` step
   installs it on a clean Ubuntu 24.04 and fails on the first unresolved `ldd` line.
-- A freshly bundled AppDir is **not portable** until `scripts/fix-appdir-tls.sh` has run over it —
+- A freshly bundled AppDir is **not portable** until `scripts/linux/fix-appdir-tls.sh` has run over it —
   linuxdeploy bundles the host's TLS trust stack (whose CA anchors live outside the bundle) and
   writes a `GIO_EXTRA_MODULES` containing a literal newline and a path into your own `target/` dir,
   which leaves the webview with `GDummyTlsBackend` and no HTTPS anywhere but this machine. CI runs
@@ -102,7 +102,7 @@ cargo tauri build --bundles deb   # → target/release/bundle/deb/limusic_*.deb
    cd ui; pnpm build; cd ..
    cargo tauri build          # → target/release/bundle/{msi,nsis}/limusic_*.{msi,exe}
    ```
-7. **Check the import table:** `powershell -ExecutionPolicy Bypass -File scripts\check-windows-imports.ps1 -Exe target\release\limusic-app.exe`.
+7. **Check the import table:** `powershell -ExecutionPolicy Bypass -File scripts\windows\check-imports.ps1 -Exe target\release\limusic-app.exe`.
    Every load-time import is a DLL each user needs just to *start* the app (and auto-update ships
    the exe to everyone), so it must match `.github/windows-exe-imports.txt` exactly. CI checks the
    same thing in `checks.yml` and `windows-release.yml`. Compare a build linked the way releases
@@ -136,7 +136,7 @@ cargo tauri build --bundles deb   # → target/release/bundle/deb/limusic_*.deb
 
 > **You normally don't need to do any of this.** The `.dmg` and the updater bundle are built in CI,
 > `.github/workflows/macos-release.yml`, on a pinned `macos-15` (Apple Silicon) runner, dispatched
-> by `scripts/release.sh`. This section is for debugging a macOS problem locally.
+> by `scripts/release/release.sh`. This section is for debugging a macOS problem locally.
 
 1. **Toolchain:** Rust, Xcode Command Line Tools (`xcode-select --install`), Node/pnpm.
 2. **libmpv:** `brew install mpv` (installs `libmpv.2.dylib` under `$(brew --prefix)/lib`).

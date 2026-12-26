@@ -238,4 +238,4 @@ jobs:
 
       - name: Import table check
         shell: pwsh
-        run: ./scripts/check-windows-imports.ps1 -Exe target/debug/limusic-app.exe
+        run: ./scripts/windows/check-imports.ps1 -Exe target/debug/limusic-app.exe
