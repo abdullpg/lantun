@@ -684,25 +684,17 @@ async fn save_next_download(state: &AppState, sourced: &mut HashSet<String>) -> 
         .collect();
     let missing = |video_id: &str| {
         let saved = state.db.lyrics_sources(video_id);
-        order
-            .iter()
-            .copied()
-            .filter(|id| !saved.iter().any(|(p, _)| p == id))
-            .collect::<Vec<_>>()
+        order.iter().copied().filter(|id| !saved.iter().any(|(p, _)| p == id)).collect::<Vec<_>>()
     };
     // Songs a source failed on: asked again after a restart, not on every pass.
     static FLAKY: std::sync::LazyLock<std::sync::Mutex<HashSet<String>>> =
         std::sync::LazyLock::new(Default::default);
-    let w = state
-        .db
-        .offline_lyrics(now_secs(), MISS_TTL_SECS, true)
-        .into_iter()
-        .find(|w| {
-            downloaded.contains(&w.video_id)
-                && !sourced.contains(&w.video_id)
-                && !FLAKY.lock().unwrap().contains(&w.video_id)
-                && !missing(&w.video_id).is_empty()
-        })?;
+    let w = state.db.offline_lyrics(now_secs(), MISS_TTL_SECS, true).into_iter().find(|w| {
+        downloaded.contains(&w.video_id)
+            && !sourced.contains(&w.video_id)
+            && !FLAKY.lock().unwrap().contains(&w.video_id)
+            && !missing(&w.video_id).is_empty()
+    })?;
     sourced.insert(w.video_id.clone());
     let req = offline_request(w);
     let mut answered = false;

@@ -132,7 +132,12 @@ pub(crate) struct Request {
 }
 
 /// The status and text of one request, or 0 and why there is none.
-pub(crate) async fn ask(state: &AppState, id: &str, manifest: &Manifest, r: Request) -> (u16, String) {
+pub(crate) async fn ask(
+    state: &AppState,
+    id: &str,
+    manifest: &Manifest,
+    r: Request,
+) -> (u16, String) {
     let method = if r.method.eq_ignore_ascii_case("post") { "POST" } else { "GET" };
     let answer = async {
         let url = address(&r.url)?;
@@ -164,13 +169,27 @@ pub(crate) async fn ask(state: &AppState, id: &str, manifest: &Manifest, r: Requ
     }
     .await;
     let (status, body) = answer.unwrap_or_else(|why| (0, why));
-    record(state, id, format!("{method} {} → {}", r.url, if status == 0 { body.clone() } else { status.to_string() }));
+    record(
+        state,
+        id,
+        format!(
+            "{method} {} → {}",
+            r.url,
+            if status == 0 { body.clone() } else { status.to_string() }
+        ),
+    );
     (status, body)
 }
 
 /// The name and text of a file the listener picks, or `None` if they do not.
-pub(crate) fn pick(app: &AppHandle, window: &tauri::WebviewWindow, state: &AppState, id: &str) -> Option<(String, String)> {
-    let file = app.dialog().file().set_parent(window).add_filter("Text", &SAVABLE).blocking_pick_file()?;
+pub(crate) fn pick(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+    state: &AppState,
+    id: &str,
+) -> Option<(String, String)> {
+    let file =
+        app.dialog().file().set_parent(window).add_filter("Text", &SAVABLE).blocking_pick_file()?;
     let path = file.into_path().ok()?;
     let name = path.file_name()?.to_string_lossy().into_owned();
     let mut bytes = Vec::new();
@@ -192,8 +211,16 @@ fn savable(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, e)| SAVABLE.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-pub(crate) fn save(app: &AppHandle, window: &tauri::WebviewWindow, state: &AppState, id: &str, name: &str, content: &str) {
-    let mut name: String = name.chars().filter(|c| c.is_alphanumeric() || " ._-".contains(*c)).collect();
+pub(crate) fn save(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+    state: &AppState,
+    id: &str,
+    name: &str,
+    content: &str,
+) {
+    let mut name: String =
+        name.chars().filter(|c| c.is_alphanumeric() || " ._-".contains(*c)).collect();
     name = name.trim_matches(['.', ' ']).to_string();
     if !savable(&name) {
         name.push_str(".txt");
@@ -207,7 +234,11 @@ pub(crate) fn save(app: &AppHandle, window: &tauri::WebviewWindow, state: &AppSt
         path.as_mut_os_string().push(".txt");
     }
     match std::fs::write(&path, content) {
-        Ok(()) => record(state, id, format!("saved {}", path.file_name().unwrap_or_default().to_string_lossy())),
+        Ok(()) => record(
+            state,
+            id,
+            format!("saved {}", path.file_name().unwrap_or_default().to_string_lossy()),
+        ),
         Err(e) => record(state, id, format!("could not save {name}: {e}")),
     }
 }
@@ -221,17 +252,34 @@ pub struct Words {
     pub cancel: String,
 }
 
-pub(crate) fn open_link(app: &AppHandle, window: &tauri::WebviewWindow, state: &AppState, id: &str, name: &str, typed: &str, words: &Words) {
+pub(crate) fn open_link(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+    state: &AppState,
+    id: &str,
+    name: &str,
+    typed: &str,
+    words: &Words,
+) {
     let url = match address(typed) {
         Ok(url) => url,
         Err(why) => return record(state, id, format!("link refused: {why}: {typed}")),
     };
-    let or = |word: &str, other: &str| if word.is_empty() { other.to_string() } else { word.to_string() };
+    let or = |word: &str, other: &str| {
+        if word.is_empty() {
+            other.to_string()
+        } else {
+            word.to_string()
+        }
+    };
     let yes = app
         .dialog()
         .message(format!("{name}\n\n{url}"))
         .title(or(&words.title, "Open this link?"))
-        .buttons(MessageDialogButtons::OkCancelCustom(or(&words.open, "Open"), or(&words.cancel, "Cancel")))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            or(&words.open, "Open"),
+            or(&words.cancel, "Cancel"),
+        ))
         .parent(window)
         .blocking_show();
     if !yes {
@@ -249,11 +297,30 @@ mod tests {
 
     #[test]
     fn plugins_reach_only_plain_public_addresses() {
-        for ip in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1"] {
+        for ip in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.1",
+            "192.168.1.1",
+            "169.254.169.254",
+            "0.0.0.0",
+            "100.64.0.1",
+            "::1",
+            "fe80::1",
+            "fc00::1",
+            "::ffff:127.0.0.1",
+        ] {
             assert!(!public(ip.parse().unwrap()), "{ip}");
         }
         assert!(public("93.184.216.34".parse().unwrap()));
-        for bad in ["http://example.com", "https://user@example.com", "https://example.com:8080", "https://127.0.0.1/", "file:///c:/x", "javascript:alert(1)"] {
+        for bad in [
+            "http://example.com",
+            "https://user@example.com",
+            "https://example.com:8080",
+            "https://127.0.0.1/",
+            "file:///c:/x",
+            "javascript:alert(1)",
+        ] {
             assert!(address(bad).is_err(), "{bad}");
         }
         assert!(address("https://example.com/a?b=c").is_ok());

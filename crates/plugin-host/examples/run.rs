@@ -13,7 +13,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Package::from_zip(&std::fs::read(path)?)?
     };
     let checked = package.check()?;
-    println!("passed: {} {} ({})", checked.manifest.name, checked.manifest.version, package.digest());
+    println!(
+        "passed: {} {} ({})",
+        checked.manifest.name,
+        checked.manifest.version,
+        package.digest()
+    );
     for (name, size) in package.files() {
         println!("  {size:>8}  {name}");
     }
@@ -21,15 +26,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  {} {} {}: {}", f.level, f.kind, f.file, f.detail);
     }
     // `--dump <folder>`: what the app would hand its screen, as JSON, for looking at without the app.
-    let dump = args.iter().position(|a| a == "--dump").map(|at| std::path::PathBuf::from(&args[at + 1]));
+    let dump =
+        args.iter().position(|a| a == "--dump").map(|at| std::path::PathBuf::from(&args[at + 1]));
     if let Some(dir) = &dump {
         std::fs::create_dir_all(dir)?;
-        std::fs::write(dir.join("report.json"), serde_json::to_vec(&lantun_plugin_host::scan::scan(&package, &checked.manifest))?)?;
+        std::fs::write(
+            dir.join("report.json"),
+            serde_json::to_vec(&lantun_plugin_host::scan::scan(&package, &checked.manifest))?,
+        )?;
         std::fs::write(dir.join("manifest.json"), serde_json::to_vec(&checked.manifest)?)?;
         std::fs::write(dir.join("style.css"), &checked.css)?;
     }
     let Some(wasm) = package.module() else { return Ok(()) };
-    let title = args.get(1).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| "A song".into());
+    let title =
+        args.get(1).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| "A song".into());
     let track = Track { title, artist: "Someone".into(), ..Track::default() };
     let mut state = String::new();
     for event in [

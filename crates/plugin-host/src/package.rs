@@ -212,7 +212,9 @@ impl Package {
         }
         // A zip of the plugin's folder is as good as a zip of its files.
         if !raw.contains_key("plugin.json") {
-            if let Some(top) = raw.keys().next().and_then(|k| k.split_once('/')).map(|(t, _)| format!("{t}/")) {
+            if let Some(top) =
+                raw.keys().next().and_then(|k| k.split_once('/')).map(|(t, _)| format!("{t}/"))
+            {
                 if raw.keys().all(|k| k.starts_with(&top)) {
                     raw = raw.into_iter().map(|(k, v)| (k[top.len()..].to_string(), v)).collect();
                 }
@@ -222,7 +224,12 @@ impl Package {
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, Error> {
-        fn walk(dir: &Path, prefix: &str, into: &mut BTreeMap<String, Vec<u8>>, total: &mut usize) -> Result<(), Error> {
+        fn walk(
+            dir: &Path,
+            prefix: &str,
+            into: &mut BTreeMap<String, Vec<u8>>,
+            total: &mut usize,
+        ) -> Result<(), Error> {
             for entry in std::fs::read_dir(dir)? {
                 let entry = entry?;
                 let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
@@ -297,9 +304,11 @@ impl Package {
     /// The key that signed exactly these files.
     pub fn publisher(&self) -> Result<String, Error> {
         let text = self.files.get(SIGNATURE).ok_or_else(|| bad("it is not signed (plugin.sig)"))?;
-        let s: Signature = serde_json::from_slice(text).map_err(|_| bad("plugin.sig is unreadable"))?;
+        let s: Signature =
+            serde_json::from_slice(text).map_err(|_| bad("plugin.sig is unreadable"))?;
         let decode = |v: &str| base64::engine::general_purpose::STANDARD.decode(v).ok();
-        let (key, sig) = decode(&s.key).zip(decode(&s.sig)).ok_or_else(|| bad("plugin.sig is unreadable"))?;
+        let (key, sig) =
+            decode(&s.key).zip(decode(&s.sig)).ok_or_else(|| bad("plugin.sig is unreadable"))?;
         let mut signed = SIGNED_AS.to_vec();
         signed.extend_from_slice(&self.hash(Some(SIGNATURE)).finalize());
         ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, &key)
@@ -315,7 +324,10 @@ impl Package {
             return Err(bad(format!("plugin.json does not say \"kind\": \"{KIND}\"")));
         }
         if m.api != API {
-            return Err(bad(format!("it is written for plugin API {}, this app speaks {API}", m.api)));
+            return Err(bad(format!(
+                "it is written for plugin API {}, this app speaks {API}",
+                m.api
+            )));
         }
         if !m.id.is_empty() && !valid_id(&m.id) {
             return Err(bad("\"id\" may only hold letters, digits, - and _"));
@@ -326,7 +338,8 @@ impl Package {
             ("description", &m.description, 300),
             ("author", &m.author, 60),
         ] {
-            if value.chars().count() > most || value.chars().any(|c| c.is_control() || reorders(c)) {
+            if value.chars().count() > most || value.chars().any(|c| c.is_control() || reorders(c))
+            {
                 return Err(bad(format!("\"{field}\" is too long or holds hidden characters")));
             }
         }
@@ -388,7 +401,9 @@ impl Package {
         }
         match self.module() {
             Some(wasm) => crate::check_module(wasm)?,
-            None if manifest.styles.is_empty() => return Err(bad("it has neither code nor styles")),
+            None if manifest.styles.is_empty() => {
+                return Err(bad("it has neither code nor styles"))
+            }
             None if manifest.permissions.iter().any(|p| p != "style") => {
                 return Err(bad("it asks for permissions that only code could use"))
             }

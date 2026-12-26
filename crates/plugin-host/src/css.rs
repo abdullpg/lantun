@@ -6,13 +6,27 @@
 use cssparser::{ParseError, Parser, ParserInput, ToCss, Token, TokenSerializationType};
 
 const AT_RULES: [&str; 9] = [
-    "media", "supports", "keyframes", "-webkit-keyframes", "font-face", "layer", "container",
-    "property", "starting-style",
+    "media",
+    "supports",
+    "keyframes",
+    "-webkit-keyframes",
+    "font-face",
+    "layer",
+    "container",
+    "property",
+    "starting-style",
 ];
 /// Functions that can load something from a plain string, past the `url()` check.
 const LOADERS: [&str; 9] = [
-    "image-set", "-webkit-image-set", "image", "src", "cross-fade", "-webkit-cross-fade",
-    "element", "paint", "expression",
+    "image-set",
+    "-webkit-image-set",
+    "image",
+    "src",
+    "cross-fade",
+    "-webkit-cross-fade",
+    "element",
+    "paint",
+    "expression",
 ];
 const DEPTH: usize = 32;
 

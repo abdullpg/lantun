@@ -115,7 +115,10 @@ pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-pub(crate) fn read_json<T: Default + serde::de::DeserializeOwned>(state: &AppState, key: &str) -> T {
+pub(crate) fn read_json<T: Default + serde::de::DeserializeOwned>(
+    state: &AppState,
+    key: &str,
+) -> T {
     state.db.get_setting(key).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
@@ -253,11 +256,10 @@ pub async fn plugin_set_enabled(
     let dir = root(&app)?.join(&id);
     let mut all = trust(&state);
     if on {
-        let digest = blocking(move || {
-            Package::from_dir(&dir).and_then(|p| p.check().map(|_| p.digest()))
-        })
-        .await?
-        .map_err(|e| e.to_string())?;
+        let digest =
+            blocking(move || Package::from_dir(&dir).and_then(|p| p.check().map(|_| p.digest())))
+                .await?
+                .map_err(|e| e.to_string())?;
         if read_json::<Vec<String>>(&state, REVOKED).contains(&digest) {
             return Err("its publisher withdrew this version".into());
         }
@@ -291,7 +293,9 @@ pub(crate) fn review(
     // A list that says one thing and ships another is not to be trusted with either.
     if let Some(entry) = listed {
         if entry.publisher != publisher {
-            return Err(host::Error::Refused("the zip is signed by another key than listed".into()));
+            return Err(host::Error::Refused(
+                "the zip is signed by another key than listed".into(),
+            ));
         }
         if entry.id != m.id {
             return Err(host::Error::Refused("the zip is a different plugin than listed".into()));

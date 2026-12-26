@@ -1,74 +1,37 @@
 //! Limusic Tauri app. Wires transport + player + db + orchestrator behind the command boundary.
 
-mod account_crypto;
-mod appicon;
-mod audioproxy;
-mod auto_backup;
-mod autoeq;
-mod autopause;
-mod backup;
-mod blocked;
-mod cipher;
+mod audio;
 mod commands;
-mod db;
-mod devicelink;
-mod diagnostics;
-mod discord;
-mod download;
-mod eqstore;
-mod hotkeys;
-mod http;
-mod import;
-#[cfg(target_os = "linux")]
-mod inhibit;
-#[cfg(windows)]
-#[path = "inhibit_windows.rs"]
-mod inhibit;
-mod karaoke;
-mod karaoke_model;
-mod karaoke_runtime;
-mod lastfm;
-mod limusic;
-mod listenbrainz;
-mod listentogether;
-mod local;
-mod lyrics;
-mod lyricswindow;
-mod matugen;
-mod media;
-mod meters;
-mod mini;
-#[cfg(target_os = "linux")]
-mod nativevideo;
-#[cfg(windows)]
-#[path = "nativevideo_windows.rs"]
-mod nativevideo;
-mod notify;
-mod offline;
-mod orchestrator;
-mod playcache;
+mod desktop;
+mod library;
 mod plugins;
-mod potoken;
-mod preview;
-#[cfg(target_os = "linux")]
-mod pwtap;
-mod romanize;
-mod session;
-mod snapshot;
-mod spectrum;
-mod spotify;
+mod services;
 mod state;
-mod stats;
+mod system;
+mod vocal;
+mod youtube;
+
+// The modules keep their short paths (`crate::lyrics`), whichever folder holds them.
+#[cfg(target_os = "linux")]
+use audio::pwtap;
+use audio::{audioproxy, autoeq, autopause, eqstore, meters, preview, spectrum};
+#[cfg(any(target_os = "linux", windows))]
+use desktop::inhibit;
+#[cfg(any(target_os = "linux", windows))]
+use desktop::nativevideo;
 #[cfg(target_os = "windows")]
-mod taskbar;
-mod thumbcache;
-mod translate;
-mod tray;
-mod videoproxy;
-mod watchtime;
-mod webhealth;
-mod webview;
-mod windowtitle;
+use desktop::taskbar;
+use desktop::{appicon, hotkeys, matugen, media, mini, notify, tray, windowtitle};
+use library::{
+    auto_backup, backup, blocked, db, download, import, local, offline, playcache, snapshot,
+    spotify, stats, thumbcache,
+};
+use services::{devicelink, discord, lastfm, listenbrainz, listentogether};
+use system::{account_crypto, diagnostics, http, webhealth};
+use vocal::{
+    karaoke, karaoke_model, karaoke_runtime, limusic, lyrics, lyricswindow, romanize, translate,
+};
+use youtube::{cipher, orchestrator, potoken, session, videoproxy, watchtime, webview};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

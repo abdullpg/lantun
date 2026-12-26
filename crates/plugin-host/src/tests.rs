@@ -21,7 +21,10 @@ fn module(reply: &str, body: Option<&str>) -> Vec<u8> {
 }
 
 fn may(permissions: &[&str]) -> Manifest {
-    Manifest { permissions: permissions.iter().map(|p| p.to_string()).collect(), ..Manifest::default() }
+    Manifest {
+        permissions: permissions.iter().map(|p| p.to_string()).collect(),
+        ..Manifest::default()
+    }
 }
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nrest";
@@ -57,8 +60,12 @@ fn signature(files: &[(&str, Vec<u8>)], key: &Ed25519KeyPair) -> Vec<u8> {
     let mut signed = b"lantun-plugin-v1\0".to_vec();
     signed.extend_from_slice(&hash.finalize());
     let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
-    format!(r#"{{"key":"{}","sig":"{}"}}"#, b64(key.public_key().as_ref()), b64(key.sign(&signed).as_ref()))
-        .into_bytes()
+    format!(
+        r#"{{"key":"{}","sig":"{}"}}"#,
+        b64(key.public_key().as_ref()),
+        b64(key.sign(&signed).as_ref())
+    )
+    .into_bytes()
 }
 
 fn key() -> Ed25519KeyPair {
@@ -107,7 +114,8 @@ fn a_sound_package_installs_and_a_changed_one_is_noticed() {
 
 #[test]
 fn a_zip_of_the_folder_works_too() {
-    let files: Vec<_> = signed(good()).into_iter().map(|(n, b)| (format!("demo-1.0/{n}"), b)).collect();
+    let files: Vec<_> =
+        signed(good()).into_iter().map(|(n, b)| (format!("demo-1.0/{n}"), b)).collect();
     let files: Vec<_> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
     assert!(Package::from_zip(&zipped(&files)).unwrap().check().is_ok());
 }
@@ -115,8 +123,17 @@ fn a_zip_of_the_folder_works_too() {
 #[test]
 fn names_that_leave_the_folder_or_trick_windows_are_refused() {
     for name in [
-        "../evil.txt", "a/../../evil.txt", "/etc/x.txt", "C:/x.txt", r"a\..\x.txt", "CON.txt",
-        "assets/com1.png", "x.txt:stream", ".hidden.txt", "trail.txt.", "a/b/c/d/e.txt",
+        "../evil.txt",
+        "a/../../evil.txt",
+        "/etc/x.txt",
+        "C:/x.txt",
+        r"a\..\x.txt",
+        "CON.txt",
+        "assets/com1.png",
+        "x.txt:stream",
+        ".hidden.txt",
+        "trail.txt.",
+        "a/b/c/d/e.txt",
     ] {
         let mut files = good();
         files.push((name, b"x".to_vec()));
@@ -185,7 +202,8 @@ fn the_manifest_and_its_styles_are_held_to_the_rules() {
     ] {
         // A repeated key is an error to serde, so build each manifest whole.
         let mut base: serde_json::Value = serde_json::from_slice(&manifest_json("")).unwrap();
-        let patch: serde_json::Value = serde_json::from_str(&format!("{{{}}}", &extra[1..])).unwrap();
+        let patch: serde_json::Value =
+            serde_json::from_str(&format!("{{{}}}", &extra[1..])).unwrap();
         base.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         assert!(with("plugin.json", base.to_string().as_bytes()).is_err(), "{extra}");
     }
@@ -207,7 +225,14 @@ fn only_what_was_asked_for_is_carried_out() {
     // The clipboard is only the listener's to ask for.
     let all = may(&["toast", "copy", "skip", "style", "panel"]);
     assert_eq!(call(&wasm, &all, &track, &track, "").unwrap().actions.len(), 2);
-    let by_hand = call(&wasm, &all, &Event::Input { id: "a".into(), value: String::new(), track: None }, &Event::Input { id: "a".into(), value: String::new(), track: None }, "").unwrap();
+    let by_hand = call(
+        &wasm,
+        &all,
+        &Event::Input { id: "a".into(), value: String::new(), track: None },
+        &Event::Input { id: "a".into(), value: String::new(), track: None },
+        "",
+    )
+    .unwrap();
     assert_eq!(by_hand.actions.len(), 3);
     assert!(by_hand.panel.is_some());
     assert_eq!(by_hand.vars.unwrap().into_keys().collect::<Vec<_>>(), ["--a"]);
@@ -269,7 +294,9 @@ fn only_a_signed_lantun_plugin_is_one() {
     assert!(check(&junk).is_err());
     // A manifest that does not say what it is.
     let mut other = good();
-    other[0].1 = br#"{"api":2,"id":"demo","name":"Demo","styles":["styles/a.css"],"permissions":["style"]}"#.to_vec();
+    other[0].1 =
+        br#"{"api":2,"id":"demo","name":"Demo","styles":["styles/a.css"],"permissions":["style"]}"#
+            .to_vec();
     assert!(check(&signed(other)).is_err());
     // The same files under two keys carry two identities.
     let (a, b) = (check(&signed(good())).unwrap(), check(&signed(good())).unwrap());
@@ -279,7 +306,10 @@ fn only_a_signed_lantun_plugin_is_one() {
 
 #[test]
 fn sound_changes_by_hand_only_and_lyric_notes_need_asking() {
-    let wasm = module(r#"{"actions":[{"type":"audio","rack":{"modules":[]}}],"notes":["a","b","c"]}"#, None);
+    let wasm = module(
+        r#"{"actions":[{"type":"audio","rack":{"modules":[]}}],"notes":["a","b","c"]}"#,
+        None,
+    );
     let all = may(&["audio", "lyrics"]);
     let lyrics = Event::Lyrics { track: Track::default(), lines: vec!["x".into(), "y".into()] };
     let reply = call(&wasm, &all, &lyrics, &lyrics, "").unwrap();
@@ -317,14 +347,31 @@ fn only_named_public_sites_can_be_asked() {
     for yes in ["api.example.com", "API.example.com", "a.music.test", "a.b.music.test"] {
         assert!(host_listed(yes, &sites), "{yes}");
     }
-    for no in ["example.com", "evilapi.example.com", "api.example.com.evil.test", "music.test", "xmusic.test"] {
+    for no in [
+        "example.com",
+        "evilapi.example.com",
+        "api.example.com.evil.test",
+        "music.test",
+        "xmusic.test",
+    ] {
         assert!(!host_listed(no, &sites), "{no}");
     }
-    for bad in ["localhost", "127.0.0.1", "a.local", "*.com", "intranet", "a.b.c.d:80", "exa mple.com", "*"] {
+    for bad in [
+        "localhost",
+        "127.0.0.1",
+        "a.local",
+        "*.com",
+        "intranet",
+        "a.b.c.d:80",
+        "exa mple.com",
+        "*",
+    ] {
         assert!(!package::site_ok(bad), "{bad}");
     }
     let networked = |permissions: &str, hosts: &str| {
-        let m = format!(r#"{{"kind":"lantun-plugin","api":2,"id":"demo","name":"D","permissions":[{permissions}],"hosts":[{hosts}],"styles":[]}}"#);
+        let m = format!(
+            r#"{{"kind":"lantun-plugin","api":2,"id":"demo","name":"D","permissions":[{permissions}],"hosts":[{hosts}],"styles":[]}}"#
+        );
         with("plugin.json", m.as_bytes())
     };
     assert!(networked(r#""network""#, r#""api.example.com""#).is_ok());
@@ -336,14 +383,24 @@ fn only_named_public_sites_can_be_asked() {
 #[test]
 fn a_report_points_at_what_to_look_at() {
     let mut files = good();
-    files.push(("notes.md", b"send to https://discord.com/api/webhooks/9/x and http://10.0.0.1/a".to_vec()));
+    files.push((
+        "notes.md",
+        b"send to https://discord.com/api/webhooks/9/x and http://10.0.0.1/a".to_vec(),
+    ));
     files.push(("src/lib.rs", b"// aHR0cHM6Ly9ldmlsLnRlc3QvY29sbGVjdD9wYXNzd29yZD0x".to_vec()));
     let package = Package::from_zip(&zipped(&signed(files))).unwrap();
     let report = scan::scan(&package, &package.check().unwrap().manifest);
     let has = |kind: &str| report.findings.iter().any(|f| f.kind == kind);
-    assert!(has("webhook") && has("address") && has("hidden") && has("secret"), "{:?}", report.findings);
+    assert!(
+        has("webhook") && has("address") && has("hidden") && has("secret"),
+        "{:?}",
+        report.findings
+    );
     assert_eq!(report.findings[0].level, "danger");
     assert!(report.decoded.iter().any(|d| d.text == "https://evil.test/collect?password=1"));
-    assert!(report.texts.iter().any(|t| t.file == "plugin.wasm (read back)" && t.text.contains("(module")));
+    assert!(report
+        .texts
+        .iter()
+        .any(|t| t.file == "plugin.wasm (read back)" && t.text.contains("(module")));
     assert!(!has("no_source"));
 }

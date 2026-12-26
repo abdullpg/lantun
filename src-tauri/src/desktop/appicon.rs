@@ -47,7 +47,7 @@ pub fn current(app: &AppHandle) -> Option<Image<'static>> {
 fn bundled(app: &AppHandle) -> Option<Image<'static>> {
     #[cfg(target_os = "windows")]
     {
-        match Image::from_bytes(include_bytes!("../icons/128x128@2x.png")) {
+        match Image::from_bytes(include_bytes!("../../icons/128x128@2x.png")) {
             Ok(img) => return Some(img),
             Err(e) => tracing::warn!(error = %e, "bundled 256px icon unreadable"),
         }

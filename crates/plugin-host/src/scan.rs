@@ -97,7 +97,8 @@ fn hex(run: &str) -> Option<String> {
     if run.len() < 16 || run.len() % 2 != 0 || !run.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    let bytes: Option<Vec<u8>> = (0..run.len()).step_by(2).map(|i| u8::from_str_radix(&run[i..i + 2], 16).ok()).collect();
+    let bytes: Option<Vec<u8>> =
+        (0..run.len()).step_by(2).map(|i| u8::from_str_radix(&run[i..i + 2], 16).ok()).collect();
     String::from_utf8(bytes?).ok().filter(|t| printable(t))
 }
 
@@ -145,12 +146,13 @@ fn decode(file: &str, text: &str, depth: u8, into: &mut Vec<Decoded>) {
     let split = |c: char| c.is_whitespace() || "\"'`()<>{}[],;".contains(c);
     for word in text.split(split).filter(|w| w.len() >= 9 && w.len() <= 4096) {
         let found = percent(word).map(|t| ("percent", word, t)).into_iter().chain(
-            word.split(|c: char| !(c.is_ascii_alphanumeric() || "+/=_-".contains(c)))
-                .filter_map(|run| {
+            word.split(|c: char| !(c.is_ascii_alphanumeric() || "+/=_-".contains(c))).filter_map(
+                |run| {
                     hex(run)
                         .map(|t| ("hex", run, t))
                         .or_else(|| base64(run).map(|t| ("base64", run, t)))
-                }),
+                },
+            ),
         );
         for (encoding, encoded, plain) in found {
             if into.len() >= MOST || into.iter().any(|d| d.text == plain) {
@@ -173,7 +175,9 @@ fn addresses_in(text: &str) -> impl Iterator<Item = &str> {
     ["http://", "https://", "ftp://", "ws://", "wss://"].into_iter().flat_map(move |scheme| {
         text.match_indices(scheme).map(move |(at, _)| {
             let rest = &text[at..];
-            let end = rest.find(|c: char| c.is_whitespace() || "\"'`()<>{}[]\\,;|^".contains(c)).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| c.is_whitespace() || "\"'`()<>{}[]\\,;|^".contains(c))
+                .unwrap_or(rest.len());
             &rest[..end.min(300)]
         })
     })
@@ -196,7 +200,9 @@ struct Look<'a> {
 impl Look<'_> {
     fn note(&mut self, level: &'static str, kind: &'static str, file: &str, detail: &str) {
         let detail: String = detail.chars().take(200).collect();
-        if self.report.findings.len() < MOST && self.seen.insert((kind, file.into(), detail.clone())) {
+        if self.report.findings.len() < MOST
+            && self.seen.insert((kind, file.into(), detail.clone()))
+        {
             self.report.findings.push(Finding { level, kind, file: file.into(), detail });
         }
     }
@@ -206,7 +212,10 @@ impl Look<'_> {
         let lower = text.to_ascii_lowercase();
         for (word, kind, level) in WORDS {
             if let Some(at) = lower.find(word) {
-                let from = (0..=at.saturating_sub(30)).rev().find(|&i| text.is_char_boundary(i)).unwrap_or(0);
+                let from = (0..=at.saturating_sub(30))
+                    .rev()
+                    .find(|&i| text.is_char_boundary(i))
+                    .unwrap_or(0);
                 let around: String = text[from..].chars().take(90).collect();
                 self.note(level, kind, file, &around.replace(['\n', '\r'], " "));
             }
@@ -230,7 +239,12 @@ impl Look<'_> {
 }
 
 pub fn scan(package: &Package, manifest: &Manifest) -> Report {
-    let mut look = Look { manifest, report: Report::default(), addresses: BTreeSet::new(), seen: BTreeSet::new() };
+    let mut look = Look {
+        manifest,
+        report: Report::default(),
+        addresses: BTreeSet::new(),
+        seen: BTreeSet::new(),
+    };
     let mut has_source = false;
     for (file, bytes) in package.contents() {
         let wasm = file == "plugin.wasm";
@@ -242,7 +256,8 @@ pub fn scan(package: &Package, manifest: &Manifest) -> Report {
                 look.read(file, run);
                 decode(file, run, 0, &mut look.report.decoded);
             }
-            look.report.strings = strings.into_iter().take(STRINGS).map(|s| s.chars().take(200).collect()).collect();
+            look.report.strings =
+                strings.into_iter().take(STRINGS).map(|s| s.chars().take(200).collect()).collect();
             if let Ok(code) = wasmprinter::print_bytes(bytes) {
                 push_text(&mut look.report.texts, "plugin.wasm (read back)", &code, CODE);
             }
@@ -261,7 +276,8 @@ pub fn scan(package: &Package, manifest: &Manifest) -> Report {
     }
     // What was hidden is read like everything else, and hiding it is worth a line of its own.
     for i in 0..look.report.decoded.len() {
-        let (file, plain) = (look.report.decoded[i].file.clone(), look.report.decoded[i].text.clone());
+        let (file, plain) =
+            (look.report.decoded[i].file.clone(), look.report.decoded[i].text.clone());
         look.read(&file, &plain);
         look.note("warn", "hidden", &file, &plain);
     }
@@ -284,7 +300,11 @@ fn push_text(into: &mut Vec<Text>, file: &str, text: &str, most: usize) {
         end -= 1;
     }
     if into.len() < 40 {
-        into.push(Text { file: file.into(), text: text[..end].into(), truncated: end < text.len() });
+        into.push(Text {
+            file: file.into(),
+            text: text[..end].into(),
+            truncated: end < text.len(),
+        });
     }
 }
 
@@ -299,7 +319,9 @@ mod tests {
         let hexed: String = "powershell -enc x".bytes().map(|b| format!("{b:02x}")).collect();
         let twice = base64::engine::general_purpose::STANDARD.encode(&b64);
         let mut found = Vec::new();
-        for text in [format!("x=\"{b64}\""), format!("a {hexed} b"), twice, "q=%68%74%74%70%73://x".into()] {
+        for text in
+            [format!("x=\"{b64}\""), format!("a {hexed} b"), twice, "q=%68%74%74%70%73://x".into()]
+        {
             decode("f", &text, 0, &mut found);
         }
         let plain: Vec<&str> = found.iter().map(|d| d.text.as_str()).collect();

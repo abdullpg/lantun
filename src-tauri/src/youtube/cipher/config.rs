@@ -33,7 +33,7 @@ const REGISTRY_URLS: [&str; 2] = [
     "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json",
     "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json",
 ];
-const BUNDLED: &str = include_str!("../../cipher_configs.json");
+const BUNDLED: &str = include_str!("../../../cipher_configs.json");
 /// Rate-limit for self-heal re-fetches (context/05 §refreshAfterStreamRejection).
 const REFRESH_COOLDOWN: Duration = Duration::from_secs(5 * 60);
 

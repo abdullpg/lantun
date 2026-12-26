@@ -171,7 +171,8 @@ pub async fn plugin_browse(app: AppHandle, state: St<'_>) -> Result<Vec<Catalog>
                     .map(|entry| {
                         let installed = have.get(&entry.id).cloned();
                         let update = installed.as_ref().is_some_and(|old| {
-                            origins.get(&entry.id) == Some(&url) && index::newer(&entry.version, old)
+                            origins.get(&entry.id) == Some(&url)
+                                && index::newer(&entry.version, old)
                         });
                         let signer = host::fingerprint(&entry.publisher);
                         let official = entry.publisher == super::OFFICIAL_KEY;
@@ -223,12 +224,15 @@ mod tests {
     #[test]
     fn a_github_page_stands_for_the_list_in_it() {
         let raw = |typed: &str| list_url(typed).map(|u| u.to_string());
-        assert_eq!(raw("https://github.com/a/b.git/").unwrap(), "https://raw.githubusercontent.com/a/b/main/index.json");
         assert_eq!(
-            raw("https://github.com/abdullpg/data/tree/main/@lantun").unwrap(),
-            OFFICIAL
+            raw("https://github.com/a/b.git/").unwrap(),
+            "https://raw.githubusercontent.com/a/b/main/index.json"
         );
-        assert_eq!(raw("https://example.com/x/index.json").unwrap(), "https://example.com/x/index.json");
+        assert_eq!(raw("https://github.com/abdullpg/data/tree/main/@lantun").unwrap(), OFFICIAL);
+        assert_eq!(
+            raw("https://example.com/x/index.json").unwrap(),
+            "https://example.com/x/index.json"
+        );
         assert!(raw("https://github.com/a").is_err());
         assert!(raw("http://example.com/index.json").is_err());
     }

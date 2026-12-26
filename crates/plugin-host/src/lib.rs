@@ -159,7 +159,9 @@ fn allowed(mut reply: Reply, manifest: &Manifest, event: &Event) -> Reply {
         let unasked = matches!(a, Action::Toast { .. } | Action::Skip | Action::Fetch { .. });
         let fetch = matches!(a, Action::Fetch { .. });
         fetches += usize::from(fetch);
-        manifest.may(a.permission()) && (event.by_hand() || unasked) && !(fetch && fetches > FETCHES)
+        manifest.may(a.permission())
+            && (event.by_hand() || unasked)
+            && !(fetch && fetches > FETCHES)
     });
     reply.actions.truncate(ACTIONS);
     for action in &mut reply.actions {
@@ -202,7 +204,8 @@ fn allowed(mut reply: Reply, manifest: &Manifest, event: &Event) -> Reply {
 fn var_ok(name: &str, value: &str) -> bool {
     let name_ok = name.len() <= 48
         && name.strip_prefix("--").is_some_and(|n| {
-            !n.is_empty() && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            !n.is_empty()
+                && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         });
     name_ok
         && value.len() <= 120
@@ -214,7 +217,9 @@ fn clip_widget(widget: &mut Widget) {
     match widget {
         Widget::Heading { text } => clip(text, 80),
         Widget::Text { text } => clip(text, 400),
-        Widget::Button { id, label } | Widget::Toggle { id, label, .. } | Widget::Slider { id, label, .. } => {
+        Widget::Button { id, label }
+        | Widget::Toggle { id, label, .. }
+        | Widget::Slider { id, label, .. } => {
             clip(id, 40);
             clip(label, 80);
         }

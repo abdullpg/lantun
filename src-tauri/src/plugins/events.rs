@@ -63,9 +63,7 @@ fn set_sound(state: &Arc<AppState>, asked: &serde_json::Value) -> Result<player:
     rack.loud = false;
     rack.v = before.v;
     rack.modules.truncate(MOST_MODULES);
-    let headphone = |m: &player::Module| {
-        matches!(&m.effect, player::Effect::Equalizer(eq) if eq.headphone.is_some())
-    };
+    let headphone = |m: &player::Module| matches!(&m.effect, player::Effect::Equalizer(eq) if eq.headphone.is_some());
     rack.modules.retain(|m| !headphone(m));
     let kept: Vec<_> = before.modules.iter().filter(|m| headphone(m)).cloned().collect();
     rack.modules.splice(0..0, kept);
@@ -84,9 +82,15 @@ struct Running {
 }
 
 impl Running {
-    async fn plugin(&self, id: String, digest: String, event: Event) -> Result<Option<Done>, String> {
+    async fn plugin(
+        &self,
+        id: String,
+        digest: String,
+        event: Event,
+    ) -> Result<Option<Done>, String> {
         let folder = self.dir.join(&id);
-        let package = blocking(move || Package::from_dir(&folder)).await?.map_err(|e| e.to_string())?;
+        let package =
+            blocking(move || Package::from_dir(&folder)).await?.map_err(|e| e.to_string())?;
         if package.digest() != digest {
             return Ok(None);
         }
@@ -112,9 +116,10 @@ impl Running {
         while let Some((event, depth)) = queue.pop_front() {
             let (state, package2, manifest2, id2, origin2) =
                 (self.state.clone(), package.clone(), manifest.clone(), id.clone(), origin.clone());
-            let reply = blocking(move || send(&state, &package2, &manifest2, &id2, &event, &origin2))
-                .await?
-                .map_err(|e| e.to_string())?;
+            let reply =
+                blocking(move || send(&state, &package2, &manifest2, &id2, &event, &origin2))
+                    .await?
+                    .map_err(|e| e.to_string())?;
             done.panel = reply.panel.or(done.panel);
             done.vars = reply.vars.or(done.vars);
             done.notes = reply.notes.or(done.notes);
@@ -132,14 +137,16 @@ impl Running {
                         if further && fetches < MOST_FETCHES {
                             fetches += 1;
                             let request = access::Request { url, method, body, content_type };
-                            let (status, body) = access::ask(&self.state, &id, &manifest, request).await;
+                            let (status, body) =
+                                access::ask(&self.state, &id, &manifest, request).await;
                             queue.push_back((Event::Fetched { id: ask, status, body }, depth + 1));
                         }
                     }
                     Action::PickFile { id: ask } => {
                         let (app, window, state, plugin) =
                             (self.app.clone(), self.window.clone(), self.state.clone(), id.clone());
-                        let picked = blocking(move || access::pick(&app, &window, &state, &plugin)).await?;
+                        let picked =
+                            blocking(move || access::pick(&app, &window, &state, &plugin)).await?;
                         if let Some((name, content)) = picked.filter(|_| further) {
                             queue.push_back((Event::File { id: ask, name, content }, depth + 1));
                         }
@@ -147,14 +154,19 @@ impl Running {
                     Action::SaveFile { name, content } => {
                         let (app, window, state, plugin) =
                             (self.app.clone(), self.window.clone(), self.state.clone(), id.clone());
-                        blocking(move || access::save(&app, &window, &state, &plugin, &name, &content)).await?;
+                        blocking(move || {
+                            access::save(&app, &window, &state, &plugin, &name, &content)
+                        })
+                        .await?;
                     }
                     Action::OpenLink { url } => {
                         let (app, window, state, plugin) =
                             (self.app.clone(), self.window.clone(), self.state.clone(), id.clone());
                         let (title, words) = (manifest.name.clone(), self.words.clone());
-                        blocking(move || access::open_link(&app, &window, &state, &plugin, &title, &url, &words))
-                            .await?;
+                        blocking(move || {
+                            access::open_link(&app, &window, &state, &plugin, &title, &url, &words)
+                        })
+                        .await?;
                     }
                     shown => done.actions.push(shown),
                 }
@@ -180,7 +192,13 @@ pub async fn plugin_event(
         return Err("not an event of the UI's".into());
     }
     let dir = root(&app)?;
-    let running = Running { app, window, state: state.inner().clone(), words: words.unwrap_or_default(), dir };
+    let running = Running {
+        app,
+        window,
+        state: state.inner().clone(),
+        words: words.unwrap_or_default(),
+        dir,
+    };
     let mut all = Vec::new();
     for (id, digest) in trust(&running.state) {
         if only.as_ref().is_some_and(|only| *only != id) || !host::valid_id(&id) {

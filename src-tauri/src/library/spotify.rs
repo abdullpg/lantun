@@ -778,11 +778,11 @@ pub fn read_file(bytes: &[u8], file_name: &str) -> Result<Library, String> {
 mod tests {
     use super::*;
 
-    const EMBED_PLAYLIST: &str = include_str!("../tests/fixtures/spotify/embed_playlist.html");
-    const EMBED_ALBUM: &str = include_str!("../tests/fixtures/spotify/embed_album.html");
-    const EMBED_TRACK: &str = include_str!("../tests/fixtures/spotify/embed_track.html");
+    const EMBED_PLAYLIST: &str = include_str!("../../tests/fixtures/spotify/embed_playlist.html");
+    const EMBED_ALBUM: &str = include_str!("../../tests/fixtures/spotify/embed_album.html");
+    const EMBED_TRACK: &str = include_str!("../../tests/fixtures/spotify/embed_track.html");
     const PATHFINDER_PAGE: &str =
-        include_str!("../tests/fixtures/spotify/pathfinder_playlist_page.json");
+        include_str!("../../tests/fixtures/spotify/pathfinder_playlist_page.json");
 
     /// Live, against Spotify only (no YouTube): a 150-track editorial playlist comes back whole,
     /// with albums, which only pathfinder knows. `cargo test -p limusic-app --lib -- --ignored`.

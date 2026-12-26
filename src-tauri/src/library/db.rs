@@ -1855,7 +1855,13 @@ impl Db {
     }
 
     /// One provider's own answer for a song. `lyrics = None`: it has none.
-    pub fn put_lyrics_source(&self, video_id: &str, provider: &str, lyrics: Option<&str>, now: i64) {
+    pub fn put_lyrics_source(
+        &self,
+        video_id: &str,
+        provider: &str,
+        lyrics: Option<&str>,
+        now: i64,
+    ) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute(
             "INSERT INTO lyrics_sources(video_id, provider, lyrics, fetched_at) VALUES(?1, ?2, ?3, ?4)
