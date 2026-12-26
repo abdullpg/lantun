@@ -16,7 +16,7 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
-		version: '2.3.2056+1226',
+		version: '2.3.2227+1226',
 		date: '2026-12-26',
 		body: `Build 20261226-2056
 

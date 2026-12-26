@@ -2,6 +2,12 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.3.2227+1226 (2026-12-26)
+
+- Kode ditata ulang: folder per fitur, file Rust dan TypeScript raksasa dipecah. Tampilan tidak berubah. Peta: docs/STRUCTURE.md.
+- Windows: runtime Visual C++ kini ikut di dalam aplikasi, jadi bisa dibuka di Windows yang belum punya Redistributable.
+- Script setup, build, dan cek untuk Windows, Linux, dan macOS di folder scripts.
+
 ## 2.3.2056+1226 (2026-12-26)
 
 Format versi baru: `2.3.<jam build>+<bulan tahun>`.
