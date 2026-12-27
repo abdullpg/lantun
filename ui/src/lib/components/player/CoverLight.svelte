@@ -29,7 +29,7 @@
 			.catch(() => {});
 	});
 
-	// The cover's colour as `--cover-light` on <html>, for the popups' own light (layout.css). Only the
+	// The cover's colour as `--cover-light` on <html>, for theater's lyric halo (pages.css). Only the
 	// window's light publishes it, and it leaves with it.
 	// undefined until the cover has been read; null for a cover with no colour (the accent stands in).
 	let hex = $state<string | null | undefined>(undefined);

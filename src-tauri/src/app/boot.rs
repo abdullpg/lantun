@@ -108,14 +108,22 @@ pub(crate) fn prepare_process() {
     }
     std::env::set_var(RESTARTED_ENV, "1");
 
-    // Cap the webview's HTTP cache. The variable, not a window's own arguments: every webview on
+    // Cap what the webview holds on to. The variable, not a window's own arguments: every webview on
     // one profile must ask for the same ones, and the loader appends this to all of them.
+    //
+    // Measured in headless Edge, pages and player views opened and closed ten times, twice over:
+    // the renderer 206 MB -> 169, the GPU process's peak 447 -> 408, screenshots identical.
+    // `--enable-low-end-device-mode` saved more and is left out: it banded every gradient.
     #[cfg(windows)]
     {
         const WEBVIEW_ARGS: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
         let given = std::env::var(WEBVIEW_ARGS).unwrap_or_default();
         if !given.contains("--disk-cache-size") {
-            let args = format!("{given} --disk-cache-size={}", 100 << 20);
+            let args = format!(
+                "{given} --disk-cache-size={} --force-gpu-mem-available-mb=128 \
+                 --js-flags=--optimize-for-size",
+                100 << 20
+            );
             std::env::set_var(WEBVIEW_ARGS, args.trim());
         }
     }

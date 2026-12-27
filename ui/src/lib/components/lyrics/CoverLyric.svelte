@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { cubicOut, quintOut } from 'svelte/easing';
-	import { fade } from 'svelte/transition';
+	import { backOut, cubicOut } from 'svelte/easing';
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as api from '$lib/api';
 	import { playback, ui } from '$lib/player/player.svelte';
 	import { showVideo, view } from '$lib/system/video.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
 	import { t } from '$lib/i18n.svelte';
-	import { clockAt, estimateWords, glowing, letters, reanchor, sweep, type Anchor } from '$lib/lyrics/lyricmotion';
+	import { clockAt, estimateWords, glowing, letters, reanchor, lineFocus, sweep, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { groups, releases } from '$lib/lyrics/lyricvoices';
 	import { appearance, motionMs } from '$lib/theme/theme.svelte';
 	import { enhancedWordStyle } from '$lib/lyrics/wordstyle';
@@ -17,17 +16,21 @@
 	import { frames } from '$lib/motion/frames';
 	import { isGap } from '$lib/lyrics/lyricgap';
 	import LyricGap from './LyricGap.svelte';
+	import OneLine from './OneLine.svelte';
 
-	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine). Two lines
-	// tall whatever line it holds, so the title under it never moves when a line ends. A one-line
-	// lyric sits in the middle of it, so its gaps to the cover and to the title match. Word-synced
+	// The line being sung, under the now-playing cover (the Android app's CoverLyricLine) and in the
+	// mini player's island. The slot is the same height whatever line it holds, so the title under it
+	// never moves when a line ends. Each line stays on one row: a long one slides with the singer
+	// (`OneLine`) instead of wrapping. Word-synced
 	// lines light as they are sung; line-synced ones show whole. Its own Romanized setting
 	// (`coverLyricRomanized`) swaps the line for its reading: two lines hold one script, not both.
 	// The sizes are in `em` off the font size set here, which NowPlaying's title budget (`ART_SIDE`)
 	// counts. Clicking it opens the lyrics.
 	// `floating`: the floating lyrics window (FloatingLyrics). It sizes the text itself, and no video
 	// shares that window, so the translation never steps aside for one.
-	let { onopen, floating = false }: { onopen?: () => void; floating?: boolean } = $props();
+	// `island`: the mini player's island. The newest line only, centred, with no translation.
+	let { onopen, floating = false, island = false }: { onopen?: () => void; floating?: boolean; island?: boolean } =
+		$props();
 
 	// Asked only when nothing in this window has the song's lyrics yet. The lyrics tab asks too when
 	// it is open, and `lyricsFor` makes the two one request.
@@ -163,25 +166,19 @@
 	});
 	const together = $derived(togetherKey.split(',').map(Number));
 
-	// The floating window shows the line before and after too. `at` is -1 through the intro.
-	const around = $derived(
-		lines
-			? [together[0] - 1, ...together, at + 1].filter((i) => i < lines.length && (i >= 0 || i === at))
-			: []
-	);
-	/** Em between slot centres, a touch more when a translation sits under the sung line. */
-	const gap = $derived(translated ? 2.35 : 1.95);
-	/** Em between the lines sung together. */
-	const step = $derived(translated ? 2 : 1.3);
-	const spread = $derived((together.length - 1) * step);
-	const slotY = (i: number) =>
-		i < together[0]
-			? 0.45
-			: i > at
-				? 0.45 + 2 * gap + spread
-				: 0.45 + gap + together.indexOf(i) * step;
+	// The floating window shows the line that comes next, small, under the sung one.
+	const next = $derived(lines?.[at + 1]);
 	const neighbour = (l: api.LyricLine) =>
 		(appearance.coverLyricRomanized && l.romanized?.trim()) || (isGap(l.text) ? '♪' : l.text.trim());
+
+	/** How far through line `i` the singer is: by its words, or by its time when it has none. */
+	function focusOf(i: number, words: api.LyricWord[]): number {
+		if (words.length) return lineFocus(words, ms);
+		const from = lines?.[i]?.time_ms;
+		if (from === undefined) return 0;
+		const to = lines?.[i + 1]?.time_ms ?? from + 4000;
+		return lineFocus([{ text: lines![i].text, start_ms: from, end_ms: to }], ms);
+	}
 
 	// A change of key is a new line rising in. Before the first line and in an instrumental break the
 	// slot holds the break's dots, so an intro doesn't read as a song without lyrics, or as lyrics
@@ -189,59 +186,57 @@
 	const key = $derived(!lines ? '' : `${nowLyrics.id}:${togetherKey}`);
 
 	const still = new MediaQuery('prefers-reduced-motion: reduce');
-	// Long enough to read as travel, short enough that fast lines don't queue.
-	const dur = $derived(still.current ? 0 : motionMs(650));
+	// Long enough for the landing to be seen, short enough that fast lines don't queue.
+	const dur = $derived(still.current ? 0 : motionMs(620));
 
-	/** The handoff between two lines (Better Lyrics' one-line stage): the old line rises away and
-	 *  fades over 480 ms while the new one rises in from a third of the slot below,
-	 *  a beat later. The two share the cell, so the
-	 *  quick fade out is what keeps them from reading as one smear. */
-	function handoff(_: Element, { out }: { out: boolean }) {
+	/** The handoff between two lines (Better Lyrics' one-line stage). The old line leaves at once,
+	 *  rising and shrinking a little; the new one follows 100 ms behind from below, passes its place
+	 *  slightly and settles. The two share the cell, so the quick fade out is what keeps them from
+	 *  reading as one smear. `lag` holds a supporting line back a little longer. */
+	function handoff(_: Element, { out, lag = 0 }: { out: boolean; lag?: number }) {
 		return {
-			duration: dur,
-			// `t` runs 0 to 1 coming in and 1 to 0 going out; `gone` is the time spent, either way.
+			delay: out || !dur ? 0 : motionMs(100 + lag),
+			duration: out ? Math.min(dur, motionMs(300)) : dur,
+			// `t` runs 0 to 1 coming in and 1 to 0 going out.
 			css: (t: number) => {
-				const gone = (out ? 1 - t : t) * dur;
-				const move = quintOut(gone / dur);
-				const fade = out
-					? Math.min(1, gone / 480)
-					: cubicOut(Math.min(1, Math.max(0, (gone - 180) / 450)));
-				const shown = out ? 1 - fade : fade;
-				const y = out ? -35 * move : 35 * (1 - move);
-				return `translate:0 ${y}%;opacity:${shown}`;
+				if (out) {
+					const gone = cubicOut(1 - t);
+					return `translate:0 ${-38 * gone}%;scale:${1 - 0.05 * gone};opacity:${1 - gone}`;
+				}
+				const land = backOut(t);
+				return `translate:0 ${44 * (1 - land)}%;scale:${0.95 + 0.05 * land};opacity:${cubicOut(Math.min(1, t * 1.7))}`;
 			}
 		};
 	}
 </script>
 
-{#if floating}
+{#if island}
+	<div data-island-lyric class="grid h-full w-full items-center lyric-font font-heading text-[0.8125rem] font-bold">
+		{#key `${nowLyrics.id}:${at}`}
+			<span in:handoff={{ out: false }} out:handoff={{ out: true }} class="[grid-area:1/1] min-w-0" dir="auto">
+				{#if key}{@render sungLine([Math.max(at, 0)])}{/if}
+			</span>
+		{/key}
+	</div>
+{:else if floating}
 	{#if lines}
-		<!-- One type size for every line: a long one wraps, it never shrinks the text. Each line keeps
-		     its element from next to sung to past, so the three roll upwards. -->
-		<div data-floating-lyric class="relative w-full lyric-font font-heading leading-[1.25] font-bold" style="height:{0.9 + 2 * gap + spread}em">
-			{#each around as i (`${nowLyrics.id}:${i}`)}
-				{@const sung = together.includes(i)}
-				<div
-					data-row
-					class="absolute inset-x-0 top-0 transition-[translate,scale,opacity] ease-out [overflow-wrap:anywhere] {sung
-						? 'z-10'
-						: 'opacity-60'}"
-					style="translate:0 calc({slotY(i)}em - 50%);scale:{sung ? 1 : 0.62};transition-duration:{dur}ms"
-					in:fade={{ duration: dur }}
-					out:fade={{ duration: dur / 2 }}
-					dir="auto"
-				>
-					<!-- Marked like a line of the player, on a box of its own (the row above owns the
-					     travel), so the chosen lyric effect paints this window too. -->
-					<div class="lyric-line" class:on={sung}>
-						{#if sung}
-							{@render sungLine([i])}
-						{:else}
-							<span class="line-clamp-1 text-muted-foreground">{neighbour(lines[i])}</span>
-						{/if}
-					</div>
-				</div>
-			{/each}
+		<!-- One type size for every line: a long one slides, it never wraps or shrinks. -->
+		<div data-floating-lyric class="w-full lyric-font font-heading leading-[1.3] font-bold">
+			<div class="grid h-[2.6em] items-center">
+				{#key key}
+					<span in:handoff={{ out: false }} out:handoff={{ out: true }} class="[grid-area:1/1] min-w-0" dir="auto">
+						<!-- Marked like a line of the player, so the chosen lyric effect paints it too. -->
+						<span class="lyric-line on block">{@render sungLine(together)}</span>
+					</span>
+				{/key}
+			</div>
+			<div class="mt-[0.2em] grid h-[1.3em] text-[0.55em] font-semibold opacity-55">
+				{#key `${nowLyrics.id}:${at}`}
+					<p in:handoff={{ out: false, lag: 90 }} out:handoff={{ out: true }} class="[grid-area:1/1] min-w-0 truncate" dir="auto">
+						{next ? neighbour(next) : ''}
+					</p>
+				{/key}
+			</div>
 		</div>
 	{/if}
 {:else}
@@ -284,30 +279,30 @@
 
 {#snippet sungLine(shown: number[])}
 	{#if key && !text}
-		<span class="lyric-gap-row flex h-[1.35em] items-center text-foreground {floating ? 'justify-center' : ''}">
+		<span class="lyric-gap-row flex h-[1.35em] items-center text-foreground {floating || island ? 'justify-center' : ''}">
 			<LyricGap from={gapFrom} to={gapTo} pos={ms} active paused={playback.paused} />
 		</span>
 	{:else if key}
 		<!-- Sung together, each voice gets one row of its own; three share the two rows' room. -->
-		{@const stacked = together.length > 1}
 		{#each shown as i (i)}
-			{@render voiceLine(
-				i,
-				`${stacked ? 'line-clamp-1' : floating || !translated ? 'line-clamp-2' : 'line-clamp-1'} ${floating ? '' : 'text-start'} ${shown.length > 2 ? 'text-[0.78em] leading-[1.15]' : ''}`
-			)}
+			{@const size = shown.length > 2 ? 'text-[0.78em] leading-[1.15]' : ''}
+			<OneLine focus={focusOf(i, wordsFor(i))} centred={island || floating}>
+				{@render voiceLine(i, `text-start ${size}`)}
+			</OneLine>
 		{/each}
-		{@const meaning = translated ? shown.map((i) => translationOf(lines?.[i])).filter(Boolean).join(' / ') : ''}
+		{@const meaning = translated && !island ? shown.map((i) => translationOf(lines?.[i])).filter(Boolean).join(' / ') : ''}
 		{#if meaning}
-			<span dir="auto" class="{floating ? 'line-clamp-1 text-[0.6em]' : 'line-clamp-1 text-start text-[0.8em]'} font-medium text-muted-foreground">
-				{meaning}
-			</span>
+			<!-- The translation keeps pace with its line, by the same share of the way along. -->
+			<OneLine focus={focusOf(shown[shown.length - 1], wordsFor(shown[shown.length - 1]))} centred={floating}>
+				<span dir="auto" class="text-start font-medium text-muted-foreground {floating ? 'text-[0.6em] opacity-75' : 'text-[0.8em]'}">{meaning}</span>
+			</OneLine>
 		{/if}
 	{/if}
 {/snippet}
 
 {#snippet voiceLine(i: number, rows: string)}
 	{@const words = wordsFor(i)}
-	<span class="{rows} [overflow-wrap:anywhere] {wholeLine ? 'text-foreground' : ''}">
+	<span class="{rows} {wholeLine ? 'text-foreground' : ''}">
 		{#if words.length}
 			<!-- Each word lights the way it does in the lyrics tab (`lyricmotion.ts`), a held note
 			     letter by letter, cresting and glowing. With whole-line lyrics the words stay, for

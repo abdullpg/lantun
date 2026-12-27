@@ -9,8 +9,9 @@
 	// rounded card, and `data-tauri-drag-region="deep"` makes every part of it a drag handle
 	// except the controls (Tauri's drag script stops at buttons and inputs on its own).
 	//
-	// Two layouts, full (600x200) and compact (360x104, #301). Which one is the window's width:
-	// Rust sizes the window and remembers the choice, so the mode has exactly one copy.
+	// Three layouts, full (600x200), compact (360x104, #301) and the island (400x92, resting as a
+	// 220x34 pill). Which one is
+	// the window's size: Rust sizes the window and remembers the choice, so the mode has one copy.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		PreviousIcon,
@@ -25,10 +26,12 @@
 		MinimizeIcon,
 		ArrowExpand01Icon,
 		MoreHorizontalIcon,
+		RectangularIcon,
 		GoBackward15SecIcon,
 		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
+	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import * as Popover from '$lib/components/ui/popover';
@@ -38,6 +41,7 @@
 	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, trackLoading, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player/player.svelte';
 	import { thumb } from '$lib/library/thumb';
 	import LyricsView from '../lyrics/LyricsView.svelte';
+	import CoverLyric from '../lyrics/CoverLyric.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
 	import Marquee from '../shell/Marquee.svelte';
 	import { t } from '$lib/i18n.svelte';
@@ -72,7 +76,10 @@
 
 	// Zoom never applies to this window, so CSS pixels are the logical size Rust set: 600 or 360.
 	let width = $state(window.innerWidth);
-	const compact = $derived(width < 480);
+	let height = $state(window.innerHeight);
+	const island = $derived(height < 98);
+	const pill = $derived(height < 50);
+	const compact = $derived(!island && width < 480);
 	// A dead or expired cover URL falls back to nothing drawn (full layout) or the plain logo tile
 	// (compact), never the browser's broken-image icon. Shared between the two layouts: only one
 	// is ever mounted at a time. Re-arms on every track change, mirroring HomeHero's backdrop.
@@ -84,8 +91,60 @@
 	// Same story for the upcoming-queue thumbnails, one flag per track since several rows are on
 	// screen at once.
 	let queueThumbFailed = $state<Set<string>>(new Set());
+	// The island opens under the pointer and folds once it has gone. Asked where the pointer is
+	// rather than trusting `pointerleave`: a small transparent window is not always told.
+	let folding = $state(false);
+	function openIsland() {
+		folding = false;
+		if (pill) api.setMiniIslandOpen(true).catch(() => {});
+	}
+	$effect(() => {
+		if (!island || pill) return;
+		const win = getCurrentWindow();
+		let away = 0;
+		let done: ReturnType<typeof setTimeout> | undefined;
+		const poll = setInterval(async () => {
+			// Where the desktop will not say (Wayland), the island stays open until it is used again.
+			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.outerSize()]).catch(() => null);
+			if (!asked?.[0]) return;
+			const [p, at, size] = asked;
+			const inside = p.x >= at.x && p.y >= at.y && p.x <= at.x + size.width && p.y <= at.y + size.height;
+			away = inside ? 0 : away + 1;
+			if (inside) {
+				folding = false;
+				clearTimeout(done);
+				done = undefined;
+			} else if (away >= 3 && !done) {
+				folding = true;
+				done = setTimeout(() => api.setMiniIslandOpen(false).catch(() => {}), motionMs(200));
+			}
+		}, 250);
+		return () => {
+			clearInterval(poll);
+			clearTimeout(done);
+			folding = false;
+		};
+	});
+
+	// The wheel over the island is the volume. The number stands in for the title while it turns.
+	let wheeled = $state(false);
+	let wheeledTimer: ReturnType<typeof setTimeout>;
+	function islandWheel(e: WheelEvent) {
+		wheelVolume(e);
+		wheeled = true;
+		clearTimeout(wheeledTimer);
+		wheeledTimer = setTimeout(() => (wheeled = false), 1200);
+	}
+	const heading = $derived(
+		wheeled ? `${t('player.volume')} ${Math.round(playback.volume)}%` : (now?.title ?? t('player.not_playing'))
+	);
+
 	// A failed resize leaves the window, and so the layout, as it was: nothing to roll back.
 	const setCompact = (on: boolean) => api.setMiniCompact(on).catch(() => {});
+	const setIsland = (on: boolean) => {
+		menuOpen = false;
+		api.setMiniIsland(on).catch(() => {});
+	};
 	// The compact widget's position line. Clamped: a position tick can land past a stale duration.
 	const progress = $derived(
 		playback.duration ? Math.min(1, playback.position / playback.duration) : 0
@@ -149,7 +208,7 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={width} />
+<svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
 <!-- The cover: a real rounded square now, not a bleed behind the text, so nothing here needs a mask.
      Keyed so a track change cross-fades. -->
@@ -343,6 +402,9 @@
 						<HugeiconsIcon icon={ThumbsDownIcon} class="ico-dislike h-4 w-4 {playback.rating === 'dislike' ? 'fill-current' : ''}" />
 					</button>
 				{/if}
+				<button class={iconBtn} onclick={() => setIsland(true)} title={t('player.mini_island')} aria-label={t('player.mini_island')}>
+					<HugeiconsIcon icon={RectangularIcon} class="h-4 w-4" />
+				</button>
 				<button
 					class={iconBtn}
 					onclick={() => setCompact(!compact)}
@@ -364,11 +426,52 @@
 <!-- h-screen/w-screen: the window has no chrome, so this fills it exactly and rounds its corners
      (the compositor can't round an undecorated window for us, same trick as the main window).
      The card rises in once (opacity + translate only); the rest of its contents follow a step later. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-	data-tauri-drag-region="deep"
-	class="card-in relative flex h-screen w-screen select-none flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground"
+	data-tauri-drag-region={island ? undefined : 'deep'}
+	onpointerenter={island ? openIsland : undefined}
+	onwheel={island ? islandWheel : undefined}
+	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden border border-border bg-card text-foreground {island
+		? pill
+			? 'rounded-full'
+			: `rounded-[28px] ${folding ? 'island-fold' : 'island-grow'}`
+		: 'card-in rounded-[26px]'}"
 >
-	{#if compact}
+	{#if pill}
+		<button class="flex h-full w-full cursor-pointer items-center gap-2.5 ps-1 pe-3.5" onclick={openIsland} aria-label={t('player.mini_island')}>
+			{@render cover('size-6 rounded-full')}
+			<span class="min-w-0 flex-1 truncate text-start text-xs font-semibold tabular-nums">{heading}</span>
+			<!-- Three bars that move while it plays and rest while it is paused. -->
+			<span class="bars flex h-3 shrink-0 items-end gap-0.5" data-paused={playback.paused ? '' : undefined} aria-hidden="true">
+				<i></i><i></i><i></i>
+			</span>
+		</button>
+	{:else if island}
+		<div class="flex h-14 shrink-0 items-center gap-2.5 ps-2.5 pe-3">
+			{@render coverButton('size-10', 'rounded-2xl')}
+			<div class="min-w-0 flex-1" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
+				<Marquee text={heading} class="font-heading text-[0.8125rem] leading-4 font-semibold" />
+				<Marquee text={now?.artists ?? ''} class="text-[0.6875rem] leading-4 text-muted-foreground" />
+			</div>
+			<div class="flex shrink-0 items-center">
+				{@render like()}
+				{@render transport('size-8')}
+			</div>
+		</div>
+		<!-- The sung line in its own darker tray, as wide as the island. -->
+		<div class="relative mx-1.5 mb-1.5 min-h-0 flex-1 overflow-hidden rounded-full bg-foreground/6 px-4">
+			<CoverLyric island />
+			<!-- Back to the card: only under the pointer, so the line has the tray to itself. -->
+			<button
+				class="{iconBase} absolute inset-y-0 right-0.5 my-auto size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
+				onclick={() => setIsland(false)}
+				title={t('player.mini_expand')}
+				aria-label={t('player.mini_expand')}
+			>
+				<HugeiconsIcon icon={ArrowExpand01Icon} class="h-3.5 w-3.5" />
+			</button>
+		</div>
+	{:else if compact}
 		<div class="flex min-h-0 flex-1 items-center gap-3 p-3">
 			{@render coverButton('size-20', 'rounded-lg')}
 			<div class="enter flex h-20 min-w-0 flex-1 flex-col justify-between" style="--i:1">
@@ -545,6 +648,48 @@
 	   Motion = Off and reduced motion zero it). */
 	.card-in {
 		animation: card-in var(--dur-slow) var(--ease-out) backwards;
+	}
+	/* The island opening out of its pill and folding back: the window already has the large size,
+	   so only what shows of it moves. */
+	.island-grow {
+		animation: island-grow var(--dur-slow) cubic-bezier(0.32, 0.72, 0, 1) backwards;
+	}
+	.island-fold {
+		animation: island-grow var(--dur-base) cubic-bezier(0.32, 0.72, 0, 1) reverse forwards;
+	}
+	@keyframes island-grow {
+		from {
+			clip-path: inset(0 90px 58px 90px round 999px);
+		}
+		to {
+			clip-path: inset(0 0 0 0 round 28px);
+		}
+	}
+	.bars i {
+		width: 2px;
+		height: 100%;
+		border-radius: 1px;
+		background: var(--primary);
+		transform-origin: bottom;
+		animation: bar 0.9s ease-in-out infinite alternate;
+	}
+	.bars i:nth-child(2) {
+		animation-delay: -0.6s;
+	}
+	.bars i:nth-child(3) {
+		animation-delay: -0.3s;
+	}
+	.bars[data-paused] i {
+		animation: none;
+		transform: scaleY(0.3);
+	}
+	@keyframes bar {
+		from {
+			transform: scaleY(0.3);
+		}
+	}
+	:global(html[data-motion='off']) .bars i {
+		animation: none;
 	}
 	@keyframes card-in {
 		from {

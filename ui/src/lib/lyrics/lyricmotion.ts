@@ -69,11 +69,14 @@ export function letters(w: LyricWord): LyricWord[] | null {
 /** The lyrics' scroll easing: moves off gently at once, long settle. */
 export const SCROLL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
-/** The scroll offset that rests a line (`top`, `height` in the scroller's content) a bit above the
- *  middle of a `view` tall viewport, where more of what's coming shows than of what's gone. Clamped
+/** The scroll offset that centres what is being sung (`top`, `height` in the scroller's content: one
+ *  line, or the span of the two or three lit together) in a `view` tall viewport, a touch above the
+ *  true middle where the eye rests. A span too tall for that keeps its newest line whole and
+ *  lets the oldest leave over the top. Clamped
  *  to what the content (`content` tall) can scroll, so the opening lines stay at the top. */
 export function restingTop(top: number, height: number, view: number, content: number): number {
-	return Math.max(0, Math.min(content - view, top + height / 2 - view * 0.37));
+	const centred = height > view * 0.8 ? top + height - view * 0.9 : top + height / 2 - view * 0.46;
+	return Math.max(0, Math.min(content - view, centred));
 }
 
 /** How long a line `rel` lines from the one scrolled to takes to get there. The lines ahead of the
@@ -134,4 +137,23 @@ export const clockAt = (a: Anchor, now: number) => a.pos + ((now - a.at) / 1000)
 export function reanchor(prev: Anchor | undefined, pos: number, now: number, speed: number): Anchor {
 	if (prev && prev.speed === speed && Math.abs(clockAt(prev, now) - pos) < 0.15) return prev;
 	return { pos, at: now, speed };
+}
+
+/** How far through a line's letters the singer is, 0 to 1: what a one-line lyric keeps in view.
+ *  Counted by letters, so it moves evenly across long and short words alike. */
+export function lineFocus(words: LyricWord[], ms: number): number {
+	let total = 0;
+	let sung = 0;
+	for (const w of words) {
+		const n = w.text.length;
+		total += n;
+		sung += n * progress(w, ms);
+	}
+	return total ? sung / total : 0;
+}
+
+/** How far to slide a line `content` wide inside a `view` wide slot so the point `focus` of the way
+ *  along it sits in the middle. Never past either end; a line that fits stays put. */
+export function slideBy(focus: number, content: number, view: number): number {
+	return content <= view ? 0 : Math.min(content - view, Math.max(0, focus * content - view / 2));
 }

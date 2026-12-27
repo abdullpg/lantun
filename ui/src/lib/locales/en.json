@@ -329,6 +329,7 @@
 		"lyrics": "Lyrics",
 		"karaoke": "Karaoke: remove vocals",
 		"comments": "Comments",
+		"mini_island": "Show as island",
 		"mini_shrink": "Shrink mini player",
 		"mini_expand": "Expand mini player",
 		"theater_mode": "Theater mode",
@@ -1490,6 +1491,10 @@
 			"preview_card": "Profile card"
 		},
 		"scrobbling": {
+			"keys_hint": "This build has no Last.fm API key, so the sign-in page cannot open yet. Make a free key on Last.fm (any app name works), then paste the two values here. They stay on this computer.",
+			"keys_create": "Create an API key",
+			"keys_save": "Save and connect",
+			"keys_bad": "An API key and a shared secret are 32 characters each. Check what was pasted.",
 			"account_disconnected": "Connect your Last.fm account to scrobble what you play.",
 			"account_connecting": "Waiting for you to approve Limusic in your browser.",
 			"connect": "Connect",
@@ -1827,7 +1832,7 @@
 		"discord_tooltip_off": "Show what you play on Discord",
 		"lastfm_scrobbling_as": "Scrobbling as {user}",
 		"lastfm_disconnected": "Last.fm disconnected",
-		"lastfm_approve_in_browser": "Approve Limusic in your browser",
+		"lastfm_approve_in_browser": "Approve Lantun in your browser",
 		"lastfm_connecting": "Connecting to Last.fm — click to cancel",
 		"lastfm_scrobble_to": "Scrobble to Last.fm",
 		"lastfm_settings": "Scrobbling settings",
@@ -3046,5 +3051,20 @@
 			"presence": "Presence",
 			"air": "Treble and air"
 		}
+	},
+	"kinetic": {
+		"toggle": "Kinetic lyrics",
+		"auto": "Automatic",
+		"terowongan": "Tunnel",
+		"paragraf": "Paragraph",
+		"pop": "Pop",
+		"halaman": "Book page",
+		"light": "Light",
+		"std": "Standard",
+		"max": "Full",
+		"tulisan": "Handwritten",
+		"style_label": "Style",
+		"mode_label": "Detail",
+		"editorial": "Editorial"
 	}
 }

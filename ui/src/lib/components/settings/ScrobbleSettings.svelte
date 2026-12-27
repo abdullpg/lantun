@@ -35,6 +35,7 @@
 	import { playback, prefs, toast, ui } from '$lib/player/player.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { thumb } from '$lib/library/thumb';
+	import LastfmKeys from './LastfmKeys.svelte';
 	import LastFmIcon from '$lib/components/social/LastFmIcon.svelte';
 	import { connectLastfm, disconnectLastfm, lastfm } from '$lib/integrations/lastfm.svelte';
 	import {
@@ -416,6 +417,7 @@
 					</div>
 					{@render accountButton()}
 				</div>
+				{#if !lastfm.configured && !lastfm.connected}<LastfmKeys />{/if}
 				{#if lastfm.connected && STATS.length}
 					<div class="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
 						{#each STATS as s (s.label)}

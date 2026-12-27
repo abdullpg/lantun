@@ -1,0 +1,357 @@
+<!doctype html>
+<!-- Maket rancangan lirik kinetik. Bukan kode aplikasi. Lirik dan teks halaman dikarang sendiri. -->
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maket lirik kinetik Lantun</title>
+<style>
+@font-face { font-family: Huruf; font-weight: 400 700; src: url(../../../ui/node_modules/@fontsource-variable/google-sans/files/google-sans-latin-wght-normal.woff2); }
+/* Pegas dengan overshoot kecil, untuk animasi satu arah (WAAPI). */
+:root { --pegas: linear(0, .36 12%, .75 23%, .99 34%, 1.055 44%, 1.04 55%, 1.008 68%, .996 80%, 1); --keluar: cubic-bezier(.23,1,.32,1); --serif: 'Sitka Display', Georgia, serif; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 500 14px/1.4 Huruf, sans-serif; background: #0c0a12; color: #f4f0ff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 20px; align-items: center; }
+fieldset { border: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+legend { float: left; margin-right: 8px; opacity: .7; }
+button, textarea { font: inherit; color: inherit; background: none; border: 1px solid rgb(244 240 255 / .22); border-radius: 4px; padding: 5px 12px; }
+button { cursor: pointer; transition: background-color .15s, scale .12s var(--keluar); }
+button:active { scale: .97; }
+button[aria-pressed=true] { background: #f4f0ff; color: #0c0a12; }
+details { position: relative; }
+summary { cursor: pointer; opacity: .8; }
+details div { position: absolute; z-index: 5; right: 0; top: 130%; width: 340px; padding: 10px; background: #17131f; border-radius: 6px; display: grid; gap: 8px; }
+textarea { width: 100%; height: 130px; resize: vertical; }
+#ukur { opacity: .6; font-variant-numeric: tabular-nums; }
+
+#stage { flex: 1; position: relative; overflow: hidden; background: #07060b; }
+#scene { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+[data-surface=view] #scene { left: 32%; }
+#sampul { display: none; position: absolute; left: 5%; top: 50%; translate: 0 -50%; width: 22%; aspect-ratio: 1; border-radius: 6px; background: linear-gradient(150deg, #8c4bd0, #2b7a9e); }
+[data-surface=view] #sampul { display: block; }
+
+.aura { position: absolute; inset: -25%; pointer-events: none; background:
+  radial-gradient(30% 40% at 14% 30%, rgb(178 60 255 / .72), transparent 70%),
+  radial-gradient(34% 34% at 84% 24%, rgb(72 190 230 / .48), transparent 70%),
+  radial-gradient(46% 30% at 40% 88%, rgb(150 100 255 / .68), transparent 70%);
+  animation: hanyut 14s ease-in-out infinite alternate; }
+.debu { position: absolute; inset: 0; pointer-events: none; }
+.debu i { position: absolute; left: 50%; top: 50%; width: 14px; height: 1px; background: #d9ceff; opacity: 0; animation: terbang var(--t) linear infinite; animation-delay: var(--d); }
+[data-mode=light] .aura { animation: none; opacity: .5; }
+[data-mode=light] .debu, [data-mode=std] .debu { display: none; }
+[data-surface=float] { background: repeating-linear-gradient(90deg, #46525c 0 180px, #7d776c 180px 420px, #2c3338 420px 600px) !important; }
+[data-surface=float] .aura, [data-surface=float] .debu { display: none; }
+[data-surface=float] #scene { text-shadow: 0 2px 3px rgb(0 0 0 / .9), 0 0 16px rgb(0 0 0 / .7); }
+
+.kata { position: absolute; left: 50%; top: 50%; white-space: nowrap; will-change: transform, opacity; }
+
+/* 1. Terowongan */
+.antre { font: 700 min(11cqw, 24cqh)/1 var(--serif); letter-spacing: -.025em; color: #e4dcff; }
+.antre.jauh { color: #9fdcf0; }
+.antre.lewat { filter: url(#corat); }
+[data-mode=light] .antre.lewat { filter: none; }
+
+/* 2. Paragraf */
+[data-look=paragraf] { mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.para { position: absolute; left: 14cqw; width: 72cqw; top: 50%; text-align: center; font: 700 min(4.4cqw, 8cqh)/1.75 Huruf, sans-serif; will-change: transform; }
+.para span { position: relative; z-index: 1; color: rgb(244 240 255 / .36); transition: color .2s; }
+.para span.baris { color: #f4f0ff; }
+.para span.kena { color: #1d0716; text-shadow: none; }
+.stabilo { position: absolute; left: 0; top: 0; width: 100px; transform-origin: 0 0; background: #ff5f93; will-change: transform; }
+
+/* 3. Pop */
+.tengah { position: absolute; inset: 0; display: grid; place-content: center; }
+.tengah > span { grid-area: 1/1; justify-self: center; white-space: nowrap; font: 700 min(19cqw, 40cqh)/1 Huruf, sans-serif; color: #cbb6ff; }
+.timbul > span { font-size: min(26cqw, 56cqh); color: #ff5cf4;
+  text-shadow: 0 .012em #d93fd2, 0 .024em #c636c0, 0 .036em #b22dad, 0 .048em #9e249a, 0 .06em #8a1c87, 0 .072em #761574, 0 .09em .08em #0008; }
+.geser > span { font-style: italic; -webkit-box-reflect: below -.12em linear-gradient(transparent 62%, rgb(0 0 0 / .35)); }
+.kumpul { position: absolute; left: 15cqw; width: 70cqw; top: 50%; translate: 0 -50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .28em; font: 700 min(8cqw, 17cqh)/1.2 Huruf, sans-serif; color: #cbb6ff; }
+.kumpul span { display: inline-block; opacity: 0; }
+.kumpul i { font-style: normal; font-size: .7em; color: #ff8af6; margin-left: .1em; }
+
+/* 4. Halaman buku */
+[data-look=halaman] { background: var(--kertas, #b7c6f6); text-shadow: none !important; transition: background-color .4s; }
+.halaman { position: absolute; left: 0; top: 0; width: 150cqw; font: 400 min(3.5cqw, 6.4cqh)/1.55 var(--serif); color: #3a3f68; will-change: transform; }
+.halaman p { margin-bottom: .2em; }
+.halaman p.miring { font-style: italic; color: #5a5f8c; }
+.halaman span { font: 700 1em Huruf, sans-serif; color: #14122b; background: linear-gradient(#ff6ea6, #ff6ea6) no-repeat left / 0% 100%; transition: background-size .2s var(--keluar); }
+.halaman span.kena { background-size: 100% 100%; }
+
+@keyframes hanyut { to { translate: 6% -5%; rotate: 9deg; } }
+@keyframes terbang { from { transform: rotate(var(--a)) translateX(8vw) scaleX(.3); opacity: 0; } 30% { opacity: .7; } to { transform: rotate(var(--a)) translateX(60vw) scaleX(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+
+<nav>
+  <fieldset data-key="mode"><legend>Mode</legend><button value="light">Ringan</button><button value="std">Standar</button><button value="max">Penuh</button></fieldset>
+  <fieldset data-key="surface"><legend>Tampil di</legend><button value="float">Lirik melayang</button><button value="view">Tampilan lirik</button><button value="theater">Teater</button></fieldset>
+  <fieldset data-key="look"><legend>Gaya</legend><button value="auto">Otomatis</button><button value="terowongan">Terowongan</button><button value="paragraf">Paragraf</button><button value="pop">Pop</button><button value="halaman">Halaman</button></fieldset>
+  <fieldset data-key="fps"><legend>Laju</legend><button value="30">30</button><button value="60">60</button></fieldset>
+  <output id="ukur">0 fps</output>
+  <details><summary>Teks sendiri</summary><div>
+    <textarea id="teks" aria-label="Lirik, satu baris per larik"></textarea>
+    <button type="button" id="pakai">Pakai teks ini</button>
+  </div></details>
+</nav>
+<main id="stage" data-mode="max" data-surface="theater" data-look="auto" data-fps="60">
+  <div class="aura"></div><div class="debu"></div><div id="sampul"></div><div id="scene"></div>
+</main>
+<!-- Coretan kabur searah saat kata melewati kamera. -->
+<svg width="0" height="0" style="position:absolute"><filter id="corat" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="1 14"/></filter></svg>
+
+<script>
+const AWAL = `dan aku kembali ke jalanku
+nama yang dulu kau bisikkan
+lampu kota menyala satu satu
+pelan saja aku tunggu
+nyalakan lagi malam ini
+suara yang dulu kita punya
+jam tujuh hujan turun lagi
+dan itu sebabnya aku pulang`;
+const ISI = [
+  'Sore itu perahu pertama baru merapat ketika lonceng di ujung dermaga dibunyikan dua kali.',
+  'Ia melipat surat itu sekali, lalu sekali lagi, dan menyimpannya di saku dalam mantel.',
+  'Dari jendela lantai dua masih terlihat tempat batu-batu disusun untuk tembok yang belum selesai.',
+  'Tidak ada yang berubah selama sepekan, kecuali cat pintu yang mulai mengelupas di sudutnya.',
+  'Menjelang gelap orang-orang membawa peti ke dalam gudang dan menutup terpalnya rapat.',
+  'Jalan setapak dari sumur terbelah tiga, dan hanya satu yang sampai ke rumah penjaga.',
+  'Angin dari barat membawa bau garam, lalu bau tanah yang baru disiram.',
+  'Di meja dekat tangga tergeletak peta lama dengan lipatan yang hampir putus.',
+  'Penjaga mencatat jam kedatangan di buku bersampul kain yang sudah pudar.',
+  'Seseorang menyalakan lentera kedua dan menggantungnya di bawah atap seng.',
+  'Burung-burung kembali ke pohon yang sama meskipun dahannya tinggal sedikit.',
+  'Ia menunggu sampai suara roda gerobak hilang di tikungan sebelum membuka pintu.',
+];
+const KERTAS = ['#b7c6f6', '#c9c0f4', '#f2e9d8', '#bfe0e6'];
+
+// Semua kata berurutan, lamanya mengikuti panjang kata.
+let LINES, WORDS;
+function load(text) {
+  LINES = text.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!LINES.length) return load(AWAL);
+  WORDS = LINES.flatMap((t, line) => {
+    const list = t.split(/\s+/), total = list.reduce((n, w) => n + w.length + 2, 0);
+    return list.map((w, n) => ({ w, line, n, ms: (600 + list.length * 420) * (w.length + 2) / total }));
+  });
+}
+
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage'), scene = document.getElementById('scene');
+for (const k of ['mode', 'surface', 'look', 'fps']) if (q.get(k)) stage.dataset[k] = q.get(k);
+document.querySelector('.debu').append(...Array.from({ length: 24 }, (_, i) => {
+  const el = document.createElement('i');
+  el.style.cssText = `--a:${i * 137.5}deg;--t:${2.2 + (i % 5) * .5}s;--d:-${(i * .37).toFixed(2)}s`;
+  return el;
+}));
+const make = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; return el; };
+const light = () => stage.dataset.mode === 'light';
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CSS_VAR = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PEGAS = CSS_VAR('--pegas'), KELUAR = CSS_VAR('--keluar');
+
+// Pegas berbasis waktu: gerak yang sama di 30 maupun 60 fps. c/2√k ≈ 0,66 = overshoot kecil.
+class Pegas {
+  constructor(x, k = 210, c = 19) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; this.wait = 0; this.next = x; }
+  aim(to, delay = 0) { this.next = to; this.wait = delay; if (!delay) this.to = to; }
+  step(dt) {
+    if (this.wait > 0 && (this.wait -= dt) <= 0) this.to = this.next;
+    if (calm) return (this.x = this.to);
+    for (let h; dt > 0; dt -= h) { h = Math.min(dt, 1 / 120); this.v += (this.k * (this.to - this.x) - this.c * this.v) * h; this.x += this.v * h; }
+    return this.x;
+  }
+}
+
+const GAYA = {
+  terowongan() {
+    const live = new Map(), gone = [];
+    // x, y sebagai bagian lebar/tinggi; skala; tampak; jeda menyusul (detik).
+    const AT = [[0, .07, 1, 1, 0], [.12, -.08, .42, .92, .05], [.075, -.16, .23, .6, .09], [.05, -.21, .14, .35, .11]];
+    const aim = (o, d, soon) => {
+      const [x, y, s, a, wait] = AT[d], side = o.k % 2 ? 1 : -1, t = Math.min(wait, soon);
+      o.x.aim(side * x * scene.clientWidth, t); o.y.aim(y * scene.clientHeight, t);
+      o.s.aim(s, t); o.a.aim(a, t); o.r.aim(d ? side * 1.6 : 0, t);
+      o.el.classList.toggle('jauh', d > 1); o.d = d;
+    };
+    const born = (k, d) => {
+      const el = make('div', WORDS[k].w, 'kata antre');
+      scene.append(el);
+      const [x, y, s] = AT[3], side = k % 2 ? 1 : -1;
+      return { k, el, age: 0, ms: WORDS[k].ms,
+        x: new Pegas(side * x * scene.clientWidth), y: new Pegas((y - .05) * scene.clientHeight),
+        s: new Pegas(s * .6), a: new Pegas(0, 120, 22), r: new Pegas(0) };
+    };
+    const paint = (o, dt, t) => {
+      const lead = o.d === 0 ? 1 + .09 * Math.min(1, (o.age += dt) / (o.ms / 1000)) : 1;
+      // Kamera tidak pernah diam: ayunan pelan untuk seluruh antrean.
+      const sx = light() || calm ? 0 : Math.sin(t * .9 + o.d * .5) * 3, sy = light() || calm ? 0 : Math.cos(t * .7 + o.d) * 2;
+      o.el.style.transform = `translate(-50%,-50%) translate(${o.x.step(dt) + sx}px,${o.y.step(dt) + sy}px) rotate(${o.r.step(dt)}deg) scale(${o.s.step(dt) * lead})`;
+      o.el.style.opacity = Math.max(0, Math.min(1, o.a.step(dt)));
+    };
+    return {
+      show(i) {
+        const soon = WORDS[i].ms / 1000 * .3;
+        for (const [k, o] of live) if (k < i || k > i + 3) {
+          live.delete(k); gone.push(o); o.d = -1; o.el.classList.add('lewat');
+          // Lewat kamera: membesar, turun, lalu hilang.
+          o.x.aim(o.x.x * 2 + (k % 2 ? 40 : -40)); o.y.aim(scene.clientHeight * .6); o.s.aim(light() ? 1.6 : 2.6); o.a.k = 320; o.a.c = 36; o.a.aim(0);
+        }
+        for (let d = 3; d >= 0; d--) {
+          const k = (i + d) % WORDS.length;
+          let o = live.get(k);
+          if (!o) live.set(k, o = born(k, d));
+          if (d === 0) { o.age = 0; o.ms = WORDS[k].ms; }
+          aim(o, d, soon);
+        }
+      },
+      frame(dt, t) {
+        for (const o of live.values()) paint(o, dt, t);
+        for (let n = gone.length; n--;) { paint(gone[n], dt, t); if (gone[n].a.x < .02) gone.splice(n, 1)[0].el.remove(); }
+      },
+    };
+  },
+
+  paragraf() {
+    const p = make('div', '', 'para');
+    const spans = WORDS.map(w => make('span', w.w + ' '));
+    const boxes = [0, 1, 2].map(() => { const b = make('div', '', 'stabilo'); b.x = new Pegas(0); b.y = new Pegas(0); b.w = new Pegas(0); b.live = false; return b; });
+    p.append(...boxes, ...spans); scene.append(p);
+    const scroll = new Pegas(0, 90, 17);
+    return {
+      show(i) {
+        const rows = [];
+        spans.forEach((el, k) => {
+          const same = WORDS[k].line === WORDS[i].line, on = same && k <= i;
+          el.classList.toggle('baris', same); el.classList.toggle('kena', on);
+          if (!on) return;
+          const row = rows.find(r => r.top === el.offsetTop);
+          if (row) row.w = el.offsetLeft + el.offsetWidth - row.left;
+          else rows.push({ top: el.offsetTop, left: el.offsetLeft, w: el.offsetWidth, h: el.offsetHeight });
+        });
+        boxes.forEach((b, n) => {
+          const r = rows[n];
+          if (!r) { b.w.aim(0); b.live = false; return; }
+          // Kotak baru mulai dari tempatnya, kotak lama memanjang.
+          if (!b.live) { b.x.x = r.left; b.y.x = r.top; b.w.x = 0; b.live = true; }
+          b.x.aim(r.left); b.y.aim(r.top); b.w.aim(r.w); b.style.height = r.h + 'px';
+        });
+        scroll.aim(-(spans[i].offsetTop + spans[i].offsetHeight / 2), .1);
+      },
+      frame(dt) {
+        p.style.transform = `translateY(${scroll.step(dt)}px)`;
+        for (const b of boxes) b.style.transform = `translate(${b.x.step(dt)}px,${b.y.step(dt)}px) scaleX(${Math.max(0, b.w.step(dt)) / 100})`;
+      },
+    };
+  },
+
+  pop() {
+    let box, line, spans;
+    const enter = (el, from, delay, duration = 560) => el.animate([from, { opacity: 1, transform: 'none' }], { duration, delay, easing: PEGAS, fill: 'both' });
+    const leave = (el, to) => el.animate([{}, to], { duration: 260, easing: KELUAR, fill: 'forwards' }).finished.then(() => el.remove(), () => {});
+    return {
+      show(i) {
+        const { w, line: l, n } = WORDS[i], kind = ['kumpul', 'timbul', 'geser'][l % 3];
+        if (l !== line) {
+          line = l;
+          if (box) leave(box, { opacity: 0, transform: 'translateY(-28cqh) scale(.94)' });
+          box = make('div', '', kind === 'kumpul' ? 'kumpul' : 'tengah ' + kind); scene.append(box);
+          // Seluruh larik ditata sekaligus (tak terlihat), jadi kata lama tidak pernah melompat.
+          spans = kind === 'kumpul' ? WORDS.filter(x => x.line === l).map(x => {
+            const s = make('span', x.w); if (x.w.length > 6) s.append(make('i', '✦')); return s;
+          }) : null;
+          if (spans) box.append(...spans);
+        }
+        if (spans) {
+          const s = spans[n], a = s.getBoundingClientRect(), c = scene.getBoundingClientRect();
+          const dx = c.left + c.width / 2 - (a.left + a.width / 2), dy = c.top + c.height * .66 - (a.top + a.height / 2);
+          enter(s, { opacity: 0, transform: light() ? 'translateY(.4em)' : `translate(${dx}px,${dy}px) scale(2.1)` }, n ? 40 : 0, 620);
+          return;
+        }
+        for (const old of box.children) leave(old, kind === 'timbul' ? { opacity: 0, transform: 'translateY(-26cqh) scale(1.35)' } : { opacity: 0, transform: 'translateX(38cqw) skewX(12deg)' });
+        const el = make('span', w); box.append(el);
+        enter(el, kind === 'timbul'
+          ? { opacity: 0, transform: `translateY(22cqh) scale(.55) rotate(${n % 2 ? 7 : -7}deg)` }
+          : { opacity: 0, transform: 'translateX(-40cqw) skewX(-20deg)' }, 90);
+      },
+      frame() {},
+    };
+  },
+
+  halaman() {
+    let page, spans, line, seed = 0;
+    const cam = { x: new Pegas(0, 130, 17), y: new Pegas(0, 130, 17), s: new Pegas(1, 110, 15) };
+    const pick = () => ISI[(seed = (seed * 7 + 5) % 97) % ISI.length];
+    // Tiap larik mendapat halaman baru: isi, posisi frasa, dan warna kertasnya berubah.
+    const build = (l) => {
+      const next = make('div', '', 'halaman'), list = [];
+      const before = 5 + (l * 3) % 4;
+      for (let n = 0; n < before; n++) next.append(make('p', pick(), n % 3 === 1 ? 'miring' : ''));
+      const p = make('p', pick().split(' ').slice(0, 2 + (l * 5) % 7).join(' ') + ' ');
+      for (const x of WORDS.filter(x => x.line === l)) { const s = make('span', x.w + ' '); list.push(s); p.append(s); }
+      p.append(pick()); next.append(p);
+      for (let n = 0; n < 7; n++) next.append(make('p', pick(), n % 4 === 2 ? 'miring' : ''));
+      scene.style.setProperty('--kertas', KERTAS[l % KERTAS.length]);
+      return [next, list];
+    };
+    return {
+      show(i) {
+        const { line: l, n } = WORDS[i], fresh = l !== line;
+        if (fresh) {
+          const old = page;
+          old?.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, translate: '-18cqw -30cqh', filter: light() ? 'blur(0)' : 'blur(9px)' }],
+            { duration: 260, easing: KELUAR, fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+          [page, spans] = build(l); line = l; scene.append(page);
+          if (old) page.animate([{ opacity: 0, filter: light() ? 'blur(0)' : 'blur(9px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, delay: 90, easing: KELUAR, fill: 'backwards' });
+        }
+        spans.forEach((el, k) => el.classList.toggle('kena', k <= n));
+        const el = spans[n];
+        const x = scene.clientWidth / 2 - el.offsetLeft - el.offsetWidth / 2, y = scene.clientHeight / 2 - el.offsetTop - el.offsetHeight / 2;
+        if (fresh) { cam.x.x = x + scene.clientWidth * .22; cam.y.x = y + scene.clientHeight * .35; cam.s.x = .9; }
+        cam.x.aim(x); cam.y.aim(y); cam.s.aim(1);
+      },
+      frame(dt) {
+        if (!page) return;
+        const el = spans[0];
+        // Zoom berpusat di frasa aktif, bukan di sudut halaman.
+        page.style.transformOrigin = `${el.offsetLeft}px ${el.offsetTop}px`;
+        page.style.transform = `translate(${cam.x.step(dt)}px,${cam.y.step(dt)}px) scale(${cam.s.step(dt)})`;
+      },
+    };
+  },
+};
+
+const mark = () => document.querySelectorAll('fieldset').forEach(f => f.querySelectorAll('button').forEach(b =>
+  b.setAttribute('aria-pressed', b.value === stage.dataset[f.dataset.key])));
+let at = +q.get('word') || 0, current, gaya, left = 0, last = performance.now(), frames = 0, since = last;
+function step() {
+  let look = stage.dataset.look;
+  if (look === 'auto') look = ['terowongan', 'paragraf', 'pop', 'halaman'][Math.floor(WORDS[at].line / 2) % 4];
+  // Halaman penuh teks tidak cocok melayang di atas jendela lain.
+  if (look === 'halaman' && stage.dataset.surface === 'float') look = 'paragraf';
+  if (look !== current) { current = look; scene.replaceChildren(); scene.dataset.look = look; gaya = GAYA[look](); }
+  gaya.show(at);
+  left = WORDS[at].ms / 1000;
+  at = (at + 1) % WORDS.length;
+}
+// Satu loop saja. Waktunya dari jam, bukan dari jumlah frame.
+function loop(now) {
+  requestAnimationFrame(loop);
+  const gap = 1000 / stage.dataset.fps;
+  if (now - last < gap - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if ((left -= dt) <= 0) step();
+  gaya.frame(dt, now / 1000);
+  frames++;
+  if (now - since >= 1000) { document.getElementById('ukur').value = Math.round(frames * 1000 / (now - since)) + ' fps'; frames = 0; since = now; }
+}
+const restart = () => { current = null; left = 0; };
+document.querySelector('nav').onclick = e => {
+  const b = e.target.closest('fieldset button'); if (!b) return;
+  const key = b.parentElement.dataset.key;
+  stage.dataset[key] = b.value; mark(); if (key !== 'fps') { restart(); }
+};
+const teks = document.getElementById('teks');
+teks.value = AWAL;
+document.getElementById('pakai').onclick = () => { load(teks.value); at = 0; restart(); };
+load(AWAL); mark();
+document.fonts.ready.then(() => { last = performance.now(); step(); requestAnimationFrame(loop); });
+</script>
+</html>

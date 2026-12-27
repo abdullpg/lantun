@@ -10,6 +10,6 @@ ok(total === partCue(5).delay + partCue(5).duration, 'the last turn sets the len
 for (const c of cues) ok(c.delay + c.duration + c.endDelay === total && c.endDelay >= 0, 'one length');
 // Backwards, what arrived last leaves first: its wait from the end is the shortest.
 ok(cues[3].endDelay < cues[1].endDelay && cues[1].endDelay < cues[2].endDelay, 'mirrored order');
-ok(partCue(0).delay === PARTS_AT && PARTS_AT < LAND && LAND > SLIDE / 2, 'the view grows with its parts already coming');
+ok(partCue(0).delay === PARTS_AT && PARTS_AT < LAND && LAND > SLIDE / 2, 'the view arrives with its parts already coming');
 ok(fit([]).total === 0, 'nothing to play');
 console.log('ok');

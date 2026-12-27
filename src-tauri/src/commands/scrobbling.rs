@@ -11,6 +11,13 @@ pub async fn lastfm_connect(state: St<'_>) -> Result<(), String> {
     crate::lastfm::connect(state.inner().clone()).await
 }
 
+/// The API key and secret typed in the Scrobbling tab. `Err("bad-keys")` when they are not 32 hex
+/// digits each.
+#[tauri::command]
+pub async fn lastfm_set_keys(key: String, secret: String) -> Result<(), String> {
+    crate::lastfm::set_keys(&key, &secret)
+}
+
 #[tauri::command]
 pub async fn lastfm_disconnect(state: St<'_>) -> Result<(), String> {
     crate::lastfm::disconnect(&state);

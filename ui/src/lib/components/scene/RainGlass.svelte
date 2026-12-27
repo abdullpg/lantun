@@ -17,6 +17,7 @@
 	import { submerger, type Sunk } from '$lib/rain/submerge';
 	import { isPlace, veil } from '$lib/rain/rainplaces';
 	import { loadOwnVideo } from '$lib/rain/ownvideo';
+	import { frameAfter } from '$lib/motion/pace';
 	import { fit, newSceneState } from '$lib/rain/scenes';
 	import { subscribeSpectrum } from '$lib/audio/spectrum.svelte';
 	import { thumb } from '$lib/library/thumb';
@@ -456,8 +457,11 @@ void main() {
 		const sizes = new ResizeObserver(touched);
 		sizes.observe(room);
 		// A button that eases `translate` ends a transition every time the water moves it: not a change.
+		let pageScrolledAt = -1e9;
+		let sought = 0;
 		const moved = (e: Event) => {
 			if (e instanceof TransitionEvent && (e.propertyName === 'translate' || e.propertyName === 'rotate')) return;
+			if (e.type === 'scroll') pageScrolledAt = performance.now();
 			touched();
 		};
 		const MOVES = ['scroll', 'transitionend', 'animationend'] as const;
@@ -472,8 +476,10 @@ void main() {
 			const i = Math.floor(at);
 			return surface[i] + (surface[Math.min(surface.length - 1, i + 1)] - surface[i]) * (at - i);
 		};
-		const tiny = canvasOf(192, 108);
-		const tinyInk = tiny.getContext('2d', { willReadFrequently: true })!;
+		const tiny = canvasOf(96, 54);
+		const tinyInk = tiny.getContext('2d')!;
+		const tinier = canvasOf(48, 27);
+		const tinierInk = tinier.getContext('2d')!;
 		let shownAt = -1;
 		let blurred = 0;
 		/** The video's frame, sharp every time and fogged over a few times a second. */
@@ -483,11 +489,16 @@ void main() {
 			upload(0, clip);
 			if (now - blurred < 100) return;
 			blurred = now;
-			tiny.height = Math.round((tiny.width * clip.videoHeight) / clip.videoWidth);
+			const tall = Math.round((tiny.width * clip.videoHeight) / clip.videoWidth);
+			if (tiny.height !== tall) {
+				tiny.height = tall;
+				tinier.height = Math.ceil(tall / 2);
+			}
+			// Halved and drawn back up: blurred by the scaling itself, without leaving the GPU. Reading
+			// the frame back to blur it in script took a quarter of the rain's whole script time.
 			tinyInk.drawImage(clip, 0, 0, tiny.width, tiny.height);
-			const pixels = tinyInk.getImageData(0, 0, tiny.width, tiny.height);
-			boxBlur(pixels.data, tiny.width, 2, tiny.height);
-			tinyInk.putImageData(pixels, 0, 0);
+			tinierInk.drawImage(tiny, 0, 0, tinier.width, tinier.height);
+			tinyInk.drawImage(tinier, 0, 0, tiny.width, tiny.height);
 			upload(1, tiny);
 		}
 		/** Where the water lies this frame, and what is in it. */
@@ -599,7 +610,6 @@ void main() {
 			fogInk.fillText(title, fog.width / 2, fog.height * 0.17);
 			fogInk.restore();
 		}
-		let raf = 0;
 		let solids: Solid[] = [];
 		let struck: Element | null = null;
 
@@ -742,6 +752,11 @@ void main() {
 		function look() {
 			frame = el!.getBoundingClientRect();
 			solids = solidsIn(room, frame);
+			seek();
+		}
+
+		/** The word being sung alone: one box to read, where `look` reads every one on the page. */
+		function seek() {
 			const sung = room.querySelector<HTMLElement>('[data-singing]') ?? room.querySelector<HTMLElement>('[data-line].on');
 			const box = sung?.getBoundingClientRect();
 			word = box && box.width ? { x: box.left - frame.left, y: box.top - frame.top, w: box.width, h: box.height } : null;
@@ -767,13 +782,17 @@ void main() {
 			if (last && now - last < 1000) scale = govern(governor, now - last, 1000 / appearance.rainFps);
 			last = now;
 			resize();
-			// Lyrics move word by word; a page of lists has far more to measure and moves less. A page
-			// that hasn't changed is only checked now and then, and a slow machine measures half as often.
-			const wait = stale ? (word ? 30 : 80) : word ? 120 : 600;
+			// The whole page is measured often only while it scrolls; a change otherwise waits a moment,
+			// and a still page is only checked now and then. A slow machine measures half as often.
+			// The sung word is followed on its own, so it is never late.
+			const wait = now - pageScrolledAt < 200 ? 30 : stale ? (word ? 120 : 160) : word ? 240 : 600;
 			if (now - looked > wait * (scale < 1 ? 2 : 1)) {
-				looked = now;
+				looked = sought = now;
 				stale = false;
 				look();
+			} else if (now - sought > 60) {
+				sought = now;
+				seek();
 			}
 			const speed = 0.4 + (appearance.sceneSpeed / 100) * 1.3;
 			clock += dt * speed * (live ? 1 : 0.4);
@@ -1041,15 +1060,19 @@ void main() {
 			for (let i = 0; i < 200; i++) step(rain, 0.05, { w: W, h: H, pour: downpour(0.3), size: 0.6 + (appearance.sceneSize / 100) * 0.8 });
 		}
 
+		// Set while the rain is moving: the loop's next frame, still waiting.
+		let raining: (() => void) | undefined;
+		// Sleeps between pictures, and longer while nothing is on screen to draw.
 		function loop(now: number) {
-			raf = requestAnimationFrame(loop);
 			if (document.hidden || !view.visible) {
 				sound?.level(0);
 				clip?.pause();
+				raining = frameAfter(250, loop);
 				return;
 			}
+			raining = frameAfter(1000 / appearance.rainFps, loop);
 			if (clip?.paused) void clip.play().catch(() => {});
-			if (now - last >= 1000 / appearance.rainFps - 4) paint(now);
+			paint(now);
 		}
 		// The frames stop while the window is hidden, so the sound has to be stopped from here.
 		hush = () => {
@@ -1076,7 +1099,7 @@ void main() {
 		let still: ReturnType<typeof setTimeout> | undefined;
 		// Untracked: a moved slider changes the weather, it doesn't start the scene over.
 		untrack(warm);
-		if (motionMs(1) && appearance.motion === 'full') raf = requestAnimationFrame(loop);
+		if (motionMs(1) && appearance.motion === 'full') raining = frameAfter(0, loop);
 		// One picture, once the cover has had a moment to load.
 		else {
 			// No loop to notice a change of view: start over when one is made.
@@ -1085,13 +1108,13 @@ void main() {
 		}
 		// Nor a change of size, which would leave the still picture stretched.
 		const again = new ResizeObserver(() => {
-			if (raf) return;
+			if (raining) return;
 			clearTimeout(still);
 			still = setTimeout(() => paint(performance.now()), 600);
 		});
 		again.observe(el);
 		return () => {
-			cancelAnimationFrame(raf);
+			raining?.();
 			clearTimeout(still);
 			window.removeEventListener('pointermove', pointer);
 			window.removeEventListener('pointerdown', press);

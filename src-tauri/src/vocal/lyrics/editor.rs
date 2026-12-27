@@ -163,6 +163,10 @@ pub async fn set_offset(state: &AppState, video_id: &str, offset_ms: i64) {
     let Some((id, mut l, _)) = cached_row(state, video_id).await else { return };
     l.offset_ms = offset_ms;
     l.pinned = true;
+    // Lined up by hand: the highlight comes on.
+    if std::mem::take(&mut l.unaligned) {
+        l.synced = true;
+    }
     if let Ok(json) = serde_json::to_string(&l) {
         state.db.put_lyrics(&id, Some(&json), now_secs());
     }

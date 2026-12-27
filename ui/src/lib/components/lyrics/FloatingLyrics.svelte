@@ -11,11 +11,7 @@
 	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, CursorPointer02Icon, NextIcon, PreviousIcon } from '@hugeicons/core-free-icons';
-	import { fade } from 'svelte/transition';
 	import { on } from 'svelte/events';
-	import { artworkAccent, toAccent } from '$lib/theme/artcolor';
-	import { thumb } from '$lib/library/thumb';
-	import { motionMs } from '$lib/theme/theme.svelte';
 	import * as api from '$lib/api';
 	import { playback, prefs } from '$lib/player/player.svelte';
 	import { nowLyrics } from '$lib/lyrics/nowlyrics.svelte';
@@ -57,16 +53,6 @@
 	);
 
 	const win = getCurrentWindow();
-
-	// The cover's colour, as a soft light behind the line being sung.
-	let glow = $state<string | null>(null);
-	$effect(() => {
-		const url = thumb(playback.now?.thumbnail, 120);
-		if (!url) return void (glow = null);
-		let alive = true;
-		artworkAccent(url).then((c) => alive && (glow = c && toAccent(c, true)));
-		return () => void (alive = false);
-	});
 
 	// Click-through: the window stops taking the mouse except over its own controls, so there is a
 	// way back. A window ignoring the mouse hears no pointer events, hence asking where it is. Where
@@ -139,26 +125,14 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- The type size follows the window only, never the length of the line being sung. -->
 <div
-	class="relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-[1.375rem] px-5 transition-[background-color,box-shadow] duration-300 {near
-		? 'bg-[rgb(18_18_22/0.82)] shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.1)]'
-		: ''}"
+	class="relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-3xl px-6"
 	onpointermove={wake}
 	style="--foreground:oklch(from var(--primary) 0.97 0.015 h);--background:oklch(from var(--primary) 0.2 0.02 h);--muted-foreground:#fff;color:var(--foreground);font-size:clamp(14px, min(15vh, 5vw), 56px)"
 	onmousedown={drag}
 >
-	{#key glow}
-		{#if glow}
-			<div
-				aria-hidden="true"
-				transition:fade={{ duration: motionMs(1200) }}
-				class="pointer-events-none absolute inset-0"
-				style="background:radial-gradient(60% 55% at 50% 50%, color-mix(in oklab, {glow} 34%, transparent), transparent 100%)"
-			></div>
-		{/if}
-	{/key}
 	<div
 		class="relative min-w-0 text-center [&_button]:cursor-default"
-		style="filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.9))"
+		style="filter:drop-shadow(0 1px 2px rgb(0 0 0 / 0.95)) drop-shadow(0 0 8px rgb(0 0 0 / 0.55))"
 	>
 		<CoverLyric floating />
 		{#if view !== 'lines'}
@@ -186,7 +160,7 @@
 	<!-- Too short a window has no room for them beside the line. -->
 	<div
 		data-window-control
-		class="fixed bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/55 p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] transition-[opacity,translate] duration-300 focus-within:opacity-100 [@media(max-height:129px)]:hidden {near
+		class="fixed bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 p-0.5 transition-[opacity,translate] duration-300 focus-within:opacity-100 [@media(max-height:129px)]:hidden {near
 			? 'opacity-100'
 			: 'pointer-events-none translate-y-2 opacity-0'}"
 	>

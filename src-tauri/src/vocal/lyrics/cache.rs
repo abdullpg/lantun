@@ -65,6 +65,16 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
         // Cached before `ask` caught one-cue lyrics (#539): ask the chain again, unless the
         // source was picked by hand, which stays and reads as plain.
         if kept && !cached.as_ref().is_some_and(|l| is_flat(l) && !l.pinned) {
+            // Stored before videos were matched to their captions: match it once, where it is.
+            if at < FITTED_SINCE && twin.is_none() && state.is_queued_video(&video_id).await {
+                if let Some(l) = cached.clone().filter(may_fit) {
+                    let l = super::align::fit_video(state, &req, None, l).await;
+                    if let Ok(json) = serde_json::to_string(&l) {
+                        state.db.put_lyrics(&video_id, Some(&json), now);
+                    }
+                    return Some(unsync_flat(decode_cached(l)));
+                }
+            }
             if let Some(l) = &cached {
                 refresh_stale(state, &req, l, now - at);
             }
@@ -77,7 +87,19 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
     }
     let (lyrics, cache) = match twin {
         Some((song, segments)) => on_video(state, &req, song, &segments).await,
-        None => fetch(state, req).await,
+        None => {
+            let video = state.is_queued_video(&video_id).await.then(|| req.clone());
+            let (lyrics, cache) = fetch(state, req).await;
+            // A video YouTube pairs with no song: whatever was found may be timed to the song.
+            // Limusic's own and hand-picked ones are left as they are.
+            let lyrics = match (video, lyrics) {
+                (Some(video), Some(l)) if may_fit(&l) => {
+                    Some(super::align::fit_video(state, &video, None, l).await)
+                }
+                (_, l) => l,
+            };
+            (lyrics, cache)
+        }
     };
     if cache != Cache::No {
         let json = lyrics.as_ref().and_then(|l| serde_json::to_string(l).ok());
@@ -86,6 +108,14 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
         state.db.put_lyrics(&video_id, json.as_deref(), at);
     }
     lyrics
+}
+
+/// 2026-12-27 00:00 UTC: rows written from here on were matched when they were stored.
+const FITTED_SINCE: i64 = 1_798_329_600;
+
+/// Timed lyrics nobody vouched for may be moved. Limusic's own and hand-picked ones are left.
+fn may_fit(l: &Lyrics) -> bool {
+    l.synced && !l.pinned && l.provider != "limusic"
 }
 
 /// How long an untimed lyric stands before the sources are asked again for a timed one.
@@ -274,6 +304,9 @@ pub(super) fn decode_cached(mut l: Lyrics) -> Lyrics {
     };
     for line in &mut l.lines {
         fix(&mut line.text);
+        if let Some(t) = &mut line.translation {
+            *t = crate::translate::unecho(&line.text, t).to_owned();
+        }
         line.romanized.as_mut().map(fix);
         for w in line.words.iter_mut().chain(line.romanized_words.iter_mut()).flatten() {
             fix(&mut w.text);

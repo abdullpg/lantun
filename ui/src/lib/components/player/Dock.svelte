@@ -29,7 +29,7 @@
 	}
 </script>
 
-<div data-player-bar data-deck data-np-keep data-reveal="5" data-reveal-from="translateY(48px)" class="relative z-10 flex shrink-0 flex-col items-center gap-3 border-t border-foreground/10 px-6 pt-3 pb-4 [@media(max-height:699px)]:gap-1 [@media(max-height:699px)]:pb-2">
+<div data-player-bar data-deck data-np-keep data-reveal="5" class="relative z-10 flex shrink-0 flex-col items-center gap-3 border-t border-foreground/10 px-6 pt-3 pb-4 [@media(max-height:699px)]:gap-1 [@media(max-height:699px)]:pb-2">
 	<div class="flex w-full [&>*]:max-w-none"><SeekBar /></div>
 	<div class="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
 		<div class="flex items-center gap-1">

@@ -674,6 +674,11 @@ impl AppState {
         }
     }
 
+    /// Whether this id is in the queue as a music video.
+    pub async fn is_queued_video(&self, video_id: &str) -> bool {
+        self.queue.lock().await.items.iter().any(|i| i.video_id == video_id && i.is_video)
+    }
+
     /// The song a queued music video is the other version of (#767): its id, and the segments that
     /// take a moment of the song to the video (`twin_position`). `None` for anything but a video
     /// YouTube pairs with a song.

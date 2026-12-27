@@ -146,19 +146,53 @@ fn parse_keys(text: &str) -> (Option<String>, Option<String>) {
     (key, secret)
 }
 
+/// Keys typed into Settings since the app started: they take over at once, without a restart.
+static ENTERED: std::sync::RwLock<Option<&'static Keys>> = std::sync::RwLock::new(None);
+
 fn keys() -> Option<&'static Keys> {
-    KEYS.get().filter(|k| k.source != KeysSource::None)
+    ENTERED
+        .read()
+        .ok()
+        .and_then(|k| *k)
+        .or_else(|| KEYS.get().filter(|k| k.source != KeysSource::None))
 }
 
-/// What to tell someone whose build has no credentials: both ways to give it one, and where the
-/// file goes.
+/// Last.fm's API key and shared secret are each 32 hex digits, so a paste that picked up the wrong
+/// line is caught here rather than as "invalid API key" after the browser opens.
+fn key_like(value: &str) -> bool {
+    value.len() == 32 && value.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn keys_file(key: &str, secret: &str) -> String {
+    format!("{ENV_KEY}={key}\n{ENV_SECRET}={secret}\n")
+}
+
+/// Keep the key and secret the user typed in Settings: written to the keys file and used from now
+/// on. Neither value is logged.
+pub fn set_keys(key: &str, secret: &str) -> Result<(), String> {
+    let (key, secret) = (key.trim(), secret.trim());
+    if !key_like(key) || !key_like(secret) {
+        return Err("bad-keys".to_owned());
+    }
+    let path = KEYS.get().map(|k| k.path.clone()).ok_or("Last.fm is not ready yet")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, keys_file(key, secret)).map_err(|e| e.to_string())?;
+    // Leaked on purpose: a few bytes each time the form is saved, and every reader keeps `'static`.
+    let entered = Box::leak(Box::new(Keys {
+        key: key.to_owned(),
+        secret: secret.to_owned(),
+        source: KeysSource::File,
+        path,
+    }));
+    *ENTERED.write().map_err(|e| e.to_string())? = Some(entered);
+    Ok(())
+}
+
+/// What a call says on a build with no credentials. The Scrobbling tab has the form for them.
 fn not_configured() -> String {
-    let path =
-        KEYS.get().map(|k| k.path.display().to_string()).unwrap_or_else(|| KEYS_FILE.to_owned());
-    format!(
-        "Last.fm isn't set up: put {ENV_KEY} and {ENV_SECRET} in {path}, or set both in the \
-         environment (get them at https://www.last.fm/api/account/create)."
-    )
+    "Last.fm isn't set up yet: add your API key under Settings, Scrobbling.".to_owned()
 }
 
 const API_ROOT: &str = "https://ws.audioscrobbler.com/2.0/";
@@ -979,7 +1013,7 @@ pub fn disconnect(state: &AppState) {
 pub fn status(state: &AppState) -> serde_json::Value {
     let key = state.db.get_setting("lastfm_session_key").filter(|s| !s.is_empty());
     let username = state.db.get_setting("lastfm_username").filter(|s| !s.is_empty());
-    serde_json::json!({ "connected": key.is_some(), "username": username })
+    serde_json::json!({ "connected": key.is_some(), "username": username, "configured": keys().is_some() })
 }
 
 /// The connected user's public profile, for the Scrobbling tab's account card. `None` when nobody
@@ -1124,6 +1158,14 @@ fn now_secs() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_keys_are_checked_and_read_back() {
+        let k = "0123456789abcdef0123456789ABCDEF";
+        assert!(key_like(k));
+        assert!(!key_like("") && !key_like(&k[1..]) && !key_like(&format!("{}g", &k[1..])));
+        assert_eq!(parse_keys(&keys_file(k, k)), (Some(k.to_owned()), Some(k.to_owned())));
+    }
 
     #[test]
     fn only_plain_web_urls_reach_the_browser() {

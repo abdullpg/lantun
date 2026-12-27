@@ -3,7 +3,7 @@
 // scrobble". A copy per component went stale the moment another one changed it, which is the
 // lesson `prefs.discordRpc` already taught.
 import * as api from '$lib/api';
-import { toast } from '$lib/player/player.svelte';
+import { toast, ui } from '$lib/player/player.svelte';
 import { t } from '$lib/i18n.svelte';
 
 export const lastfm = $state({
@@ -11,7 +11,9 @@ export const lastfm = $state({
 	username: null as string | null,
 	/** UI-local: set on connect, cleared by the `lastfm-state` event (success, failure, or timeout),
 	 *  which the backend always sends. */
-	connecting: false
+	connecting: false,
+	/** False on a build without an API key: the Scrobbling tab then asks for one. */
+	configured: true
 });
 
 /** Load the stored session and follow the backend's answers. Call once; returns the unlisten. */
@@ -20,6 +22,7 @@ export function watchLastfm(): () => void {
 		.then((s) => {
 			lastfm.connected = s.connected;
 			lastfm.username = s.username ?? null;
+			lastfm.configured = s.configured ?? true;
 		})
 		.catch(() => {});
 	const sub = api.onLastfmState((s) => {
@@ -36,6 +39,12 @@ export function watchLastfm(): () => void {
 
 /** Open the browser authorization. The outcome arrives through `watchLastfm`'s listener. */
 export async function connectLastfm() {
+	if (!lastfm.configured) {
+		// No key to open the browser with: take them to the form instead of to an error.
+		ui.settingsFocus = 'scrobbling';
+		ui.settingsOpen = true;
+		return;
+	}
 	lastfm.connecting = true;
 	try {
 		await api.lastfmConnect();

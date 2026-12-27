@@ -1,14 +1,14 @@
 // When each piece of a view's entrance plays (`drawer.ts`). No imports: the self-check runs in Node.
 
-/** The panel growing out of its spot. */
-export const SLIDE = 560;
+/** The panel arriving. */
+export const SLIDE = 420;
 /** The panel has all but landed (its curve is past 95% here): the parts start. */
-export const LAND = 330;
-/** The parts start while it is still growing, so what grows is the view and not an empty box. */
-export const PARTS_AT = 130;
+export const LAND = 250;
+/** The parts start while it is still arriving, so what arrives is the view and not an empty box. */
+export const PARTS_AT = 60;
 /** One part arriving, and the gap between one turn and the next. */
-export const PART = 280;
-export const STEP = 45;
+export const PART = 300;
+export const STEP = 30;
 /** The player view's ground clearing to the rain behind it. */
 export const FADE = 200;
 /** Closing is the entrance backwards, a little quicker. */

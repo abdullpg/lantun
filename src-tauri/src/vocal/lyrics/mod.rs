@@ -56,6 +56,7 @@ use tauri::{Emitter, Manager};
 use crate::db::Db;
 use crate::state::AppState;
 
+mod align;
 mod editor;
 pub(crate) use editor::*;
 mod cache;
@@ -255,6 +256,10 @@ pub struct Lyrics {
     /// Picked by hand, or its timing nudged: kept when the provider order changes.
     #[serde(default)]
     pub pinned: bool,
+    /// Times that are the song's, on a music video nothing could line them up with: shown without
+    /// a highlight until nudged by hand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unaligned: bool,
     /// Timing nudge for this song in ms, positive = lyrics later.
     #[serde(default)]
     pub offset_ms: i64,

@@ -54,7 +54,7 @@
 
 	/** One step of the timing nudge. A quarter second is under what anyone hears as early. */
 	const STEP_MS = 250;
-	const MAX_OFFSET_MS = 15_000;
+	const MAX_OFFSET_MS = 60_000;
 
 	type Result =
 		| { status: 'idle' | 'loading' | 'error' | 'unsaved' }
@@ -206,7 +206,7 @@
 		if (!lyrics || busy) return;
 		const ms = by === 0 ? 0 : Math.max(-MAX_OFFSET_MS, Math.min(MAX_OFFSET_MS, offset + by));
 		const videoId = track.videoId;
-		onchange({ ...lyrics, offset_ms: ms, pinned: true }, videoId);
+		onchange({ ...lyrics, offset_ms: ms, pinned: true, synced: true, unaligned: false }, videoId);
 		clearTimeout(offsetTimer);
 		offsetTimer = setTimeout(() => api.setLyricsOffset(videoId, ms), 400);
 	}
@@ -548,7 +548,7 @@
 			</div>
 		</div>
 
-		{#if lyrics?.synced}
+		{#if lyrics?.synced || lyrics?.unaligned}
 			<div class="flex items-center gap-3 border-t px-4 py-3">
 				<HugeiconsIcon icon={Timer01Icon} class="h-4 w-4 shrink-0 text-muted-foreground" />
 				<div class="min-w-0 flex-1">

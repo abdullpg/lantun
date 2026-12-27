@@ -66,7 +66,6 @@
 	import { offerVerse } from '$lib/player/resumeverse.svelte';
 	import VideoSurface from '$lib/components/player/VideoSurface.svelte';
 	import CommandPalette from '$lib/components/shell/CommandPalette.svelte';
-	import LantunPointer from '$lib/components/shell/LantunPointer.svelte';
 	import PluginCenter from '$lib/components/plugins/PluginCenter.svelte';
 	import PluginPopup from '$lib/components/plugins/PluginPopup.svelte';
 	import PluginStyles from '$lib/components/plugins/PluginStyles.svelte';
@@ -83,6 +82,7 @@
 	import { watchWebPrefs } from '$lib/system/webprefs';
 	import { copyText } from '$lib/system/clipboard';
 	import { video, showVideo } from '$lib/system/video.svelte';
+	import { keepAwake } from '$lib/system/wakelock';
 	import { initWin, windowCorners } from '$lib/system/win.svelte';
 	import { initZoom } from '$lib/motion/zoom.svelte';
 	import { initShortcuts } from '$lib/system/shortcuts';
@@ -219,6 +219,11 @@
 	// The mini player runs this same SPA in a second window (Rust `mini.rs`), so the window label is
 	// what tells the two apart: `mini` gets the widget instead of the app chrome, and none of the
 	// routes below it are ever rendered. Constant for the window's lifetime.
+	// Theater mode or a music video playing: the screen is being watched, so it does not sleep.
+	$effect(() => {
+		if (!playback.paused && (ui.theaterOpen || showVideo())) return keepAwake();
+	});
+
 	const isMini = browser && getCurrentWindow().label === 'mini';
 	// The floating lyrics window (Rust `lyricswindow.rs`) branches the same way.
 	const isLyrics = browser && getCurrentWindow().label === 'lyrics';
@@ -448,7 +453,6 @@
 	{#if ui.recapOpen}<Recap />{/if}
 
 	<CommandPalette />
-	<LantunPointer />
 	<PluginStyles />
 	<PluginCenter />
 	<PluginPopup />

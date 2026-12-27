@@ -323,7 +323,7 @@
 }
 .lyric-line.on {
 	/* No overshoot: it used to swell past its size and come back, which read as a pulse. */
-	transition-duration: calc(var(--dur-slow) * 1.75);
+	transition-duration: calc(var(--dur-slow) * 1.2);
 }
 /* An instrumental break (`LyricGap.svelte`): one note that fills from the bottom over its length
    while it breathes. It arrives from the top right and leaves toward the bottom left. */

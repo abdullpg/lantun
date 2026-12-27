@@ -39,6 +39,8 @@ export interface Lyrics {
 	lines: LyricLine[];
 	/** The source was picked by hand for this song (or its timing nudged). */
 	pinned: boolean;
+	/** A music video nothing could line the times up with: plain until nudged. */
+	unaligned?: boolean;
 	/** Timing nudge in ms, positive = lyrics later. */
 	offset_ms: number;
 	/** Limusic's revision of the lyric. Absent from every other source. */

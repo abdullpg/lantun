@@ -34,13 +34,12 @@
 	// Depth comes from radial gradients, which are painted fills and cost nothing.
 	import { onMount, tick, untrack } from 'svelte';
 	import { drawer, recede } from '$lib/motion/drawer';
-	import { partCue } from '$lib/motion/drawertime';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import {
+	import { TextCreationIcon,
 		Cancel01Icon,
 		PaintBoardIcon,
 		FavouriteIcon,
@@ -104,6 +103,11 @@
 	import { keyOf, typing } from '$lib/system/shortcuts';
 	import ArtistLine from '../library/ArtistLine.svelte';
 	import LyricsView from '../lyrics/LyricsView.svelte';
+	import KineticStage from '../lyrics/KineticStage.svelte';
+	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
+	import { MODES, STYLES, type KineticMode, type KineticStyle } from '$lib/lyrics/kinetic/core';
+	import * as Popover from '$lib/components/ui/popover';
+	import { Switch } from '$lib/components/ui/switch';
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
 	import QueueList from './QueueList.svelte';
@@ -120,7 +124,7 @@
 	const close = () => (ui.theaterOpen = false);
 
 	// === Entering and leaving (`drawer.ts`) ===
-	// The stage slides in from the left, as the player view does, then what is on it arrives in turn
+	// The stage settles in as the app dims, then what is on it rises in turn
 	// (`data-reveal`: picture, title, lyrics, queue, top strip, dock). Leaving is the same played
 	// backwards, and T again mid-way turns it round where it is.
 	//
@@ -138,14 +142,9 @@
 	let motion: ReturnType<typeof drawer>;
 	onMount(() => {
 		motion = drawer(view, {
-			extras: (at) => [
-				// The app under it (title bar and player view included) is drawn into the spot.
-				...recede(document.querySelectorAll('[data-shell-row], [data-app-shell] > header'), at),
-				// The record slides out of its sleeve; `translate`, as it turns on `transform`.
-				...(appearance.motion === 'full'
-					? [{ el: view.querySelector('.stage-vinyl'), frames: [{ translate: '-3.5rem 0', opacity: 0 }, {}], ...partCue(3) }]
-					: [])
-			],
+			enter: 'dim',
+			// The app under it (title bar and player view included) fades out as the lights go down.
+			extras: () => recede(document.querySelectorAll('[data-shell-row], [data-app-shell] > header')),
 			done: (opened) => {
 				if (opened) settled = pageCover.theater = true;
 				else viewUp.theater = false;
@@ -453,6 +452,28 @@
 	const lyricsShown = $derived(
 		wide.current && appearance.theaterLyrics && (!queueShown || roomy.current)
 	);
+	// Kinetic lyrics (`KineticStage`): the words take the stage in place of the lyrics column.
+	const kinetic = $derived(appearance.theaterKinetic && !showVideo());
+	$effect(() => {
+		const now = playback.now;
+		if (!kinetic || !now || nowLyrics.id === now.videoId) return;
+		lyricsFor(now).then(
+			(l) => setNowLyrics(now.videoId, l),
+			() => setNowLyrics(now.videoId, null)
+		);
+	});
+	const words = $derived(nowLyrics.id === playback.now?.videoId ? nowLyrics.lyrics : null);
+	// Held while the next song's lyrics load, so the stage doesn't flip between the two layouts.
+	let hadWords = false;
+	const kineticOn = $derived.by(() => {
+		if (!kinetic) return false;
+		if (nowLyrics.id === playback.now?.videoId)
+			hadWords = !!(words?.synced && !words.instrumental && words.lines.length);
+		return hadWords;
+	});
+	const headerButton =
+		'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground ';
+
 	// A song with nothing to read (no lyrics found, or instrumental) gets the spotlight instead of a
 	// half-screen column with one line at its top. The lyrics stay mounted, hidden, to fetch the next
 	// song's, and the layout moves only once a fetch has answered, never for the loading in between.
@@ -481,7 +502,7 @@
 	const columns = $derived(lyricsColumn || (queueShown && !bare));
 	/** With words to read the stage is theirs: the cover steps down to a small row over the dock.
 	 *  A song with none, the lyrics switched off, bare or a music video keep the big picture. */
-	const centered = $derived(lyricsColumn && !showVideo() && !bare);
+	const centered = $derived((lyricsColumn || kineticOn) && !showVideo() && !bare);
 	function toggleLyrics() {
 		const on = !lyricsShown;
 		setAppearance({ theaterLyrics: on, ...(on && !roomy.current && { theaterQueue: false }) });
@@ -599,7 +620,7 @@
 	const upNext = $derived(
 		!queueShown &&
 			playback.duration > 30 &&
-			playback.duration - playback.position <= 15
+			playback.duration - playback.position <= 10
 			? next
 			: null
 	);
@@ -743,7 +764,6 @@
 			: ''}"
 		style="height:{headerH};--cy:-100%;--k:1;--kb:3"
 		data-reveal="4"
-		data-reveal-from="translateY(-48px)"
 		inert={bare}
 	>
 		<div
@@ -765,12 +785,44 @@
 				{/if}
 			{/if}
 		</div>
+		{#snippet choices<T extends KineticStyle | KineticMode>(label: 'kinetic.style_label' | 'kinetic.mode_label', all: readonly T[], now: T, pick: (v: T) => void)}
+			<div role="group" aria-label={t(label)}>
+				<p class="mb-1.5 text-xs text-muted-foreground">{t(label)}</p>
+				<div class="grid grid-cols-3 gap-1">
+					{#each all as v (v)}
+						<button type="button" aria-pressed={now === v} disabled={!appearance.theaterKinetic}
+							onclick={() => pick(v)}
+							class="cursor-pointer truncate rounded-lg px-1.5 py-1.5 text-xs transition-colors hover:bg-foreground/10 disabled:cursor-default disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-primary-foreground {v === 'auto' ? 'col-span-3' : ''}">
+							{t(`kinetic.${v}`)}
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/snippet}
+		{#if !showVideo()}
+			<!-- Kinetic lyrics: one button, everything about them in its menu. -->
+			<Popover.Root>
+				<Popover.Trigger class="{headerButton} ml-auto {appearance.theaterKinetic ? 'text-primary' : ''}"
+					title={t('kinetic.toggle')} aria-label={t('kinetic.toggle')}>
+					<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
+				</Popover.Trigger>
+				<Popover.Content align="end" class="w-72 gap-3">
+					<label class="flex cursor-pointer items-center justify-between gap-3 font-medium">
+						{t('kinetic.toggle')}
+						<Switch checked={appearance.theaterKinetic}
+							onCheckedChange={(on) => setAppearance({ theaterKinetic: on })} />
+					</label>
+					{@render choices('kinetic.style_label', STYLES, appearance.kineticStyle, (kineticStyle) => setAppearance({ kineticStyle }))}
+					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
+				</Popover.Content>
+			</Popover.Root>
+		{/if}
 		<!-- Each click the next background, round to off and back. -->
 		<button
 			type="button"
 			onclick={() =>
 				setAppearance({ backdrop: BACKDROPS[(BACKDROPS.indexOf(appearance.backdrop) + 1) % BACKDROPS.length] })}
-			class="ml-auto mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			class="{showVideo() ? 'ml-auto' : ''} mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 			title={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
 			aria-label={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
 		>
@@ -788,7 +840,7 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<div data-reveal="4" data-reveal-from="translateY(-48px)" style="--cx:4rem;--k:1.5;--kb:2" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+		<div data-reveal="4" style="--cx:4rem;--k:1.5;--kb:2" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
 			<TheaterClock
 				height={headerH}
 				{calm}
@@ -796,6 +848,15 @@
 				textWidth={headerTextWidth}
 			/>
 		</div>
+	{/if}
+
+	{#if kineticOn && !cinema}
+		<KineticStage
+			lyrics={words}
+			top={bare ? '0px' : headerH}
+			bottom={bare ? '0px' : `calc(${dockH}px + 6rem)`}
+			right={queueShown && !bare ? '24rem' : '0px'}
+		/>
 	{/if}
 
 	<!-- === The stage. The picture and what's playing, and beside it at most one column. ===
@@ -813,7 +874,7 @@
 			<div
 				class={centered
 					? `absolute left-8 z-20 transition-opacity xl:left-14 ${dur} ${calm ? 'pointer-events-none opacity-0' : ''}`
-					: 'flex min-w-0 flex-1 items-center justify-center [container-type:size]'}
+					: `flex min-w-0 flex-1 items-center justify-center [container-type:size] ${kineticOn ? 'invisible' : ''}`}
 				style={centered ? `bottom:${dockH}px` : `padding-block:${bare ? '3rem' : `0 ${dockH}px`}`}
 				data-theater-pic
 			>
@@ -822,7 +883,7 @@
 					style={centered ? '--side:4.5rem;--s:4.5rem' : `--side:${side};width:var(--side)`}
 				>
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-					<div bind:this={picBox} data-reveal="0" data-reveal-from="translateY(32px) scale(0.84)" data-reveal-spring class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
+					<div bind:this={picBox} data-reveal="0" class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
 						{#if centered && appearance.vinyl}
 							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 						{/if}
@@ -919,7 +980,7 @@
 					<!-- What's playing. The title scales with the picture so it reads as part of it, set
 					     big enough to read from across the room. Rises in with each new track. -->
 					<!-- The box arrives with the stage; what is keyed inside it is the track changing. -->
-					<div data-reveal="1" data-reveal-from="translateY(40px)" class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}>
+					<div data-reveal="1" class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}>
 					{#key playback.now?.videoId}
 						<div
 							bind:this={titleBox}
@@ -985,11 +1046,10 @@
 			     An entrance only, never an exit: one keeps this in the DOM after the stage has already
 			     given its room back, and the picture recentres in two visible steps. The entrance is
 			     `lyricsCol.animate` (script), since `noLyrics` hides this rather than unmounting it. === -->
-			{#if lyricsShown}
+			{#if lyricsShown && !kineticOn}
 				<div
 					bind:this={lyricsCol}
 					data-reveal="2"
-					data-reveal-from="translateY(56px) scale(0.95)"
 					data-theater-centered={centered || undefined}
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {bare || centered
 					? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
@@ -1012,7 +1072,6 @@
 				<div
 					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
 					data-reveal="3"
-					data-reveal-from="translateX(72px)"
 					inert={bare}
 					style="--cx:5rem;--k:0;--kb:2.5;padding-bottom:{roomFree
 						? headerH
@@ -1033,26 +1092,18 @@
 			{#if upNext && !bare}
 				<button
 					type="button"
-					transition:fly={{ x: 24, duration: motionMs(350), easing: cubicOut }}
+					transition:fly={{ y: 12, duration: motionMs(300), easing: cubicOut }}
 					onclick={() => api.nextTrack()}
-					style="bottom:{dockH + 16}px"
-					class="absolute right-8 z-20 flex w-80 cursor-pointer items-center gap-3 rounded-2xl border border-foreground/10 bg-background/80 p-2.5 pr-4 text-left transition-colors hover:bg-background xl:right-14"
+					style="bottom:{dockH + 8}px"
+					class="absolute right-8 z-20 flex max-w-[22rem] cursor-pointer items-center gap-2.5 rounded-full bg-background/60 py-1 pr-4 pl-1 text-left text-xs text-muted-foreground transition-colors hover:bg-background/90 hover:text-foreground xl:right-14"
 					aria-label="{t('player.up_next')}: {upNext.title}"
 				>
 					{#if upNext.thumbnail}
-						<img data-fallback
-							src={thumb(upNext.thumbnail, 120)}
-							alt=""
-							class="size-12 shrink-0 rounded-lg bg-muted object-cover"
-						/>
+						<img data-fallback src={thumb(upNext.thumbnail, 120)} alt="" class="size-7 shrink-0 rounded-full bg-muted object-cover" />
 					{/if}
-					<div class="min-w-0">
-						<p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
-							{t('player.up_next')}
-						</p>
-						<p class="truncate text-sm font-semibold">{upNext.title}</p>
-						<p class="truncate text-xs text-muted-foreground">{upNext.artists}</p>
-					</div>
+					<span class="min-w-0 truncate">
+						{t('player.up_next')} · <span class="font-semibold text-foreground">{upNext.title}</span> · {upNext.artists}
+					</span>
 				</button>
 			{/if}
 		</div>
@@ -1093,7 +1144,6 @@
 		     110rem). Strong enough that the controls read over a white frame. -->
 		<div
 			data-reveal="5"
-			data-reveal-from="none"
 			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/85 via-black/50 to-transparent transition-opacity {dur} {calm
 				? 'opacity-0'
 				: ''}"
@@ -1102,7 +1152,6 @@
 	<div
 		role="group"
 		data-reveal="5"
-		data-reveal-from="translateY(56px)"
 		style="--cy:100%;--k:0;--kb:0"
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}

@@ -143,11 +143,18 @@ pub(super) async fn on_video(
             return (Some(own), Cache::Yes);
         }
     }
+    let asked = song.clone();
     let song = Box::pin(cached_or_fetched(state, song)).await;
     // Without a segment map (YouTube pairs some only on the album page) the copy keeps the song's
     // timing. It is cached under the video so a nudge there has a row of its own (`set_offset`).
     let cache = if song.is_some() && segments.is_empty() { Cache::Yes } else { Cache::No };
-    (song.map(|l| onto_video(l, segments)), cache)
+    let song = match song {
+        Some(l) if segments.is_empty() && l.synced => {
+            Some(super::align::fit_video(state, req, Some(asked), l).await)
+        }
+        other => other.map(|l| onto_video(l, segments)),
+    };
+    (song, cache)
 }
 
 /// A Limusic lyric synced on this video itself, asked for by id alone: by name the service could
@@ -189,13 +196,17 @@ pub(super) async fn song_of_video(
 /// The song's lyrics on its music video: every time moved through YouTube's segment map, the one
 /// the Song/Video switch lands by. No longer the service's lyric as filed, so votes, reports and
 /// edits on the video are the video's own (`filed_id`).
-pub(super) fn onto_video(mut l: Lyrics, segments: &[innertube::Segment]) -> Lyrics {
-    let at = |ms: u64| {
+pub(super) fn onto_video(l: Lyrics, segments: &[innertube::Segment]) -> Lyrics {
+    retime(l, |ms| {
         (crate::state::twin_position(ms as f64 / 1000.0, segments) * 1000.0).round() as u64
-    };
+    })
+}
+
+/// Every time in the lyrics moved through `at`.
+pub(super) fn retime(mut l: Lyrics, at: impl Fn(u64) -> u64) -> Lyrics {
     for line in &mut l.lines {
-        line.time_ms = line.time_ms.map(at);
-        line.end_time_ms = line.end_time_ms.map(at);
+        line.time_ms = line.time_ms.map(&at);
+        line.end_time_ms = line.end_time_ms.map(&at);
         for w in line.words.iter_mut().chain(line.romanized_words.iter_mut()).flatten() {
             (w.start_ms, w.end_ms) = (at(w.start_ms), at(w.end_ms));
         }

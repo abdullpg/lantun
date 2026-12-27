@@ -206,6 +206,37 @@ const TARGETS: &[(&str, &str)] = &[
     ("nl", "Dutch"),
 ];
 
+/// Chat models sometimes answer "original – translation"; only the translation is wanted. Applied
+/// as lyrics are read, so answers already cached are cleaned too.
+pub fn unecho<'a>(original: &str, translated: &'a str) -> &'a str {
+    let plain = |c: char| match c {
+        '\u{2019}' | '\u{2018}' => '\'',
+        '\u{2011}' => '-',
+        c => c.to_lowercase().next().unwrap_or(c),
+    };
+    let translated = translated.trim();
+    let mut rest = translated.chars();
+    if !original.trim().chars().all(|o| rest.next().map(plain) == Some(plain(o))) {
+        return translated;
+    }
+    let after = rest.as_str();
+    let next = after.trim_start();
+    let spaced = next.len() < after.len();
+    let meaning = match next.chars().next() {
+        Some(c @ ('\u{2013}' | '\u{2014}' | '|' | '\u{2192}')) => &next[c.len_utf8()..],
+        // A hyphen or slash with no space before it is part of a word: "Oh-oh".
+        Some('-' | '/' | '=') if spaced => &next[1..],
+        Some('(') if next.ends_with(')') => &next[1..next.len() - 1],
+        _ => return translated,
+    }
+    .trim();
+    if meaning.is_empty() {
+        translated
+    } else {
+        meaning
+    }
+}
+
 pub fn is_target(code: &str) -> bool {
     TARGETS.iter().any(|&(c, _)| c == code)
 }
@@ -441,7 +472,8 @@ fn groq_body(
          Translate every word: leave nothing in the original language, slang, particles and \
          single-word lines included. Never censor or soften. Keep names and vocal sounds (la la, oh) as they are. A line already \
          in {to} stays unchanged. Reply with exactly {n} numbered lines (\"1. ...\"), one per input \
-         line, in order. Never merge, split, add or skip a line. No notes or commentary."
+         line, in order. Never merge, split, add or skip a line. Give the {to} only, never the \
+         original beside it. No notes or commentary."
     );
     if strict {
         system.push_str(
@@ -610,6 +642,18 @@ async fn translate_one(text: &str, source: &str, target: &str) -> Option<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_echoed_line_keeps_only_the_translation() {
+        let line = "Crushed like a bug in the ground";
+        let echoed = "Crushed like a bug in the ground \u{2013} Hancur seperti serangga di tanah";
+        assert_eq!(unecho(line, echoed), "Hancur seperti serangga di tanah");
+        assert_eq!(unecho("It\u{2019}s so", "it's so - Sangat"), "Sangat");
+        assert_eq!(unecho("Come on", "Come on (Ayo)"), "Ayo");
+        assert_eq!(unecho("Oh", "Oh-oh"), "Oh-oh");
+        assert_eq!(unecho("Go", "Gondola"), "Gondola");
+        assert_eq!(unecho("Run", "Lari"), "Lari");
+    }
 
     #[test]
     fn a_slow_translation_never_undoes_a_source_picked_meanwhile() {

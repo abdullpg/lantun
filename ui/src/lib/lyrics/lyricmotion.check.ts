@@ -1,5 +1,5 @@
 // Self-check for `lyricmotion.ts`: `node --experimental-strip-types ui/src/lib/lyrics/lyricmotion.check.ts`
-import { clockAt, estimateWords, glowing, letters, reanchor, restingTop, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
+import { clockAt, estimateWords, glowing, letters, reanchor, restingTop, lineFocus, slideBy, scrollMs, sweep, wordsOf } from './lyricmotion.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -39,6 +39,11 @@ ok(wordsOf('hello world').join(',') === 'hello,world', 'splits on whitespace');
 ok(wordsOf('  extra   space  ').join(',') === 'extra,space', 'runs of whitespace collapse, edges trimmed');
 ok(wordsOf('alone').length === 1, 'a single word is one entry');
 ok(wordsOf('').length === 0, 'an empty line has no words');
+// One line, sliding with the singer.
+const two = [{ text: 'ab ', start_ms: 0, end_ms: 100 }, { text: 'cde', start_ms: 100, end_ms: 200 }];
+ok(lineFocus(two, 0) === 0 && lineFocus(two, 200) === 1 && lineFocus(two, 100) === 0.5, 'focus goes by letters');
+ok(slideBy(0.5, 100, 200) === 0, 'a line that fits does not move');
+ok(slideBy(0, 500, 200) === 0 && slideBy(0.5, 500, 200) === 150 && slideBy(1, 500, 200) === 300, 'the sung point stays in the middle, never past an end');
 console.log('ok');
 
 const timed = [{ time_ms: 1000 }, { time_ms: 3000 }];
@@ -55,7 +60,9 @@ ok(reanchor(a, 10.25, 250, 0.5) !== a, 'so does a speed change');
 ok(clockAt(a, 500) === 10.5, 'the clock runs on from the anchor');
 
 // Opening the lyrics on line 40 of 80 (40px lines, a 600px view) rests there at once, not at the top.
-ok(restingTop(40 * 40, 40, 600, 80 * 40 + 330) === 40 * 40 + 20 - 600 * 0.37, 'a line mid-song sits a bit above the middle');
+ok(restingTop(40 * 40, 40, 600, 80 * 40 + 330) === 40 * 40 + 20 - 600 * 0.46, 'a line mid-song sits in the middle');
+ok(restingTop(1600, 120, 600, 3530) === 1600 + 60 - 600 * 0.46, 'three lines sung together are centred as one block');
+ok(restingTop(1600, 500, 600, 3530) === 1600 + 500 - 600 * 0.9, 'a block too tall to centre keeps its newest line whole');
 ok(restingTop(40, 40, 600, 3530) === 0, 'the opening lines stay at the top');
 ok(restingTop(79 * 40, 40, 600, 3200) === 2600, 'the last lines stop where the content ends');
 ok(restingTop(400, 40, 600, 300) === 0, 'content shorter than the view never scrolls');

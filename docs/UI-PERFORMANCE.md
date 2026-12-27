@@ -443,3 +443,16 @@ satu aturan scroll reveal di `layout.css` ditambah beberapa komponen UI. Sekaran
 lewat atribut (`data-rise`, `scrollreveal.ts`). Buka teater turun dari 194 ms ke sekitar 70 ms.
 Sebelum menambah `:has()` atau `group-has-*`, ukur dulu.
 
+## 2026-12-27, frame loops, rain and WebView memory
+
+Headless Edge 60 Hz, Windows, a song playing, medians of five.
+
+- **A loop sleeps between draws** (`lib/motion/pace.ts`): `requestAnimationFrame` asked every refresh and
+  returned early still built a frame each time. Total CPU at 60 Hz did not change measurably; the gain is
+  on faster screens and was not measured.
+- **The rain** no longer reads the video frame back to blur it, and measures the page less often: main
+  thread script 226 -> 147 ms/s on Home, 202 -> 127 in theater. Total CPU stayed within noise.
+- **WebView2 flags** (`boot.rs`): renderer about 206 -> 169 MB, GPU peak 447 -> 408.
+  `--enable-low-end-device-mode` saved more and banded every gradient: not used.
+- **No leak** over 20 rounds of every page and both player views: nodes and listeners flat.
+

@@ -274,24 +274,3 @@ html [data-deck] input[type='range'].range:not(.m3-seek input):not(.on-art)::-we
 		background: ButtonText !important;
 	}
 }
-
-/* The light that leaves the spot a view grows from (drawer.ts). One soft edge on a small layer,
-   scaled up by the animation; it lives only as long as that. */
-.grow-ring {
-	position: fixed;
-	z-index: 60;
-	width: 600px;
-	height: 600px;
-	border-radius: 50%;
-	pointer-events: none;
-	opacity: 0;
-	will-change: transform, opacity;
-	transform: translate(-50%, -50%) scale(0);
-	background: radial-gradient(
-		closest-side,
-		transparent 72%,
-		color-mix(in oklab, var(--primary) 34%, transparent) 90%,
-		color-mix(in oklab, var(--foreground) 55%, transparent) 95%,
-		transparent 100%
-	);
-}

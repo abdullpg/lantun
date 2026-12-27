@@ -13,6 +13,7 @@
 // and survives switching presets. Anything the user hasn't touched stays null and the preset shows
 // through — the customization is a set of overrides, not a rival theme to maintain.
 
+import { MODES, STYLES, type KineticMode, type KineticStyle } from '$lib/lyrics/kinetic/core';
 import { SCENE_IDS } from '../rain/scenes';
 import { savedView, type RainView } from '../rain/rainplaces';
 import { setWebPref } from '../system/webprefs';
@@ -198,6 +199,10 @@ export const appearance = $state({
 	/** Theater mode's second and third columns (#297). Sticky, like every view toggle. */
 	theaterLyrics: true,
 	theaterQueue: false,
+	/** Theater mode: the song's words take the stage (`KineticStage`), in the chosen style and weight. */
+	theaterKinetic: false,
+	kineticStyle: 'auto' as KineticStyle,
+	kineticMode: 'std' as KineticMode,
 	/** Derive the whole palette from Matugen. Off by default. */
 	matugen: false,
 	/** Theater mode: a small clock in a top corner, for a screen that hides the system clock. */
@@ -774,6 +779,7 @@ function readStored(): void {
 			'artworkAccent',
 			'theaterLyrics',
 			'theaterQueue',
+			'theaterKinetic',
 			'matugen',
 			'glass',
 			'vinyl',
@@ -793,6 +799,8 @@ function readStored(): void {
 		if (saved?.theaterClockSide === 'left' || saved?.theaterClockSide === 'right')
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
+		if (STYLES.includes(saved?.kineticStyle)) appearance.kineticStyle = saved.kineticStyle;
+		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		// The scenes that were replaced, to the one nearest each.
 		else if (saved?.backdrop === 'aurora') appearance.backdrop = 'ridges';

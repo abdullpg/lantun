@@ -3,8 +3,7 @@
 	import { spin, tuck } from '$lib/motion/spin';
 	import { onMount, untrack } from 'svelte';
 	import { drawer, recede, type Extra } from '$lib/motion/drawer';
-	import type { Spot } from '$lib/system/origin';
-	import { FADE, LAND, partCue, SLIDE } from '$lib/motion/drawertime';
+	import { FADE, LAND, SLIDE } from '$lib/motion/drawertime';
 	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -193,7 +192,7 @@
 		toggleNowPlayingRating();
 	}
 
-	// Entering and leaving (`drawer.ts`): the panel grows out of the pointer, then the parts marked
+	// Entering and leaving (`drawer.ts`): the panel rises from the bar, then the parts marked
 	// `data-reveal` arrive in turn. Leaving is the same played backwards, and either can be turned
 	// round mid-way.
 	//
@@ -209,17 +208,9 @@
 	 *  the rain the view is see-through, so it slides in on a ground of its own, which then clears
 	 *  to the window: the page goes while the ground still hides it, and the window's rain (when it
 	 *  is not behind the pages anyway) comes up with the panel. */
-	function extras(at: Spot): Extra[] {
+	function extras(): Extra[] {
 		const page = view.parentElement?.querySelectorAll(':scope > [data-stage], :scope > [data-app-main]');
-		const list = recede(page ?? [], at, rainRoom);
-		// The record slides out of its sleeve once the sleeve is there. `translate`: it turns on
-		// `transform`.
-		if (appearance.motion === 'full')
-			list.push({
-				el: view.querySelector('.stage-vinyl'),
-				frames: [{ translate: '-3.5rem 0', opacity: 0 }, {}],
-				...partCue(3)
-			});
+		const list = recede(page ?? [], rainRoom);
 		if (rainRoom)
 			list.push(
 				{ el: view.querySelector('[data-np-ground]'), frames: [{ opacity: 1 }, { opacity: 0 }], delay: LAND + 20, duration: FADE },
@@ -234,6 +225,7 @@
 	}
 	onMount(() => {
 		motion = drawer(view, {
+			enter: 'rise',
 			extras,
 			done: (opened) => {
 				if (opened) settled = pageCover.player = true;
@@ -424,7 +416,6 @@
 		in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }}
 		data-np-side
 		data-reveal="4"
-		data-reveal-from="translateX(64px)"
 		class="relative z-0 flex min-h-0 flex-col {big
 			? 'flex-1 bg-background/45'
 			: 'w-full border-l border-foreground/10 bg-background/55 md:w-[22rem] xl:w-[26rem]'}"
@@ -504,13 +495,13 @@
 
 <!-- Three columns: the lyrics have the middle, and stay mounted whatever the side column shows. -->
 {#snippet lyricsColumn()}
-	<div data-np-lyrics data-np-keep data-reveal="3" data-reveal-from="translateY(48px) scale(0.95)" class="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
+	<div data-np-lyrics data-np-keep data-reveal="3" class="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
 		<Deferred delay={settled ? 120 : LAND} quiet={!settled} class="flex min-h-0 flex-1 flex-col"><LyricsView expanded /></Deferred>
 	</div>
 {/snippet}
 
 {#snippet side()}
-	<div data-np-side in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }} data-np-keep data-reveal="4" data-reveal-from="translateX(64px)" class="relative z-0 flex min-h-0 w-80 shrink-0 flex-col pt-4 pr-2">
+	<div data-np-side in:fly={{ x: 48, duration: motionMs(280), easing: cubicOut }} data-np-keep data-reveal="4" class="relative z-0 flex min-h-0 w-80 shrink-0 flex-col pt-4 pr-2">
 		<div class="flex shrink-0 items-center gap-2 px-3 pb-2">
 			<Tabs.Root value={sideTab} onValueChange={(v) => (np.tab = v as typeof np.tab)} class="min-w-0 flex-1">
 				<Tabs.List class="stage-seg">
@@ -540,7 +531,6 @@
 		in:fade={{ duration: motionMs(200) }}
 		data-np-side
 		data-reveal="4"
-		data-reveal-from="translateX(56px)"
 		class="relative z-0 flex w-14 shrink-0 flex-col items-center gap-1 border-l border-foreground/10 bg-background/55 pt-3"
 		data-np-keep
 	>
@@ -632,7 +622,7 @@
 			>
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
-					<div data-reveal="0" data-reveal-from="translateY(-20px)" class="flex h-9 shrink-0 items-center justify-center">
+					<div data-reveal="0" class="flex h-9 shrink-0 items-center justify-center">
 						<div use:slideMark class="seg flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
@@ -652,8 +642,6 @@
 						<div
 								bind:this={picBox}
 								data-reveal="0"
-								data-reveal-from="translateY(28px) scale(0.86)"
-								data-reveal-spring
 								class="relative {showVideo() ? '' : 'cover-rest'} {appearance.livingCover ? 'living-cover' : ''}"
 								data-paused={playback.paused ? '' : undefined}
 								onwheel={onWheel}
@@ -665,7 +653,6 @@
 								<div
 									data-np-glow
 									data-reveal="2"
-									data-reveal-from="scale(0.6)"
 									class="pointer-events-none absolute -inset-[14%] -z-10 opacity-60 dark:opacity-75"
 									style="background-image:{room.glow}"
 								></div>
@@ -695,7 +682,6 @@
 						     slot plus this margin add up to. -->
 						<div
 							data-reveal="2"
-							data-reveal-from="translateY(32px)"
 							class="{appearance.coverLyric ? 'mt-3' : 'mt-6'} flex items-start gap-3"
 						>
 							{#key playback.now?.videoId}

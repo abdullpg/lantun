@@ -102,8 +102,7 @@
 	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
 	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
 	// component, or the lyrics refetch and the scroll position is lost.
-	// `compact` is the mini-player: a ~220px column with no room for the source footer or a
-	// scrollbar. It only shrinks the type and chrome; the sync/auto-scroll logic is identical.
+	// `compact` is the mini-player: a ~220px column with no room for the source footer. It only shrinks the type and chrome; the sync/auto-scroll logic is identical.
 	// `missing` says the playing song has nothing to read (none found, or instrumental). It changes
 	// only when a fetch answers, never while the next one loads, so theater can lay out on it.
 	// `preview` shows these lyrics in place of the song's own, with no footer: the lyric editor's
@@ -297,17 +296,23 @@
 		return on.join(',');
 	});
 	const activeLines = $derived(new Set(activeKey ? activeKey.split(',').map(Number) : []));
-	// The view moves to a line before it is sung, so the line lands as the singer reaches it rather
-	// than sliding in under the first word. Its highlight still waits for its cue.
-	const scrollIndex = $derived.by(() => {
-		let i = lineAt(posMs + 500);
-		// Lines sharing a cue are one moment: centre on the first, so the others show under it.
-		while (i > 0 && lyrics?.lines[i - 1].time_ms === lyrics?.lines[i].time_ms) i--;
-		return i;
+	// What the view centres on: the first and last line of everything being sung, as "first,last".
+	// Two or three lit at once (a duet, a held note under the next line) move as one block. Read half
+	// a second ahead, so a line lands as the singer reaches it rather than sliding in under the first
+	// word; its highlight still waits for its cue.
+	const focus = $derived.by(() => {
+		const at = posMs + 500;
+		const last = lineAt(at);
+		if (last < 0) return '';
+		let first = last;
+		for (let i = last - 1; i >= Math.max(0, last - 6); i--) {
+			if (lyrics?.lines[i].time_ms !== undefined && at < ends[i]) first = i;
+		}
+		return `${first},${last}`;
 	});
 
 	let hasScrolled = false;
-	/** The reader is scrolling (wheel, touch, the scrollbar). Auto-scroll waits until 5s after the
+	/** The reader is scrolling (wheel or touch). Auto-scroll waits until 5s after the
 	 *  last of it; the word sweep keeps running. Only the line
 	 *  transitions stop: lines passing under the pointer would each start a hover fade (measured:
 	 *  2 to 4 times the style work while scrolling). Clearing it is the way back: the placement effect below glides to the sung
@@ -326,7 +331,7 @@
 		for (const a of gliding) a.cancel();
 		gliding = [];
 	}
-	/** Every scroll the reader drives keeps them browsing: a scrollbar drag or a touchpad's coast
+	/** Every scroll the reader drives keeps them browsing: a touchpad's coast
 	 *  sends no wheel after the first. Ours never run while they browse, so none counts. */
 	function onScroll() {
 		if (!browsing) return;
@@ -350,10 +355,10 @@
 		const watch = new ResizeObserver(() => {
 			const was = unsized;
 			unsized = box.clientHeight === 0;
-			const i = untrack(() => scrollIndex);
-			if (was && !unsized && i >= 0 && !untrack(() => browsing)) {
+			const on = untrack(() => focus);
+			if (was && !unsized && on && !untrack(() => browsing)) {
 				settleUntil = performance.now() + 1500;
-				glide(box, i, false);
+				glide(box, on, false);
 			}
 		});
 		watch.observe(box);
@@ -386,7 +391,7 @@
 	let settleUntil = 0;
 
 	$effect(() => {
-		const i = scrollIndex;
+		const on = focus;
 		// New lines (a song, a source, translations arriving) re-centre: their heights moved.
 		void lyrics;
 		// A new width, font or romanized/translated lines jump into place rather than glide across
@@ -396,22 +401,22 @@
 			wasLayout = layout;
 			hasScrolled = false;
 		}
-		if (i < 0 || !scroller || browsing) return;
+		if (!on || !scroller || browsing) return;
 		// The first placement is instant, so the view opens on the sung line instead of on the top
 		// and then a scroll down to it. No size yet: the ResizeObserver above places it once there is.
 		// The widget windows hydrate their position a moment after mount: the line it names then is
 		// still part of opening, so it settles instantly too instead of gliding down from the top.
 		const sized = scroller.clientHeight > 0;
 		if (!hasScrolled && sized) settleUntil = performance.now() + 1500;
-		if (hasScrolled && performance.now() >= settleUntil) glide(scroller, i, true);
-		else if (sized) glide(scroller, i, false);
+		if (hasScrolled && performance.now() >= settleUntil) glide(scroller, on, true);
+		else if (sized) glide(scroller, on, false);
 		hasScrolled = true;
 	});
 
 	/** The line glides that are still running, so a jump can stop them. */
 	let gliding: Animation[] = [];
 
-	/** Puts line `i` a bit above the middle, where more of what's coming shows than of what's gone.
+	/** Centres the lines `on` names ("first,last") (`restingTop`).
 	 *  The scroller jumps there at once and every line on screen eases from where it was, each on its
 	 *  own time (`scrollMs`), Better Lyrics' scroll. A glide that starts while one runs adds to it
 	 *  (`composite: 'add'`), so lines that come fast keep moving instead of restarting from rest.
@@ -419,13 +424,15 @@
 	 *  which neither a running glide's `translate` nor a line's `scale` moves.
 	 *  Scrolls the scroller itself, never `scrollIntoView`: that walks up and scrolls every
 	 *  scrollable ancestor too, including theater mode's `overflow-hidden` grid (issue #168). */
-	function glide(box: HTMLElement, i: number, smooth: boolean) {
+	function glide(box: HTMLElement, on: string, smooth: boolean) {
 		const rows = box.querySelectorAll<HTMLElement>('[data-line]');
+		const [first, i] = on.split(',').map(Number);
 		const line = rows[i];
-		if (!line) return;
+		const head = rows[first];
+		if (!line || !head) return;
 		const h = box.clientHeight;
 		const from = box.scrollTop;
-		const to = restingTop(line.offsetTop, line.offsetHeight, h, box.scrollHeight);
+		const to = restingTop(head.offsetTop, line.offsetTop + line.offsetHeight - head.offsetTop, h, box.scrollHeight);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
 		selfScroll(box, to); // not the reader scrolling: the decorations keep drawing
@@ -541,14 +548,10 @@
 	style="font-size:{size.value}rem"
 	onscroll={onScroll}
 	ontouchmove={onUserScroll}
-	onpointerdown={(e) => {
-		// Only the scrollbar: a click on the blank beside a line is not a scroll.
-		if (e.target === e.currentTarget && e.offsetX >= e.currentTarget.clientWidth) onUserScroll();
-	}}
 	data-lyrics-scroll
 	data-browsing={browsing || undefined}
-	class="relative min-h-0 flex-1 overflow-y-auto {browsing ? '[html:not(.chromium)_&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
-		? 'px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+	class="relative min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden {browsing ? '[html:not(.chromium)_&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
+		? 'px-2'
 		: expanded
 			? 'px-10 py-6'
 			: 'px-5 py-6'}"
@@ -601,7 +604,7 @@
 				     free (transform, already transitioned); the blur is a few tenths of a pixel, static, and only
 				     changes when the cue does. -->
 				{@const dd = Math.abs(i - activeIndex)}
-				{@const depth = dd <= 1 ? 'motion-safe:scale-[0.96]' : dd === 2 ? 'motion-safe:scale-[0.94]' : 'motion-safe:scale-[0.92]'}
+				{@const depth = dd <= 1 ? 'motion-safe:scale-[0.94]' : dd === 2 ? 'motion-safe:scale-[0.91]' : 'motion-safe:scale-[0.89]'}
 				<!-- Dimming is `opacity` on the line, never a translucent text colour. A colour with
 				     alpha is composited glyph by glyph, so wherever two glyphs overlap the coverage
 				     adds up and the overlap comes out brighter than the rest of the line: very
@@ -622,7 +625,7 @@
 					data-quoted={(line.time_ms !== undefined && isQuoted(playback.now?.videoId, quoteSecs(line))) || undefined}
 					oncontextmenu={(e) => keepLine(e, line)}
 					onclick={() => seekTo(line)}
-					class="block w-full cursor-pointer font-heading font-bold leading-snug [overflow-wrap:anywhere] lyric-line hover:text-foreground hover:opacity-100 dark:hover:opacity-100
+					class="block w-full cursor-pointer font-heading font-extrabold leading-tight [overflow-wrap:anywhere] lyric-line hover:text-foreground hover:opacity-100 dark:hover:opacity-100
 						{v?.far ? 'origin-right text-right' : 'origin-left text-left'}
 						{duet && expanded ? (v?.far ? 'pl-[14%]' : 'pr-[14%]') : ''}
 						{!isActive ? depth : ''}
@@ -686,13 +689,11 @@
 					{/if}
 
 					{#if showTranslation && translationOf(line)}
-						<!-- `rem` times the size, never `em`: inside the line an `em` follows the line's own
-						     size, so theater's translations came out twice their old 14px at 100%. -->
+						<!-- Sized with its line, so the pair reads as one block at every size. -->
 						<p
 							data-tr
 							dir="auto"
-							class="mt-1 text-sm font-normal tracking-wide opacity-70"
-							style="font-size:{(compact ? 0.6875 : 0.875) * size.value}rem"
+							class="mt-1.5 text-[length:max(0.56em,11px)] leading-snug font-semibold {isActive ? 'opacity-90' : 'opacity-60'}"
 						>
 							{translationOf(line)}
 						</p>

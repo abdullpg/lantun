@@ -329,6 +329,7 @@
 		"lyrics": "Lirik",
 		"karaoke": "Karaoke: hilangkan vokal",
 		"comments": "Komentar",
+		"mini_island": "Jadikan island",
 		"mini_shrink": "Kecilkan pemutar mini",
 		"mini_expand": "Perluas pemutar mini",
 		"theater_mode": "Mode teater",
@@ -1382,6 +1383,10 @@
 			"preview_card": "Kartu profil"
 		},
 		"scrobbling": {
+			"keys_hint": "Versi ini belum punya kunci API Last.fm, jadi halaman login belum bisa dibuka. Buat kunci gratis di Last.fm (nama aplikasinya bebas), lalu tempel dua nilainya di sini. Keduanya hanya disimpan di komputer ini.",
+			"keys_create": "Buat kunci API",
+			"keys_save": "Simpan dan hubungkan",
+			"keys_bad": "API key dan shared secret masing-masing 32 karakter. Periksa lagi yang ditempel.",
 			"account_disconnected": "Hubungkan akun Last.fm Anda untuk melakukan scrobble musik yang Anda putar.",
 			"account_connecting": "Menunggu Anda menyetujui Limusic di peramban.",
 			"connect": "Hubungkan",
@@ -3046,5 +3051,20 @@
 		"self_check_failed": "Limusic baru belum bisa berjalan di sistem ini, jadi tidak ada yang diubah. Pesannya: {error}",
 		"title": "Coba Limusic baru",
 		"try": "Coba"
+	},
+	"kinetic": {
+		"toggle": "Lirik kinetik",
+		"auto": "Otomatis",
+		"terowongan": "Terowongan",
+		"paragraf": "Paragraf",
+		"pop": "Pop",
+		"halaman": "Halaman buku",
+		"light": "Ringan",
+		"std": "Standar",
+		"max": "Penuh",
+		"tulisan": "Tulisan tangan",
+		"style_label": "Gaya",
+		"mode_label": "Mode",
+		"editorial": "Editorial"
 	}
 }

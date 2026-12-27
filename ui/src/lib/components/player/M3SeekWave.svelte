@@ -3,6 +3,7 @@
 	import { FRAME } from '$lib/audio/ballistics';
 	import { view } from '$lib/system/video.svelte';
 	import { heightAt, newWater, poke, still, stepWater, type Water } from '$lib/rain/waterline';
+	import { frameAfter } from '$lib/motion/pace';
 	import { AMP, travel } from '$lib/motion/seekwave';
 
 	let {
@@ -41,6 +42,10 @@
 	let waveAmp = 0;
 	let curPct = 0;
 	let displayPct = 0;
+	// The head after a jump (next song, a seek): pulled to its new place on a spring, not teleported.
+	let pulling = false;
+	let headV = 0;
+	let placed = false;
 	let curPlaying = false;
 	let curDuration = 0;
 	let curDragging = false;
@@ -56,7 +61,7 @@
 		const { x0, x1, end, a } = drawn;
 		const played = x <= x1;
 		const pin = Math.min(1, Math.max(0, Math.min(x - x0, end - x) / 10));
-		const ripple = Math.max(-4.5, Math.min(4.5, heightAt(water, x))) * pin * (played ? 1 - 0.7 * a : 0.55);
+		const ripple = Math.max(-4.5, Math.min(4.5, heightAt(water, x))) * pin * (played ? 0.55 - 0.25 * a : 0.45);
 		return ripple + (played && a ? maxAmp * a * travel(x, waveTime, x0, x1) : 0);
 	}
 
@@ -99,10 +104,10 @@
 
 		const ux1 = thumbX + gap;
 		const ux2 = width - x0;
-		unplayedEl.setAttribute('d', ux2 > ux1 + 0.5 ? surface(ux1, ux2, cy, x0, ux2, 0.55) : '');
+		unplayedEl.setAttribute('d', ux2 > ux1 + 0.5 ? surface(ux1, ux2, cy, x0, ux2, 0.45) : '');
 		const x1 = thumbX - gap;
 		const a = waveAmp * waveAmp * (3 - 2 * waveAmp);
-		pathEl.setAttribute('d', x1 > x0 + 0.5 ? surface(x0, x1, cy, x0, ux2, 1 - 0.7 * a, maxAmp * a) : '');
+		pathEl.setAttribute('d', x1 > x0 + 0.5 ? surface(x0, x1, cy, x0, ux2, 0.55 - 0.25 * a, maxAmp * a) : '');
 		Object.assign(drawn, { x0, x1, end: ux2, a });
 	}
 
@@ -111,9 +116,16 @@
 		curPlaying = !paused;
 		curDuration = duration;
 		curDragging = dragging;
-		if (dragging || paused || Math.abs(nextPct - displayPct) > 0.025) {
+		if (dragging || !placed) {
+			[displayPct, pulling, headV] = [nextPct, false, 0];
+		} else if (!pulling && Math.abs(nextPct - displayPct) > 0.025 && motionMs(1000)) {
+			pulling = true;
+			// The water where the head lets go is left rocking.
+			poke(water, headAt(seekW, displayPct), 30);
+		} else if (!pulling && (paused || Math.abs(nextPct - displayPct) > 0.025)) {
 			displayPct = nextPct;
 		}
+		placed = true;
 		curPct = nextPct;
 		kickWave();
 	});
@@ -127,7 +139,7 @@
 		if (!view.visible || !svgEl || !pathEl) return;
 		const svg = svgEl;
 		Object.assign(svg, { lift });
-		let raf = 0;
+		let pending: (() => void) | null = null;
 		let lastT = 0;
 
 		const render = () => {
@@ -135,16 +147,13 @@
 		};
 
 		// Playing or water still moving, and laid out somewhere to be seen.
-		const moving = () => (curPlaying || waveAmp > 0 || !still(water)) && seekW > 0;
+		const moving = () => (curPlaying || pulling || waveAmp > 0 || !still(water)) && seekW > 0;
 
 		const tick = (now: number) => {
-			raf = 0;
+			pending = null;
 			// Flat with Motion off (or the OS's reduced motion): only the progress moves.
-			const target = curPlaying && !(ios && curDragging) && motionMs(1000) ? 1 : 0;
-			if (!appearance.smoothFrames && waveAmp === target && !curDragging && lastT && now - lastT < FRAME) {
-				raf = requestAnimationFrame(tick);
-				return;
-			}
+			// A line under tension ripples less: the wave sinks while the head is pulled, then returns.
+			const target = curPlaying && !(ios && curDragging) && motionMs(1000) ? (pulling ? 0.3 : 1) : 0;
 			const dt = lastT ? Math.min(64, Math.max(0, now - lastT)) : 16;
 			lastT = now;
 			if (waveAmp < target) {
@@ -152,7 +161,15 @@
 			} else if (waveAmp > target) {
 				waveAmp = Math.max(0, waveAmp - dt / 280);
 			}
-			if (curPlaying && !curDragging) {
+			if (pulling) {
+				for (let left = dt / 1000; left > 0; left -= 1 / 120) {
+					const h = Math.min(left, 1 / 120);
+					headV += (170 * (curPct - displayPct) - 20 * headV) * h;
+					displayPct += headV * h;
+				}
+				if (Math.abs(curPct - displayPct) < 0.002 && Math.abs(headV) < 0.02)
+					[displayPct, pulling, headV] = [curPct, false, 0];
+			} else if (curPlaying && !curDragging) {
 				if (curDuration > 0) {
 					displayPct = Math.min(1, displayPct + dt / (curDuration * 1000));
 				}
@@ -164,17 +181,19 @@
 			if (motionMs(1000)) advance(dt / 1000);
 			else (water.u.fill(0), water.v.fill(0));
 			render(); // keeps moving while the page scrolls: a frozen wave read as the player hanging
-			if (moving()) raf = requestAnimationFrame(tick);
+			// Steady waving sleeps between draws; growing, flattening and dragging take every frame.
+			const steady = !appearance.smoothFrames && waveAmp === target && !curDragging && !pulling;
+			if (moving()) pending = frameAfter(steady ? FRAME : 0, tick);
 			else lastT = 0;
 		};
 
 		kickWave = () => {
 			// A running loop picks the change up on its next draw.
-			if (raf) return;
+			if (pending) return;
 			render();
 			if (moving()) {
 				lastT = performance.now();
-				raf = requestAnimationFrame(tick);
+				pending = frameAfter(0, tick);
 			}
 		};
 
@@ -187,7 +206,7 @@
 				seekW = w;
 				seekH = h;
 				if (wider) {
-					water = newWater(w, { c: 90, damping: 0.9, beach: 8 });
+					water = newWater(w, { c: 90, damping: 1.4, beach: 8, viscosity: 12 });
 					// Already under way, not a flat line that starts to rise.
 					if (curPlaying && motionMs(1000)) waveAmp = 1;
 				}
@@ -206,7 +225,7 @@
 		};
 		const drop = (e: Event) => {
 			const { clientX, r } = (e as CustomEvent<{ clientX: number; r: number }>).detail;
-			touch(clientX, -14 - r * 9);
+			touch(clientX, -8 - r * 5);
 		};
 		const brush = (e: PointerEvent) => touch(e.clientX, -Math.min(22, Math.abs(e.movementX) * 1.6 + 3));
 		host.addEventListener('water-drop', drop);
@@ -216,7 +235,7 @@
 			ro.disconnect();
 			host.removeEventListener('water-drop', drop);
 			host.removeEventListener('pointermove', brush);
-			cancelAnimationFrame(raf);
+			pending?.();
 			kickWave = () => {};
 		};
 	});

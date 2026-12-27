@@ -2,6 +2,35 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.3.1435+1226 (2026-12-27)
+
+- Lirik kinetik di mode teater: terowongan, paragraf, pop, halaman buku, tulisan tangan, dan editorial, atau dipilih otomatis mengikuti lagu. Ada mode ringan, standar, dan maksimal (ikut bass). Semua diatur dari tombol teks di atas mode teater.
+- Mengikuti setelan: font lirik, romanisasi, terjemahan, gerak, dan gerakan halus.
+- Layar tidak tidur selama mode teater atau video musik diputar.
+- "Berikutnya" jadi pil kecil di 10 detik terakhir.
+- Garis progres tidak pecah lagi saat dijeda di suasana hujan, dan memantul kembali saat ganti lagu.
+- Island: scroll mouse di atasnya mengatur volume.
+
+## 2.3.1410+1226 (2026-12-27)
+
+- Lirik melayang: baris panjang meluncur dengan pegas, dan pergantian baris menyusul 0,1 detik dengan sedikit pantulan, tidak lagi kaku.
+- Terjemahan Groq tidak lagi mengulang baris aslinya, termasuk yang sudah tersimpan.
+- Lirik video musik: video yang berhenti atau terpotong di tengah digeser per bagian, lirik lama dicocokkan ulang sekali, dan geseran manual bisa sampai ±60 detik.
+
+## 2.3.1319+1226 (2026-12-27)
+
+- Lirik video musik: kalau YouTube tidak memberi peta waktunya, lirik digeser mengikuti subtitle video. Kalau tidak bisa dicocokkan dan durasinya beda, lirik tampil tanpa sorotan sampai digeser manual.
+- Lebih ringan: memori tampilan turun sekitar 18% (diukur di Edge headless), kerja JavaScript latar hujan turun sekitar 35%, dan loop animasi tidak lagi bangun di setiap refresh layar.
+
+## 2.3.1115+1226 (2026-12-27)
+
+- Floating island: mini player yang menempel di tengah atas layar, mengecil jadi pil, melebar saat disorot (menu ... di mini player).
+- Lirik kecil (bawah sampul, island, lirik melayang) satu baris dan bergeser mengikuti kata yang dinyanyikan.
+- Lirik utama: blok 2 sampai 3 baris aktif diposisikan di tengah, terjemahan lebih tegas, scrollbar disembunyikan.
+- F dan T: transisi tenang (naik dari bar, meredup seperti bioskop). Minimize dan restore diserahkan ke Windows.
+- Pointer Lantun tanpa ekor, cincin, dan animasi diam.
+- Popup mengikuti warna tema. Last.fm: form kunci API di Pengaturan > Scrobbling.
+
 ## 2.3.2227+1226 (2026-12-26)
 
 - Kode ditata ulang: folder per fitur, file Rust dan TypeScript raksasa dipecah. Tampilan tidak berubah. Peta: docs/STRUCTURE.md.

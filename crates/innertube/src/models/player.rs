@@ -68,6 +68,9 @@ pub struct ServiceIntegrityDimensions {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerResponse {
     pub playability_status: PlayabilityStatus,
+    /// Caption tracks, left as sent: only the lyrics read them.
+    #[serde(default)]
+    pub captions: Option<serde_json::Value>,
     #[serde(default)]
     pub player_config: Option<PlayerConfig>,
     #[serde(default)]

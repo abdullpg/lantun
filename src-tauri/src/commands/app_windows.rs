@@ -47,6 +47,18 @@ pub async fn toggle_lyrics_window(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 /// The widget's shrink/expand button (#301).
+/// The widget as the island at the top of the screen, or back as the card.
+#[tauri::command]
+pub async fn set_mini_island(app: tauri::AppHandle, island: bool) -> Result<(), String> {
+    crate::mini::set_island(&app, island)
+}
+
+/// The island opening under the pointer, or folding back to its pill.
+#[tauri::command]
+pub async fn set_mini_island_open(app: tauri::AppHandle, open: bool) -> Result<(), String> {
+    crate::mini::set_island_open(&app, open)
+}
+
 #[tauri::command]
 pub async fn set_mini_compact(app: tauri::AppHandle, compact: bool) -> Result<(), String> {
     crate::mini::set_compact(&app, compact)

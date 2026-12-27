@@ -16,6 +16,46 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.3.1435+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1435
+
+- **Kinetic lyrics in theater mode:** tunnel, paragraph, pop, book page, handwriting and editorial, or left to the song. Light, standard and full detail; full swells with the bass. Choose from the text button at the top of theater mode.
+- **It follows your settings:** lyric font, romanization, translation, motion and smooth frames.
+- **The screen stays on** while theater mode or a music video is playing.
+- **"Up next" is a small pill** for the last ten seconds.
+- **The seek line** no longer breaks up when paused in the rain, and springs back to the start on a new song.
+- **Island:** the mouse wheel over it changes the volume.`
+	},
+	{
+		version: '2.3.1410+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1410
+
+- **Floating lyrics move like they mean it:** a long line now glides on a spring, and a new line follows the old one out a tenth of a second later, with a small overshoot.
+- **Translations say it once:** Groq sometimes answered with the original line in front of the translation; only the translation is shown, cached ones included.
+- **Music videos with a break in the middle** are shifted part by part, lyrics cached before are matched again once, and the manual nudge now reaches 60 seconds.`
+	},
+	{
+		version: '2.3.1319+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1319
+
+- **Music videos keep their lyrics in time:** when YouTube says nothing about where the song falls in the video, the lyrics are lined up with the video's captions
+- **Lighter:** less memory for the window, less work for the rain background, and animations no longer wake the app on every screen refresh`
+	},
+	{
+		version: '2.3.1115+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1115
+
+- **Floating island:** the mini player can sit at the top of the screen as a small pill that opens under the pointer
+- **Small lyrics stay on one line** and slide with the words being sung
+- Two or three lines sung together are centred as one block, with clearer translations
+- Calmer transitions for the player and theater, and a plain Lantun pointer
+- Popups follow your theme, and Last.fm asks for its API key in Settings instead of showing an error`
+	},
+	{
 		version: '2.3.2227+1226',
 		date: '2026-12-26',
 		body: `Build 20261226-2056

@@ -191,7 +191,7 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	animation: none;
 }
 /* The same inside a drawer (drawer.ts): a part arrives whole, its rows do not rise a second time. */
-[data-reveal-from] .tab-stagger > * {
+[data-reveal] .tab-stagger > * {
 	animation: none;
 }
 

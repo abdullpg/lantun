@@ -7,6 +7,8 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 
 // --- Last.fm scrobbling ---------------------------------------------------------------------
 export interface LastfmState {
+	/** Only on `lastfmStatus`: whether there is an API key to sign in with. */
+	configured?: boolean;
 	connected: boolean;
 	username?: string | null;
 	/** Set when a connect attempt failed (timeout, network, rejected) — show it as a toast. */
@@ -16,6 +18,7 @@ export const lastfmStatus = () => invoke<LastfmState>('lastfm_status');
 /** Opens the browser auth flow; the outcome arrives via onLastfmState, not this promise. */
 export const lastfmConnect = () => invoke<void>('lastfm_connect');
 /** Also cancels an in-flight connect (the auth poll checks and bails). */
+export const lastfmSetKeys = (key: string, secret: string) => invoke<void>('lastfm_set_keys', { key, secret });
 export const lastfmDisconnect = () => invoke<void>('lastfm_disconnect');
 export const onLastfmState = (cb: (s: LastfmState) => void): Promise<UnlistenFn> =>
 	listen<LastfmState>('lastfm-state', (e) => cb(e.payload));

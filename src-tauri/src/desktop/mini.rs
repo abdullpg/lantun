@@ -30,6 +30,12 @@ const FULL: (f64, f64) = (600.0, 200.0);
 const COMPACT: (f64, f64) = (360.0, 104.0);
 /// `"true"` while the user wants it compact. Sticky: the widget reopens at the size it was left.
 const COMPACT_KEY: &str = "mini_compact";
+/// The island: cover, title, a few buttons and the sung line, hanging just under the top middle of the screen.
+/// It rests as a small pill and opens under the pointer. It is not dragged, so it keeps no spot of
+/// its own, and switching back returns the card to where it was.
+const ISLAND: (f64, f64) = (400.0, 92.0);
+const PILL: (f64, f64) = (220.0, 34.0);
+const ISLAND_KEY: &str = "mini_island";
 /// Inset from the screen edge the first time it opens.
 const MARGIN: f64 = 24.0;
 /// Where the user last dragged it, as physical `"x,y"`. Physical because monitor geometry is, and
@@ -81,7 +87,7 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
             use gtk::prelude::WidgetExt;
             wv.inner().set_size_request(1, 1);
         });
-        if let Some(p) = placement(app, &win, (w, h)) {
+        if let Some(p) = placement(app, &win, (w, h), is_island(app)) {
             let _ = win.set_position(p);
         }
         // Same treatment as the main window: this is a second web process, and it needs the media
@@ -145,17 +151,64 @@ pub fn set_compact(app: &AppHandle, compact: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn flag(app: &AppHandle, key: &str) -> bool {
+    app.try_state::<Arc<AppState>>()
+        .and_then(|s| s.db.get_setting(key))
+        .is_some_and(|v| v == "true")
+}
+
+fn is_island(app: &AppHandle) -> bool {
+    flag(app, ISLAND_KEY)
+}
+
 /// The size to open at: whichever the user left it at.
 fn size(app: &AppHandle) -> (f64, f64) {
-    let compact = app
-        .try_state::<Arc<AppState>>()
-        .and_then(|s| s.db.get_setting(COMPACT_KEY))
-        .is_some_and(|v| v == "true");
-    if compact {
+    if is_island(app) {
+        PILL
+    } else if flag(app, COMPACT_KEY) {
         COMPACT
     } else {
         FULL
     }
+}
+
+/// Turn the widget into the island, or back into the card it was. **Main thread not needed**: it
+/// only resizes and moves a window that is already up.
+pub fn set_island(app: &AppHandle, island: bool) -> Result<(), String> {
+    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
+    // Where it stands now belongs to the shape it is leaving.
+    save_position(app);
+    if let Some(state) = app.try_state::<Arc<AppState>>() {
+        state.db.set_setting(ISLAND_KEY, if island { "true" } else { "false" });
+    }
+    let shape = size(app);
+    reshape(app, &win, shape, island)
+}
+
+/// Open the island out of its pill, or fold it back. Nothing while the widget is the card.
+pub fn set_island_open(app: &AppHandle, open: bool) -> Result<(), String> {
+    if !is_island(app) {
+        return Ok(());
+    }
+    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
+    reshape(app, &win, if open { ISLAND } else { PILL }, true)
+}
+
+/// Give the window a new size and put it where that shape belongs.
+fn reshape(
+    app: &AppHandle,
+    win: &WebviewWindow,
+    (w, h): (f64, f64),
+    island: bool,
+) -> Result<(), String> {
+    let scale = win.scale_factor().map_err(|e| e.to_string())?;
+    win.set_size(PhysicalSize::new((w * scale).round() as u32, (h * scale).round() as u32))
+        .map_err(|e| e.to_string())?;
+    // A no-op on Wayland, which places windows itself.
+    if let Some(p) = placement(app, win, (w, h), island) {
+        let _ = win.set_position(p);
+    }
+    Ok(())
 }
 
 /// Top-left for a widget going from `old` to `new` size, so it stays against the screen edges it
@@ -187,6 +240,10 @@ fn anchored(
 /// quitting from the tray is a way down that never reaches [`close`].
 pub fn save_position(app: &AppHandle) {
     let Some(w) = app.get_webview_window(LABEL) else { return };
+    // The island has one place and is never dragged: nothing to remember.
+    if is_island(app) {
+        return;
+    }
     if let (Ok(p), Some(state)) = (w.outer_position(), app.try_state::<Arc<AppState>>()) {
         state.db.set_setting(POS_KEY, &format!("{},{}", p.x, p.y));
     }
@@ -208,17 +265,22 @@ pub fn close(app: &AppHandle) {
 }
 
 /// Where to put it: the last position if that spot still exists (a display can be unplugged
-/// between sessions), otherwise the bottom-right of whichever display the app is on.
+/// between sessions), otherwise the bottom-right of whichever display the app is on (the top
+/// middle for the island).
 fn placement(
     app: &AppHandle,
     win: &WebviewWindow,
     size: (f64, f64),
+    island: bool,
 ) -> Option<PhysicalPosition<i32>> {
+    if island {
+        return default_spot(app, win, size, true);
+    }
     app.try_state::<Arc<AppState>>()
         .and_then(|s| s.db.get_setting(POS_KEY))
         .and_then(|v| parse_pos(&v))
         .filter(|p| on_a_display(win, *p, win.outer_size().unwrap_or_default()))
-        .or_else(|| bottom_right(app, win, size))
+        .or_else(|| default_spot(app, win, size, false))
 }
 
 /// `"x,y"` in physical pixels, as [`close`] wrote it.
@@ -265,12 +327,13 @@ fn middle(p: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> PhysicalPosition
     PhysicalPosition::new(p.x + size.width as i32 / 2, p.y + size.height as i32 / 2)
 }
 
-/// Bottom-right of the display the main window is on, inside its *work area* so a taskbar or dock
-/// doesn't end up sitting on top of the widget.
-fn bottom_right(
+/// Bottom-right (the island: top middle) of the display the main window is on, inside its *work
+/// area* so a taskbar or dock doesn't end up sitting on top of the widget.
+fn default_spot(
     app: &AppHandle,
     win: &WebviewWindow,
     (w, h): (f64, f64),
+    island: bool,
 ) -> Option<PhysicalPosition<i32>> {
     let anchor = app.get_webview_window("main").unwrap_or_else(|| win.clone());
     let m = anchor
@@ -280,6 +343,12 @@ fn bottom_right(
         .or_else(|| anchor.primary_monitor().ok().flatten())?;
     let area = m.work_area();
     let px = |logical: f64| (logical * m.scale_factor()).round() as i32;
+    if island {
+        return Some(PhysicalPosition::new(
+            area.position.x + (area.size.width as i32 - px(w)) / 2,
+            area.position.y + px(8.0),
+        ));
+    }
     Some(PhysicalPosition::new(
         area.position.x + area.size.width as i32 - px(w + MARGIN),
         area.position.y + area.size.height as i32 - px(h + MARGIN),
