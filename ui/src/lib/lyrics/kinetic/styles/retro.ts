@@ -70,6 +70,9 @@ export function retro({ host, tl, calm }: Room): Scene {
 				area.style.fontSize = '';
 				const over = line.offsetHeight / area.clientHeight;
 				if (over > 1) area.style.fontSize = `${parseFloat(getComputedStyle(area).fontSize) / Math.sqrt(over * 1.15)}px`;
+				// An older line that would be sliced by the top of the picture is let go.
+				const roof = host.getBoundingClientRect().top;
+				while (area.childElementCount > 1 && area.firstElementChild!.getBoundingClientRect().top < roof) area.firstElementChild!.remove();
 			}
 			const upto = i < 0 ? 0 : tl.timed ? w.n + 1 : spans.length;
 			spans.slice(0, upto).forEach((el, k) => {

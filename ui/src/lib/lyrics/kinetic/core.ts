@@ -119,15 +119,18 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 	const words = rows.flat();
 	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
 	// A line at a time: only the styles that set whole lines.
-	if (!timed) return chars > 60 ? ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'] : ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'];
+	if (!timed) {
+		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'];
+		return chars > 60 ? whole : [...whole, 'senja', 'tipo', 'bentuk'];
+	}
 	// The time each line takes, not the gaps between them.
 	const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
 	const speed = secs ? words.length / secs : 0;
 	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman'];
-	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang'];
+	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang', 'cd', 'sinema', 'retro', 'lensa'];
 	const per = words.length / rows.length;
 	const huge = words.some((w) => w.text.length >= HUGE);
-	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'editorial', 'paragraf', 'halaman'] as const).filter(
+	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan'] as const).filter(
 		(s) =>
 			!(huge && (s === 'putar' || s === 'kolase')) &&
 			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase')) &&
@@ -137,13 +140,16 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 
 /** A silence this long between two lines ends a section. */
 const BREAK = 4000;
-/** No look stays longer than this many lines. */
-const MOST = 6;
+/** A look sees its passage through: it gives way at a pause in the singing once it has had `LEAST`
+ *  lines, and after `MOST` in any case. */
+const LEAST = 4;
+const MOST = 8;
+const PAUSE = 1500;
 
 const parts = new WeakMap<Timeline, number[]>();
 
-/** The section each row is in, counted from 0: a new one after a break in the singing, where the
- *  chorus starts or ends, and after `MOST` lines. */
+/** The section each row is in, counted from 0: a new one after a break in the singing, at a pause
+ *  in a long passage, where the chorus starts or ends, and after `MOST` lines. */
 export function sectionsOf(tl: Timeline): number[] {
 	let out = parts.get(tl);
 	if (out) return out;
@@ -151,7 +157,9 @@ export function sectionsOf(tl: Timeline): number[] {
 	let held = 0;
 	out = tl.rows.map((row, i) => {
 		const before = tl.rows[i - 1];
-		if (before && (held >= MOST || row[0].start - before[before.length - 1].end > BREAK || tl.chorus.has(i) !== tl.chorus.has(i - 1))) {
+		const gap = before ? row[0].start - before[before.length - 1].end : 0;
+		// A line or two alone is not a passage, chorus or not.
+		if (before && (held >= MOST || gap > BREAK || (held >= LEAST && gap > PAUSE) || (held >= 2 && tl.chorus.has(i) !== tl.chorus.has(i - 1)))) {
 			part++;
 			held = 0;
 		}
@@ -196,31 +204,50 @@ export function moodOf(rows: Word[][]): readonly Look[] {
 
 const plans = new WeakMap<Timeline, Look[]>();
 
-/** The style each row gets when set to automatic, one to a section. The chorus pops every time it
- *  comes back (lyrics timed by the line set it as a column). Every other section takes, of the styles
- *  that fit it, the one its words ask for (unless it was among the last three), else the one gone
- *  unseen longest, and never the one just left. The same song always gets the same plan. */
+/** A song's own shuffle of the looks: the same every time for that song, another for the next. */
+function mix(text: string): number {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+	return (h ^ (h >>> 13)) >>> 0;
+}
+
+/** Loud enough for a chorus. */
+const CHORUS: readonly Look[] = ['pop', 'lensa', 'sorot', 'strip', 'tipo', 'bentuk'];
+const CHORUS_LINES: readonly Look[] = ['editorial', 'lensa', 'gelombang', 'ketik'];
+
+/** The style each row gets when set to automatic, one to a section. The chorus takes a loud look,
+ *  the next one each time it comes back. Every other section takes, of the styles that fit it,
+ *  the one its words ask for (the first time only), else the one gone unseen longest, the unseen
+ *  ones in the song's own order; never the one just left. The same song always gets the same plan. */
 function plan(tl: Timeline): Look[] {
 	let out = plans.get(tl);
 	if (out) return out;
 	const at = sectionsOf(tl);
+	const song = tl.words.slice(0, 80).map((w) => w.text).join(' ');
+	const loud = tl.timed ? CHORUS : CHORUS_LINES;
+	let back = mix(song) % loud.length;
+	let chorus = loud[back];
 	const seen = new Map<Look, number>();
-	const recent: Look[] = [];
+	let last: Look | undefined;
 	out = [];
 	for (let from = 0, to = 0; from < tl.rows.length; from = to) {
 		while (to < tl.rows.length && at[to] === at[from]) to++;
 		let pick: Look;
-		if (tl.chorus.has(from)) pick = tl.timed ? 'pop' : 'editorial';
+		if (tl.chorus.has(from)) {
+			if (from && !tl.chorus.has(from - 1)) chorus = loud[++back % loud.length];
+			pick = chorus;
+		}
 		else {
 			const rows = tl.rows.slice(from, to);
 			const fits = fitting(rows, tl.timed);
-			const fresh = fits.filter((s) => s !== recent.at(-1));
+			const fresh = fits.filter((s) => s !== last).sort((a, b) => mix(a + song) - mix(b + song));
 			pick =
-				moodOf(rows).find((s) => fits.includes(s) && !recent.slice(-3).includes(s)) ??
+				moodOf(rows).find((s) => fresh.includes(s) && !seen.has(s)) ??
 				(fresh.length ? fresh : fits).reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
 		}
 		seen.set(pick, from);
-		recent.push(pick);
+		last = pick;
 		while (out.length < to) out.push(pick);
 	}
 	plans.set(tl, out);
@@ -235,8 +262,8 @@ export function lookFor(style: KineticStyle, row: number, tl: Timeline): Look {
 	return plan(tl)[row];
 }
 
-/** Which screen the `layar` style types a row into: a new one every four lines. */
-export const screenOf = (row: number) => (['cari', 'obrolan', 'kunci'] as const)[Math.floor(row / 4) % 3];
+/** Which screen the `layar` style types into: one for a whole section. */
+export const screenOf = (section: number) => (['cari', 'obrolan', 'kunci'] as const)[section % 3];
 
 /** Where a line sits: degrees of tilt, and a sideways shift in % of the stage. Four lines in five
  *  are off level and off centre: an oblique reads as movement, and the eye goes to what did not land

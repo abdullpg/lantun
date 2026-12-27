@@ -37,7 +37,8 @@ eq([hueOf('#ff0000'), hueOf('#0000ff'), hueOf('#808080'), hueOf('red')], [29, 26
 // Without word times a line is one entry, and only the line-setting styles draw it.
 const lined = timeline([{ time_ms: 0, end_time_ms: 3000, text: 'satu dua tiga' }, { time_ms: 3000, text: 'empat lima' }]);
 eq([lined.timed, lined.words.map((w) => w.text)], [false, ['satu dua tiga', 'empat lima']]);
-eq([lookFor('pop', 0, lined), lookFor('halaman', 0, lined), lookFor('auto', 0, lined)], ['editorial', 'halaman', 'editorial']);
+eq([lookFor('pop', 0, lined), lookFor('halaman', 0, lined)], ['editorial', 'halaman']);
+eq(fitting(lined.rows, false).includes(lookFor('auto', 0, lined)), true);
 
 // Sixteen lines of five words: `ms` long each, so fast or slow.
 const sung = (ms: number) =>
@@ -51,24 +52,39 @@ const sung = (ms: number) =>
 	);
 const quick = sung(2000);
 eq(lookFor('halaman', 0, quick), 'halaman');
-eq(lookFor('auto', 2, { ...quick, chorus: new Set([2]) }), 'pop');
-// Sections: six lines at the most, cut at a long break and around the chorus.
-eq(sectionsOf(quick), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
+eq(['pop', 'lensa', 'sorot', 'strip', 'tipo', 'bentuk'].includes(lookFor('auto', 2, { ...quick, chorus: new Set([2]) })), true);
+// Sections: eight lines at the most, cut at a long break and around the chorus.
+eq(sectionsOf(quick), [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
+// A pause cuts only once the passage has had its four lines.
+const breathed = sung(2000);
+for (const at of [2, 5]) for (const x of breathed.rows.slice(at).flat()) [x.start, x.end] = [x.start + 2000, x.end + 2000];
+eq(sectionsOf(breathed).slice(0, 7), [0, 0, 0, 0, 0, 1, 1]);
 eq(sectionsOf({ ...quick, chorus: new Set([2, 3]) }).slice(0, 6), [0, 0, 1, 1, 2, 2]);
 const rest = sung(2000);
 for (const x of rest.rows.slice(3).flat()) [x.start, x.end] = [x.start + 8000, x.end + 8000];
 eq(sectionsOf(rest).slice(0, 5), [0, 0, 0, 1, 1]);
-eq([0, 5, 6, 12].map((r) => lookFor('auto', r, quick)), ['roda', 'roda', 'sorot', 'bunga']);
-eq(lookFor('auto', 0, sung(6000)), 'tulisan');
-// Automatic reads the lines: fast ones are set whole, a huge word is not turned or pasted, and no
-// style that fits is passed over for one just seen.
-const looks = (ms: number) => [0, 6, 12].map((r) => lookFor('auto', r, sung(ms)));
-eq(looks(1200), ['paragraf', 'layar', 'editorial']);
-eq(looks(6000), ['tulisan', 'senja', 'roda']);
+// Automatic: sixteen sections, and not one look comes twice; the same song is planned the same way.
+const long = (word: string) =>
+	timeline(Array.from({ length: 128 }, (_, i) => ({
+		time_ms: i * 2500,
+		end_time_ms: (i + 1) * 2500,
+		text: `${word} a b c ${i}`,
+		words: [word, 'a', 'b', 'c', `${i}`].map((text, k) => ({ text: `${text} `, start_ms: i * 2500 + k * 500, end_ms: i * 2500 + (k + 1) * 500 }))
+	})));
+const planned = (tl: ReturnType<typeof long>) => Array.from({ length: 16 }, (_, k) => lookFor('auto', k * 8, tl));
+eq(new Set(planned(long('satu'))).size, 16);
+eq(planned(long('satu')), planned(long('satu')));
+// Other songs open with other looks, and between them every one gets its turn.
+const songs = Array.from({ length: 30 }, (_, i) => planned(long(`lagu${i}`)));
+eq(new Set(songs.map((p) => p[0])).size > 6, true);
+eq(new Set(songs.flat()).size, fitting(long('satu').rows.slice(0, 8), true).length);
+// Automatic reads the lines: fast ones are set in a look that keeps up.
+const fast = sung(1200);
+eq([0, 8].every((r) => fitting(fast.rows.slice(r, r + 8), true).includes(lookFor('auto', r, fast))), true);
 // A mark goes to one word a section at most: the longest held, never a short one.
 const slow = sung(9000);
 eq(stressed(quick).size, 0);
-eq([...stressed(slow)].map((x) => x.row), [0, 6, 12]);
+eq([...stressed(slow)].map((x) => x.row), [0, 8]);
 const big = sung(2000).rows.slice(0, 4).map((r) => r.map((x) => ({ ...x, text: 'mempertanggungjawabkan' })));
 eq(fitting(big, true).some((s) => s === 'putar' || s === 'kolase'), false);
 
@@ -78,7 +94,7 @@ eq(moodOf(about('angkat telepon dan baca pesan di malam ini').rows), ['ketik', '
 eq(moodOf(about('satu dua tiga').rows), []);
 eq([lookFor('auto', 0, about('baca pesan dari telepon')), lookFor('auto', 0, about('ombak di laut'))], ['ketik', 'gelombang']);
 
-eq([0, 3, 4, 8, 12].map(screenOf), ['cari', 'cari', 'obrolan', 'kunci', 'cari']);
+eq([0, 1, 2, 3].map(screenOf), ['cari', 'obrolan', 'kunci', 'cari']);
 
 // Two singers at once, a background shout and a note held over the next line: the stage keeps one
 // line at a time in order, the rest stand beside it.

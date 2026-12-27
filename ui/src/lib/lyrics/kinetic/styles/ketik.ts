@@ -87,6 +87,11 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			const over = line.offsetWidth / (page.clientWidth * 0.86);
 			// Typed all at once it cannot be followed by panning, so all of it must fit.
 			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) * Math.max(tl.timed ? 0.72 : 0.4, 1 / over)}px`;
+		} else {
+			// A column stands whole on the picture, and no word sticks out of its box.
+			const widest = Math.max(...spans.map((el) => el.offsetWidth));
+			const over = Math.max(line.offsetHeight / (page.clientHeight * 0.86), widest / line.clientWidth);
+			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / (widest > line.clientWidth ? over : Math.sqrt(over))}px`;
 		}
 	};
 

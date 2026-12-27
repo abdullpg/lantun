@@ -8,19 +8,23 @@ export type Scene = { show(i: number): HTMLElement | void; frame(dt: number): vo
 /** `title` is the song's, for the screens that name who is writing. */
 export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean; title: string; artist: string };
 
-export const SPRING = 'linear(0, .36 12%, .75 23%, .99 34%, 1.055 44%, 1.04 55%, 1.008 68%, .996 80%, 1)';
+export const SPRING = 'linear(0, .36 12%, .73 23%, .94 34%, 1.012 46%, 1.016 58%, 1.004 72%, 1)';
 export const OUT = 'cubic-bezier(.23,1,.32,1)';
 export const spring = () => (CSS.supports('animation-timing-function', SPRING) ? SPRING : 'cubic-bezier(.34,1.4,.64,1)');
 
+/** A browser breaks a word after its hyphens ("La-/da-/dee"): a word joiner holds it in one piece. */
+export const tie = (text: string) => text.replace(/-(?=[^\s-])/g, '-\u2060');
 export const make = (tag: string, text: string, cls = '') => {
 	const el = document.createElement(tag);
-	el.textContent = text;
+	el.textContent = tie(text);
 	el.className = cls;
 	return el;
 };
 /** A word wider than its share of the stage is set smaller rather than cut at the edges. */
 export const fit = (el: HTMLElement, host: HTMLElement, share: number) => {
-	const over = el.offsetWidth / (host.clientWidth * share);
+	// A box of a set width hides a word that sticks out of it: its children count too.
+	const wide = Math.max(el.offsetWidth, ...[...el.children].map((c) => (c as HTMLElement).offsetWidth || 0));
+	const over = wide / (host.clientWidth * share);
 	if (over > 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / over}px`;
 };
 /** Type need not sit level: each line takes its own slant, half the pose's so long ones still read. */
@@ -38,7 +42,7 @@ export const feel = (ms: number) => {
 /** How many times a held vowel is repeated at most, one more for every fifth of a second held. */
 export const DRAWN = 4;
 export const hold = (el: HTMLElement, text: string, secs: number) => {
-	const now = drawOut(text, Math.max(0, Math.min(DRAWN, Math.floor((secs - 0.25) / 0.2))));
+	const now = tie(drawOut(text, Math.max(0, Math.min(DRAWN, Math.floor((secs - 0.25) / 0.2)))));
 	if (el.textContent !== now) el.textContent = now;
 };
 

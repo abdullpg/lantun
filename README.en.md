@@ -17,9 +17,6 @@ with or endorsed by Google, YouTube or the Limusic project.
 
 Get it from the [latest release](https://github.com/abdullpg/lantun/releases/latest).
 
-The release there is still **2.2.3**. What is new in 2.3 (plugins, the island, kinetic lyrics) is in
-the code but has no installer on that page yet; for now [build it yourself](#building).
-
 | System | File | Install |
 | --- | --- | --- |
 | Ubuntu 24.04+, Debian 13+ | `.deb` | `sudo apt install ./Lantun_*.deb` |

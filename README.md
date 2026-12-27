@@ -16,8 +16,6 @@ Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic)
 
 Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 
-Rilis di halaman itu masih **2.2.3**. Yang baru di 2.3 (plugin, island, lirik kinetik) sudah ada di kode, tapi belum punya installer di sana; sementara ini [build sendiri](#build-di-windows).
-
 | Sistem | Berkas | Pasang |
 | --- | --- | --- |
 | Ubuntu 24.04+, Debian 13+ | `.deb` | `sudo apt install ./Lantun_*.deb` |

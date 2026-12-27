@@ -1,0 +1,104 @@
+/* Takes: a look chosen for a whole song is not the same picture all the way through. Each section
+   sets `data-take` (0 to 2) on the stage, and what can be laid another way is. */
+
+/* Spotlight: another face for the one word. */
+.kx-stage[data-take='1'] .kx .kx-lit {
+	font-family: var(--kx-lyric, 'Kx Fat', serif);
+}
+.kx-stage[data-take='2'] .kx .kx-lit {
+	font-family: var(--kx-lyric, 'Kx Retro', serif);
+}
+
+/* The column and the paragraph change their margin. */
+.kx-stage[data-take='1'] .kx .kx-column {
+	left: 14cqw;
+	text-align: center;
+}
+.kx-stage[data-take='2'] .kx .kx-column {
+	left: 18cqw;
+	text-align: right;
+}
+.kx-stage[data-take='1'] .kx .kx-para {
+	text-align: left;
+}
+.kx-stage[data-take='2'] .kx .kx-para {
+	text-align: right;
+}
+.kx-stage[data-take='1'] .kx .kx-para .kx-mark {
+	filter: hue-rotate(150deg);
+}
+.kx-stage[data-take='2'] .kx .kx-para .kx-mark {
+	filter: hue-rotate(250deg);
+}
+
+/* Strips hang from one side or the other. */
+.kx-stage[data-take='1'] .kx .kx-stack {
+	align-items: flex-start;
+}
+.kx-stage[data-take='2'] .kx .kx-stack {
+	align-items: flex-end;
+}
+
+/* The disc and the lyrics swap places. */
+.kx .kx-table[data-flip] .kx-cd {
+	right: 8cqw;
+	left: auto;
+}
+.kx .kx-table[data-flip] .kx-sheet {
+	right: auto;
+	left: 8cqw;
+}
+
+/* The pooled colours are thrown from the other side, then turned. */
+.kx-stage[data-take='1'] .kx-shade::after {
+	scale: -1 1;
+}
+.kx-stage[data-take='2'] .kx-shade::after {
+	rotate: 24deg;
+}
+
+/* Flowers: four ways of pointing the camera at the same spray. */
+.kx .kx-garden[data-take='1'] .kx-spray {
+	right: auto;
+	left: -3cqw;
+	scale: -1 1;
+}
+.kx .kx-garden[data-take='1'] .kx-near {
+	right: -12cqw;
+	left: auto;
+}
+.kx .kx-garden[data-take='1'] .kx-verse {
+	right: 9cqw;
+	left: auto;
+	text-align: right;
+}
+.kx .kx-garden[data-take='2'] .kx-spray {
+	right: -34cqw;
+	bottom: -78cqh;
+	height: min(196cqh, 118cqw);
+}
+.kx .kx-garden[data-take='2'] .kx-near {
+	display: none;
+}
+.kx .kx-garden[data-take='2'] .kx-verse {
+	top: 54cqh;
+	left: 7cqw;
+}
+.kx .kx-garden[data-take='3'] .kx-spray {
+	right: 26cqw;
+	bottom: -10cqh;
+	height: min(76cqh, 46cqw);
+}
+.kx .kx-garden[data-take='3'] .kx-near {
+	right: -8cqw;
+	left: auto;
+	height: 80cqh;
+}
+.kx .kx-garden[data-take='3'] .kx-verse {
+	top: 7cqh;
+	right: 0;
+	left: 0;
+	max-width: 66cqw;
+	margin: 0 auto;
+	text-align: center;
+}

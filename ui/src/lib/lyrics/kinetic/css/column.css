@@ -67,9 +67,8 @@
 	transform: translateY(105%) rotateX(40deg);
 }
 .kx .kx-held {
-	font-family: var(--kx-book);
-	font-style: italic;
-	font-weight: 500;
+	font-family: var(--kx-display);
+	font-weight: 400;
 	font-size: 1.14em;
 	color: var(--kx-soft);
 }

@@ -172,10 +172,10 @@
 }
 @keyframes kx-afloat {
 	from {
-		translate: -0.35cqw 0.7cqh;
+		translate: -0.35cqw 0;
 	}
 	to {
-		translate: 0.35cqw -0.7cqh;
+		translate: 0.35cqw 0;
 	}
 }
 .kx-stage[data-still] .kx :is(.kx-tiers, .kx-cd, .kx-sheet, .kx-compose, .kx-stack, .kx-verse, .kx-set-kaset) {

@@ -26,47 +26,42 @@
 	opacity: 0;
 }
 
-/* The sung word rises and settles in the time it is sung. `top`, because the styles already move
-   their words by transform, translate and scale; the reel's words are placed by `top` itself and
-   grow toward the camera instead. */
-.kx [data-singing]:not(.kx-reel) {
-	position: relative;
-	animation: kx-sing var(--kx-lasts, 400ms) cubic-bezier(0.45, 0, 0.35, 1);
+/* The sung word swells for a beat and settles: no hop, so lines keep their level. Running text
+   (pages, paragraphs) is left alone, where one word swelling would only jitter. */
+.kx:not([data-look='halaman'], [data-look='paragraf'], [data-look='editorial'], [data-look='tulisan']) [data-singing]:not(.kx-reel) {
+	animation: kx-beat var(--kx-lasts, 400ms) cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 .kx-stage[data-still] .kx [data-singing] {
 	animation: none;
 }
-@keyframes kx-sing {
-	40% {
-		top: var(--kx-rise, 0);
+@keyframes kx-beat {
+	35% {
+		scale: 1.05;
 	}
 }
 
 /* Whatever else is being sung, pinned above the line on stage. */
 .kx-asides {
 	position: absolute;
-	top: 4cqh;
-	right: 6cqw;
-	left: 6cqw;
+	top: 9cqh;
+	right: 5cqw;
+	left: 40cqw;
 	z-index: 1;
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: 1cqh;
-	font: italic 500 min(3.4cqw, 6.4cqh) / 1.25 var(--kx-book);
+	align-items: flex-end;
+	gap: 0.6cqh;
+	text-align: right;
+	font: 600 min(2.6cqw, 4.6cqh) / 1.2 'Kx Grot', sans-serif;
+	letter-spacing: -0.01em;
 }
 .kx-asides p {
-	max-width: 62%;
 	margin: 0;
-	padding: 0.1em 0.7em 0.2em;
-	color: var(--kx-bg, var(--background));
-	background: color-mix(in oklab, var(--foreground) 92%, transparent);
-	box-shadow: 0.35cqh 0.6cqh 1.6cqh rgb(0 0 0 / 0.3);
-	rotate: -1.6deg;
-}
-.kx-asides p.kx-far {
-	align-self: flex-end;
-	rotate: 1.8deg;
+	color: var(--kx-ink, var(--foreground));
+	text-wrap: balance;
+	text-shadow:
+		0 0 0.3em var(--kx-bg, var(--background)),
+		0 0 0.9em var(--kx-bg, var(--background));
 }
 .kx-asides span {
 	opacity: 0.35;
@@ -81,7 +76,7 @@
 	bottom: 11cqh;
 	left: 7cqw;
 	text-wrap: balance;
-	font: italic 500 min(2.8cqw, 5cqh) / 1.25 var(--kx-book);
+	font: 500 min(2.3cqw, 4.2cqh) / 1.35 'Kx Grot', sans-serif;
 	color: color-mix(in oklab, var(--foreground) 82%, transparent);
 	text-shadow:
 		0 0 0.25em var(--kx-bg, var(--background)),

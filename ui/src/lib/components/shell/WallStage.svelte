@@ -15,13 +15,20 @@
 	onMount(() => {
 		const key = new URLSearchParams(location.search).get('k') ?? '';
 		const feed = new EventSource(`/events?k=${encodeURIComponent(key)}`);
+		// Only what has changed is set: a new object, even of the same words, starts the stage over.
+		let held = { now: '', lyrics: '' };
 		feed.addEventListener('state', (e) => {
 			const state = JSON.parse(e.data);
-			playback.now = state.now;
+			const now = JSON.stringify(state.now);
+			const lyrics = JSON.stringify(state.lyrics);
+			if (now !== held.now) playback.now = state.now;
 			nowLyrics.id = state.now?.videoId ?? '';
-			nowLyrics.lyrics = state.lyrics;
+			if (lyrics !== held.lyrics) nowLyrics.lyrics = state.lyrics;
+			held = { now, lyrics };
 			Object.assign(appearance, state.look);
 			Object.assign(prefs, state.words);
+			for (const [name, value] of Object.entries<string>(state.theme ?? {}))
+				document.documentElement.style.setProperty(name, value);
 		});
 		feed.addEventListener('clock', (e) => Object.assign(playback, JSON.parse(e.data)));
 		// The app has closed: hold still until it is back (the browser retries on its own).

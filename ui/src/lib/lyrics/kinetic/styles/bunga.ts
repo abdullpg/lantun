@@ -28,6 +28,7 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				const next = sectionsOf(tl)[row];
 				if (next !== part) {
 					part = next;
+					garden.dataset.take = String(part % 4);
 					// A new section opens burnt out white, and the picture comes through.
 					if (!calm && !light) flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: OUT });
 				}
@@ -45,6 +46,9 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				if (first < spans.length) block.appendChild(make('p', '', 'kx-after')).append(...spans.slice(first).flatMap((el) => [el, ' ']));
 				garden.insertBefore(block, flash);
 				fit(block, host, 0.6);
+				// Set low in some takes: a long line is made smaller rather than run off the bottom.
+				const tall = block.offsetHeight / Math.max(1, host.clientHeight * 0.92 - block.offsetTop);
+				if (tall > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / Math.sqrt(tall)}px`;
 			}
 			const upto = i < 0 ? 0 : tl.timed ? w.n + 1 : spans.length;
 			spans.slice(0, upto).forEach((el, k) => {

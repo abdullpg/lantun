@@ -1,6 +1,6 @@
 // A burnt disc on a desk: the cover in its middle, the line being sung written across it in marker,
 // and the song's lyrics set in a column beside it. The camera moves between the two.
-import { Spring } from '../core.ts';
+import { Spring, sectionsOf } from '../core.ts';
 import { make, spring, step, type Room, type Scene } from './common.ts';
 
 /** How many lines of the song stand in the column at once. */
@@ -31,13 +31,19 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				hand.style.fontSize = '';
 				const over = hand.offsetHeight / (disc.offsetHeight * 0.26);
 				if (over > 1) hand.style.fontSize = `${parseFloat(getComputedStyle(hand).fontSize) / Math.sqrt(over)}px`;
+				// One long word must not leave the disc either.
+				const wide = Math.max(...spans.map((el) => el.offsetWidth)) / hand.clientWidth;
+				if (wide > 1) hand.style.fontSize = `${parseFloat(getComputedStyle(hand).fontSize) / wide}px`;
 				const from = Math.max(0, Math.min(row - 4, tl.rows.length - SHOWN));
 				column.replaceChildren(
 					...tl.rows.slice(from, from + SHOWN).map((_, k) => make('p', text(from + k), from + k === row ? 'kx-now' : ''))
 				);
 				// Close on the disc for most lines, over to the column for every third.
 				const reading = row % 3 === 2;
-				cam.x.aim(reading ? -14 : 0);
+				// Every other section the desk is laid the other way round.
+					const flip = sectionsOf(tl)[row] % 2;
+					table.toggleAttribute('data-flip', !!flip);
+					cam.x.aim(reading ? (flip ? 9 : -9) : 0);
 				cam.s.aim(reading ? 1.12 : 1 + (row % 2) * 0.07);
 				cam.r.aim(row % 2 ? 1.4 : -1.4);
 			}

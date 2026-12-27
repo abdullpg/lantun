@@ -28,7 +28,7 @@ export function tipo({ host, tl, calm }: Room): Scene {
 					const mark = marked.has(tl.rows[row][k]) ? ' kx-burst' : '';
 					return block!.appendChild(make('span', text, `kx-t kx-t-${(k + row) % 5}${mark}`));
 				});
-				const over = Math.max(block.offsetHeight / (host.clientHeight * 0.74), block.offsetWidth / (host.clientWidth * 0.72));
+				const over = Math.max(block.offsetHeight / (host.clientHeight * 0.74), Math.max(block.offsetWidth, ...spans.map((el) => el.offsetWidth)) / (host.clientWidth * 0.72));
 				if (over > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / over}px`;
 				turn = TURNS[row % TURNS.length];
 				// Upright again after a flip, the short way round.

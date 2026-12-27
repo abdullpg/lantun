@@ -5,14 +5,15 @@
 	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
-	import type { Lyrics } from '$lib/api';
+	import { backOut, cubicOut } from 'svelte/easing';
+	import { getSettings, type Lyrics } from '$lib/api';
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
 	import { frameAfter } from '$lib/motion/pace';
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
-	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline } from '$lib/lyrics/kinetic/core';
+	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
+	import { feelOf, gradeOf, moodOfLines, stickerFor, turnFor, TURNS, type Turn } from '$lib/lyrics/kinetic/feel';
 	import { pour } from '$lib/lyrics/kinetic/live';
 	import { lamp } from '$lib/lyrics/kinetic/light';
 	import { artRoom } from '$lib/theme/artroom.svelte';
@@ -37,6 +38,8 @@
 	import '$lib/lyrics/kinetic/css/lensa.css';
 	import '$lib/lyrics/kinetic/css/ketik.css';
 	import '$lib/lyrics/kinetic/css/light.css';
+	import '$lib/lyrics/kinetic/css/takes.css';
+	import '$lib/lyrics/kinetic/css/sticker.css';
 
 	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
 		$props();
@@ -52,6 +55,8 @@
 	/** A scene (rain and the like) is behind the words: the fields turn to glass so it shows. */
 	const glass = $derived(appearance.backdrop !== 'auto');
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
+	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
+	const ASIDE: Partial<Record<string, number>> = { strip: 17, pop: 9, roda: 10, putar: 8, senja: 6, tulisan: 6 };
 	const LEAN: Record<string, number> = { roda: 1, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 1, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3 };
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
@@ -76,7 +81,11 @@
 				: lyrics.lines
 			: null
 	);
-	const song = $derived(sung ? timeline(sung) : null);
+	// By what the words are, not by which object holds them: a cache refreshed or a translation
+	// arriving in mid-song must not start the stage over.
+	const heardAs = $derived(sung ? JSON.stringify(sung, (k, v) => (k === 'translation' ? undefined : v)) : '');
+	const song = $derived(heardAs ? timeline(JSON.parse(heardAs)) : null);
+	const late = $derived(lyrics?.offset_ms ?? 0);
 	const calm = $derived(reduced.current || appearance.motion !== 'full');
 	/** The record on the opening card waits for its cover, so it never arrives blank. */
 	const art = $derived(thumb(playback.now?.thumbnail, 600) ?? '');
@@ -115,6 +124,44 @@
 		veil.style.backgroundBlendMode = from.backgroundBlendMode;
 		veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' });
 	}
+	/** How long one song's picture takes to become the next: in step with the audio crossfade. */
+	let fadeMs = 700;
+	getSettings().then(
+		(s) => s.crossfade === 'true' && (fadeMs = Math.min(2600, Math.max(700, (Number(s.crossfade_secs) || 5) * 450))),
+		() => {}
+	);
+	let shownSong = '';
+	// Before the page changes: the picture as it stands, field, light and all, is laid over the stage.
+	$effect.pre(() => {
+		const id = playback.now?.videoId ?? '';
+		untrack(() => {
+			const stage = host?.closest<HTMLElement>('.kx-stage');
+			if (shownSong && id !== shownSong && stage && !calm && appearance.kineticMode !== 'light') handOver(stage);
+			shownSong = id;
+		});
+	});
+	function handOver(stage: HTMLElement) {
+		stage.parentElement?.querySelectorAll('.kx-leaving').forEach((old) => old.remove());
+		const old = copy(stage);
+		old.classList.add('kx-leaving');
+		old.removeAttribute('data-kinetic');
+		old.querySelectorAll('[data-rain]').forEach((n) => n.removeAttribute('data-rain'));
+		old.setAttribute('aria-hidden', 'true');
+		stage.after(old);
+		old.animate([{ opacity: 1, scale: 1, filter: 'blur(0)' }, { opacity: 0, scale: 1.08, filter: 'blur(12px)' }], {
+			duration: fadeMs,
+			easing: 'cubic-bezier(.45,0,.4,1)',
+			fill: 'forwards'
+		}).finished.then(() => old.remove(), () => old.remove());
+	}
+	/** The sticker of the section on stage, and the corner it is slapped on. */
+	let sticker = $state<{ key: string; who: string; says: string; side: 'left' | 'right'; high: boolean } | null>(null);
+	const slap = (_: Element, { ms }: { ms: number }) => ({
+		duration: calm ? 0 : ms,
+		easing: backOut,
+		css: (t: number) => `opacity: ${Math.min(1, t * 2.5)}; scale: ${2 - t}; rotate: ${(1 - t) * -24}deg`
+	});
+	const peel = (_: Element) => ({ duration: calm ? 0 : 260, css: (t: number) => `opacity: ${t}; scale: ${0.6 + 0.4 * t}` });
 	/** The line's translation, under the words, when the lyrics panel shows translations. */
 	let gloss = $state('');
 	/** A silence this long puts the record up. */
@@ -141,24 +188,22 @@
 		const style = appearance.kineticStyle;
 		const light = appearance.kineticMode === 'light';
 		const still = calm;
-		const offset = lyrics?.offset_ms ?? 0;
+		const offset = late;
 		const glossed = prefs.translated;
 		// Read so a new lyric font lays the words out again.
 		void appearance.lyricFont;
 		const gap = light ? 1000 / 30 : appearance.smoothFrames ? 0 : 1000 / 60;
 		let sung: HTMLElement | undefined;
-		// How far the sung word rises, in its own type size.
-		const rise = appearance.kineticMode === 'max' ? 0.15 : 0.08;
 		// The rain reads this: it splashes on the word being sung and follows it.
 		const mark = (word: HTMLElement | undefined) => {
 			if (word === sung) return;
 			sung?.removeAttribute('data-singing');
 			sung = word;
-			if (!sung || !tl.timed) return sung?.setAttribute('data-singing', '');
-			// The word moves for as long as it is sung; a held one rises further.
+			if (!sung) return;
 			const w = tl.words[Math.max(0, at)];
-			sung.style.setProperty('--kx-lasts', `${Math.max(240, Math.min(2600, w.end - w.start))}ms`);
-			sung.style.setProperty('--kx-rise', `${-rise * (w.held ? 1.8 : 1)}em`);
+			// A word that names a feeling gives off its colour.
+			sung.dataset.feel = feelOf(w.text);
+			sung.style.setProperty('--kx-lasts', `${Math.max(240, Math.min(900, w.end - w.start))}ms`);
 			sung.setAttribute('data-singing', '');
 		};
 		gloss = '';
@@ -167,53 +212,76 @@
 		let at = -2;
 		let drawn = -1;
 		let shownPart = -1;
+		let settling = false;
 		/** 0 while the lines are being sung, easing to 1 when nothing is: the camera wanders. */
 		let roam = 0;
-		const cam = { x: new Spring(0, 34, 11), y: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
+		const cam = { x: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
 		let anchor: Anchor | undefined;
 		let heard = NaN;
 		let cancel: (() => void) | null = null;
 		let last = 0;
 		let idle = 0;
+		/** What a section is about, read from its own lines once. */
+		const moods = new Map<number, ReturnType<typeof moodOfLines>>();
+		const moodAt = (part: number) => {
+			let mood = moods.get(part);
+			if (mood === undefined) moods.set(part, (mood = moodOfLines(tl.rows.filter((_, r) => sectionsOf(tl)[r] === part))));
+			return mood;
+		};
+		const seed = [...(playback.now?.videoId ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0);
+		sticker = null;
+		/** The way one look gives way to another, read from what is coming. */
+		const turnInto = (row: number, part: number): Turn => {
+			const rows = tl.rows.filter((_, r) => sectionsOf(tl)[r] === part);
+			const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
+			const before = tl.rows[row - 1];
+			return turnFor({
+				gap: before ? tl.rows[row][0].start - before[before.length - 1].end : 0,
+				chorus: tl.chorus.has(row) && !tl.chorus.has(row - 1),
+				mood: moodAt(part),
+				speed: tl.timed && secs ? rows.flat().length / secs : 0,
+				section: part
+			});
+		};
 
 		const show = () => {
 			const row = tl.words[Math.max(0, at)].row;
 			const next = lookFor(style, row, tl);
 			const part = sectionsOf(tl)[row];
 			const changedPart = part !== shownPart;
-			if (next !== look || changedPart) {
-				const changed = !!look;
-				shownPart = part;
+			// Each section is another take of the look (`../../lyrics/kinetic/css/takes.css`), set before
+			// the words are measured.
+			const take = part % 3;
+			const root = el.closest<HTMLElement>('.kx-stage');
+			if (root) {
+				root.dataset.take = String(take);
+				// The pattern of light thrown over it: never the same two sections running.
+				root.dataset.gobo = String((part + STYLES.indexOf(next)) % 4);
+			}
+			shownPart = part;
+			// Only another look is built afresh: the same one carries on where it was, so a chat keeps
+			// its messages and a page its writing.
+			if (next !== look) {
+				const turn = !!look && !still && !light ? TURNS[turnInto(row, part)] : undefined;
 				// The old picture leaves as the new one arrives: a copy of it, on its way out.
-				if (changed && !still && !light) {
+				if (turn && !settling) {
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					out
-						.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.84) translateX(-6%)', filter: 'blur(5px)' }], {
-							duration: 240,
-							easing: 'cubic-bezier(.5,0,.9,.4)',
-							fill: 'forwards'
-						})
+					out.animate(turn.out, { duration: turn.outMs, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' })
 						.finished.then(() => out.remove(), () => out.remove());
 				}
 				look = next;
 				el.replaceChildren();
 				el.dataset.look = next;
 				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '' });
-				if (changed && !still)
-					el.animate([{ opacity: 0, transform: 'scale(.84) translateX(6%)', filter: light ? 'none' : 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'none' }], {
-						duration: 560,
-						delay: 150,
-						fill: 'backwards',
-						easing: 'cubic-bezier(.3,1.4,.6,1)'
-					});
+				if (turn && !settling) el.animate(turn.in, { duration: turn.inMs, delay: turn.delay, fill: 'backwards', easing: turn.ease });
 			}
 			el.toggleAttribute('data-chorus', !light && tl.chorus.has(row));
 			// A new field with each section of the song.
 			const block = sectionsOf(tl)[row];
 			desk = DESKS[block % DESKS.length];
-			grade = block % 3;
+			grade = gradeOf[moodAt(block)] ?? block % 3;
 			const was = field;
 			field =
 				next === 'kolase' ? 'kertas'
@@ -234,20 +302,42 @@
 				// A small move for each line, away from where its words lean.
 				const k = still || light ? 0 : 1;
 				cam.x.aim(-poseOf(row)[1] * 0.14 * k);
-				cam.y.aim((row % 2 ? -0.9 : 0.9) * k);
 				cam.s.aim(1 + (row % 3) * 0.022 * k);
 				drawn = row;
 			}
 			const [lean, shift] = poseOf(row);
 			const by = still ? 0 : LEAN[next];
 			el.style.rotate = `${lean * by}deg`;
-			el.style.translate = `${shift * by}% 0`;
+			el.style.translate = `${shift * by + (still ? 0 : [0, -1, 1][take] * (ASIDE[next] ?? 0))}% 0`;
 			// The translation takes the side the words leave free.
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
 			if (word && !still) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
-			if (changedPart && !still && !light) untrack(() => beam)?.burst(0.8);
+			if (changedPart && !settling && !still && !light) untrack(() => beam)?.burst(0.8);
+			// A new sticker with each section, on the far side from the word being sung.
+			if (changedPart && at >= 0) {
+				// In the corner that covers the fewest words, else across from the one being sung.
+				const stage = el.closest('.kx-stage')!.getBoundingClientRect();
+				const words = [...el.querySelectorAll('span, .kx-lines p')].map((n) => n.getBoundingClientRect());
+				const box = word?.getBoundingClientRect();
+				const x = box ? box.left + box.width / 2 : stage.left + stage.width / 2;
+				const far = x < stage.left + stage.width / 2 ? 'right' : 'left';
+				const near = far === 'left' ? 'right' : 'left';
+				const [w, h] = [stage.width * 0.24, stage.height * 0.38];
+				const covered = ([side, high]: readonly ['left' | 'right', boolean]) => {
+					const left = side === 'left' ? stage.left : stage.right - w;
+					const top = high ? stage.top : stage.bottom - h;
+					return words.reduce(
+						(n, r) => n + Math.max(0, Math.min(r.right, left + w) - Math.max(r.left, left)) * Math.max(0, Math.min(r.bottom, top + h) - Math.max(r.top, top)),
+						0
+					);
+				};
+				const [side, high] = ([[far, false], [near, false], [far, true], [near, true]] as const)
+					.map((c) => [c, covered(c)] as const)
+					.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+				sticker = { key: `${part}`, ...stickerFor(moodAt(part), part, seed), side, high };
+			}
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
@@ -290,11 +380,13 @@
 			last = now;
 			// Anchored only when mpv reports a new position (~4x a second): held against a stale one,
 			// the clock would be pulled back between two reports.
-			if (playback.paused) anchor = undefined;
+			if (playback.paused || playback.now?.streamClient === 'loading') anchor = undefined;
 			else if (!anchor || playback.position !== heard)
 				anchor = reanchor(anchor, (heard = playback.position), now, playback.speed);
 			const ms = (anchor ? clockAt(anchor, now) : playback.position) * 1000 - offset;
-			const i = indexAt(tl.words, ms);
+			let i = indexAt(tl.words, ms);
+			// A report a hair behind the running clock is no seek: the word stays, not sung twice.
+			if (i === at - 1 && tl.words[at] && tl.words[at].start - ms < 300) i = at;
 			if (i !== at || !scene) {
 				at = i;
 				idle = 0;
@@ -306,7 +398,8 @@
 			const next = tl.words[i + 1];
 			const from = sung ? sung.end : 0;
 			const long = !!next && next.start - from > PAUSE && ms > from + (sung ? 1800 : -1) && ms < next.start - 700;
-			const card = i < 0 || long || ms > tl.words[tl.words.length - 1].end + 5000;
+			// A song that opens on its words goes straight to them: no record card for a moment.
+			const card = (i < 0 && tl.words[0].start > 1500) || long || ms > tl.words[tl.words.length - 1].end + 5000;
 			waiting = card && !!next && next.start - from > PAUSE;
 			if (waiting) veil?.parentElement?.style.setProperty('--kx-wait', String(Math.min(1, Math.max(0, (ms - from) / (next.start - from)))));
 			if (card !== intro) {
@@ -324,9 +417,14 @@
 			// Held by hand: a little float under everything, even while the words are coming.
 			const hold = still || light ? 0 : 1;
 			const floatX = (Math.sin(t * 0.73) * 0.32 + Math.sin(t * 1.31) * 0.14) * hold;
-			const floatY = (Math.cos(t * 0.59) * 0.36 + Math.sin(t * 1.07) * 0.16) * hold;
-			room.style.translate = `${cam.x.step(dt) + floatX + Math.sin(t * 0.42) * 3.2 * roam}% ${cam.y.step(dt) + floatY + Math.cos(t * 0.31) * 2.4 * roam}%`;
-			room.style.scale = String(cam.s.step(dt) + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
+			room.style.translate = `${cam.x.step(dt) + floatX + Math.sin(t * 0.42) * 3.2 * roam}% 0`;
+			// A take that never stops: in through one line, out through the next, so it has no jump.
+			const line = tl.words[Math.max(0, i)].row;
+			const [from_, to] = [tl.rows[line][0].start, tl.rows[line][tl.rows[line].length - 1].end];
+			const gone = Math.max(0, Math.min(1, (ms - from_) / Math.max(2500, to - from_)));
+			const eased = gone * gone * (3 - 2 * gone);
+			const push = 0.045 * (line % 2 ? eased : 1 - eased) * hold;
+			room.style.scale = String(cam.s.step(dt) + push + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
 			room.style.rotate = `${Math.sin(t * 0.47) * 0.28 * hold + Math.sin(t * 0.19) * 1.4 * roam}deg`;
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
@@ -342,7 +440,14 @@
 			look = '';
 			drawn = -1;
 			shownPart = -1;
-			if (scene) show();
+			if (scene) {
+				settling = true;
+				show();
+				settling = false;
+				// Everything is set where it would have landed: a change of size is not a new entrance.
+				for (const a of el.getAnimations({ subtree: true }))
+					if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish();
+			}
 			wake();
 		};
 		let size = `${el.clientWidth}x${el.clientHeight}`;
@@ -381,7 +486,9 @@
 			cancel?.();
 			wake = () => {};
 			// A song that changes takes its words with it gently.
-			if (!still && el.isConnected && el.childElementCount) {
+			// A change of song has already laid the whole picture over the stage.
+			const covered = el.closest('.kx-stage')?.parentElement?.querySelector('.kx-leaving');
+			if (!still && !covered && el.isConnected && el.childElementCount) {
 				const out = copy(el);
 				el.before(out);
 				out.animate([{}, { opacity: 0, transform: 'scale(.84)', filter: 'blur(5px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
@@ -455,5 +562,13 @@
 		{/key}
 	{/if}
 	</div>
+	{#if appearance.kineticStickers && sticker && !intro}
+		{#key sticker.key}
+			<figure class="kx-sticker" data-side={sticker.side} data-high={sticker.high ? '' : undefined} aria-hidden="true" in:slap={{ ms: 520 }} out:peel>
+				<figcaption>{sticker.says}</figcaption>
+				<img src="/stiker/{sticker.who}.webp" alt="" />
+			</figure>
+		{/key}
+	{/if}
 	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i></div>
 </div>

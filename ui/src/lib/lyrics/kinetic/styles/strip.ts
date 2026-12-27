@@ -32,7 +32,11 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 					spans.push(make('span', x.text));
 					band.append(spans[spans.length - 1], ' ');
 				}
-				for (const el of stack.children) fit(el as HTMLElement, host, 0.7);
+				for (const el of stack.children as Iterable<HTMLElement>) {
+					fit(el, host, 0.7);
+					// A wide band at full slant would ride over its neighbour.
+					if (el.offsetWidth > host.clientWidth * 0.5) el.style.rotate = `${stack.children.length % 2 ? 0.5 : -0.5}deg`;
+				}
 				const over = stack.offsetHeight / (host.clientHeight * 0.82);
 				if (over > 1) stack.style.fontSize = `${parseFloat(getComputedStyle(stack).fontSize) / over}px`;
 				if (turned && !calm && !light) {

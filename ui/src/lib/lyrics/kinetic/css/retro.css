@@ -69,6 +69,8 @@
 	--fy: 0.2;
 }
 .kx .kx-set-ketik .kx-area {
+	/* Lines riding up off the roller fade out; a sliced row of letters reads as a fault. */
+	mask-image: linear-gradient(transparent, #000 26%);
 	top: 5cqh;
 	left: 18cqw;
 	width: 64cqw;
@@ -104,10 +106,14 @@
 	font: 400 5cqw / 1.06 var(--kx-lyric, 'Kx Hand', cursive);
 	color: #1d2a6b;
 }
-/* In cqh of the cassette's own box: the writing lies on the label's two red rules. */
+/* In cqh of the cassette's own box: its two red rules are at 21.2 and 26.8, and each line of
+   writing stands on one, as a hand would put it. */
 .kx .kx-set-kaset .kx-area {
-	top: 10cqh;
-	height: 21cqh;
+	top: 16.7cqh;
+	height: 11.2cqh;
+	justify-content: flex-end;
+	font-size: 3.5cqw;
+	line-height: 5.6cqh;
 }
 .kx .kx-hub {
 	position: absolute;

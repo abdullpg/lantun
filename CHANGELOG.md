@@ -2,6 +2,17 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2712.213626 (2026-12-27)
+
+- Stiker meme "anomali" (Tung Tung Sahur, Tralalero Tralala, dan lain-lain) dengan teks yang mengikuti isi lirik, satu tiap bagian lagu, diletakkan di sudut yang paling sedikit menutupi kata. Bisa dimatikan di menu kinetik.
+- Lirik dibaca suasananya: warna lampu, pijar kata (sedih, cinta, api, malam, dan lainnya), stiker, dan cara satu adegan berganti ke adegan berikutnya.
+- Tujuh transisi adegan menggantikan satu gerak yang sama.
+- Ganti lagu sekarang menyilang penuh mengikuti lama crossfade, dan jam lirik menunggu selama lagu baru masih dimuat.
+- Lagu yang langsung bernyanyi tidak lagi didahului kartu judul sekejap.
+- Diperbaiki: kata bertanda hubung dipecah jadi beberapa baris, lirik panjang terpotong, teks naik-turun, gambar digambar ulang saat kontrol muncul, buku dan ponsel berganti sebelum selesai, dan kotak di sekeliling kata.
+- Wallpaper sama dengan mode teater: warna tema, sampul, dan piringan ikut terbawa.
+- Otomatis lebih beragam: satu gaya menuntaskan satu bagian, dan reff berganti tampilan tiap kali kembali.
+
 ## 2.2712.193939 (2026-12-27)
 
 Nomor versi sekarang `2.<tanggal bulan>.<jam menit detik>`.

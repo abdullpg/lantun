@@ -100,6 +100,15 @@ All CC0 1.0. Cropped, cut out from their grounds or darkened, and saved as WebP.
 - `bunga/anggrek`: [White Orchid2](https://commons.wikimedia.org/wiki/File:White_Orchid2.jpg) (Wikimedia Commons).
 - `bunga/aster`: [Fleabane With Black Background](https://commons.wikimedia.org/wiki/File:Fleabane_With_Black_Background.jpg) (Wikimedia Commons).
 
+## Kinetic lyrics: meme stickers (`ui/static/stiker/`)
+
+The "Italian brainrot" characters, from Wikimedia Commons, where each is marked public domain (they
+are AI-generated images). Cut out of their backgrounds and given a white rim.
+[Category](https://commons.wikimedia.org/wiki/Category:Italian_brainrot):
+Tung Tung Tung Sahur (Transparent Version), Tralalero Tralala, Ballerina Cappucina, Bombardiro
+Crocodillo, Boneca Ambalabu, Brr brr patapim, ChimpanziniBananini, Frigo Camelo, Lirilì Larilà and
+Trippi Troppi2. Brand marks that appear inside the pictures belong to their owners.
+
 ## Kinetic lyrics: 3D emoji (`ui/static/emoji3d/`)
 
 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c) Microsoft

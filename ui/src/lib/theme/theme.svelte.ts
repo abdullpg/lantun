@@ -145,7 +145,7 @@ export const appearance = $state({
 	/** A vinyl record peeking out from behind the stage's cover. */
 	vinyl: true,
 	/** The wallpaper page rains whatever the app's own backdrop is. */
-	wallRain: true,
+	wallRainOn: false,
 	/** What is behind the player view and theater mode. 'auto' is the cover's wash. */
 	backdrop: 'auto' as Backdrop,
 	/** The moving backgrounds' strength, pace and shape size, 0..100 (`scenes.ts`). */
@@ -211,6 +211,8 @@ export const appearance = $state({
 	kineticWide: 30,
 	/** The cover flows behind the words instead of a flat field. */
 	kineticLive: true,
+	/** A meme sticker with each section of the song. */
+	kineticStickers: true,
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
 	wallpaper: false,
 	wallKey: '',
@@ -803,7 +805,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
-			'wallRain', 'kineticLive',
+			'wallRainOn', 'kineticLive', 'kineticStickers',
 			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];

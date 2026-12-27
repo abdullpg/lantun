@@ -1,6 +1,6 @@
-// The line on a phone: a lock screen that receives it as notifications, a chat, a search field, a new
-// one every four lines. Words arrive one at a time; whatever they push aside slides there.
-import { Spring, screenOf } from '../core.ts';
+// The line on a phone: a lock screen that receives it as notifications, a chat, a search field, one to
+// a section of the song. Words arrive one at a time; whatever they push aside slides there.
+import { Spring, screenOf, sectionsOf } from '../core.ts';
 import { OUT, make, spring, step, type Room, type Scene } from './common.ts';
 
 /** Words going into one element: a notification's text, a bubble, the search field. */
@@ -68,7 +68,7 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 
 	/** The phone, or the bare search page, for the screen that line `r` falls on. */
 	const build = (r: number) => {
-		kind = screenOf(r);
+		kind = screenOf(sectionsOf(tl)[r]);
 		host.dataset.screen = kind;
 		const phone = make('div', '', 'kx-phone');
 		const status = make('div', '', 'kx-status');
@@ -133,7 +133,7 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 				// Finish the line being left, then open a new one.
 				if (line) for (const x of tl.rows[row].slice(line.said)) say(x.text, 0);
 				line?.el.querySelector('.kx-caret')?.remove();
-				built = !(w.row === row + 1 && screenOf(w.row) === kind);
+				built = !(w.row === row + 1 && screenOf(sectionsOf(tl)[w.row]) === kind);
 				if (built) build(w.row);
 				row = w.row;
 				line = add(row);
@@ -147,9 +147,11 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 				said = undefined;
 			}
 			const upto = i < 0 ? 0 : w.n + 1;
-			// A line whose words are not timed is typed out word by word, briskly.
+			// A line whose words are not timed is typed out word by word over most of the time it lasts.
 			const words = tl.timed || i < 0 ? tl.rows[row].slice(line!.said, upto).map((x) => x.text) : line!.said ? [] : tl.rows[row][0].text.split(/\s+/);
-			words.forEach((word, k) => (said = say(word, k * (tl.timed ? 30 : 110))));
+			const whole = tl.rows[row][0];
+			const pace = tl.timed ? 30 : Math.max(120, Math.min(420, ((whole.end - whole.start) * 0.7) / Math.max(1, words.length)));
+			words.forEach((word, k) => (said = say(word, k * pace)));
 			look(built);
 			return said;
 		},

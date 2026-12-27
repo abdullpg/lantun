@@ -1,5 +1,5 @@
 import { Spring } from '../core.ts';
-import { make, step, type Room, type Scene } from './common.ts';
+import { fit, make, step, type Room, type Scene } from './common.ts';
 
 /** Set like a magazine column: each word turns up from under its own line as it is sung. */
 export function editorial({ host, tl, calm }: Room): Scene {
@@ -21,6 +21,7 @@ export function editorial({ host, tl, calm }: Room): Scene {
 		return p;
 	});
 	host.append(column);
+	for (const el of spans) fit(el, host, 0.76);
 	const scroll = new Spring(0, 90, 18);
 	let first = true;
 	return {

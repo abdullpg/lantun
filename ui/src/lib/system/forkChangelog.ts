@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2712.213626',
+		date: '2026-12-27',
+		body: `Build 20261227-213626
+
+- **Meme stickers** with each section of a song, captioned from what the lyrics are about, placed where they cover the fewest words. Switch them off in the kinetic menu.
+- **The stage reads the lyrics:** the lamp's colour, the glow on a word that names a feeling, and how one scene turns into the next.
+- **Song changes** dissolve the whole picture in step with your crossfade, and the words wait while the next track loads.
+- **Fixed:** hyphenated words breaking apart, long lines cut off, type bobbing up and down, redraws when the controls came and went, and the wallpaper not matching theater mode.
+- **Automatic** varies more, and a chorus takes a new look each time it returns.`
+	},
+	{
 		version: '2.2712.193939',
 		date: '2026-12-27',
 		body: `Build 20261227-193939

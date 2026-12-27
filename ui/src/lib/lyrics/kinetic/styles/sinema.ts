@@ -1,17 +1,16 @@
-// The cover as a shot from a film: it drifts, the sun comes in from one side with a flare across the
-// lens, black bars above and below, and the line set small under the picture like a subtitle.
+// The cover as a film: the whole picture as a still to one side, its own blur filling the frame
+// behind, black bars above and below, and the line set in a fine italic beside it. Each section dips
+// through black and changes sides.
 import { sectionsOf } from '../core.ts';
-import { OUT, make, type Room, type Scene } from './common.ts';
-
-/** Where each shot leans: the point it closes on, in % of the picture. */
-const FRAMES = ['30% 40%', '70% 35%', '50% 65%', '45% 25%'];
+import { OUT, fit, make, type Room, type Scene } from './common.ts';
 
 export function sinema({ host, tl, light, calm }: Room): Scene {
 	const film = host.appendChild(make('div', '', 'kx-film'));
 	const shot = film.appendChild(make('i', '', 'kx-shot'));
-	film.append(make('i', '', 'kx-sun'), make('i', '', 'kx-flare'), make('i', '', 'kx-orb'), make('i', '', 'kx-bars'));
+	const still = film.appendChild(make('i', '', 'kx-still'));
+	film.append(make('i', '', 'kx-sun'), make('i', '', 'kx-bars'));
 	const caption = film.appendChild(make('p', '', 'kx-caption'));
-	const flash = film.appendChild(make('i', '', 'kx-white'));
+	const dip = film.appendChild(make('i', '', 'kx-dip'));
 	let spans: HTMLElement[] = [];
 	let row = -1;
 	let part = -1;
@@ -25,21 +24,30 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 				if (next !== part) {
 					part = next;
 					age = 0;
-					shot.style.transformOrigin = FRAMES[part % FRAMES.length];
-					if (!calm && !light) flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 900, easing: OUT });
+					film.dataset.side = part % 2 ? 'right' : 'left';
+					if (!calm && !light) dip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: OUT });
 				}
-				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : [tl.rows[row][0].text];
+				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => make('span', text));
+				caption.style.fontSize = '';
 				caption.replaceChildren(...spans.flatMap((el) => [el, ' ']));
-				if (!calm) caption.animate([{ opacity: 0, translate: '0 1.6cqh' }, { opacity: 1 }], { duration: 380, easing: OUT });
+				const tall = caption.offsetHeight / (host.clientHeight * 0.6);
+				if (tall > 1) caption.style.fontSize = `${parseFloat(getComputedStyle(caption).fontSize) / Math.sqrt(tall)}px`;
+				fit(caption, host, 0.4);
 			}
-			spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && (!tl.timed || k <= w.n)));
+			spans.forEach((el, k) => {
+				const sung = i >= 0 && (!tl.timed || k <= w.n);
+				if (sung && !el.classList.contains('kx-hit') && !tl.timed) el.style.transitionDelay = `${k * 140}ms`;
+				el.classList.toggle('kx-hit', sung);
+			});
 			return i >= 0 ? spans[tl.timed ? w.n : 0] : undefined;
 		},
 		frame(dt) {
 			age += dt;
-			// A slow push in, as on a long take.
-			if (!calm) shot.style.transform = `scale(${1.08 + Math.min(0.22, age * 0.014)})`;
+			// A slow push in, as on a long take: the still a little, what is behind it more.
+			if (calm) return;
+			still.style.scale = String(1 + Math.min(0.09, age * 0.006));
+			shot.style.scale = String(1.14 + Math.min(0.2, age * 0.012));
 		}
 	};
 }

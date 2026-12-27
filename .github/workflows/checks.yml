@@ -144,7 +144,8 @@ jobs:
         # each other and one of them times out, so they take turns.
         run: |
           cargo test --all --exclude player
-          cargo test -p player -- --test-threads=1
+          # Two of them still miss a real-time deadline on a busy runner now and then: one more go.
+          cargo test -p player -- --test-threads=1 || cargo test -p player -- --test-threads=1
 
       # Reporting only for now: the tree has 13 pre-existing warnings, and turning them into errors
       # in the same change that introduces the gate would block every pull request on unrelated

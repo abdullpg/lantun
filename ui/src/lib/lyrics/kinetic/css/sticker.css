@@ -1,0 +1,87 @@
+/* A die-cut sticker slapped on a corner, saying something. It sways where it is stuck; it does not
+   bob. */
+.kx-sticker {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin: 0;
+	bottom: calc(var(--kx-bottom, 0px) + 3cqh);
+	pointer-events: none;
+}
+.kx-sticker[data-side='left'] {
+	left: 2.5cqw;
+}
+.kx-sticker[data-side='right'] {
+	right: calc(var(--kx-right, 0px) + 2.5cqw);
+}
+.kx-sticker[data-high] {
+	bottom: auto;
+	top: calc(var(--kx-top, 0px) + 3cqh);
+}
+.kx-sticker img {
+	height: min(27cqh, 20cqw);
+	width: auto;
+	filter: drop-shadow(0.6cqh 1.2cqh 1.4cqh rgb(0 0 0 / 0.45));
+	transform-origin: 50% 90%;
+	animation: kx-stuck 2.6s ease-in-out infinite alternate;
+}
+.kx-sticker figcaption {
+	max-width: 24cqw;
+	margin-bottom: -0.6cqh;
+	padding: 0.25em 0.6em 0.3em;
+	rotate: -5deg;
+	background: #fff;
+	color: #111;
+	font: 400 min(4cqh, 2.9cqw) / 1.05 'Kx Marker', cursive;
+	text-align: center;
+	border-radius: 0.3em;
+	box-shadow: 0.4cqh 0.8cqh 1.2cqh rgb(0 0 0 / 0.35);
+	z-index: 1;
+}
+.kx-sticker[data-side='right'] figcaption {
+	rotate: 4deg;
+}
+@keyframes kx-stuck {
+	from {
+		rotate: -5deg;
+	}
+	to {
+		rotate: 5deg;
+	}
+}
+.kx-stage:is([data-still], [data-mode='light']) .kx-sticker img {
+	animation-play-state: paused;
+}
+/* The picture of the song just left, on its way out over the new one. */
+.kx-stage.kx-leaving {
+	pointer-events: none;
+}
+/* The colour of the feeling a word names. */
+.kx-stage:not([data-mode='light']) .kx [data-singing][data-feel]:not([data-feel=''], .kx-lit *) {
+	text-shadow:
+		0 0 0.14em var(--kx-feel),
+		0 0 0.55em var(--kx-feel);
+}
+.kx [data-feel='sedih'] {
+	--kx-feel: #4d9dff;
+}
+.kx [data-feel='cinta'] {
+	--kx-feel: #ff5c8d;
+}
+.kx [data-feel='api'] {
+	--kx-feel: #ff6a1f;
+}
+.kx [data-feel='malam'] {
+	--kx-feel: #9d8cff;
+}
+.kx [data-feel='pergi'] {
+	--kx-feel: #7fd1c4;
+}
+.kx [data-feel='senang'] {
+	--kx-feel: #ffd23f;
+}
+.kx [data-feel='telepon'] {
+	--kx-feel: #4ee07a;
+}

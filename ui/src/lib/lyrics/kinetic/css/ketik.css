@@ -68,6 +68,7 @@
 .kx .kx-leaf span {
 	position: relative;
 	display: inline-block;
+	white-space: nowrap;
 }
 .kx .kx-leaf span i {
 	position: relative;
