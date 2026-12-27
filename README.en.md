@@ -62,15 +62,17 @@ Automatic, going by what the lyrics say.
 *The song, lyrics and cover in the picture are made up for it.*
 
 The lyrics stand on whatever backdrop the theater already has (turn on the styles' own backgrounds if
-you prefer), the line just sung stays below on a slip of paper with its translation in handwriting,
-and the camera closes in once a line has been read. Translation through Groq is also given the title,
+you prefer), the translation is written small below in handwriting,
+and the camera closes in once a line has been read. A style stays for three to six lines, and now and
+then a 3D emoji with a short word pops into a corner (you can switch that off). Translation through Groq is also given the title,
 artist, album and album description, and told to invent nothing. Three detail levels: Light, Standard
 and Full. **F1** hides every control without moving anything. **Wallpaper mode** gives a local address
 to open in Wallpaper Engine or Lively, with the same theme, backdrop and clock as theater mode;
 Lantun has to keep running. All of it is under Settings > **Theater & wallpaper**.
 
-**Mini island.** Away from the app, a small island drops from the top of the screen. Hover it for
-controls and a panel with search, library, queue and lyric sources.
+**Mini island.** Away from the app, a small island drops from the top of the screen. Closed, the song's
+position is a ring round the cover. Hover it for controls, a water line you can drag, and a panel with
+search, library, queue and lyric sources.
 
 ![The island's search and library panel](assets/docs/lantun-island.png)
 

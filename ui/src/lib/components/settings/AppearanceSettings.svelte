@@ -598,6 +598,7 @@
 				{@render row({ title: t('kinetic.mode_label'), control: kineticModeSelect })}
 				{@render row({ title: t('kinetic.live'), control: kineticLiveSwitch })}
 				{@render row({ title: t('kinetic.own_background'), control: kineticOwnSwitch })}
+				{@render row({ title: t('kinetic.reactions'), control: kineticReactSwitch })}
 				{@render row({
 					title: t('settings.themes.theater_clock'),
 					desc: t('settings.themes.theater_clock_hint'),
@@ -944,6 +945,10 @@
 		checked={appearance.kineticLive}
 		disabled={!appearance.kineticOwnBackground}
 		onCheckedChange={(kineticLive) => setAppearance({ kineticLive })}
+	/>{/snippet}
+{#snippet kineticReactSwitch()}<Switch
+		checked={appearance.kineticReactions}
+		onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })}
 	/>{/snippet}
 {#snippet kineticOwnSwitch()}<Switch
 		checked={appearance.kineticOwnBackground}

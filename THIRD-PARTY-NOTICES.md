@@ -103,5 +103,5 @@ All CC0 1.0. Cropped, cut out from their grounds or darkened, and saved as WebP.
 
 ## Kinetic lyrics: 3D emoji (`ui/static/emoji3d/`)
 
-[Fluent Emoji](https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c) Microsoft
+[Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (`ui/static/emoji3d/`), MIT License, Copyright (c) Microsoft
 Corporation. The 3D renders, saved as WebP.

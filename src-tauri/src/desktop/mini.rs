@@ -36,7 +36,7 @@ const COMPACT_KEY: &str = "mini_compact";
 /// clicks through around the pill, so nothing is ever resized under the pointer. It is not dragged,
 /// so it keeps no spot of its own, and switching back returns the card to where it was. It is the
 /// shape the widget takes until the user picks the card.
-const ISLAND: (f64, f64) = (400.0, 92.0);
+const ISLAND: (f64, f64) = (400.0, 100.0);
 /// The island with its search or playlists open: taller, from the same top edge.
 const ISLAND_OPEN: (f64, f64) = (400.0, 320.0);
 const ISLAND_KEY: &str = "mini_island";

@@ -176,6 +176,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['kinetic.mode_label'],
 			['kinetic.live'],
 			['kinetic.own_background'],
+			['kinetic.reactions'],
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
 			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
 			['settings.themes.moving_background', 'settings.themes.moving_background_hint'],

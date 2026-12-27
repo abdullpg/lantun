@@ -213,6 +213,8 @@ export const appearance = $state({
 	kineticLive: true,
 	/** The kinetic styles' own pictures and fields, in place of theater's background. */
 	kineticOwnBackground: false,
+	/** Pictures and a few words that answer what is sung (`lyrics/kinetic/reactions.json`). */
+	kineticReactions: true,
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
 	wallpaper: false,
 	wallKey: '',
@@ -805,7 +807,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
-			'wallRainOn', 'kineticLive', 'kineticOwnBackground',
+			'wallRainOn', 'kineticLive', 'kineticOwnBackground', 'kineticReactions',
 			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];

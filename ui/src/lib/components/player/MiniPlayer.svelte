@@ -9,7 +9,7 @@
 	// rounded card, and `data-tauri-drag-region="deep"` makes every part of it a drag handle
 	// except the controls (Tauri's drag script stops at buttons and inputs on its own).
 	//
-	// Three layouts, full (600x200), compact (360x104, #301) and the island (400x92, resting as a
+	// Three layouts, full (600x200), compact (360x104, #301) and the island (400x100, resting as a
 	// 220x34 pill, 400x320 with its search or playlists open). Which one is
 	// the window's size: Rust sizes the window and remembers the choice, so the mode has one copy.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -25,7 +25,6 @@
 		VolumeMute02Icon,
 		MinimizeIcon,
 		ArrowExpand01Icon,
-		Search01Icon,
 		Playlist01Icon,
 		MoreHorizontalIcon,
 		RectangularIcon,
@@ -320,23 +319,37 @@
 	</button>
 {/snippet}
 
-<!-- The island's position in the song: the accent filling in behind what is drawn over it. -->
-{#snippet played()}
-	{#if !now?.live}
-		<span
-			class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rtl:-scale-x-100"
-			role="progressbar"
+<!-- The open island's position: the player's own water line, small, with macOS's two times (run and
+     left) at its ends. The pointer ripples it. -->
+{#snippet islandSeek()}
+	{@const pct = shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
+	<span class="min-w-[4ch] text-right">{fmtClock(shownPosition)}</span>
+	<div class="m3-seek wavy relative flex h-full min-w-0 flex-1 items-center" style="--pct:{pct * 100}%">
+		<M3SeekWave
+			{pct}
+			paused={playback.paused}
+			duration={shownDuration}
+			dragging={seekDrag !== null}
+			strokeWidth={2.5}
+			thumbWidth={3}
+			thumbHeight={11}
+			maxAmp={3}
+		/>
+		<input
+			type="range"
+			class="range min-w-0 flex-1"
+			style="--pct:{pct * 100}%"
+			min="0"
+			max={shownDuration || 0}
+			step="any"
+			value={shownPosition}
+			oninput={onSeekInput}
+			onchange={onSeekCommit}
 			aria-label={t('a11y.seek')}
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-valuenow={Math.round(progress * 100)}
-		>
-			<span
-				class="absolute inset-0 border-e-2 border-primary bg-primary/30 transition-[translate] duration-500 ease-linear"
-				style="translate:{(progress - 1) * 100}% 0"
-			></span>
-		</span>
-	{/if}
+			aria-valuetext={fmtClock(shownPosition)}
+		/>
+	</div>
+	<span class="min-w-[4ch]">-{fmtClock(shownDuration - shownPosition)}</span>
 {/snippet}
 
 <!-- prev / play / next. -->
@@ -528,10 +541,9 @@
 	{#if island}
 		<!-- One cover and one title, which travel between the pill and the open island; the rest slides
 		     in from outside the pill. Nothing is drawn twice and faded over itself. -->
-		<button class="island-pill island-move absolute inset-x-[90px] top-0 isolate h-[34px] cursor-pointer" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}>
-			{@render played()}
-		</button>
-		<div class="island-cover island-move absolute top-2 left-2.5 flex" inert={pill}>
+		<button class="island-pill island-move absolute inset-x-[90px] top-0 h-[34px] cursor-pointer" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}></button>
+		<!-- Closed, the position is a ring round the cover, as on a Dynamic Island. -->
+		<div class="island-cover island-move absolute top-2 left-2.5 flex" style="--played:{now?.live ? 0 : progress}turn" inert={pill}>
 			{#key now?.videoId}
 				<div class="island-pop flex">{@render coverButton('size-10', 'rounded-2xl')}</div>
 			{/key}
@@ -556,20 +568,16 @@
 		<span class="island-bars island-move bars pointer-events-none absolute top-[11px] left-[282px] flex h-3 items-end gap-0.5" data-paused={playback.paused ? '' : undefined} aria-hidden="true">
 			<i></i><i></i><i></i>
 		</span>
+		{#if !now?.live}
+			<div class="island-seek island-move absolute inset-x-3.5 top-[52px] flex h-3.5 items-center gap-2 text-[0.625rem] font-medium tabular-nums text-muted-foreground" inert={pill}>
+				{@render islandSeek()}
+			</div>
+		{/if}
 		<!-- The sung line in its own darker tray, as wide as the island. -->
-		<div class="island-tray island-move absolute inset-x-1.5 top-14 isolate h-[1.875rem] overflow-hidden rounded-full bg-foreground/8 px-4" inert={pill}>
-			{@render played()}
+		<div class="island-tray island-move absolute inset-x-1.5 top-[68px] h-[1.625rem] overflow-hidden rounded-full bg-foreground/8 px-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] group-hover/island:pl-8" inert={pill}>
 			<CoverLyric island />
 			<!-- What opens below, and the way back to the card: only under the pointer. -->
 			<div class="absolute inset-y-0 left-0.5 flex items-center">
-				<button
-					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
-					onclick={() => openPanel('search')}
-					title={t('common.search')}
-					aria-label={t('common.search')}
-				>
-					<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
-				</button>
 				<button
 					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
 					onclick={() => openPanel('library')}
@@ -589,7 +597,7 @@
 			</button>
 		</div>
 		{#if sized}
-			<div class="island-drop island-move absolute inset-x-0 top-[92px] bottom-0 flex flex-col">
+			<div class="island-drop island-move absolute inset-x-0 top-[100px] bottom-0 flex flex-col">
 				<IslandPanel bind:tab={panelTab} onclose={closePanel} />
 			</div>
 		{/if}
@@ -773,14 +781,30 @@
 	}
 	/* The island: one window, one layout. Only the shape showing and the two faces' opacity move, so
 	   no text is ever stretched or laid out again. It drops in from the top edge and leaves by it. */
-	/* Stuck to the top of the screen: square above, round below. Closed it shows the top 92px of
+	/* Stuck to the top of the screen: square above, round below. Closed it shows the top 100px of
 	   whatever the window is; `data-tall` draws it down. */
 	.island {
-		clip-path: inset(0 0 calc(100% - 92px) 0 round 0 0 28px 28px);
+		clip-path: inset(0 0 calc(100% - 100px) 0 round 0 0 28px 28px);
 		translate: 0 0;
 		transition:
 			clip-path 0.42s cubic-bezier(0.32, 0.72, 0, 1),
 			translate 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	/* One light, from the cover's corner, in the song's own accent: the face is not a flat slab. */
+	.island {
+		background-image:
+			radial-gradient(75% 130px at 4% 0%, color-mix(in oklab, var(--primary) 24%, transparent), transparent 100%),
+			linear-gradient(color-mix(in oklab, var(--foreground) 6%, transparent), transparent 100px);
+	}
+	.island-cover {
+		filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.45));
+	}
+	.island :global(button:not(.island-pill)) {
+		transition-property: color, background-color, opacity, scale, border-radius;
+		transition-duration: var(--dur-base);
+	}
+	.island :global(button:active:not(.island-pill)) {
+		scale: 0.9;
 	}
 	.island[data-tall] {
 		clip-path: inset(0 0 0% 0 round 0 0 28px 28px);
@@ -817,6 +841,21 @@
 		translate: 84px -3px;
 		scale: 0.6;
 	}
+	.island-cover::after {
+		content: '';
+		position: absolute;
+		inset: -5px;
+		border-radius: 50%;
+		background: conic-gradient(var(--primary) var(--played), color-mix(in oklab, var(--foreground) 18%, transparent) 0);
+		mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.1s ease;
+	}
+	.island[data-pill] .island-cover::after {
+		opacity: 1;
+		transition: opacity 0.2s ease 0.25s;
+	}
 	.island-cover :global(button),
 	.island-cover :global(button > div) {
 		transition: border-radius 0.42s ease;
@@ -833,35 +872,25 @@
 		opacity: 0;
 		translate: 0 -10px;
 	}
-	/* Just past the pill's right edge, so the growing shape uncovers them as they come in. */
-	.island[data-pill] .island-transport {
-		translate: 62px 0;
+	.island :is(.island-transport, .island-seek, .island-tray, .island-drop) {
+		transition: opacity 0.22s ease 0.2s;
 	}
-	.island[data-pill] .island-tray {
-		translate: 0 -18px;
-	}
+	/* Leaving, they are gone before the shape closes over them. */
+	.island[data-pill] :is(.island-transport, .island-seek, .island-tray),
 	.island:not([data-tall]) .island-drop {
-		translate: 0 -40px;
+		opacity: 0;
+		transition: opacity 0.1s ease;
 	}
 	@starting-style {
 		.island .island-drop {
-			translate: 0 -40px;
+			opacity: 0;
 		}
-	}
-	/* Out of focus on the way open, and into it; a new song rises in the same way. */
-	.island:not([data-pill]) :is(.island-title, .island-transport, .island-tray, .island-drop) {
-		animation: island-focus 0.46s ease-out backwards;
 	}
 	.island-change {
 		animation: island-rise 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 	}
 	.island-pop {
 		animation: island-pop 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
-	}
-	@keyframes island-focus {
-		from {
-			filter: blur(8px);
-		}
 	}
 	@keyframes island-rise {
 		from {

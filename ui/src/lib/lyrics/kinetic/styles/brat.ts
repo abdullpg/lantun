@@ -45,8 +45,15 @@ export function brat({ host, tl, calm }: Room): Scene {
 				const line = field.appendChild(make('p', ''));
 				spans = texts.map((text) => make('span', text));
 				line.append(...spans.flatMap((el) => [el, ' ']));
-				const over = line.offsetHeight / (host.clientHeight * 0.55);
-				if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.sqrt(over)}px`;
+				// The words stay inside what is coloured: the whole stage, or only the card.
+				const card = stage?.matches('[data-follow][data-auto]');
+				const [wide, high] = card ? [field.clientWidth * 0.84, field.clientHeight * 0.76] : [host.clientWidth * 0.78, host.clientHeight * 0.62];
+				for (let k = 0; k < 8; k++) {
+					// `scrollWidth` also counts one long word that cannot wrap; 0.84 is the squeeze.
+					const over = Math.max((line.scrollWidth * 0.84) / wide, line.offsetHeight / high);
+					if (over <= 1) break;
+					line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.max(1.05, Math.sqrt(over))}px`;
+				}
 				const ms = calm || !old ? 0 : 420;
 				field.animate([{ clipPath: WIPES[row % WIPES.length] }, { clipPath: row % 4 === 2 ? 'circle(100% at 50% 50%)' : 'inset(0 0 0 0)' }],
 					{ duration: ms, easing: 'cubic-bezier(.75,0,.15,1)' }).finished.then(() => old?.remove(), () => old?.remove());
@@ -55,7 +62,7 @@ export function brat({ host, tl, calm }: Room): Scene {
 			spans.forEach((el, k) => {
 				const hit = i >= 0 && (!tl.timed || k <= w.n);
 				if (hit && !el.classList.contains('kx-hit') && !calm)
-					el.animate([{ scale: '1 1.7', translate: '0 -0.2em' }, { scale: '1 1', translate: '0 0' }], { duration: 260, easing: OUT });
+					el.animate([{ scale: '1 1.3', translate: '0 -0.1em' }, { scale: '1 1', translate: '0 0' }], { duration: 260, easing: OUT });
 				el.classList.toggle('kx-hit', hit);
 			});
 			return undefined;

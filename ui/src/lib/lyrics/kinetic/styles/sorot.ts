@@ -30,7 +30,7 @@ export function sorot({ host, tl, light, calm }: Room): Scene {
 			ink = lit.appendChild(make('i', w.held ? drawOut(w.text, DRAWN) : w.text));
 			beam.append(lit);
 			// The camera closes in by up to a sixth and the lens widens the edges: room is left for both.
-			fit(lit, host, 0.66);
+			fit(lit, host, 0.6);
 			ink.textContent = w.text;
 			lit.style.rotate = `${calm ? 0 : TILT[w.n % TILT.length]}deg`;
 			age = 0;

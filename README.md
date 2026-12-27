@@ -64,7 +64,9 @@ Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kat
 *Lagu, lirik, dan sampul di gambar itu contoh buatan sendiri.*
 
 - **Ikut latar theater.** Hujan, sampul, atau latar bergerak yang kamu pakai tetap terlihat di belakang liriknya. Gaya berbasis kertas dan foto muncul sebagai lembar di atasnya. Kalau mau tiap gaya memakai latarnya sendiri, nyalakan "Latar bawaan tiap gaya".
-- **Baris sebelumnya dan terjemahan** ada di bawah: baris yang baru lewat di potongan kertas, artinya ditulis kecil dengan huruf tulisan tangan.
+- **Terjemahan** ditulis kecil di bawah dengan huruf tulisan tangan.
+- **Reaksi emoji.** Pada kata tertentu dan saat jeda panjang, emoji 3D dengan satu kata pendek muncul di sudut layar. Bisa dimatikan.
+- Satu gaya dipakai 3 sampai 6 baris sebelum berganti, supaya tidak terus melompat.
 - Setelah satu baris selesai dinyanyikan, kameranya mendekat pelan ke baris itu.
 - Terjemahan lewat **Groq** ikut dikirimi judul, artis, album, dan deskripsi album, dengan larangan menambah hal yang tidak ada di liriknya. Terjemahan Google (bawaan) tidak memakai konteks itu.
 - Ada tiga mode: Ringan, Standar, dan Maksimal. Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. **F1** menyembunyikan semua kontrol tanpa menggeser apa pun.
@@ -125,7 +127,7 @@ Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. K
 
 Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Theater & wallpaper). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
 
-Saat island disorot, pil di bawah judul adalah bilah progres, dan tombol di kirinya membuka panel: **cari** lagu, **pustaka** (playlist dan album), **antrean**, dan **sumber lirik**, tanpa membuka jendela utama.
+Saat tertutup, posisi lagu berupa cincin di sekeliling sampul. Saat disorot, ada gelombang air dengan waktu berjalan dan sisa (bisa digeser, dan beriak di bawah pointer), dan tombol di kiri lirik membuka panel: **cari** lagu, **pustaka** (playlist dan album), **antrean**, dan **sumber lirik**, tanpa membuka jendela utama.
 
 ![Island dengan panel cari dan pustaka](assets/docs/lantun-island.png)
 

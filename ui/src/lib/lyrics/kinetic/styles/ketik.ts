@@ -84,9 +84,9 @@ export function ketik({ host, tl, calm }: Room): Scene {
 		if (wear === 'spread') line.insertBefore(picture(thing!, 'kx-middle'), spans[Math.ceil(spans.length / 2)] ?? null);
 		// A long line is set smaller before it is let run off the edge.
 		if (wear === 'line') {
-			const over = line.offsetWidth / (page.clientWidth * 0.86);
-			// Typed all at once it cannot be followed by panning, so all of it must fit.
-			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) * Math.max(tl.timed ? 0.72 : 0.4, 1 / over)}px`;
+			// Wrapped, so only a very long one needs setting smaller.
+			const over = line.offsetHeight / (page.clientHeight * 0.42);
+			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.sqrt(over)}px`;
 		} else {
 			// A column stands whole on the picture, and no word sticks out of its box.
 			const widest = Math.max(...spans.map((el) => el.offsetWidth));
@@ -122,7 +122,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 		}
 		// Every other short word is let be.
 		if (el.textContent!.length < 4 && k % 2) return;
-		const x = line.offsetLeft + el.offsetLeft + el.offsetWidth / 2 - (parseFloat(line.dataset.pan ?? '0') || 0);
+		const x = line.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
 		const y = line.offsetTop + el.offsetTop + el.offsetHeight / 2;
 		if (wear === 'line')
 			for (const [dy, cls] of [[-2.1, 'kx-over'], [1.15, 'kx-under-word']] as const) {
@@ -186,12 +186,6 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			const now = spans[Math.min(upto, spans.length) - 1];
 			spans.forEach((el) => el.classList.toggle('kx-now', el === now));
 			if (gem) gem.style.scale = String(0.45 + 0.75 * (upto / Math.max(1, spans.length)));
-			// The line runs on past the edge: pan so the cursor stays in view.
-			if (wear === 'line' && now) {
-				const over = Math.max(0, line.offsetLeft + now.offsetLeft + now.offsetWidth - page.clientWidth * 0.9);
-				line.dataset.pan = String(over);
-				line.style.translate = `${-over}px 0`;
-			}
 			return now;
 		},
 		frame() {}

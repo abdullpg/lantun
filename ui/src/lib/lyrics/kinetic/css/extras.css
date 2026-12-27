@@ -70,7 +70,7 @@
 .kx-asides span.kx-hit {
 	opacity: 1;
 }
-/* Under the words: the line just sung on a torn slip, and what the line means, written by hand. */
+/* Under the words: what the line means, written by hand. */
 .kx-foot {
 	position: absolute;
 	right: calc(var(--kx-right, 0px) + 36%);
@@ -79,28 +79,12 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 1.4cqh;
 }
 .kx-stage[data-side='right'] .kx-foot {
 	right: calc(var(--kx-right, 0px) + 7%);
 	left: 36%;
 	align-items: flex-end;
 	text-align: right;
-}
-.kx-slip {
-	max-width: 100%;
-	margin: 0;
-	padding: 0.35em 1em 0.45em;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	rotate: -0.8deg;
-	font: 500 min(1.6cqw, 2.9cqh) / 1.4 var(--kx-lyric, var(--kx-book));
-	color: #2c261f;
-	background: url('/kertas/manila.webp') #e9dcc0;
-	background-blend-mode: multiply;
-	/* Torn at both ends. */
-	clip-path: polygon(0.5% 8%, 99% 0, 100% 24%, 98.8% 46%, 100% 70%, 99% 100%, 1% 94%, 0 72%, 1.2% 50%, 0 28%);
 }
 .kx-gloss {
 	margin: 0;

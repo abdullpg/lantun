@@ -20,6 +20,7 @@
 	import { thumb } from '$lib/library/thumb';
 	import { prefs } from './LyricsView.svelte';
 	import { SCENES, type Scene } from '$lib/lyrics/kinetic/styles';
+	import { reactor, show as reactWith } from '$lib/lyrics/kinetic/react';
 	import '$lib/lyrics/kinetic/faces.css';
 	// In this order: later files win.
 	import '$lib/lyrics/kinetic/css/stage.css';
@@ -59,6 +60,10 @@
 	const glass = $derived(appearance.backdrop !== 'auto');
 	/** How far the camera goes in on a line that has been read, where it is not the usual. */
 	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, senja: 0.08 };
+	/** The longest a look takes to leave before the next one starts. */
+	const LEAVE = 130;
+	/** The longest a look takes to arrive: nothing to read for longer than this looks like a fault. */
+	const ARRIVE = 340;
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
 	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
@@ -66,7 +71,7 @@
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
-	let stage: HTMLElement | undefined = $state();
+	let reacts: HTMLElement | undefined = $state();
 	/** The colour field behind the words, by verse: '0'-'3' flat posters, 'a'/'b' night with neon
 	 *  glow, '' where the style brings its own paper. */
 	let field = $state('');
@@ -161,9 +166,6 @@
 	}
 	/** The line's translation, under the words, when the lyrics panel shows translations. */
 	let gloss = $state('');
-	/** The line just sung, kept under looks that show one line at a time. */
-	let before = $state('');
-	const ONE_LINE = new Set(['sorot', 'bunga', 'tipo', 'bentuk', 'sinema', 'gelombang', 'lensa', 'ketik', 'roda', 'putar', 'senja', 'brat']);
 	/** A silence this long puts the record up. */
 	const PAUSE = 6000;
 	/** The record is up because the next line is a while off. */
@@ -206,7 +208,7 @@
 			sung.style.setProperty('--kx-lasts', `${Math.max(240, Math.min(900, w.end - w.start))}ms`);
 			sung.setAttribute('data-singing', '');
 		};
-		gloss = before = '';
+		gloss = '';
 		let scene: Scene | undefined;
 		let look = '';
 		let at = -2;
@@ -218,6 +220,23 @@
 		const cam = { x: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
 		/** The push in once a line is all read. Stiff and a touch short of damped, so it lands hard. */
 		const punch = new Spring(0, 90, 14);
+		const react = reactor(document.documentElement.lang.startsWith('id') ? 'id' : 'en');
+		let reacted = -1;
+		let closed = -1;
+		/** How far the camera may close before a lit word touches the edge of the screen. */
+		const spare = () => {
+			const view = host!.closest('.kx-stage')!.getBoundingClientRect();
+			const [cx, cy] = [view.left + view.width / 2, view.top + view.height / 2];
+			let most = 1;
+			for (const word of host!.querySelectorAll('.kx-hit, [data-singing]')) {
+				const b = word.getBoundingClientRect();
+				if (!b.width) continue;
+				const wide = Math.max(cx - b.left, b.right - cx) / (view.width / 2);
+				const tall = Math.max(cy - b.top, b.bottom - cy) / (view.height / 2);
+				most = Math.min(most, 0.96 / Math.max(wide, tall, 0.01) - 1);
+			}
+			return Math.max(0, most);
+		};
 		let anchor: Anchor | undefined;
 		let heard = NaN;
 		let cancel: (() => void) | null = null;
@@ -269,14 +288,18 @@
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					out.animate(turn.out, { duration: turn.outMs, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' })
+					out.animate(turn.out, { duration: Math.min(turn.outMs, LEAVE), easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' })
 						.finished.then(() => out.remove(), () => out.remove());
 				}
 				look = next;
 				el.replaceChildren();
 				el.dataset.look = next;
 				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '' });
-				if (turn && !settling) el.animate(turn.in, { duration: turn.inMs, delay: turn.delay, fill: 'backwards', easing: turn.ease });
+				if (turn && !settling) {
+					el.animate(turn.in, { duration: Math.min(turn.inMs, ARRIVE), delay: LEAVE - 30, fill: 'backwards', easing: turn.ease });
+					// Some arrivals begin fully visible, so the new look is held out of sight meanwhile.
+					el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: LEAVE - 30 });
+				}
 			}
 			el.toggleAttribute('data-chorus', !light && tl.chorus.has(row));
 			// A new field with each section of the song.
@@ -314,13 +337,24 @@
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
+			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light) {
+				reacted = at;
+				const sung = tl.words[at];
+				// A line timed as a whole is one "word": each of its words is asked in turn.
+				for (const text of tl.timed ? [sung.text] : sung.text.split(/\s+/)) {
+					const answer = react(text, sung.start, sung.n === tl.rows[sung.row].length - 1);
+					if (answer) {
+						reactWith(reacts, answer);
+						break;
+					}
+				}
+			}
 			if (word && !still) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
 			if (changedPart && !settling && !still && !light) untrack(() => beam)?.burst(0.8);
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
 			gloss = glossed && said && said.toLowerCase() !== line!.text.trim().toLowerCase() ? said : '';
-			before = ONE_LINE.has(next) && row ? (lyrics?.lines[tl.at[row - 1]]?.text.trim() ?? '') : '';
 		};
 		// The voices sung over the line on stage, each a slip of its own, lighting word by word.
 		const others = new Map<(typeof tl.asides)[number], HTMLElement>();
@@ -407,7 +441,16 @@
 			// as the next one starts. Pages and columns go in less: there is already plenty on them.
 			const on = tl.words[Math.max(0, i)];
 			const read = i >= 0 && on.n === tl.rows[on.row].length - 1 && ms >= on.start + (on.end - on.start) * (tl.timed ? 0.5 : 0.8);
-			punch.aim(read && hold && !card ? (ZOOM[look] ?? 0.14) : 0);
+			if (read && hold && !card) {
+				// Measured once, as the line is finished, before the camera has moved.
+				if (closed !== on.row) {
+					closed = on.row;
+					punch.aim(Math.min(ZOOM[look] ?? 0.14, spare()));
+				}
+			} else {
+				closed = -1;
+				punch.aim(0);
+			}
 			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
 			room.style.rotate = `${Math.sin(t * 0.47) * 0.28 * hold + Math.sin(t * 0.19) * 1.4 * roam}deg`;
 			// Paused and landed, or the window out of sight: nothing is left to draw.
@@ -481,6 +524,7 @@
 			}
 			el.replaceChildren();
 			beside?.replaceChildren();
+			reacts?.replaceChildren();
 		};
 	});
 
@@ -497,7 +541,7 @@
 	in:fade|global={{ duration: calm ? 0 : 450 }}
 	data-kinetic
 	data-mode={appearance.kineticMode}
-	data-foot={gloss || before ? '' : undefined}
+	data-foot={gloss ? '' : undefined}
 	data-auto={appearance.kineticStyle === 'auto' ? '' : undefined}
 	data-field={follow ? undefined : intro ? 'a' : field || undefined}
 	data-follow={follow ? '' : undefined}
@@ -545,19 +589,13 @@
 	{/if}
 	</div>
 	<!-- Outside the camera: a zoom on the words never pushes these off the screen. -->
-	{#if (gloss || before) && !intro}
+	{#if gloss && !intro}
 		<div class="kx-foot">
-			{#if before}
-				{#key before}
-					<p class="kx-slip" in:fade={{ duration: calm ? 0 : 250 }}>{before}</p>
-				{/key}
-			{/if}
-			{#if gloss}
-				{#key gloss}
-					<p class="kx-gloss" in:fade={{ duration: calm ? 0 : 250 }}>{gloss}</p>
-				{/key}
-			{/if}
+			{#key gloss}
+				<p class="kx-gloss" in:fade={{ duration: calm ? 0 : 250 }}>{gloss}</p>
+			{/key}
 		</div>
 	{/if}
+	<div bind:this={reacts} class="kx-reacts" aria-hidden="true"></div>
 	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i></div>
 </div>

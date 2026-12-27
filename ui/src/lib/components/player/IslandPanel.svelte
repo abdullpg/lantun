@@ -23,6 +23,14 @@
 
 	let { tab = $bindable(), onclose }: { tab: Tab; onclose: () => void } = $props();
 
+	// The side the new tab's contents come in from: the side its tab is on.
+	const at = (id: Tab) => TABS.findIndex(([k]) => k === id);
+	let from = $state(1);
+	function show(id: Tab) {
+		from = at(id) < at(tab) ? -1 : 1;
+		tab = id;
+	}
+
 	let query = $state('');
 	let songs = $state<SongItem[]>([]);
 	let searched = $state(''); // the query `songs` answers
@@ -140,7 +148,7 @@
 	}
 
 	const row =
-		'flex h-10 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start transition-colors hover:bg-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait';
+		'flex h-10 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start transition-[background-color,scale] hover:bg-foreground/8 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait';
 	const note = 'px-2 py-1.5 text-xs text-muted-foreground';
 	const focusNow = (node: HTMLInputElement) => node.focus();
 </script>
@@ -168,22 +176,23 @@
 <!-- The wheel over the island is the volume; over the panel it scrolls. -->
 <div class="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5" onwheel={(e) => e.stopPropagation()}>
 	<div class="flex shrink-0 items-center gap-1">
-		<div use:slideMark role="tablist" class="flex min-w-0 items-center gap-0.5" style="--mark-bg:color-mix(in oklab, var(--foreground) 14%, transparent)">
+		<!-- A macOS segmented control: one recessed track, the pick a raised piece that slides in it. -->
+		<div use:slideMark role="tablist" class="tabs flex min-w-0 flex-1 items-center rounded-[9px] bg-foreground/8 p-0.5" style="--mark-bg:color-mix(in oklab, var(--foreground) 18%, var(--card));--mark-shadow:0 1px 3px rgb(0 0 0 / 0.3)">
 			{#each TABS as [id, label] (id)}
 				<button
 					role="tab"
 					aria-selected={tab === id}
-					class="h-7 min-w-0 cursor-pointer truncate rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
+					class="h-6 min-w-0 flex-1 cursor-pointer truncate rounded-[7px] px-2 text-xs font-medium transition-[color,scale] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {tab === id
 						? 'text-foreground'
 						: 'text-muted-foreground hover:text-foreground'}"
-					onclick={() => (tab = id)}
+					onclick={() => show(id)}
 				>
 					{t(label)}
 				</button>
 			{/each}
 		</div>
 		<button
-			class="ms-auto flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			onclick={onclose}
 			aria-label={t('common.close')}
 			title={t('common.close')}
@@ -192,6 +201,8 @@
 		</button>
 	</div>
 
+	{#key tab}
+	<div class="flex min-h-0 flex-1 flex-col gap-1.5" style="--from:{from}">
 	{#if tab === 'search'}
 		<input
 			use:focusNow
@@ -209,7 +220,7 @@
 		<p class="shrink-0 truncate px-2 text-xs text-destructive" role="alert">{failed}</p>
 	{/if}
 
-	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+	<div class="rows flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
 		{#if tab === 'search'}
 			{#if query.trim() && searched !== query.trim()}
 				<p class={note}>{t('common.searching')}</p>
@@ -253,4 +264,41 @@
 			{/each}
 		{/if}
 	</div>
+	</div>
+	{/key}
 </div>
+
+<style>
+	/* The picked piece overshoots a little and settles. */
+	.tabs :global(.slide-mark) {
+		transition-timing-function: var(--ease-spring);
+	}
+	/* The rows of a tab arrive one after another, from the side of the tab picked. */
+	.rows > :global(*) {
+		animation: row-in var(--dur-enter) var(--ease-spring) backwards;
+		animation-delay: 150ms;
+	}
+	.rows > :global(:nth-child(1)) {
+		animation-delay: 0ms;
+	}
+	.rows > :global(:nth-child(2)) {
+		animation-delay: 30ms;
+	}
+	.rows > :global(:nth-child(3)) {
+		animation-delay: 60ms;
+	}
+	.rows > :global(:nth-child(4)) {
+		animation-delay: 90ms;
+	}
+	.rows > :global(:nth-child(5)) {
+		animation-delay: 120ms;
+	}
+	@keyframes row-in {
+		from {
+			opacity: 0;
+			translate: calc(var(--from, 1) * 36px) 0;
+			scale: 0.94;
+			filter: blur(4px);
+		}
+	}
+</style>

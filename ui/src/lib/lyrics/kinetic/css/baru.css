@@ -558,11 +558,11 @@
 }
 .kx .kx-caption span {
 	display: inline-block;
-	opacity: 0;
+	opacity: 0.22;
 	filter: blur(0.14em);
 	transition:
-		opacity 0.45s ease-out,
-		filter 0.45s ease-out;
+		opacity 0.2s ease-out,
+		filter 0.3s ease-out;
 }
 .kx .kx-caption span.kx-hit {
 	opacity: 1;

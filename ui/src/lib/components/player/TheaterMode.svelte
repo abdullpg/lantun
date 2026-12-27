@@ -718,6 +718,11 @@
 						<Switch checked={appearance.kineticOwnBackground} disabled={!appearance.theaterKinetic}
 							onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })} />
 					</label>
+					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
+						{t('kinetic.reactions')}
+						<Switch checked={appearance.kineticReactions} disabled={!appearance.theaterKinetic}
+							onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })} />
+					</label>
 					<label class="block text-xs text-muted-foreground">
 						{t('kinetic.wide_label')}
 						<input type="range" min="0" max="100" step="5" value={appearance.kineticWide} disabled={!appearance.theaterKinetic}

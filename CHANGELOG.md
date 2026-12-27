@@ -2,6 +2,14 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2812.4128 (2026-12-28)
+
+- Reaksi emoji di semua gaya lirik kinetik: pada kata tertentu (dan saat jeda panjang) emoji 3D dengan satu kata pendek muncul di sudut, dengan sembilan gerak. Daftarnya di `ui/src/lib/lyrics/kinetic/reactions.json`; bisa dimatikan.
+- Satu gaya dipakai 3 sampai 6 baris sebelum berganti, dan gaya lama sudah pergi sebelum yang baru muncul, jadi tidak saling menimpa.
+- Mini island ala macOS: cincin progres di sekeliling sampul saat tertutup; saat terbuka gelombang air yang beriak di bawah pointer, dengan waktu berjalan dan sisa. Tab panelnya segmented control beranimasi, permukaannya diberi cahaya, dan tombol cari di luar panel dihapus.
+- Potongan kertas berisi baris sebelumnya dihapus; di bawah tinggal terjemahan.
+- Diperbaiki: kata terpotong saat kamera mendekat, lirik panjang di gaya Brat, ketik, lensa, dan sorot keluar layar, wallpaper tertutup taskbar Windows, animasi buka-tutup island yang bertumpuk, dan jeda kosong saat ganti baris di gaya sinema.
+
 ## 2.2712.225617 (2026-12-27)
 
 - Lirik kinetik mengikuti latar theater (hujan, sampul, latar bergerak). Gaya kertas dan foto muncul sebagai lembar di atasnya; latar bawaan tiap gaya bisa dinyalakan kembali.

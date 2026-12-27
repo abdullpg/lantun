@@ -43,7 +43,7 @@ export function lensa({ host, tl, calm }: Room): Scene {
 		// The block sits askew, so it takes more room than its sides say.
 		const tip = Math.abs(Math.sin((theme.roll * Math.PI) / 180));
 		const [bw, bh] = [block.offsetWidth, block.offsetHeight];
-		const s = Math.min(1.3, (lens.clientWidth * 0.76) / (bw + bh * tip), (lens.clientHeight * 0.76) / (bh + bw * tip));
+		const s = Math.min(1.3, (lens.clientWidth * 0.68) / (bw + bh * tip), (lens.clientHeight * 0.7) / (bh + bw * tip));
 		const sway = (shot + out) % 2 ? 1 : 0.6;
 		block.style.transform = `translate(-50%, -50%) perspective(120cqw) rotateY(${theme.turn * sway}deg) rotateX(4deg) rotate(${theme.roll}deg) scale(${s})`;
 	};

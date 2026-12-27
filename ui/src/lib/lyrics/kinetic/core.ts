@@ -142,15 +142,15 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 const BREAK = 4000;
 /** A look holds at least `LEAST` lines, so it isn't forever changing, and at most `MOST`, so the same
  *  picture never comes round more than that before another takes over. */
-const LEAST = 2;
-const MOST = 3;
+const LEAST = 3;
+const MOST = 6;
 const PAUSE = 1500;
 
 const parts = new WeakMap<Timeline, number[]>();
 
 /** The section each row is in, counted from 0. A passage ends at a break in the singing, at a pause
  *  or where the chorus starts or ends; it is then shared out evenly into sections of `LEAST` to
- *  `MOST` lines (four lines make two and two, not three and one). */
+ *  `MOST` lines (eight lines make four and four, not six and two). */
 export function sectionsOf(tl: Timeline): number[] {
 	let out = parts.get(tl);
 	if (out) return out;

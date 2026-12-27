@@ -62,8 +62,8 @@
 .kx .kx-lay-line p {
 	top: 44%;
 	left: 7cqw;
-	white-space: nowrap;
-	transition: translate 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+	width: 86cqw;
+	text-wrap: balance;
 }
 .kx .kx-leaf span {
 	position: relative;

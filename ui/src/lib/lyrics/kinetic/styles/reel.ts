@@ -23,7 +23,7 @@ export function reel({ host, tl, light, calm }: Room): Scene {
 		host.append(el);
 		// Sized for its longest form, so a drawn-out vowel never pushes it off the stage.
 		if (w.held) el.textContent = drawOut(w.text, DRAWN);
-		fit(el, host, 0.68);
+		fit(el, host, 0.6);
 		el.textContent = w.text;
 		const [y, scale, , lean] = AT[d];
 		const quick = (x: number) => new Spring(x, 380, 34);

@@ -74,8 +74,14 @@ export function serveWallpaper(): () => void {
 			// Dark or light, the palette and the motion setting are written on the root element. The page
 			// is another browser and would otherwise follow that one's idea of them.
 			const { className, dataset } = document.documentElement;
+			const above = (screen as Screen & { availTop?: number }).availTop ?? 0;
 			const state = {
-				root: { className, data: { ...dataset } },
+				// Shares of the screen's height that the taskbar (or a menu bar) covers.
+				covered: {
+					top: above / screen.height,
+					bottom: Math.max(0, screen.height - screen.availHeight - above) / screen.height
+				},
+				root: { className, lang: document.documentElement.lang, data: { ...dataset } },
 				now: now && cover && cover.from === now.thumbnail ? { ...now, thumbnail: cover.data } : now,
 				theme: Object.fromEntries(INK.map((v) => [v, root.getPropertyValue(v).trim()]).filter(([, x]) => x)),
 				lyrics: now && nowLyrics.id === now.videoId ? nowLyrics.lyrics : null,
@@ -86,6 +92,7 @@ export function serveWallpaper(): () => void {
 					kineticWide: appearance.kineticWide,
 					kineticLive: appearance.kineticLive,
 					kineticOwnBackground: appearance.kineticOwnBackground,
+					kineticReactions: appearance.kineticReactions,
 					vividBackground: appearance.vividBackground,
 					livingBackground: appearance.livingBackground,
 					lyricFont: appearance.lyricFont,

@@ -15,6 +15,8 @@
 	import { appearance } from '$lib/theme/theme.svelte';
 
 	const room = artRoom();
+	/** How much of the screen lies under the taskbar: the words stay out of it. */
+	let covered = $state({ top: 0, bottom: 0 });
 
 	onMount(() => {
 		const key = new URLSearchParams(location.search).get('k') ?? '';
@@ -29,11 +31,13 @@
 			nowLyrics.id = state.now?.videoId ?? '';
 			if (lyrics !== held.lyrics) nowLyrics.lyrics = state.lyrics;
 			held = { now, lyrics };
+			if (state.covered) covered = state.covered;
 			Object.assign(appearance, state.look);
 			Object.assign(prefs, state.words);
 			if (state.root) {
 				const html = document.documentElement;
 				html.className = state.root.className;
+				if (state.root.lang) html.lang = state.root.lang;
 				Object.assign(html.dataset, state.root.data);
 				setMode(html.classList.contains('dark') ? 'dark' : 'light');
 			}
@@ -72,5 +76,5 @@
 	{#if appearance.theaterClock}
 		<TheaterClock height="5rem" />
 	{/if}
-	<KineticStage lyrics={nowLyrics.lyrics} top="0px" bottom="0px" right="0px" full />
+	<KineticStage lyrics={nowLyrics.lyrics} top="{covered.top * 100}vh" bottom="{covered.bottom * 100}vh" right="0px" full />
 </div>

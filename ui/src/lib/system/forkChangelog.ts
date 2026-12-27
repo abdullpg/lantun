@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2812.4128',
+		date: '2026-12-28',
+		body: `Build 2.2812.4128
+
+- **Emoji reactions** on the kinetic lyrics: a 3D emoji and a short word pop into a corner on certain words and in long pauses. Switch them off in the kinetic menu.
+- **A style stays for 3 to 6 lines**, and the old one has left before the next arrives.
+- **Mini island, the macOS way:** a progress ring round the cover when closed; open, a water line that ripples under the pointer with time run and left, and animated segmented tabs.
+- **Under the words** there is only the translation now.
+- **Fixed:** words cut off as the camera closes in or on long lines, the wallpaper hidden behind the Windows taskbar, the island's pieces piling up as it opens, and blank moments in the film style.`
+	},
+	{
 		version: '2.2712.225617',
 		date: '2026-12-27',
 		body: `Build 2.2712.225617

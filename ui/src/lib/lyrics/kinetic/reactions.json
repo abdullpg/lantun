@@ -1,0 +1,37 @@
+{
+	"rules": [
+		{ "words": "hujan|rain|gerimis|raining", "emoji": "hujan", "move": "drop", "id": ["hujan lagi", "basah nih"], "en": ["rain again", "soaked"] },
+		{ "words": "cinta|sayang|love|loved|kasih", "emoji": "hati", "move": "beat", "id": ["aduh", "cieee"], "en": ["oh no", "awww"] },
+		{ "words": "patah|pergi|hilang|goodbye|broken|leave|gone", "emoji": "patah", "move": "shake", "id": ["yah...", "kok gitu"], "en": ["ouch", "not again"] },
+		{ "words": "nangis|menangis|tangis|air|cry|crying|tears", "emoji": "tangis", "move": "drop", "id": ["sini peluk", "tisu mana"], "en": ["tissue?", "there there"] },
+		{ "words": "rindu|kangen|ingat|kenang|miss|missing|remember", "emoji": "pikir", "move": "float", "id": ["masih ingat?", "kangen ya"], "en": ["still thinking", "miss them?"] },
+		{ "words": "malam|bulan|night|moon|tonight", "emoji": "bulan", "move": "float", "id": ["belum tidur?", "udah larut"], "en": ["still up?", "so late"] },
+		{ "words": "pagi|matahari|siang|morning|sun|sunshine", "emoji": "matahari", "move": "spin", "id": ["selamat pagi", "silau"], "en": ["good morning", "bright"] },
+		{ "words": "bintang|star|stars|langit|sky", "emoji": "bintang", "move": "spin", "id": ["lihat atas", "satu aja"], "en": ["look up", "make a wish"] },
+		{ "words": "api|bakar|terbakar|panas|fire|burn|burning|hot", "emoji": "api", "move": "shake", "id": ["panas!", "gas"], "en": ["so hot", "let's go"] },
+		{ "words": "laut|ombak|pantai|sea|ocean|wave|waves", "emoji": "ombak", "move": "swing", "id": ["byur", "ke pantai yuk"], "en": ["splash", "beach day"] },
+		{ "words": "lagu|nyanyi|bernyanyi|nada|song|sing|singing|music|melody", "emoji": "nada", "move": "swing", "id": ["nyanyi bareng", "lanjut"], "en": ["sing along", "louder"] },
+		{ "words": "suara|bicara|cerita|kata|voice|say|said|tell", "emoji": "mikrofon", "move": "pop", "id": ["dengerin", "cerita dong"], "en": ["listen", "go on"] },
+		{ "words": "mata|lihat|pandang|tatap|eyes|look|see|watch", "emoji": "mata", "move": "pop", "id": ["eh lihat", "ngintip"], "en": ["look", "peeking"] },
+		{ "words": "senyum|tawa|bahagia|senang|smile|happy|laugh", "emoji": "senyum", "move": "beat", "id": ["nah gitu", "cakep"], "en": ["there it is", "cute"] },
+		{ "words": "rumah|pulang|home|house", "emoji": "rumah", "move": "pop", "id": ["pulang yuk", "hati-hati"], "en": ["head home", "safe trip"] },
+		{ "words": "jalan|mobil|road|drive|driving|car", "emoji": "mobil", "move": "slide", "id": ["tancap", "ikut dong"], "en": ["vroom", "take me"] },
+		{ "words": "terbang|jauh|fly|flying|away", "emoji": "pesawat", "move": "slide", "id": ["dadah", "jauh amat"], "en": ["bye", "so far"] },
+		{ "words": "telepon|pesan|kabar|phone|call|text|message", "emoji": "ponsel", "move": "shake", "id": ["angkat dong", "centang dua"], "en": ["pick up", "seen"] },
+		{ "words": "surat|tulis|write|letter|wrote", "emoji": "surat", "move": "slide", "id": ["ada surat", "buat siapa"], "en": ["mail!", "for who?"] },
+		{ "words": "waktu|detik|menunggu|tunggu|time|wait|waiting|forever", "emoji": "pasir", "move": "spin", "id": ["lama ya", "sabar"], "en": ["so long", "hang on"] },
+		{ "words": "bangun|mimpi|tidur|sleep|dream|dreaming|wake", "emoji": "tidur", "move": "float", "id": ["ngantuk", "jangan bangunin"], "en": ["sleepy", "shh"] },
+		{ "words": "bunga|mawar|taman|flower|flowers|rose|roses|garden", "emoji": "mawar", "move": "swing", "id": ["buatmu", "wangi"], "en": ["for you", "smells nice"] },
+		{ "words": "cium|kecup|kiss|kissed|lips", "emoji": "cium", "move": "beat", "id": ["ehem", "muah"], "en": ["ahem", "mwah"] },
+		{ "words": "kopi|coffee|pahit|manis|sweet|bitter", "emoji": "kopi", "move": "float", "id": ["seruput", "ngopi dulu"], "en": ["sip", "coffee first"] },
+		{ "words": "dingin|salju|beku|cold|snow|winter|freeze", "emoji": "salju", "move": "drop", "id": ["brrr", "jaketnya mana"], "en": ["brrr", "so cold"] },
+		{ "words": "takut|gelap|hantu|dark|afraid|scared|ghost", "emoji": "hantu", "move": "float", "id": ["boo", "nyalain lampu"], "en": ["boo", "lights?"] },
+		{ "words": "ratu|raja|queen|king|menang|win", "emoji": "mahkota", "move": "drop", "id": ["hormat", "juara"], "en": ["bow down", "champion"] }
+	],
+	"idle": [
+		{ "emoji": "kilau", "move": "spin", "id": ["asik"], "en": ["nice"] },
+		{ "emoji": "nada", "move": "swing", "id": ["enak nih"], "en": ["good one"] },
+		{ "emoji": "pesta", "move": "pop", "id": ["mantap"], "en": ["yes!"] },
+		{ "emoji": "petir", "move": "shake", "id": ["gas terus"], "en": ["let's go"] }
+	]
+}

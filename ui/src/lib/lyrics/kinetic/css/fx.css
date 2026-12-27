@@ -96,3 +96,56 @@
 	border-radius: 0.3em;
 	background: color-mix(in oklab, var(--background) 78%, transparent);
 }
+/* Writing that runs past its sheet fades into the paper instead of being sliced through a letter. */
+.kx-stage[data-follow] .kx:is([data-look='halaman'], [data-look='tulisan'])::after {
+	position: absolute;
+	inset: 0;
+	content: '';
+	pointer-events: none;
+	background: linear-gradient(#efe6d2, transparent 16%, transparent 84%, #efe6d2);
+}
+.kx-stage[data-follow] .kx .kx-sheet {
+	mask-image: linear-gradient(#000 86%, transparent);
+}
+
+/* A reaction: a picture and a few words in a corner, over every style. */
+.kx-reacts {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.kx-react {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.6vh;
+}
+.kx-react img {
+	width: 13vh;
+	height: 13vh;
+	filter: drop-shadow(0 1.4vh 2vh rgb(0 0 0 / 0.45));
+}
+.kx-react p {
+	margin: 0;
+	padding: 0.1em 0.7em 0.2em;
+	border-radius: 0.4em;
+	rotate: -4deg;
+	white-space: nowrap;
+	font: 400 2.9vh / 1.3 'Kx Note', cursive;
+	color: #17120c;
+	background: #fbf7ee;
+	box-shadow: 0 0.6vh 1.4vh rgb(0 0 0 / 0.35);
+}
+.kx-at-a {
+	top: 8%;
+	right: 5%;
+}
+.kx-at-b {
+	top: 15%;
+	left: 4%;
+}
+.kx-at-c {
+	top: 46%;
+	right: 3%;
+}
