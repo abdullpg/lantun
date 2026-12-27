@@ -55,7 +55,11 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
       - name: cargo test --all
-        run: cargo test --all
+        # The player's tests play audio in real time: side by side on a shared runner they starve
+        # each other and one of them times out, so they take turns.
+        run: |
+          cargo test --all --exclude player
+          cargo test -p player -- --test-threads=1
 
   # One compile, three packages: .deb and .rpm go up first, so an AppImage that fails its checks
   # does not take them with it.

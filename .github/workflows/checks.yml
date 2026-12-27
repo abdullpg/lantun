@@ -140,7 +140,11 @@ jobs:
       # Offline only. The live YouTube smoke test and the lyrics API tests are #[ignore]d and stay
       # out of CI: they would fail on YouTube's schedule, not on the change under review.
       - name: cargo test --all
-        run: cargo test --all
+        # The player's tests play audio in real time: side by side on a shared runner they starve
+        # each other and one of them times out, so they take turns.
+        run: |
+          cargo test --all --exclude player
+          cargo test -p player -- --test-threads=1
 
       # Reporting only for now: the tree has 13 pre-existing warnings, and turning them into errors
       # in the same change that introduces the gate would block every pull request on unrelated
