@@ -1,5 +1,7 @@
 # <img src="src-tauri/icons/64x64.png" alt="" width="40" align="center"> Lantun
 
+[English](README.en.md)
+
 Klien desktop YouTube Music untuk Linux, Windows, dan macOS, dengan equalizer dan rak efek sendiri.
 
 Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic) karya SimoHypers dan kontributornya. Hampir seluruh mesin dan fiturnya berasal dari sana. Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupun proyek Limusic.
@@ -8,11 +10,13 @@ Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic)
 
 > Semua tangkapan layar di halaman ini adalah antarmuka Lantun 1.2.1 (tampilan 1.3.0 bisa sedikit berbeda) yang dirender di browser dengan **data contoh**: lagu, artis, sampul, dan angka meternya rekaan. Di aplikasi terpasang, isinya dari YouTube Music. Antarmuka juga tersedia dalam bahasa Indonesia.
 
-**Isi:** [Unduh](#unduh) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Plugin](#plugin) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
+**Isi:** [Unduh](#unduh) · [Kebutuhan sistem](#kebutuhan-sistem) · [Tampilan](#tampilan) · [Equalizer](#equalizer-dan-efek) · [Plugin](#plugin) · [Mini player](#mini-player) · [Shortcut](#shortcut-keyboard) · [Fitur lain](#fitur-lain) · [Build](#build-dari-sumber-ubuntu)
 
 ## Unduh
 
 Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
+
+Rilis di halaman itu masih **2.2.3**. Yang baru di 2.3 (plugin, island, lirik kinetik) sudah ada di kode, tapi belum punya installer di sana; sementara ini [build sendiri](#build-di-windows).
 
 | Sistem | Berkas | Pasang |
 | --- | --- | --- |
@@ -23,9 +27,21 @@ Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 | macOS 15+ (Apple Silicon) | `.dmg` | lalu `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
 - Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan.
-- Lantun dikembangkan di Linux. Versi Windows dan macOS belum dicoba di perangkat asli.
+- Versi 2.3 dibangun dan dicoba di Windows 11. Linux dan macOS belum diuji sejak kode ditata ulang.
 - Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama.
 - Pembaruan otomatis dimatikan; versi baru dipasang manual.
+
+## Kebutuhan sistem
+
+| Sistem | RAM minimum | RAM disarankan | Lainnya |
+| --- | --- | --- | --- |
+| Windows 10/11 (64-bit) | 4 GB | 8 GB | WebView2 (sudah ada di Windows 11) |
+| Linux (glibc 2.39+) | 4 GB | 8 GB | WebKitGTK 4.1 dan libmpv 2 |
+| macOS 15+ (Apple Silicon) | 8 GB | 8 GB | |
+
+Di satu komputer Windows 11, Lantun memakai sekitar 650 MB sampai 1 GB memori (dua pengukuran, 26 dan 27 Desember 2026). Di Linux dan macOS belum diukur, jadi angkanya perkiraan. Ruang disk untuk aplikasinya sekitar 300 MB, di luar unduhan dan cache lagu.
+
+Di komputer yang pas-pasan, matikan **Hujan di kaca** dan pilih mode **Ringan** untuk lirik kinetik. Keduanya yang paling banyak memakai GPU.
 
 ## Tampilan
 
@@ -40,6 +56,10 @@ Sampul besar dengan lirik yang berjalan, di sampingnya antrean, lirik, dan komen
 Settings > Player view > **Hujan di kaca**. Jalan perumahan yang hujan di balik kaca berembun (atau sampul lagu, atau foto sendiri); hujan mengenai cover, tombol, dan huruf-huruf lirik, lalu air terhentak di kata yang sedang dinyanyikan. Embun bisa diusap dan digambari dengan mouse. Level air bisa dinaikkan sampai jalannya banjir, lalu dikuras. Intensitas, resolusi (720p sampai 4K), 30/60 fps, suara hujan, petir, warna sesuai jam, dan tampil di semua halaman bisa diatur. Efek ini memakai GPU terus-menerus; "Resolusi otomatis" menurunkan resolusinya kalau frame tersendat.
 
 Pilihan latar bergerak lain: Garis suara, Titik cetak, Alur piringan, dan Pola pasir.
+
+### Mode teater dan lirik kinetik
+
+Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kata digerakkan mengikuti lagu, dengan gaya terowongan, paragraf, pop, halaman buku, tulisan tangan, atau editorial. Biarkan **Otomatis** kalau mau lagunya yang memilih. Ada tiga mode: Ringan, Standar, dan Maksimal (huruf ikut mengembang saat bass). Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. Layar tidak akan tidur selama musik diputar di mode ini.
 
 ### Pencarian
 
@@ -73,7 +93,7 @@ Halaman **Audio** punya tiga cara mengatur equalizer.
 
 ## Plugin
 
-Lantun bisa kamu tambah sendiri: tema, panel pengaturan, suasana suara, catatan di lirik, filter lagu, sampai info dari internet. Buka **Ctrl+K → Plugin** (atau menu **⋯**, atau Settings).
+Lantun bisa ditambah plugin untuk hal yang tidak dibawa aplikasinya. Yang resmi sekarang: **Saring Versi** (lewati sped up, slowed, nightcore), **Salin Lirik**, dan **Cari di Web** (chord, arti lirik, Genius). Buka **Ctrl+K → Plugin** (atau menu **⋯**, atau Settings).
 
 | Tab | Isinya |
 | --- | --- |
@@ -84,7 +104,7 @@ Lantun bisa kamu tambah sendiri: tema, panel pengaturan, suasana suara, catatan 
 
 Soal aman: plugin jalan terkurung (WebAssembly), wajib bertanda tangan pembuatnya, dan hanya melakukan yang kamu setujui. Program tidak pernah bisa dijalankan. Yang minta internet, file, atau tautan disetujui tiga langkah, dan isinya bisa dibaca dulu (termasuk teks yang disamarkan). Tanda tangan membuktikan siapa pembuatnya, bukan bahwa niatnya baik, jadi pasang dari orang yang kamu percaya.
 
-Mau bikin sendiri? Kerangkanya sekali perintah. Lihat [abdullpg/data, folder `@lantun`](https://github.com/abdullpg/data/tree/main/@lantun) dan [docs/PLUGINS.md](docs/PLUGINS.md).
+Mau bikin sendiri? Kerangkanya sekali perintah, lihat [abdullpg/lantun-plugins](https://github.com/abdullpg/lantun-plugins). Berkas siap pasang ada di [abdullpg/data](https://github.com/abdullpg/data/tree/main/@lantun), dan cara kerja di sisi aplikasi di [docs/PLUGINS.md](docs/PLUGINS.md).
 
 ## Mini player
 
@@ -92,7 +112,9 @@ Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. K
 
 <img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
 
-Ukuran ringkas, lewat menu `…`:
+Di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
+
+Ukuran ringkas, juga lewat menu `…`:
 
 <img src="assets/docs/lantun-mini-compact.png" alt="Mini player ringkas" width="360">
 

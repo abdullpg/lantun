@@ -62,3 +62,10 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
 - [ring](https://github.com/briansmith/ring), Apache-2.0 AND ISC: checks plugin signatures.
 - [zip](https://github.com/zip-rs/zip2), MIT: reads plugin packages.
 
+## Kinetic lyrics: fonts and paper
+
+- [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) and
+  [EB Garamond](https://github.com/octaviopardo/EBGaramond12), SIL Open Font License 1.1. Licence texts
+  are next to the files in `ui/static/fonts/`.
+- Paper photographs Paper001, Paper005 and Paper006 from [ambientCG](https://ambientcg.com), CC0 1.0,
+  resized and saved as WebP in `ui/static/kertas/`.

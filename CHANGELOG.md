@@ -4,6 +4,14 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 
 ## 2.3.1435+1226 (2026-12-27)
 
+Rilis 2.3 pertama. Sejak 2.2.3:
+
+- Plugin (WebAssembly, bertanda tangan): Saring Versi, Salin Lirik, Cari di Web.
+- Island: mini player menempel di tengah atas layar.
+- Lebih ringan, dan kode ditata ulang per fitur.
+
+Di versi ini:
+
 - Lirik kinetik di mode teater: terowongan, paragraf, pop, halaman buku, tulisan tangan, dan editorial, atau dipilih otomatis mengikuti lagu. Ada mode ringan, standar, dan maksimal (ikut bass). Semua diatur dari tombol teks di atas mode teater.
 - Mengikuti setelan: font lirik, romanisasi, terjemahan, gerak, dan gerakan halus.
 - Layar tidak tidur selama mode teater atau video musik diputar.

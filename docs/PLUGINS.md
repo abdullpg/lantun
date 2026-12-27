@@ -1,7 +1,8 @@
 # Plugin di Lantun
 
 Dokumen ini untuk yang mengerjakan **aplikasinya**. Mau **membuat plugin**? Mulai dari
-[abdullpg/data, folder `@lantun`](https://github.com/abdullpg/data/tree/main/@lantun).
+[abdullpg/lantun-plugins](https://github.com/abdullpg/lantun-plugins). Daftar resmi beserta `.zip`-nya
+ada di [abdullpg/data, folder `@lantun`](https://github.com/abdullpg/data/tree/main/@lantun).
 
 ## Gambaran
 
@@ -31,7 +32,7 @@ Event dari UI ──▶ plugin_event ──▶ wasmi (fuel, memori) ──▶ Re
 | `src-tauri/src/plugins/lists.rs` | sumber dan unduhan |
 | `ui/src/lib/plugins/plugins.svelte.ts` | bagian layar dari jawaban plugin |
 | `ui/src/lib/components/plugins/` | Pusat Plugin, dialog persetujuan, panel, pemeriksa |
-| `plugins/` | clone repo `data` (diabaikan git repo ini) |
+| `plugins/` | clone repo `data`, daftar siap pasang (opsional, diabaikan git repo ini) |
 
 ## Identitas dan persetujuan
 
@@ -73,11 +74,11 @@ Event dari UI ──▶ plugin_event ──▶ wasmi (fuel, memori) ──▶ Re
 
 ## Mengubah kontrak
 
-Ubah `crates/plugin-api`, salin ke `plugins/@lantun/sdk/src/lib.rs`, naikkan `API` kalau tidak
+Ubah `crates/plugin-api`, salin ke `sdk/src/lib.rs` di repo `lantun-plugins`, naikkan `API` kalau tidak
 kompatibel, dan jalankan `cargo test -p lantun-plugin-host`. Cek satu paket seperti cara aplikasi:
 
 ```sh
-cargo run -p lantun-plugin-host --example run -- plugins/@lantun/dist/senja-studio-1.0.0.zip
+cargo run -p lantun-plugin-host --example run -- plugins/@lantun/dist/saring-versi-1.0.0.zip
 ```
 
 ## Batas kejujuran

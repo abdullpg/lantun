@@ -10,7 +10,7 @@ Cari sesuatu di sini dulu, baru buka filenya. Aturannya sederhana: satu folder u
 | `ui/` | Antarmuka (Svelte 5). |
 | `crates/` | Pustaka yang bisa dites sendiri: `innertube`, `player`, `karaoke`, `listen-protocol`, `sync-server`, `plugin-api`, `plugin-host`. |
 | `scripts/` | Setup, build, dan cek per platform. Lihat [scripts/README.md](../scripts/README.md). |
-| `plugins/` | Repo terpisah (`abdullpg/data`), diabaikan git repo ini. |
+| `plugins/` | Clone repo `abdullpg/data` (daftar plugin siap pasang), diabaikan git repo ini. Kode plugin ada di repo `abdullpg/lantun-plugins`. |
 
 ## `src-tauri/src`
 
@@ -45,6 +45,8 @@ Folder domain dipetakan ulang di `lib.rs` (`use audio::{…}`), jadi di kode tet
 | `audio/`, `lyrics/`, `library/`, `motion/`, `theme/`, `rain/`, `integrations/`, `system/`, `plugins/` | Logika per fitur, beserta tesnya (`*.check.ts`). |
 
 CSS global ada di `ui/src/routes/styles/`. `layout.css` hanya berisi impor, dan urutannya adalah urutan cascade: file belakangan mengalahkan file sebelumnya.
+
+Lirik kinetik di mode teater: logika dan gayanya di `lyrics/kinetic/` (`core.ts` waktu dan pegas, `styles.ts` tiap gaya), tampilannya di `components/lyrics/KineticStage.svelte`. Kertas dan font yang dipakai ada di `ui/static/`.
 
 ## Kebiasaan
 

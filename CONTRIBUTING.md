@@ -12,16 +12,28 @@ Bug yang juga ada di Limusic asli lebih baik dilaporkan ke
 
 ## Kirim perubahan
 
-1. Satu PR satu urusan, jelaskan kenapa, bukan cuma apa.
+1. Buat cabang dari `main`. Satu PR satu urusan, dan jelaskan kenapa, bukan cuma apa.
 2. Sebelum kirim: `npm run check` dan `npm test` di folder `ui`, lalu `cargo test --workspace` dan
-   `cargo fmt`.
+   `cargo fmt`. Di Windows cukup `scripts\windows\check.ps1`.
 3. Perubahan tampilan sertakan tangkapan layar.
+
+## Aturan kode dan tampilan
+
+- Cari tempatnya dulu di [docs/STRUCTURE.md](docs/STRUCTURE.md). Satu folder untuk satu urusan.
+- Animasi dan efek mengikuti [docs/UI-PERFORMANCE.md](docs/UI-PERFORMANCE.md): berhenti saat tidak
+  terlihat, dan hormati setelan Gerak serta "reduce motion" dari sistem.
+- Teks baru ditulis di `ui/src/lib/locales/en.json` dan `id.json`. Bahasa lain datang dari Limusic.
+- Jangan commit kunci, token, atau data akun.
 
 ## Plugin
 
 Plugin tidak perlu PR ke sini. Buat daftar sendiri, atau kirim PR ke
-[abdullpg/data](https://github.com/abdullpg/data) folder `@lantun`. Lihat
-[docs/PLUGINS.md](docs/PLUGINS.md).
+[abdullpg/lantun-plugins](https://github.com/abdullpg/lantun-plugins).
+
+## English
+
+Issues and pull requests in English are welcome. Include the version (Settings > About), your OS and
+the steps to reproduce. Before a pull request, run the UI checks and `cargo test --workspace`.
 
 ## Keamanan
 
