@@ -3065,6 +3065,7 @@
 		"tulisan": "Tulisan tangan",
 		"style_label": "Gaya",
 		"mode_label": "Mode",
-		"editorial": "Editorial"
+		"editorial": "Editorial",
+		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris: editorial, halaman buku, atau tulisan tangan."
 	}
 }

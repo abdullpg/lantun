@@ -256,7 +256,7 @@ pub struct Lyrics {
     /// Picked by hand, or its timing nudged: kept when the provider order changes.
     #[serde(default)]
     pub pinned: bool,
-    /// Times that are the song's, on a music video nothing could line them up with: shown without
+    /// Times that are another cut's (the song's on a music video nothing could line them up with): shown without
     /// a highlight until nudged by hand.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unaligned: bool,
@@ -330,8 +330,10 @@ pub async fn choose_source(
     let video_id = req.video_id.clone();
     let mut lyrics = match source {
         Some(id) => {
+            let duration = req.duration;
             let mut l = preview(state, req, &id).await.ok().flatten()?;
             l.pinned = true;
+            picking::off_cut(&mut l, duration);
             // A walk already under way for this song holds the lock. Writing after it, never
             // before, keeps its answer from replacing the pick.
             let lock = song_lock(&video_id);

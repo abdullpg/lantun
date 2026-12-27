@@ -10,31 +10,38 @@ const MOST = 700;
 const scratch = document.createElement('canvas');
 const inks = new Map<string, Solid['ink']>();
 /** The shape of a word, read by painting it. */
-function inkOf(style: CSSStyleDeclaration, box: DOMRect, text: string, scale: number): Solid['ink'] {
+function inkOf(style: CSSStyleDeclaration, box: DOMRect, text: string, scale: number, big: boolean): Solid['ink'] {
 	const w = Math.ceil(box.width);
 	const h = Math.ceil(box.height);
-	if (w < 2 || h < 2 || w > 900 || h > 140) return undefined;
+	// The kinetic lyrics' words are many times the size of anything else on the page.
+	if (w < 2 || h < 2 || w > (big ? 2000 : 900) || h > (big ? 700 : 140)) return undefined;
+	// Painted small when large: a drop cannot tell, and a word that is still growing is read often.
+	const fine = h > 140 ? 140 / h : 1;
 	const font = `${style.fontStyle} ${style.fontWeight} ${(parseFloat(style.fontSize) * scale).toFixed(1)}px ${style.fontFamily}`;
 	if (style.textTransform === 'uppercase') text = text.toUpperCase();
 	const key = `${font}|${w}x${h}|${text}`;
 	let ink = inks.get(key);
 	if (ink) return ink;
 	if (inks.size > 1500) inks.clear();
-	scratch.width = w;
-	scratch.height = h;
+	const [pw, ph] = [Math.max(2, Math.ceil(w * fine)), Math.max(2, Math.ceil(h * fine))];
+	scratch.width = pw;
+	scratch.height = ph;
 	const ctx = scratch.getContext('2d', { willReadFrequently: true })!;
+	ctx.scale(fine, fine);
 	ctx.font = font;
 	const m = ctx.measureText(text);
 	ctx.fillText(text, 0, (h - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent, w);
-	const data = ctx.getImageData(0, 0, w, h).data;
+	const data = ctx.getImageData(0, 0, pw, ph).data;
 	const top = new Int16Array(w).fill(-1);
 	const bottom = new Int16Array(w).fill(-1);
-	for (let x = 0; x < w; x++)
-		for (let y = 0; y < h; y++)
-			if (data[(y * w + x) * 4 + 3] > 110) {
-				if (top[x] < 0) top[x] = y;
-				bottom[x] = y;
+	for (let x = 0; x < w; x++) {
+		const col = Math.min(pw - 1, Math.floor(x * fine));
+		for (let y = 0; y < ph; y++)
+			if (data[(y * pw + col) * 4 + 3] > 110) {
+				if (top[x] < 0) top[x] = Math.round(y / fine);
+				bottom[x] = Math.round(y / fine);
 			}
+	}
 	inks.set(key, (ink = { top, bottom }));
 	return ink;
 }
@@ -57,6 +64,16 @@ function corner(el: Element, box: DOMRect): number {
 		out = Math.max(out, radius.endsWith('%') ? (parseFloat(radius) / 100) * box.width : parseFloat(radius) || 0);
 	}
 	return out;
+}
+
+/** Sheets of paper: rain lands on the top edge, not on the print. */
+const SHEETS = '[data-rain][data-look="halaman"], [data-rain][data-look="tulisan"]';
+
+/** Too faded to hold water: a queued or a passed word, counted through what it lies in. */
+function faint(el: Element, top: Element): boolean {
+	let seen = 1;
+	for (let at: Element | null = el; at && at !== top; at = at.parentElement) seen *= Number(getComputedStyle(at).opacity);
+	return seen < 0.4;
 }
 
 const ids = new WeakMap<Node, number>();
@@ -100,6 +117,11 @@ export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
 		put(el, box, corner(el, box));
 	}
 
+	for (const el of room.querySelectorAll<HTMLElement>(SHEETS)) {
+		const box = el.getBoundingClientRect();
+		if (shown(el)) put(el, new DOMRect(box.x, box.y, box.width, 5), 2.5);
+	}
+
 	const styles = new Map<Element, CSSStyleDeclaration | null>();
 	const range = document.createRange();
 	const walk = document.createTreeWalker(room, NodeFilter.SHOW_TEXT);
@@ -111,13 +133,16 @@ export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
 		if (style === undefined) {
 			const tile = holder.closest(BOXES);
 			const box = holder.getBoundingClientRect();
+			// The kinetic lyrics are hidden from screen readers, not from the weather.
+			const weather = holder.closest('[data-rain]');
 			// Off screen, hidden, repeated for a halo, or lying on a box that already catches it.
-			const skip = (tile && whole.has(tile)) || !box.width || hidden(holder, box) || holder.closest('[aria-hidden="true"], .sr-only, svg') || !shown(holder);
+			const skip = (tile && whole.has(tile)) || !box.width || hidden(holder, box) || holder.closest('[aria-hidden="true"]:not([data-rain]), .sr-only, svg') || !shown(holder) || (weather && (weather.matches(SHEETS) || faint(holder, weather)));
 			styles.set(holder, (style = skip ? null : getComputedStyle(holder)));
 		}
 		if (!style) continue;
-		// Lyric lines away from the sung one are scaled down; the box says by how much.
-		const line = holder.closest<HTMLElement>('[data-line]');
+		// Lyric lines away from the sung one, and kinetic words, are scaled; the box says by how much.
+		const big = !!holder.closest('[data-rain]');
+		const line = holder.closest<HTMLElement>('[data-line]') ?? (big ? holder : null);
 		const scale = line?.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth : 1;
 		const edge = holder.getBoundingClientRect();
 		let id = ids.get(node);
@@ -130,7 +155,7 @@ export function solidsIn(room: HTMLElement, frame: DOMRect): Solid[] {
 			const key = `${id}:${n++}`;
 			// Past the edge of a cut-off title there is nothing to land on.
 			if (box.width < 4 || box.height < 8 || box.left >= edge.right || hidden(holder, box) || out.length >= MOST) continue;
-			const ink = inkOf(style, box, m[0], scale);
+			const ink = inkOf(style, box, m[0], scale, big);
 			if (ink) put(key, box, 0, ink);
 		}
 	}

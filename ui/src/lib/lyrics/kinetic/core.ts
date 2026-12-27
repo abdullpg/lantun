@@ -7,15 +7,23 @@ import { isGap } from '../lyricgap.ts';
 
 /** `held` is a word the singer stays on, known only where the lyrics time their words. */
 export type Word = { text: string; row: number; n: number; start: number; end: number; held: boolean };
-/** `rows` are the sung lines only, breaks left out; `at` is each one's index in the lyrics. */
-export type Timeline = { words: Word[]; rows: Word[][]; at: number[]; chorus: Set<number> };
+/** `rows` are the sung lines only, breaks left out; `at` is each one's index in the lyrics. Lyrics
+ *  that don't time their words are not `timed`: each row is then one entry, the whole line. */
+export type Timeline = { words: Word[]; rows: Word[][]; at: number[]; chorus: Set<number>; timed: boolean };
 
 export const STYLES = ['auto', 'terowongan', 'paragraf', 'pop', 'halaman', 'tulisan', 'editorial'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
 
+/** Whether the lyrics say when each word is sung, going by most of their lines. */
+export function wordTimed(lines: LyricLine[]): boolean {
+	const sung = lines.filter((l) => l.time_ms !== undefined && !isGap(l.text));
+	return sung.filter((l) => l.words?.length).length * 2 > sung.length;
+}
+
 export function timeline(lines: LyricLine[]): Timeline {
+	const byWord = wordTimed(lines);
 	const words: Word[] = [];
 	const rows: Word[][] = [];
 	const said: string[] = [];
@@ -27,6 +35,8 @@ export function timeline(lines: LyricLine[]): Timeline {
 		let timed = (l.words ?? []).filter((w) => !w.bg);
 		if (!timed.length) timed = l.words ?? [];
 		if (!timed.length) timed = estimateWords(lines, i, l.text.trim());
+		// Guessed word times drift from the singer: without real ones the line arrives whole.
+		if (!byWord) timed = [{ text: l.text.trim(), start_ms: l.time_ms, end_ms: l.end_time_ms ?? lines[i + 1]?.time_ms ?? l.time_ms + 4000 }];
 		const row: Word[] = [];
 		for (const g of groups(timed)) {
 			const text = g.map((w) => w.text).join('').trim();
@@ -39,7 +49,7 @@ export function timeline(lines: LyricLine[]): Timeline {
 		words.push(...row);
 		said.push(l.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
 	});
-	return { words, rows, at, chorus: chorusOf(said) };
+	return { words, rows, at, chorus: chorusOf(said), timed: byWord };
 }
 
 /** Lines that come back as a block: said more than once, next to another that is too. One line
@@ -69,6 +79,12 @@ const SLOW = 1.6;
 /** Which style draws a row. Picked by the song itself when set to automatic: the chorus pops, a
  *  slow verse is handwritten, the rest take turns. Decided by fours, so it doesn't flicker. */
 export function lookFor(style: KineticStyle, row: number, tl: Timeline): Exclude<KineticStyle, 'auto'> {
+	if (!tl.timed) {
+		// A line at a time: only the styles that set whole lines.
+		if (style === 'editorial' || style === 'halaman' || style === 'tulisan') return style;
+		if (style !== 'auto' || tl.chorus.has(row)) return 'editorial';
+		return (['editorial', 'halaman', 'tulisan'] as const)[Math.floor(row / 4) % 3];
+	}
 	if (style !== 'auto') return style;
 	if (tl.chorus.has(row)) return 'pop';
 	const block = Math.floor(row / 4);
@@ -98,6 +114,19 @@ export class Spring {
 		this.x = this.to = this.next = x;
 		this.k = k;
 		this.c = c;
+	}
+
+	/** Be there, without the trip. */
+	set(to: number) {
+		this.x = this.to = this.next = to;
+		this.v = this.wait = 0;
+	}
+
+	/** Head for `to`, after `delay` seconds. A first move, or one longer than `near`, is not travelled:
+	 *  a column just built, or a seek, starts at the line being sung instead of running down to it. */
+	follow(to: number, near: number, delay = 0, first = false) {
+		if (first || Math.abs(to - this.x) > near) this.set(to);
+		else this.aim(to, delay);
 	}
 
 	/** Head for `to`, after `delay` seconds. */

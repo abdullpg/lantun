@@ -3,7 +3,9 @@
 // `transform`, `opacity` and the odd `filter` change per frame: nothing is laid out again.
 import { Spring, springFor, type Timeline, type Word } from './core.ts';
 
-export type Scene = { show(i: number): void; frame(dt: number, t: number): void };
+/** `show` answers with the word now being sung, where the style has one of its own to point at.
+ *  `swell` is the beat: 1 at rest, a little over on a hit. */
+export type Scene = { show(i: number): HTMLElement | void; frame(dt: number, t: number, swell: number): void };
 export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean };
 
 const SPRING = 'linear(0, .36 12%, .75 23%, .99 34%, 1.055 44%, 1.04 55%, 1.008 68%, .996 80%, 1)';
@@ -29,10 +31,10 @@ function tunnel({ host, tl, light, calm }: Room): Scene {
 	type Item = { k: number; d: number; age: number; el: HTMLElement; x: Spring; y: Spring; s: Spring; a: Spring; r: Spring };
 	// x and y as shares of the stage, scale, opacity, seconds it trails the lead.
 	const AT = [
-		[0, 0.04, 1, 1, 0],
-		[0.13, -0.15, 0.38, 0.9, 0.05],
-		[0.08, -0.24, 0.22, 0.6, 0.09],
-		[0.05, -0.3, 0.14, 0.35, 0.11]
+		[0, 0.03, 1, 1, 0],
+		[0.11, -0.18, 0.46, 0.85, 0.05],
+		[0.06, -0.28, 0.29, 0.5, 0.09],
+		[0.03, -0.35, 0.2, 0.25, 0.11]
 	];
 	const live = new Map<number, Item>();
 	const gone: Item[] = [];
@@ -48,7 +50,7 @@ function tunnel({ host, tl, light, calm }: Room): Scene {
 			s: new Spring(s * 0.6), a: new Spring(0, 120, 22), r: new Spring(0)
 		};
 	};
-	const paint = (o: Item, dt: number, t: number) => {
+	const paint = (o: Item, dt: number, t: number, swell = 1) => {
 		const word = tl.words[o.k];
 		// The lead keeps coming towards the camera for as long as it is sung, further if it is held.
 		const lasts = Math.max(200, word.end - word.start);
@@ -56,7 +58,7 @@ function tunnel({ host, tl, light, calm }: Room): Scene {
 		const sway = light || calm ? 0 : 3;
 		const x = step(o.x, dt, calm) + Math.sin(t * 0.9 + o.d * 0.5) * sway;
 		const y = step(o.y, dt, calm) + Math.cos(t * 0.7 + o.d) * sway * 0.7;
-		o.el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${step(o.r, dt, calm)}deg) scale(${step(o.s, dt, calm) * lead})`;
+		o.el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${step(o.r, dt, calm)}deg) scale(${step(o.s, dt, calm) * lead * (o.d === 0 ? swell : 1)})`;
 		o.el.style.opacity = String(Math.max(0, Math.min(1, step(o.a, dt, calm))));
 	};
 	return {
@@ -68,12 +70,13 @@ function tunnel({ host, tl, light, calm }: Room): Scene {
 				live.delete(k);
 				gone.push(o);
 				o.d = -1;
-				if (!light) o.el.classList.add('kx-gone');
-				o.x.aim(o.x.x * 2 + (k % 2 ? 40 : -40));
-				o.y.aim(host.clientHeight * 0.6);
-				o.s.aim(light ? 1.6 : 2.6);
-				o.a.k = 320;
-				o.a.c = 36;
+				// Sung: it lifts away and is gone at once, clear of the line that is coming and of the
+				// translation below.
+				o.x.aim(o.x.x + (k % 2 ? 30 : -30));
+				o.y.aim(-host.clientHeight * 0.16);
+				o.s.aim(light ? 1.1 : 1.3);
+				o.a.k = 520;
+				o.a.c = 46;
 				o.a.aim(0);
 			}
 			for (let d = 3; d >= 0; d--) {
@@ -97,9 +100,10 @@ function tunnel({ host, tl, light, calm }: Room): Scene {
 				o.r.aim(d ? side * 1.6 : 0, delay);
 				o.el.classList.toggle('kx-far', d > 1);
 			}
+			return live.get(i)?.el;
 		},
-		frame(dt, t) {
-			for (const o of live.values()) paint(o, dt, t);
+		frame(dt, t, swell) {
+			for (const o of live.values()) paint(o, dt, t, swell);
 			for (let n = gone.length; n--; ) {
 				paint(gone[n], dt, t);
 				if (gone[n].a.x < 0.02) gone.splice(n, 1)[0].el.remove();
@@ -120,6 +124,7 @@ function paragraph({ host, tl, calm }: Room): Scene {
 	p.append(...marks.map((m) => m.el), ...spans.flatMap((el) => [el, ' ']));
 	host.append(p);
 	const scroll = new Spring(0, 90, 17);
+	let first = true;
 	return {
 		show(i) {
 			const at = Math.max(0, i);
@@ -149,7 +154,9 @@ function paragraph({ host, tl, calm }: Room): Scene {
 				m.w.aim(r.w + 10);
 				m.el.style.height = `${r.h}px`;
 			});
-			scroll.aim(-(spans[at].offsetTop + spans[at].offsetHeight / 2), 0.1);
+			scroll.follow(-(spans[at].offsetTop + spans[at].offsetHeight / 2), host.clientHeight * 0.7, 0.1, first);
+			first = false;
+			return i >= 0 ? spans[at] : undefined;
 		},
 		frame(dt) {
 			p.style.transform = `translateY(${step(scroll, dt, calm)}px)`;
@@ -164,6 +171,8 @@ function pop({ host, tl, light, calm }: Room): Scene {
 	let box: HTMLElement | undefined;
 	let row = -1;
 	let pile: HTMLElement[] = [];
+	let shown = -1;
+	let said: HTMLElement | undefined;
 	// A quick word lands without a bounce; a longer one takes its time.
 	const enter = (el: Element, from: Keyframe, delay: number, lasts: number) =>
 		el.animate(calm ? [{ opacity: 0 }, {}] : [from, { opacity: 1, transform: 'none' }], {
@@ -178,6 +187,8 @@ function pop({ host, tl, light, calm }: Room): Scene {
 	return {
 		show(i) {
 			if (i < 0) return;
+			if (i === shown) return said;
+			shown = i;
 			const w = tl.words[i];
 			const kind = (['pile', 'solid', 'slide'] as const)[w.row % 3];
 			if (w.row !== row) {
@@ -194,13 +205,13 @@ function pop({ host, tl, light, calm }: Room): Scene {
 			if (kind === 'pile') {
 				// A jump into the middle of a line shows what was already sung.
 				pile.forEach((el, k) => (el.style.opacity = k < n ? '1' : ''));
-				const el = pile[n];
+				const el = (said = pile[n]);
 				const a = el.getBoundingClientRect();
 				const c = host.getBoundingClientRect();
 				const dx = c.left + c.width / 2 - (a.left + a.width / 2);
 				const dy = c.top + c.height * 0.66 - (a.top + a.height / 2);
 				enter(el, { opacity: 0, transform: light ? 'translateY(.4em)' : `translate(${dx}px,${dy}px) scale(2.1)` }, n ? 40 : 0, w.end - w.start);
-				if (light || calm) return;
+				if (light || calm) return el;
 				// The words already down give way to the one landing, the nearest the most.
 				for (const other of pile.slice(0, n)) {
 					const ox = other.offsetLeft + other.offsetWidth / 2 - (el.offsetLeft + el.offsetWidth / 2);
@@ -212,18 +223,19 @@ function pop({ host, tl, light, calm }: Room): Scene {
 							{ duration: 520, delay: 190, easing: OUT }
 						);
 				}
-				return;
+				return el;
 			}
 			for (const old of box!.children)
 				leave(old, kind === 'solid'
 					? { opacity: 0, transform: 'translateY(-26cqh) scale(1.35)' }
 					: { opacity: 0, transform: 'translateX(38cqw) skewX(12deg)' });
-			const el = make('span', w.text);
+			const el = (said = make('span', w.text));
 			box!.append(el);
 			fit(el, host, 0.9);
 			enter(el, kind === 'solid'
 				? { opacity: 0, transform: `translateY(22cqh) scale(.55) rotate(${w.n % 2 ? 7 : -7}deg)` }
 				: { opacity: 0, transform: 'translateX(-40cqw) skewX(-20deg)' }, 90, w.end - w.start);
+			return el;
 		},
 		frame() {}
 	};
@@ -304,6 +316,7 @@ function handwriting({ host, tl, calm }: Room): Scene {
 	host.append(note);
 	const scroll = new Spring(0, 70, 15);
 	let written = -1;
+	let first = true;
 	return {
 		show(i) {
 			spans.forEach((el, k) => {
@@ -319,7 +332,8 @@ function handwriting({ host, tl, calm }: Room): Scene {
 					{ duration: lasts, easing: 'cubic-bezier(.35,.1,.45,1)' });
 			}
 			written = i;
-			scroll.aim(host.clientHeight * 0.52 - (el.offsetTop + el.offsetHeight / 2), 0.1);
+			scroll.follow(host.clientHeight * 0.52 - (el.offsetTop + el.offsetHeight / 2), host.clientHeight * 0.7, 0.1, first);
+			first = false;
 		},
 		frame(dt) {
 			note.style.transform = `translateY(${step(scroll, dt, calm)}px)`;
@@ -348,6 +362,7 @@ function editorial({ host, tl, calm }: Room): Scene {
 	});
 	host.append(column);
 	const scroll = new Spring(0, 90, 18);
+	let first = true;
 	return {
 		show(i) {
 			const row = tl.words[Math.max(0, i)].row;
@@ -356,7 +371,9 @@ function editorial({ host, tl, calm }: Room): Scene {
 				p.classList.toggle('kx-next', n === row + 1);
 			});
 			spans.forEach((el, k) => el.classList.toggle('kx-hit', k <= i));
-			scroll.aim(host.clientHeight * 0.48 - (lines[row].offsetTop + lines[row].offsetHeight / 2), 0.05);
+			scroll.follow(host.clientHeight * 0.48 - (lines[row].offsetTop + lines[row].offsetHeight / 2), host.clientHeight * 0.7, 0.05, first);
+			first = false;
+			return i >= 0 ? spans[i] : undefined;
 		},
 		frame(dt) {
 			column.style.transform = `translateY(${step(scroll, dt, calm)}px)`;

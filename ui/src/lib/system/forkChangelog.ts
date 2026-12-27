@@ -16,6 +16,19 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.3.1522+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1522
+
+- **Rain lands on the kinetic lyrics**, and splashes on the word being sung.
+- **The sung word strikes on the drum**, harder in the chorus.
+- **Theater mode uses the whole screen** once the controls fade, with no faint box or smeared word.
+- **A new style opens at the line being sung** instead of running down to it, and arrives with a short entrance.
+- **Lyrics without word timing** are shown a line at a time rather than guessed word by word.
+- **Words no longer fade out** during instrumental breaks.
+- **Lyrics of a longer version** are no longer highlighted over a shorter cut; they show as plain text until you nudge their timing.`
+	},
+	{
 		version: '2.3.1435+1226',
 		date: '2026-12-27',
 		body: `Build 20261227-1435

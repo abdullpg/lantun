@@ -958,3 +958,20 @@ async fn providers_are_alive() {
         assert!(hit.has_synced(), "{title}");
     }
 }
+
+#[test]
+fn lyrics_of_a_longer_cut_are_not_highlighted() {
+    let long = |offset_ms| Lyrics {
+        synced: true,
+        provider: "lyricsplus".into(),
+        offset_ms,
+        lines: parse_lrc("[00:02.00]one\n[02:50.00]two"),
+        ..Default::default()
+    };
+    let mut l = long(0);
+    assert!(picking::off_cut(&mut l, Some(62.0)));
+    assert!(!l.synced && l.unaligned);
+    // Lined up by hand, or a track that long: left alone.
+    assert!(!picking::off_cut(&mut long(-60_000), Some(62.0)));
+    assert!(!picking::off_cut(&mut long(0), Some(175.0)));
+}

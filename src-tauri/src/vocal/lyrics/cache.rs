@@ -75,7 +75,14 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
                     return Some(unsync_flat(decode_cached(l)));
                 }
             }
-            if let Some(l) = &cached {
+            let mut cached = cached;
+            if let Some(l) = &mut cached {
+                // Kept in the row: the translation is read from there and must agree.
+                if super::picking::off_cut(l, req.duration) {
+                    if let Ok(json) = serde_json::to_string(l) {
+                        state.db.put_lyrics(&video_id, Some(&json), at);
+                    }
+                }
                 refresh_stale(state, &req, l, now - at);
             }
             return cached.map(decode_cached).map(unsync_flat);
@@ -85,7 +92,8 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
     if crate::http::network_down() && !crate::http::network_reachable().await {
         return None;
     }
-    let (lyrics, cache) = match twin {
+    let duration = req.duration;
+    let (mut lyrics, cache) = match twin {
         Some((song, segments)) => on_video(state, &req, song, &segments).await,
         None => {
             let video = state.is_queued_video(&video_id).await.then(|| req.clone());
@@ -101,6 +109,9 @@ pub(super) async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> O
             (lyrics, cache)
         }
     };
+    if let Some(l) = &mut lyrics {
+        super::picking::off_cut(l, duration);
+    }
     if cache != Cache::No {
         let json = lyrics.as_ref().and_then(|l| serde_json::to_string(l).ok());
         // Stamped as nearly expired, so the row is asked again after `FLAKY_MISS_SECS`.

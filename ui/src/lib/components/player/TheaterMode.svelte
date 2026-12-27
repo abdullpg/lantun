@@ -105,7 +105,7 @@
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import KineticStage from '../lyrics/KineticStage.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
-	import { MODES, STYLES, type KineticMode, type KineticStyle } from '$lib/lyrics/kinetic/core';
+	import { MODES, STYLES, wordTimed, type KineticMode, type KineticStyle } from '$lib/lyrics/kinetic/core';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Switch } from '$lib/components/ui/switch';
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
@@ -814,6 +814,9 @@
 					</label>
 					{@render choices('kinetic.style_label', STYLES, appearance.kineticStyle, (kineticStyle) => setAppearance({ kineticStyle }))}
 					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
+					{#if words && !wordTimed(words.lines)}
+						<p class="text-xs text-muted-foreground">{t('kinetic.lines_hint')}</p>
+					{/if}
 				</Popover.Content>
 			</Popover.Root>
 		{/if}
@@ -853,9 +856,9 @@
 	{#if kineticOn && !cinema}
 		<KineticStage
 			lyrics={words}
-			top={bare ? '0px' : headerH}
-			bottom={bare ? '0px' : `calc(${dockH}px + 6rem)`}
-			right={queueShown && !bare ? '24rem' : '0px'}
+			top={calm ? '0px' : headerH}
+			bottom={calm ? '0px' : `calc(${dockH}px + 6rem)`}
+			right={queueShown && !calm ? '24rem' : '0px'}
 		/>
 	{/if}
 

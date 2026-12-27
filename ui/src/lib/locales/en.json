@@ -3065,6 +3065,7 @@
 		"tulisan": "Handwritten",
 		"style_label": "Style",
 		"mode_label": "Detail",
-		"editorial": "Editorial"
+		"editorial": "Editorial",
+		"lines_hint": "This song has no word timing, so it is shown a line at a time: editorial, book page or handwritten."
 	}
 }

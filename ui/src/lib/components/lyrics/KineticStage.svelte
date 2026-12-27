@@ -22,8 +22,6 @@
 	let host: HTMLElement | undefined = $state();
 	/** The title card: before the first word, and while there are no words to show yet. */
 	let intro = $state(true);
-	/** A long instrumental stretch: the words step back. */
-	let resting = $state(false);
 	// In the romanization where the lyrics panel is set to show it, timed by its words where it has them.
 	const sung = $derived(
 		lyrics?.synced && !lyrics.instrumental
@@ -36,19 +34,28 @@
 	const calm = $derived(reduced.current || appearance.motion !== 'full');
 	/** The line's translation, under the words, when the lyrics panel shows translations. */
 	let gloss = $state('');
-	/** The newest low-end hit, 0 to 1, until a frame has taken it. */
+	/** The newest drum hit, 0 to 1, until a frame has taken it. */
 	let beat = 0;
 
-	// Full detail only: the words swell with the bass. Listening turns mpv's analyzer filters on, so
-	// it stops with the music and with the window out of sight.
+	// The sung word strikes on the drum. Listening turns mpv's analyzer filters on, so it is not done
+	// at light detail, and it stops with the music and with the window out of sight.
 	$effect(() => {
-		if (appearance.kineticMode !== 'max' || calm || playback.paused || !view.visible) return;
+		if (appearance.kineticMode === 'light' || calm || playback.paused || !view.visible) return;
 		let floor = -60;
+		let before = -60;
+		let hit = 0;
 		return subscribeSpectrum((db) => {
 			const low = db.slice(0, Math.ceil(db.length / 5));
 			const level = low.reduce((a, b) => a + b, 0) / low.length;
-			floor += (level - floor) * 0.08;
-			beat = Math.max(0, Math.min(1, (level - floor) / 10));
+			// A beat is the low end jumping up, not merely being loud: a held bass note hits once.
+			const jump = level - before;
+			before = level;
+			floor += (level - floor) * 0.05;
+			const now = performance.now();
+			if (jump > 3 && level > floor + 2 && now - hit > 140) {
+				hit = now;
+				beat = Math.min(1, jump / 9);
+			}
 		});
 	});
 
@@ -70,6 +77,17 @@
 		void appearance.lyricFont;
 		const gap = light ? 1000 / 30 : appearance.smoothFrames ? 0 : 1000 / 60;
 		let punch = 0;
+		let sung: HTMLElement | undefined;
+		// A whole line needs far less of a strike than one word to be felt.
+		const strength = (appearance.kineticMode === 'max' ? 0.11 : 0.07) * (tl.timed ? 1 : 0.35);
+		// The rain reads this: it splashes on the word being sung and follows it.
+		const mark = (word: HTMLElement | undefined) => {
+			if (word === sung) return;
+			sung?.removeAttribute('data-singing');
+			if (sung) sung.style.scale = '';
+			sung = word;
+			sung?.setAttribute('data-singing', '');
+		};
 		gloss = '';
 		let scene: Scene | undefined;
 		let look = '';
@@ -84,13 +102,23 @@
 			const row = tl.words[Math.max(0, at)].row;
 			const next = lookFor(style, row, tl);
 			if (next !== look) {
+				const changed = !!look;
 				look = next;
 				el.replaceChildren();
 				el.dataset.look = next;
 				scene = SCENES[next]({ host: el, tl, light, calm: still });
+				// A new style arrives rather than appearing: type comes in from nearer the eye, a sheet is
+				// laid down on the desk.
+				if (changed && !still)
+					el.animate(
+						next === 'halaman' || next === 'tulisan'
+							? [{ opacity: 0, translate: '0 10cqh', rotate: '-2.5deg' }, { opacity: 1 }]
+							: [{ opacity: 0, scale: 1.09 }, { opacity: 1 }],
+						{ duration: 480, easing: 'cubic-bezier(.23,1,.32,1)' }
+					);
 			}
 			el.toggleAttribute('data-chorus', !light && tl.chorus.has(row));
-			scene!.show(at);
+			mark(scene!.show(at) || undefined);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
 			gloss = glossed && said && said.toLowerCase() !== line!.text.trim().toLowerCase() ? said : '';
@@ -112,12 +140,13 @@
 				show();
 			}
 			intro = i < 0;
-			const next = tl.words[i + 1];
-			resting = i >= 0 && ms > tl.words[i].end + 4000 && (!next || next.start - ms > 600);
-			scene!.frame(dt, now / 1000);
-			punch = Math.max(beat, punch * Math.exp(-dt * 9));
+			punch = Math.max(beat, punch * Math.exp(-dt * 10));
 			beat = 0;
-			el.style.scale = look === 'terowongan' || look === 'pop' ? String(1 + punch * 0.035) : '';
+			// The chorus hits harder.
+			const swell = 1 + punch * strength * (el.hasAttribute('data-chorus') ? 1.6 : 1);
+			// The tunnel places its words by transform, so it takes the beat in with that.
+			if (sung && look !== 'terowongan') sung.style.scale = String(swell);
+			scene!.frame(dt, now / 1000, swell);
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
 			if (idle < 2 && view.visible) cancel = frameAfter(gap, draw);
@@ -158,14 +187,10 @@
 	style:bottom
 	style:right
 	style:--kx-lyric={appearance.lyricFont || null}
+	style:--kx-weight={appearance.lyricFont ? 700 : null}
 >
-	<svg width="0" height="0" class="absolute" aria-hidden="true">
-		<filter id="kx-smear" x="-20%" y="-60%" width="140%" height="220%">
-			<feGaussianBlur stdDeviation="1 14" />
-		</filter>
-	</svg>
 	<!-- The words are drawn for the eye; the lyrics tab is where they are read. -->
-	<div bind:this={host} class="kx" class:kx-resting={resting} aria-hidden="true"></div>
+	<div bind:this={host} class="kx" data-rain aria-hidden="true"></div>
 	{#if gloss && !intro}
 		<p class="kx-gloss">{gloss}</p>
 	{/if}
@@ -224,19 +249,15 @@
 		pointer-events: none;
 		container-type: size;
 		--kx-soft: color-mix(in oklab, var(--primary) 45%, var(--foreground));
-		--kx-deep: color-mix(in oklab, var(--primary) 62%, #000);
 		--kx-display: 'Kx Display', 'Sitka Display', Georgia, serif;
 		--kx-book: 'Kx Book', 'Sitka Text', Georgia, serif;
 		/* What keeps the words readable over whatever the backdrop is doing. */
-		background: radial-gradient(60% 60% at 50% 50%, color-mix(in oklab, var(--background) 55%, transparent), transparent);
+		/* `closest-side`: it has faded out by the edges, so the stage shows no box. */
+		background: radial-gradient(closest-side, color-mix(in oklab, var(--background) 55%, transparent), transparent);
 	}
 	.kx {
 		position: absolute;
 		inset: 0;
-		transition: opacity var(--dur-slow, 0.5s) ease-out;
-	}
-	.kx-resting {
-		opacity: 0.2;
 	}
 	.kx-title {
 		position: absolute;
@@ -257,15 +278,13 @@
 
 	/* Tunnel */
 	.kx :global(.kx-queue) {
-		font: 400 min(12cqw, 26cqh) / 1.1 var(--kx-lyric, var(--kx-display));
+		/* The display face has one weight; a chosen lyric font needs the bold to carry this size. */
+		font: var(--kx-weight, 400) min(12cqw, 26cqh) / 1.1 var(--kx-lyric, var(--kx-display));
 		letter-spacing: -0.015em;
 		color: var(--foreground);
 	}
 	.kx :global(.kx-far) {
 		color: var(--kx-soft);
-	}
-	.kx :global(.kx-gone) {
-		filter: url(#kx-smear);
 	}
 
 	/* Paragraph */
@@ -285,6 +304,7 @@
 		will-change: transform;
 	}
 	.kx :global(.kx-para span) {
+		display: inline-block;
 		position: relative;
 		z-index: 1;
 		color: color-mix(in oklab, var(--foreground) 36%, transparent);
@@ -320,23 +340,14 @@
 		font-size: min(19cqw, 40cqh);
 		font-weight: 700;
 		line-height: 1.1;
-		color: var(--kx-soft);
+		color: var(--foreground);
 	}
 	.kx :global(.kx-solid > span) {
 		font-size: min(24cqw, 52cqh);
 		color: var(--primary);
-		text-shadow:
-			0 0.012em var(--kx-deep),
-			0 0.024em var(--kx-deep),
-			0 0.036em var(--kx-deep),
-			0 0.048em var(--kx-deep),
-			0 0.06em var(--kx-deep),
-			0 0.072em var(--kx-deep),
-			0 0.09em 0.08em #0008;
 	}
 	.kx :global(.kx-slide > span) {
 		font-style: italic;
-		-webkit-box-reflect: below -0.12em linear-gradient(transparent 62%, rgb(0 0 0 / 0.35));
 	}
 	.kx :global(.kx-pile) {
 		position: absolute;
@@ -350,7 +361,7 @@
 		font-size: min(8cqw, 17cqh);
 		font-weight: 700;
 		line-height: 1.2;
-		color: var(--kx-soft);
+		color: var(--foreground);
 	}
 	.kx :global(.kx-pile > span) {
 		display: inline-block;
@@ -516,6 +527,8 @@
 		transform-origin: 50% 100%;
 	}
 	.kx :global(.kx-now .kx-roll:not(.kx-hit)) {
+		/* Not there yet, for the rain too. */
+		visibility: hidden;
 		transform: translateY(105%) rotateX(40deg);
 	}
 	.kx :global(.kx-held) {
@@ -534,7 +547,7 @@
 	.kx-gloss {
 		position: absolute;
 		right: 12cqw;
-		bottom: 2.5cqh;
+		bottom: 12cqh;
 		left: 12cqw;
 		text-align: center;
 		text-wrap: balance;
@@ -544,6 +557,6 @@
 	}
 	/* Every style stops short of the translation under it. */
 	.kx-stage[data-gloss] .kx {
-		bottom: 11cqh;
+		bottom: 19cqh;
 	}
 </style>

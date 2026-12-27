@@ -2,15 +2,28 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 2.3.1435+1226 (2026-12-27)
+## 2.3.1522+1226 (2026-12-27)
 
 Rilis 2.3 pertama. Sejak 2.2.3:
 
+- Lirik kinetik di mode teater: tujuh gaya, tiga tingkat detail, mengikuti font lirik, romanisasi, dan terjemahan.
 - Plugin (WebAssembly, bertanda tangan): Saring Versi, Salin Lirik, Cari di Web.
 - Island: mini player menempel di tengah atas layar.
+- Lirik video musik diselaraskan lewat subtitle.
+- Layar tidak tidur saat mode teater atau video diputar.
 - Lebih ringan, dan kode ditata ulang per fitur.
 
-Di versi ini:
+Perbaikan di versi ini:
+
+- Hujan di kaca kini mengenai lirik kinetik, dan memercik di kata yang dinyanyikan.
+- Kata yang dinyanyikan memukul mengikuti dentum, lebih keras saat reff.
+- Mode teater memakai seluruh layar saat kontrol tersembunyi, tanpa garis kotak dan coretan buram.
+- Gaya yang berganti langsung muncul di baris aktif, dengan transisi masuk singkat.
+- Lirik yang tidak punya waktu per kata tampil per baris (editorial, halaman buku, atau tulisan tangan), tidak lagi ditebak per kata.
+- Kata-kata tidak lagi memudar saat jeda instrumental.
+- Lirik versi panjang tidak lagi disorot di potongan yang lebih pendek (tampil sebagai teks biasa; geser waktunya kalau mau menyamakan sendiri).
+
+## 2.3.1435+1226 (2026-12-27)
 
 - Lirik kinetik di mode teater: terowongan, paragraf, pop, halaman buku, tulisan tangan, dan editorial, atau dipilih otomatis mengikuti lagu. Ada mode ringan, standar, dan maksimal (ikut bass). Semua diatur dari tombol teks di atas mode teater.
 - Mengikuti setelan: font lirik, romanisasi, terjemahan, gerak, dan gerakan halus.

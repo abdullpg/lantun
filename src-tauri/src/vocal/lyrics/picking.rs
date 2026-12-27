@@ -308,6 +308,18 @@ pub(super) fn overruns(l: &Lyrics, duration: Option<f64>) -> bool {
             .is_some_and(|(d, last)| last > d + 8.0)
 }
 
+/// Lyrics of a longer cut that nobody lined up by hand: shown without a highlight, which would
+/// point at the wrong words, until nudged (`set_offset`). The fallback and a hand-picked source
+/// both get this far with them.
+pub(super) fn off_cut(l: &mut Lyrics, duration: Option<f64>) -> bool {
+    let off = l.offset_ms == 0 && overruns(l, duration);
+    if off {
+        l.synced = false;
+        l.unaligned = true;
+    }
+    off
+}
+
 /// A synced lyric's own last cue, in seconds: the cheapest signal for "is this actually the same
 /// cut" available once a provider has already done its own matching — a recording even a few
 /// seconds longer or shorter than the track drifts audibly by the last line.
