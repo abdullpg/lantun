@@ -7,6 +7,8 @@
 .kx .kx-sea canvas {
 	width: 100%;
 	height: 100%;
+	/* From one line's framing to the next (`SHOTS`). */
+	transition: transform 1.2s cubic-bezier(0.45, 0, 0.2, 1);
 }
 .kx .kx-pair {
 	position: absolute;
@@ -27,13 +29,37 @@
 	font-size: 0.45em;
 	opacity: 0.72;
 }
-/* A whole line at a time. */
-.kx .kx-long {
+.kx .kx-pair[data-side='mid'] {
+	top: 63%;
+	left: 50%;
+	translate: -50% -50%;
+}
+.kx .kx-pair[data-side='right'] {
+	top: 38%;
 	right: 9cqw;
+	left: auto;
+}
+.kx .kx-pair[data-side='mid'] p {
+	margin-inline: auto;
+	transform-origin: 50% 100%;
+}
+.kx .kx-pair[data-side='right'] p {
+	margin-left: auto;
+	transform-origin: 100% 100%;
+}
+/* A whole line at a time. */
+.kx .kx-long,
+.kx .kx-long[data-side] {
+	top: 50%;
+	right: 9cqw;
+	left: 9cqw;
+	translate: 0 -50%;
+	text-align: center;
 	font-size: min(7cqw, 13cqh);
 	line-height: 1.08;
 }
 .kx .kx-long p {
 	width: auto;
+	margin-inline: 0;
 	text-wrap: balance;
 }

@@ -307,7 +307,12 @@ impl AppState {
             duration: (secs > 0).then_some(secs as f64),
             searched: false,
         };
-        let song = crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
+        let song = crate::translate::SongInfo::new(
+            &req.title,
+            &req.artists,
+            req.album.as_deref(),
+            item.album_id.as_deref(),
+        );
         tauri::async_runtime::spawn(async move {
             let video_id = req.video_id.clone();
             let again = req.clone();

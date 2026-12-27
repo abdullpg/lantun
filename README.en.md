@@ -53,12 +53,26 @@ you like, a rainy street behind fogged glass, or one of several quieter moving b
 
 **Theater mode and kinetic lyrics** (`T`). The text button at the top right animates the lyrics word
 by word, in 22 styles, among them retro (a real typewriter, cassette, record sleeve and TV), wide
-lens, typed, waves, flowers, film, phone screens and handwriting, or picked for each section on
-Automatic, going by what the lyrics say. The cover flows behind them, a light follows the word being
-sung, and the camera width can be set. Three detail levels: Light, Standard and Full. Your lyric font, romanization,
-translation and motion settings are followed, and the screen stays on while music plays. **F1** hides every control without moving anything.
-**Wallpaper mode** (in the kinetic menu or Settings > Appearance) gives a local address to open in
-Wallpaper Engine or Lively; Lantun has to keep running.
+lens, typed, waves, flowers, film, phone screens, handwriting and **brat** (one flat field of colour
+that changes with every line, led by the green and the white), or picked for each section on
+Automatic, going by what the lyrics say.
+
+![Six kinetic lyric styles over the rain backdrop](assets/docs/lantun-kinetik.png)
+
+*The song, lyrics and cover in the picture are made up for it.*
+
+The lyrics stand on whatever backdrop the theater already has (turn on the styles' own backgrounds if
+you prefer), the line just sung stays below on a slip of paper with its translation in handwriting,
+and the camera closes in once a line has been read. Translation through Groq is also given the title,
+artist, album and album description, and told to invent nothing. Three detail levels: Light, Standard
+and Full. **F1** hides every control without moving anything. **Wallpaper mode** gives a local address
+to open in Wallpaper Engine or Lively, with the same theme, backdrop and clock as theater mode;
+Lantun has to keep running. All of it is under Settings > **Theater & wallpaper**.
+
+**Mini island.** Away from the app, a small island drops from the top of the screen. Hover it for
+controls and a panel with search, library, queue and lyric sources.
+
+![The island's search and library panel](assets/docs/lantun-island.png)
 
 **Equalizer and effects.** The **Audio** page has a simple view, a slider view with meters, and a
 curve. 10, 15 or 31 bands or parametric, presets you can import and export, headphone presets from

@@ -20,6 +20,7 @@ import { retro } from './retro.ts';
 import { gelombang } from './gelombang.ts';
 import { lensa } from './lensa.ts';
 import { ketik } from './ketik.ts';
+import { brat } from './brat.ts';
 
 export type { Room, Scene } from './common.ts';
 
@@ -35,6 +36,7 @@ export const SCENES = {
 	gelombang,
 	lensa,
 	ketik,
+	brat,
 	layar: screens,
 	senja: dusk,
 	kolase: collage,

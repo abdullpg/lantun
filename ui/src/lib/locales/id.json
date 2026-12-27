@@ -795,6 +795,8 @@
 			"shown_when": "Ditampilkan ketika \"{setting}\" menyala"
 		},
 		"tabs": {
+			"stage_hint": "Latar, hujan, lirik kinetik, wallpaper, dan island.",
+			"stage": "Theater & wallpaper",
 			"general": "Umum",
 			"general_hint": "Bahasa, saat aplikasi dibuka, dan jendela.",
 			"discord": "Discord",
@@ -881,6 +883,8 @@
 			"share_yes": "Bagikan"
 		},
 		"sections": {
+			"floating": "Wallpaper dan island",
+			"background": "Latar",
 			"language": "Bahasa",
 			"activity": "Aktivitas",
 			"system": "Sistem",
@@ -3052,6 +3056,8 @@
 		"try": "Coba"
 	},
 	"kinetic": {
+		"wallpaper_waiting": "Menunggu aplikasi wallpaper membuka alamatnya",
+		"wallpaper_connected": "Tersambung ({count})",
 		"toggle": "Lirik kinetik",
 		"auto": "Otomatis",
 		"sorot": "Sorot",
@@ -3067,7 +3073,7 @@
 		"ketik": "Ketik",
 		"wide_label": "Lebar kamera",
 		"live": "Latar sampul bergerak",
-		"stickers": "Stiker meme",
+		"own_background": "Latar bawaan tiap gaya",
 		"roda": "Roda",
 		"layar": "Layar",
 		"wallpaper": "Mode wallpaper",
@@ -3089,6 +3095,7 @@
 		"style_label": "Gaya",
 		"mode_label": "Mode",
 		"editorial": "Editorial",
+		"brat": "Brat",
 		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris: editorial, halaman buku, atau tulisan tangan.",
 		"color_label": "Warna",
 		"color_cover": "Dari sampul",

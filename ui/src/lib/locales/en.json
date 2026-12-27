@@ -903,6 +903,8 @@
 			"shown_when": "Shown when “{setting}” is on"
 		},
 		"tabs": {
+			"stage_hint": "Background, rain, kinetic lyrics, wallpaper and the island.",
+			"stage": "Theater & wallpaper",
 			"plugins": "Plugins",
 			"plugins_hint": "Small add-ons that run in a sandbox.",
 			"general": "General",
@@ -989,6 +991,8 @@
 			"share_yes": "Share"
 		},
 		"sections": {
+			"floating": "Wallpaper and island",
+			"background": "Background",
 			"language": "Language",
 			"activity": "Activity",
 			"system": "System",
@@ -3052,6 +3056,8 @@
 		}
 	},
 	"kinetic": {
+		"wallpaper_waiting": "Waiting for a wallpaper app to open the address",
+		"wallpaper_connected": "Connected ({count})",
 		"toggle": "Kinetic lyrics",
 		"auto": "Automatic",
 		"sorot": "Spotlight",
@@ -3067,7 +3073,7 @@
 		"ketik": "Typed",
 		"wide_label": "Camera width",
 		"live": "Living cover background",
-		"stickers": "Meme stickers",
+		"own_background": "Each style's own background",
 		"roda": "Reel",
 		"layar": "Screens",
 		"wallpaper": "Wallpaper mode",
@@ -3089,6 +3095,7 @@
 		"style_label": "Style",
 		"mode_label": "Detail",
 		"editorial": "Editorial",
+		"brat": "Brat",
 		"lines_hint": "This song has no word timing, so it is shown a line at a time: editorial, book page or handwritten.",
 		"color_label": "Colour",
 		"color_cover": "From the cover",

@@ -1,5 +1,5 @@
 // Self-check for `feel.ts`: node --experimental-strip-types feel.check.ts
-import { feelOf, moodOfLines, stickerFor, turnFor, TURNS } from './feel.ts';
+import { feelOf, moodOfLines, turnFor, TURNS } from './feel.ts';
 import type { Word } from './core.ts';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -16,10 +16,6 @@ eq(feelOf('table'), '');
 // A whole line in one entry is read word by word, and the feeling named most wins.
 eq(moodOfLines([line('I love you'), line('cry cry in the night')]), 'sedih');
 eq(moodOfLines([line('the table')]), '');
-
-// The same song gets the same stickers, and two sections running differ.
-eq(stickerFor('cinta', 2, 7), stickerFor('cinta', 2, 7));
-ok(!same(stickerFor('', 0, 3), stickerFor('', 1, 3)), 'two sections running share a sticker');
 
 const calm = { gap: 0, chorus: false, mood: '' as const, speed: 2, section: 0 };
 eq(turnFor({ ...calm, gap: 5000, chorus: true }), 'gelap');

@@ -33,11 +33,15 @@ export const miniReady = () => invoke<void>('mini_ready');
 /** Wallpaper mode (`services/wallpaper.rs`): serve the page, stop, and tell it what is playing. */
 export const wallStart = (key: string) => invoke<string>('wall_start', { key });
 export const wallStop = () => invoke<void>('wall_stop');
+/** How many wallpaper pages are connected right now. */
+export const wallWatchers = () => invoke<number>('wall_watchers');
 export const wallPublish = (kind: 'state' | 'clock', data: string) => invoke<void>('wall_publish', { kind, data });
 /** Close the widget and bring the app back. */
 export const closeMini = () => invoke<void>('close_mini');
 /** Shrink the widget to its compact size, or back (#301). Remembered for the next open. */
 export const setMiniIsland = (island: boolean) => invoke<void>('set_mini_island', { island });
+export const setMiniIslandPanel = (open: boolean, typing: boolean) =>
+	invoke<void>('set_mini_island_panel', { open, typing });
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
 /** Open the floating lyrics window (Rust lyricswindow.rs), or close it. The app stays as it is. */
 export const toggleLyricsWindow = () => invoke<void>('toggle_lyrics_window');

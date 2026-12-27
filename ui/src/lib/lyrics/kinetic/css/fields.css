@@ -145,13 +145,11 @@
 /* Depth: the big words stand off the field, and the neon ones bloom into the dark. */
 .kx-stage[data-field] .kx-mid > span,
 .kx-stage[data-field] .kx-phrase {
-	text-shadow:
-		0.02em 0.03em 0 color-mix(in oklab, var(--kx-bg) 45%, black),
-		0.05em 0.09em 0.22em rgb(0 0 0 / 0.35);
+	text-shadow: 0 0.04em 0.24em rgb(0 0 0 / 0.3);
 }
 .kx-stage[data-field] .kx-reel.kx-now.kx-boxed {
 	text-shadow: none;
-	box-shadow: 0.06em 0.09em 0 rgb(0 0 0 / 0.35);
+	box-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.25);
 }
 /* On off-black the lamp is only a breath of warmth, and no grade tints it. */
 .kx-stage:is([data-field='a'], [data-field='b']) .kx-shade {

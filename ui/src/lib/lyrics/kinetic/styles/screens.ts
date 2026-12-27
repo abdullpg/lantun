@@ -10,6 +10,9 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 	const world = host.appendChild(make('div', '', 'kx-screen'));
 	const cam = { x: new Spring(0, 55, 12), y: new Spring(0, 55, 12), s: new Spring(1, 42, 10), r: new Spring(0, 40, 10) };
 	let row = -1;
+	/** Close on the line being written, or back far enough to see the phone. */
+	let near = false;
+	let since = 0;
 	let kind = '';
 	let list: HTMLElement | undefined;
 	let line: Line | undefined;
@@ -98,9 +101,11 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 		for (let n: HTMLElement | null = line.item; n && n !== world; n = n.offsetParent as HTMLElement | null)
 			[x, y] = [x + n.offsetLeft, y + n.offsetTop];
 		const [W, H] = [host.clientWidth, host.clientHeight];
-		const fx = W / 2 + (x + line.item.offsetWidth / 2 - W / 2) * 0.5;
+		const fx = W / 2 + (x + line.item.offsetWidth / 2 - W / 2) * (near ? 0.3 : 0.5);
 		const fy = y + line.item.offsetHeight / 2;
-		const s = kind === 'cari' ? 1.2 : 1.28;
+		// Close: the phone's width takes most of the stage's, so the words are read from across a room.
+		const phone = world.firstElementChild as HTMLElement;
+		const s = near ? Math.max(1.3, Math.min(2.3, (W * 0.64) / phone.offsetWidth)) : kind === 'cari' ? 1.2 : 1.28;
 		const tilt = kind === 'cari' ? 0 : row % 2 ? 1.6 : -1.6;
 		const to = [W / 2 - fx * s, H * 0.5 - fy * s, s, tilt];
 		[cam.x, cam.y, cam.s, cam.r].forEach((c, n) => (cut ? c.set(to[n]) : c.aim(to[n])));
@@ -124,6 +129,10 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 	};
 
 	let said: HTMLElement | undefined;
+	// Words of an untimed line not typed yet. Each goes in when it is due: put in early and unseen,
+	// it pushed the caret and the card ahead of the text.
+	let due: { word: string; at: number }[] = [];
+	let clock = 0;
 	return {
 		show(i) {
 			const w = tl.words[Math.max(0, i)];
@@ -131,11 +140,17 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 			let built = false;
 			if (fresh) {
 				// Finish the line being left, then open a new one.
-				if (line) for (const x of tl.rows[row].slice(line.said)) say(x.text, 0);
+				if (line) {
+					for (const x of tl.timed ? tl.rows[row].slice(line.said).map((w) => w.text) : due.map((d) => d.word)) say(x, 0);
+				}
+				due = [];
 				line?.el.querySelector('.kx-caret')?.remove();
 				built = !(w.row === row + 1 && screenOf(sectionsOf(tl)[w.row]) === kind);
 				if (built) build(w.row);
 				row = w.row;
+				// A screen opens whole; then in on the lines, stepping back every third one.
+				since = built ? 0 : since + 1;
+				near = since % 3 !== 0;
 				line = add(row);
 				if (!calm && !built)
 					line.item.animate(
@@ -151,11 +166,17 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 			const words = tl.timed || i < 0 ? tl.rows[row].slice(line!.said, upto).map((x) => x.text) : line!.said ? [] : tl.rows[row][0].text.split(/\s+/);
 			const whole = tl.rows[row][0];
 			const pace = tl.timed ? 30 : Math.max(120, Math.min(420, ((whole.end - whole.start) * 0.7) / Math.max(1, words.length)));
-			words.forEach((word, k) => (said = say(word, k * pace)));
+			if (tl.timed || calm) words.forEach((word, k) => (said = say(word, k * pace)));
+			else if (words.length) {
+				said = say(words[0], 0);
+				due = words.slice(1).map((word, k) => ({ word, at: clock + ((k + 1) * pace) / 1000 }));
+			}
 			look(built);
 			return said;
 		},
 		frame(dt) {
+			clock += dt;
+			while (due.length && due[0].at <= clock) said = say(due.shift()!.word, 0);
 			if (line) look(false);
 			const [x, y, s, r] = [cam.x, cam.y, cam.s, cam.r].map((c) => step(c, dt, calm));
 			world.style.transform = `translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;

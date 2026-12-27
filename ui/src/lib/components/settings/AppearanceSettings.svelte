@@ -36,6 +36,7 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import ColorPicker from '$lib/components/shell/ColorPicker.svelte';
 	import WallpaperSetting from './WallpaperSetting.svelte';
+	import { MODES as KINETIC_MODES, STYLES } from '$lib/lyrics/kinetic/core';
 	import IslandSetting from './IslandSetting.svelte';
 	import Segmented from '../shell/Segmented.svelte';
 	import { slideMark } from '$lib/motion/slidemark';
@@ -73,8 +74,8 @@
 		type Custom
 	} from '$lib/theme/theme.svelte';
 
-	// One component, four small tabs: they share the preview, the font state and the row shape.
-	let { view }: { view: 'themes' | 'layout' | 'player' | 'motion' } = $props();
+	// One component, five small tabs: they share the preview, the font state and the row shape.
+	let { view }: { view: 'themes' | 'layout' | 'player' | 'stage' | 'motion' } = $props();
 
 
 	const GROUP = 'mb-5 last:mb-1';
@@ -531,6 +532,43 @@
 					control: openPlayerSwitch
 				})}
 				{@render row({
+					title: t('settings.themes.vinyl'),
+					desc: t('settings.themes.vinyl_hint'),
+					control: vinylSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.lyric_align'),
+					desc: t('settings.themes.lyric_align_hint'),
+					below: lyricAlignPicker
+				})}
+				{@render row({
+					title: t('settings.themes.lyric_fx'),
+					desc: t('settings.themes.lyric_fx_hint'),
+					below: lyricFxPicker
+				})}
+				<details class="group/adv">
+<summary class="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground marker:content-[''] after:float-right after:content-['+'] group-open/adv:after:content-['-']">{t('settings.themes.advanced')}</summary>
+<div class="divide-y divide-border/60 border-t border-border/60">
+				{@render row({
+					title: t('settings.themes.popup_light'),
+					desc: t('settings.themes.popup_light_hint'),
+					control: popupLightSwitch
+				})}
+				{@render row({
+					title: t('settings.themes.glass'),
+					desc: t('settings.themes.glass_hint'),
+					control: glassSwitch
+				})}
+</div>
+</details>
+			</div>
+		</section>
+
+		{:else if view === 'stage'}
+		<section class={GROUP}>
+			<h3 class={LABEL}>{t('settings.sections.background')}</h3>
+			<div data-settings-card class={CARD}>
+				{@render row({
 					title: t('settings.themes.artwork_background'),
 					desc: t('settings.themes.artwork_background_hint'),
 					control: artworkBgSwitch
@@ -546,27 +584,20 @@
 					control: livingBgSwitch
 				})}
 				{@render row({
-					title: t('settings.themes.vinyl'),
-					desc: t('settings.themes.vinyl_hint'),
-					control: vinylSwitch
-				})}
-				{@render row({
 					title: t('settings.themes.backdrop'),
 					desc: t('settings.themes.backdrop_hint'),
 					below: backdropPicker
 				})}
-				{@render row({
-					title: t('settings.themes.lyric_align'),
-					desc: t('settings.themes.lyric_align_hint'),
-					below: lyricAlignPicker
-				})}
-				{@render row({
-					title: t('settings.themes.lyric_fx'),
-					desc: t('settings.themes.lyric_fx_hint'),
-					below: lyricFxPicker
-				})}
-				<div class="px-4 py-3"><WallpaperSetting /></div>
-				<div class="border-t border-border/60 px-4 py-3"><IslandSetting /></div>
+			</div>
+		</section>
+		<section class={GROUP}>
+			<h3 class={LABEL}>{t('kinetic.toggle')}</h3>
+			<div data-settings-card class={CARD}>
+				{@render row({ title: t('kinetic.toggle'), control: kineticSwitch })}
+				{@render row({ title: t('kinetic.style_label'), control: kineticStyleSelect })}
+				{@render row({ title: t('kinetic.mode_label'), control: kineticModeSelect })}
+				{@render row({ title: t('kinetic.live'), control: kineticLiveSwitch })}
+				{@render row({ title: t('kinetic.own_background'), control: kineticOwnSwitch })}
 				{@render row({
 					title: t('settings.themes.theater_clock'),
 					desc: t('settings.themes.theater_clock_hint'),
@@ -582,21 +613,13 @@
 						control: theaterClockFormatSelect
 					})}
 				{/if}
-<details class="group/adv">
-<summary class="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground marker:content-[''] after:float-right after:content-['+'] group-open/adv:after:content-['-']">{t('settings.themes.advanced')}</summary>
-<div class="divide-y divide-border/60 border-t border-border/60">
-				{@render row({
-					title: t('settings.themes.popup_light'),
-					desc: t('settings.themes.popup_light_hint'),
-					control: popupLightSwitch
-				})}
-				{@render row({
-					title: t('settings.themes.glass'),
-					desc: t('settings.themes.glass_hint'),
-					control: glassSwitch
-				})}
-</div>
-</details>
+			</div>
+		</section>
+		<section class={GROUP}>
+			<h3 class={LABEL}>{t('settings.sections.floating')}</h3>
+			<div data-settings-card class={CARD}>
+				<div class="px-4 py-3"><WallpaperSetting /></div>
+				<div class="px-4 py-3"><IslandSetting /></div>
 			</div>
 		</section>
 		{:else}
@@ -913,6 +936,39 @@
 		checked={appearance.coverLyric}
 		onCheckedChange={(on) => setAppearance({ coverLyric: on })}
 	/>{/snippet}
+{#snippet kineticSwitch()}<Switch
+		checked={appearance.theaterKinetic}
+		onCheckedChange={(theaterKinetic) => setAppearance({ theaterKinetic })}
+	/>{/snippet}
+{#snippet kineticLiveSwitch()}<Switch
+		checked={appearance.kineticLive}
+		disabled={!appearance.kineticOwnBackground}
+		onCheckedChange={(kineticLive) => setAppearance({ kineticLive })}
+	/>{/snippet}
+{#snippet kineticOwnSwitch()}<Switch
+		checked={appearance.kineticOwnBackground}
+		onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })}
+	/>{/snippet}
+{#snippet kineticStyleSelect()}
+	<Select.Root type="single" value={appearance.kineticStyle} onValueChange={(v) => setAppearance({ kineticStyle: v as typeof appearance.kineticStyle })}>
+		<Select.Trigger class="w-44" aria-label={t('kinetic.style_label')}>{t(`kinetic.${appearance.kineticStyle}`)}</Select.Trigger>
+		<Select.Content>
+			{#each STYLES as v (v)}
+				<Select.Item value={v} label={t(`kinetic.${v}`)}>{t(`kinetic.${v}`)}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet kineticModeSelect()}
+	<Select.Root type="single" value={appearance.kineticMode} onValueChange={(v) => setAppearance({ kineticMode: v as typeof appearance.kineticMode })}>
+		<Select.Trigger class="w-44" aria-label={t('kinetic.mode_label')}>{t(`kinetic.${appearance.kineticMode}`)}</Select.Trigger>
+		<Select.Content>
+			{#each KINETIC_MODES as v (v)}
+				<Select.Item value={v} label={t(`kinetic.${v}`)}>{t(`kinetic.${v}`)}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
 {#snippet coverLyricRomanizedSwitch()}<Switch
 		checked={appearance.coverLyricRomanized}
 		disabled={!appearance.coverLyric}

@@ -321,6 +321,6 @@
 	gap: 0.7em;
 	margin: 0.7em 0;
 }
-.kx-stage[data-gloss] .kx .kx-suggest {
+.kx-stage[data-foot] .kx .kx-suggest {
 	display: none;
 }

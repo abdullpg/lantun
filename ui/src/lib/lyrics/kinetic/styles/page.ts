@@ -40,9 +40,9 @@ export function page({ host, tl, light, calm }: Room): Scene {
 			}
 			spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && k <= w.n));
 			const el = spans[w.n];
-			const x = host.clientWidth / 2 - el.offsetLeft - el.offsetWidth / 2;
+			const x = sheet!.offsetWidth <= host.clientWidth ? 0 : host.clientWidth / 2 - el.offsetLeft - el.offsetWidth / 2;
 			const y = host.clientHeight / 2 - el.offsetTop - el.offsetHeight / 2;
-			if (fresh) [cam.x.x, cam.y.x, cam.s.x] = [x + host.clientWidth * 0.22, y + host.clientHeight * 0.35, 0.9];
+			if (fresh) [cam.x.x, cam.y.x, cam.s.x] = [x && x + host.clientWidth * 0.22, y + host.clientHeight * 0.35, 0.9];
 			cam.x.aim(x);
 			cam.y.aim(y);
 			cam.s.aim(1);

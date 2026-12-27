@@ -211,8 +211,8 @@ export const appearance = $state({
 	kineticWide: 30,
 	/** The cover flows behind the words instead of a flat field. */
 	kineticLive: true,
-	/** A meme sticker with each section of the song. */
-	kineticStickers: true,
+	/** The kinetic styles' own pictures and fields, in place of theater's background. */
+	kineticOwnBackground: false,
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
 	wallpaper: false,
 	wallKey: '',
@@ -805,7 +805,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
-			'wallRainOn', 'kineticLive', 'kineticStickers',
+			'wallRainOn', 'kineticLive', 'kineticOwnBackground',
 			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];

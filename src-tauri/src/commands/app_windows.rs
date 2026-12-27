@@ -45,6 +45,11 @@ pub async fn wall_stop() -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+pub fn wall_watchers() -> usize {
+    crate::services::wallpaper::watchers()
+}
+
 /// What the wallpaper page shows, from the app that knows.
 #[tauri::command]
 pub async fn wall_publish(kind: String, data: String) -> Result<(), String> {
@@ -69,6 +74,15 @@ pub async fn toggle_lyrics_window(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn set_mini_island(app: tauri::AppHandle, island: bool) -> Result<(), String> {
     crate::mini::set_island(&app, island)
+}
+
+#[tauri::command]
+pub async fn set_mini_island_panel(
+    app: tauri::AppHandle,
+    open: bool,
+    typing: bool,
+) -> Result<(), String> {
+    crate::mini::set_island_panel(&app, open, typing)
 }
 
 #[tauri::command]

@@ -710,13 +710,13 @@
 					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
 					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
 						{t('kinetic.live')}
-						<Switch checked={appearance.kineticLive} disabled={!appearance.theaterKinetic}
+						<Switch checked={appearance.kineticLive} disabled={!appearance.theaterKinetic || !appearance.kineticOwnBackground}
 							onCheckedChange={(kineticLive) => setAppearance({ kineticLive })} />
 					</label>
 					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						{t('kinetic.stickers')}
-						<Switch checked={appearance.kineticStickers} disabled={!appearance.theaterKinetic}
-							onCheckedChange={(kineticStickers) => setAppearance({ kineticStickers })} />
+						{t('kinetic.own_background')}
+						<Switch checked={appearance.kineticOwnBackground} disabled={!appearance.theaterKinetic}
+							onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })} />
 					</label>
 					<label class="block text-xs text-muted-foreground">
 						{t('kinetic.wide_label')}

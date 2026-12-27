@@ -31,12 +31,14 @@ const FULL: (f64, f64) = (600.0, 200.0);
 const COMPACT: (f64, f64) = (360.0, 104.0);
 /// `"true"` while the user wants it compact. Sticky: the widget reopens at the size it was left.
 const COMPACT_KEY: &str = "mini_compact";
-/// The island: cover, title, a few buttons and the sung line, hanging just under the top middle of the screen.
+/// The island: cover, title, a few buttons and the sung line, stuck to the top middle of the screen.
 /// The window keeps this size: the page draws the resting pill and the opening inside it, and lets
 /// clicks through around the pill, so nothing is ever resized under the pointer. It is not dragged,
 /// so it keeps no spot of its own, and switching back returns the card to where it was. It is the
 /// shape the widget takes until the user picks the card.
 const ISLAND: (f64, f64) = (400.0, 92.0);
+/// The island with its search or playlists open: taller, from the same top edge.
+const ISLAND_OPEN: (f64, f64) = (400.0, 320.0);
 const ISLAND_KEY: &str = "mini_island";
 /// `"false"` when the island should not show by itself.
 const AUTO_KEY: &str = "island_auto";
@@ -266,6 +268,26 @@ pub fn set_island(app: &AppHandle, island: bool) -> Result<(), String> {
     reshape(app, &win, shape, island)
 }
 
+/// Grow the island for its panel, or shrink it back. `typing`: the search box needs the keyboard,
+/// which an island that came by itself was built not to take.
+pub fn set_island_panel(app: &AppHandle, open: bool, typing: bool) -> Result<(), String> {
+    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
+    if !is_island(app) {
+        return Ok(());
+    }
+    let (w, h) = if open { ISLAND_OPEN } else { ISLAND };
+    let scale = win.scale_factor().map_err(|e| e.to_string())?;
+    win.set_size(PhysicalSize::new((w * scale).round() as u32, (h * scale).round() as u32))
+        .map_err(|e| e.to_string())?;
+    if open && typing {
+        let _ = win.set_focusable(true);
+        let _ = win.set_focus();
+    } else if !open && AUTO.load(Ordering::SeqCst) {
+        let _ = win.set_focusable(false);
+    }
+    Ok(())
+}
+
 /// Give the window a new size and put it where that shape belongs.
 fn reshape(
     app: &AppHandle,
@@ -419,7 +441,7 @@ fn default_spot(
     if island {
         return Some(PhysicalPosition::new(
             area.position.x + (area.size.width as i32 - px(w)) / 2,
-            area.position.y + px(8.0),
+            area.position.y,
         ));
     }
     Some(PhysicalPosition::new(

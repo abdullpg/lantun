@@ -68,7 +68,9 @@ pub async fn translate_cached_lyrics(
         });
     // "v2": translations made before the song context and source language went along are redone.
     let engine = groq.as_deref().unwrap_or("google");
-    let mut want = format!("{}|{engine}|v2", target.as_deref().unwrap_or("off"));
+    // Groq is at "v3": the album's description and the rule against inventing came after.
+    let version = if groq.is_some() { "v3" } else { "v2" };
+    let mut want = format!("{}|{engine}|{version}", target.as_deref().unwrap_or("off"));
     let stale = lyrics.translated_to.as_deref() != Some(want.as_str());
     let missing: Vec<usize> = lyrics
         .lines
@@ -85,7 +87,8 @@ pub async fn translate_cached_lyrics(
         let texts: Vec<String> = missing.iter().map(|&i| lyrics.lines[i].text.clone()).collect();
         let out = match &groq {
             Some(model) => {
-                let context = Context { source, song: song.as_ref(), whole: &lyrics.lines };
+                let about = album_about(state, song.as_ref()).await;
+                let context = Context { source, song: song.as_ref(), about, whole: &lyrics.lines };
                 let mut out = translate_lines_groq(state, &texts, target, model, &context).await;
                 // Whatever Groq didn't answer (bad key, rate limit, a malformed batch) still gets
                 // a translation rather than none.
@@ -144,6 +147,13 @@ pub async fn translate_cached_lyrics(
     Ok(crate::lyrics::as_shown(stored, &segments))
 }
 
+/// The album's own description. Best effort: without one the lyric is translated all the same.
+async fn album_about(state: &AppState, song: Option<&SongInfo>) -> Option<String> {
+    let id = song?.album_id.as_deref().filter(|id| id.starts_with("MPRE"))?;
+    let client = state.clients.get(innertube::METADATA_CLIENT)?;
+    state.it.album(client, id).await.ok()?.description
+}
+
 /// Copies `done`'s translations onto `stored`, and nothing else: its source, pin and timing stay.
 /// False, changing nothing, when `stored` is no longer the lyric that was translated.
 fn adopt_translations(stored: &mut Lyrics, done: &Lyrics) -> bool {
@@ -167,17 +177,26 @@ pub struct SongInfo {
     artists: String,
     #[serde(default)]
     album: Option<String>,
+    #[serde(default, rename = "albumId")]
+    album_id: Option<String>,
 }
 
 impl SongInfo {
-    pub fn new(title: &str, artists: &str, album: Option<&str>) -> Self {
-        Self { title: title.into(), artists: artists.into(), album: album.map(str::to_owned) }
+    pub fn new(title: &str, artists: &str, album: Option<&str>, album_id: Option<&str>) -> Self {
+        Self {
+            title: title.into(),
+            artists: artists.into(),
+            album: album.map(str::to_owned),
+            album_id: album_id.map(str::to_owned),
+        }
     }
 }
 
 struct Context<'a> {
     source: Option<&'a str>,
     song: Option<&'a SongInfo>,
+    /// What YouTube Music says about the album, where it says anything.
+    about: Option<String>,
     whole: &'a [crate::lyrics::LyricLine],
 }
 
@@ -473,7 +492,10 @@ fn groq_body(
          single-word lines included. Never censor or soften. Keep names and vocal sounds (la la, oh) as they are. A line already \
          in {to} stays unchanged. Reply with exactly {n} numbered lines (\"1. ...\"), one per input \
          line, in order. Never merge, split, add or skip a line. Give the {to} only, never the \
-         original beside it. No notes or commentary."
+         original beside it. No notes or commentary. The title, artist and description are \
+         background only: use them to pick the right sense of a word, and never put a name, story \
+         or detail into a line that the line itself does not say. Where a line is unclear, translate \
+         it plainly instead of guessing."
     );
     if strict {
         system.push_str(
@@ -490,6 +512,11 @@ fn groq_body(
         }
         if let Some(album) = song.album.as_deref().filter(|a| !a.trim().is_empty()) {
             user.push_str(&format!("Album: {}\n", short(album)));
+        }
+        if let Some(about) = context.about.as_deref().filter(|a| !a.trim().is_empty()) {
+            let about: String = about.split_whitespace().collect::<Vec<_>>().join(" ");
+            let about: String = about.chars().take(600).collect();
+            user.push_str(&format!("About the album (background, not lyrics): {about}\n"));
         }
         user.push('\n');
     }
@@ -508,7 +535,7 @@ fn groq_body(
     }
     let mut body = serde_json::json!({
         "model": model,
-        "temperature": 0.3,
+        "temperature": 0.2,
         "max_completion_tokens": 8192,
         "messages": [
             {"role": "system", "content": system},

@@ -74,7 +74,7 @@ export const getLyrics = (args: LyricsTrack & { source?: string }) =>
  *  A no-op, returning the lyrics unchanged, once every line already has a translation. */
 export const translateLyrics = (
 	videoId: string,
-	song?: { title: string; artists: string; album?: string | null }
+	song?: { title: string; artists: string; album?: string | null; albumId?: string | null }
 ) => invoke<Lyrics>('translate_lyrics', { videoId, song });
 /** Current text-capable models available to the user's Groq key. The key stays in Rust. */
 export const groqModels = () => invoke<string[]>('groq_models');

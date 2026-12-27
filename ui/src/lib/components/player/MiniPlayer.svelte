@@ -10,7 +10,7 @@
 	// except the controls (Tauri's drag script stops at buttons and inputs on its own).
 	//
 	// Three layouts, full (600x200), compact (360x104, #301) and the island (400x92, resting as a
-	// 220x34 pill). Which one is
+	// 220x34 pill, 400x320 with its search or playlists open). Which one is
 	// the window's size: Rust sizes the window and remembers the choice, so the mode has one copy.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -25,6 +25,8 @@
 		VolumeMute02Icon,
 		MinimizeIcon,
 		ArrowExpand01Icon,
+		Search01Icon,
+		Playlist01Icon,
 		MoreHorizontalIcon,
 		RectangularIcon,
 		GoBackward15SecIcon,
@@ -47,6 +49,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from '../shell/LiveBadge.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
+	import IslandPanel from './IslandPanel.svelte';
 	import { MOD, MUTE_COMBO } from '$lib/system/shortcuts';
 	import { fmtClock } from '$lib/player/clock';
 
@@ -77,7 +80,8 @@
 	// Zoom never applies to this window, so CSS pixels are the logical size Rust set: 600 or 360.
 	let width = $state(window.innerWidth);
 	let height = $state(window.innerHeight);
-	const island = $derived(height < 98);
+	// By width: the open island is taller than the compact card.
+	const island = $derived(width > 380 && width < 420);
 	// The island rests as a pill drawn inside its window, and opens under the pointer.
 	let opened = $state(false);
 	const pill = $derived(island && !opened);
@@ -88,6 +92,32 @@
 		return () => void off.then((stop) => stop());
 	});
 	const compact = $derived(!island && width < 480);
+
+	// The island's panel. `sized` is the taller window with the panel in it, `tall` the card drawn down
+	// over it: the window grows first and shrinks last, so the card slides instead of popping.
+	let panelTab = $state<'search' | 'library' | 'queue' | 'lyrics'>('search');
+	let sized = $state(false);
+	let tall = $state(false);
+	async function openPanel(tab: typeof panelTab) {
+		panelTab = tab;
+		// The keyboard comes with the search tab, below.
+		await api.setMiniIslandPanel(true, false).catch(() => {});
+		sized = true;
+		tall = true;
+	}
+	function closePanel() {
+		if (!tall) return;
+		tall = false;
+		setTimeout(() => {
+			if (tall) return;
+			sized = false;
+			api.setMiniIslandPanel(false, false).catch(() => {});
+		}, motionMs(320));
+	}
+	// The tab turned to inside the panel: search needs the keyboard.
+	$effect(() => {
+		if (tall && panelTab === 'search') api.setMiniIslandPanel(true, true).catch(() => {});
+	});
 	// A dead or expired cover URL falls back to nothing drawn (full layout) or the plain logo tile
 	// (compact), never the browser's broken-image icon. Shared between the two layouts: only one
 	// is ever mounted at a time. Re-arms on every track change, mirroring HomeHero's backdrop.
@@ -99,6 +129,23 @@
 	// Same story for the upcoming-queue thumbnails, one flag per track since several rows are on
 	// screen at once.
 	let queueThumbFailed = $state<Set<string>>(new Set());
+	// A new song brings the island down for a moment, then it folds back into the pill.
+	let peeking = false;
+	let peekedAt = '';
+	let peekTimer: ReturnType<typeof setTimeout>;
+	$effect(() => {
+		const id = now?.videoId;
+		if (!island || !id || id === peekedAt) return;
+		peekedAt = id;
+		peeking = true;
+		opened = true;
+		clearTimeout(peekTimer);
+		peekTimer = setTimeout(() => {
+			peeking = false;
+			// Where the pointer can't be asked for, nothing else would fold it.
+			if (!tall && !document.documentElement.matches(':hover')) opened = false;
+		}, 3500);
+	});
 	// The window never changes size: clicks go through it except over what is drawn. A window that
 	// ignores the mouse hears no pointer events, hence asking where it is. Where the desktop will not
 	// say (Wayland) it keeps the mouse and opens on hover.
@@ -118,13 +165,21 @@
 			const [p, at, k] = asked;
 			const x = (p.x - at.x) / k;
 			const y = (p.y - at.y) / k;
-			// The pill is the middle 220x34 of the 400x92 window (`mini.rs`).
+			// The pill is the middle 220x34 of the window (`mini.rs`).
 			const inside = y >= 0 && (opened ? x >= 0 && x <= width && y <= height : Math.abs(x - width / 2) <= 110 && y <= 34);
 			if (inside) {
 				away = 0;
 				opened = true;
-			} else if (opened && ++away >= 4) opened = false;
-			ignore(!inside && !opened);
+			} else if (tall) {
+				// Longer grace with the panel open, and none taken while the user is typing in it.
+				const typing = document.hasFocus() && document.activeElement instanceof HTMLInputElement;
+				if (!typing && ++away >= 12) {
+					away = 0;
+					closePanel();
+				}
+			} else if (opened && !peeking && ++away >= 4) opened = false;
+			// A peek nobody is pointing at must not take clicks from what is under it.
+			ignore(!inside && (!opened || peeking));
 		}, 120);
 		return () => {
 			clearInterval(poll);
@@ -149,6 +204,7 @@
 	const setCompact = (on: boolean) => api.setMiniCompact(on).catch(() => {});
 	const setIsland = (on: boolean) => {
 		menuOpen = false;
+		sized = tall = false;
 		api.setMiniIsland(on).catch(() => {});
 	};
 	// The compact widget's position line. Clamped: a position tick can land past a stale duration.
@@ -214,7 +270,13 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={width} bind:innerHeight={height} />
+<!-- A click elsewhere takes the keyboard away, and the panel with it. -->
+<svelte:window
+	bind:innerWidth={width}
+	bind:innerHeight={height}
+	onblur={closePanel}
+	onkeydown={(e) => e.key === 'Escape' && closePanel()}
+/>
 
 <!-- The cover: a real rounded square now, not a bleed behind the text, so nothing here needs a mask.
      Keyed so a track change cross-fades. -->
@@ -256,6 +318,25 @@
 			<HugeiconsIcon icon={MaximizeScreenIcon} class="ico-grow size-5" />
 		</span>
 	</button>
+{/snippet}
+
+<!-- The island's position in the song: the accent filling in behind what is drawn over it. -->
+{#snippet played()}
+	{#if !now?.live}
+		<span
+			class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rtl:-scale-x-100"
+			role="progressbar"
+			aria-label={t('a11y.seek')}
+			aria-valuemin="0"
+			aria-valuemax="100"
+			aria-valuenow={Math.round(progress * 100)}
+		>
+			<span
+				class="absolute inset-0 border-e-2 border-primary bg-primary/30 transition-[translate] duration-500 ease-linear"
+				style="translate:{(progress - 1) * 100}% 0"
+			></span>
+		</span>
+	{/if}
 {/snippet}
 
 <!-- prev / play / next. -->
@@ -439,35 +520,65 @@
 	onwheel={island ? islandWheel : undefined}
 	data-pill={pill ? '' : undefined}
 	data-leaving={leaving ? '' : undefined}
+	data-tall={tall ? '' : undefined}
 	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden bg-card text-foreground {island
 		? 'island'
 		: 'card-in rounded-[26px] border border-border'}"
 >
 	{#if island}
-		<button class="island-pill absolute inset-x-[90px] top-0 flex h-[34px] cursor-pointer items-center gap-2.5 ps-1 pe-3.5" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}>
-			{@render cover('size-6 rounded-full')}
-			<span class="min-w-0 flex-1 truncate text-start text-xs font-semibold tabular-nums">{heading}</span>
-			<!-- Three bars that move while it plays and rest while it is paused. -->
-			<span class="bars flex h-3 shrink-0 items-end gap-0.5" data-paused={playback.paused ? '' : undefined} aria-hidden="true">
-				<i></i><i></i><i></i>
-			</span>
+		<!-- One cover and one title, which travel between the pill and the open island; the rest slides
+		     in from outside the pill. Nothing is drawn twice and faded over itself. -->
+		<button class="island-pill island-move absolute inset-x-[90px] top-0 isolate h-[34px] cursor-pointer" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}>
+			{@render played()}
 		</button>
-		<div class="island-full flex h-full flex-col" inert={pill}>
-		<div class="flex h-14 shrink-0 items-center gap-2.5 ps-2.5 pe-3">
-			{@render coverButton('size-10', 'rounded-2xl')}
-			<div class="min-w-0 flex-1" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
-				<Marquee text={heading} class="font-heading text-[0.8125rem] leading-4 font-semibold" />
-				<Marquee text={now?.artists ?? ''} class="text-[0.6875rem] leading-4 text-muted-foreground" />
-			</div>
-			<div class="flex shrink-0 items-center">
-				{@render like()}
-				{@render transport('size-8')}
-			</div>
+		<div class="island-cover island-move absolute top-2 left-2.5 flex" inert={pill}>
+			{#key now?.videoId}
+				<div class="island-pop flex">{@render coverButton('size-10', 'rounded-2xl')}</div>
+			{/key}
 		</div>
+		<div
+			class="island-title island-move absolute top-3 left-[60px] {likeable ? 'w-[182px]' : 'w-[214px]'}"
+			inert={pill}
+			title={[now?.title, now?.artists].filter(Boolean).join(' · ')}
+		>
+			{#key now?.videoId}
+				<div class="island-change">
+					<Marquee text={heading} class="font-heading text-[0.8125rem] leading-4 font-semibold" />
+					<div class="island-artist island-move"><Marquee text={now?.artists ?? ''} class="text-[0.6875rem] leading-4 text-muted-foreground" /></div>
+				</div>
+			{/key}
+		</div>
+		<div class="island-transport island-move absolute top-2.5 right-3 flex h-9 items-center" inert={pill}>
+			{@render like()}
+			{@render transport('size-8')}
+		</div>
+		<!-- Three bars that move while it plays and rest while it is paused. -->
+		<span class="island-bars island-move bars pointer-events-none absolute top-[11px] left-[282px] flex h-3 items-end gap-0.5" data-paused={playback.paused ? '' : undefined} aria-hidden="true">
+			<i></i><i></i><i></i>
+		</span>
 		<!-- The sung line in its own darker tray, as wide as the island. -->
-		<div class="relative mx-1.5 mb-1.5 min-h-0 flex-1 overflow-hidden rounded-full bg-foreground/6 px-4">
+		<div class="island-tray island-move absolute inset-x-1.5 top-14 isolate h-[1.875rem] overflow-hidden rounded-full bg-foreground/8 px-4" inert={pill}>
+			{@render played()}
 			<CoverLyric island />
-			<!-- Back to the card: only under the pointer, so the line has the tray to itself. -->
+			<!-- What opens below, and the way back to the card: only under the pointer. -->
+			<div class="absolute inset-y-0 left-0.5 flex items-center">
+				<button
+					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
+					onclick={() => openPanel('search')}
+					title={t('common.search')}
+					aria-label={t('common.search')}
+				>
+					<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+				</button>
+				<button
+					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
+					onclick={() => openPanel('library')}
+					title={t('nav.library')}
+					aria-label={t('nav.library')}
+				>
+					<HugeiconsIcon icon={Playlist01Icon} class="h-3.5 w-3.5" />
+				</button>
+			</div>
 			<button
 				class="{iconBase} absolute inset-y-0 right-0.5 my-auto size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
 				onclick={() => setIsland(false)}
@@ -477,7 +588,11 @@
 				<HugeiconsIcon icon={ArrowExpand01Icon} class="h-3.5 w-3.5" />
 			</button>
 		</div>
-		</div>
+		{#if sized}
+			<div class="island-drop island-move absolute inset-x-0 top-[92px] bottom-0 flex flex-col">
+				<IslandPanel bind:tab={panelTab} onclose={closePanel} />
+			</div>
+		{/if}
 	{:else if compact}
 		<div class="flex min-h-0 flex-1 items-center gap-3 p-3">
 			{@render coverButton('size-20', 'rounded-lg')}
@@ -658,15 +773,20 @@
 	}
 	/* The island: one window, one layout. Only the shape showing and the two faces' opacity move, so
 	   no text is ever stretched or laid out again. It drops in from the top edge and leaves by it. */
+	/* Stuck to the top of the screen: square above, round below. Closed it shows the top 92px of
+	   whatever the window is; `data-tall` draws it down. */
 	.island {
-		clip-path: inset(0 0 0 0 round 28px);
+		clip-path: inset(0 0 calc(100% - 92px) 0 round 0 0 28px 28px);
 		translate: 0 0;
 		transition:
 			clip-path 0.42s cubic-bezier(0.32, 0.72, 0, 1),
 			translate 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 	}
+	.island[data-tall] {
+		clip-path: inset(0 0 0% 0 round 0 0 28px 28px);
+	}
 	.island[data-pill] {
-		clip-path: inset(0 90px 58px 90px round 17px);
+		clip-path: inset(0 90px calc(100% - 34px) 90px round 0 0 17px 17px);
 	}
 	.island[data-leaving] {
 		translate: 0 -110%;
@@ -678,15 +798,89 @@
 			translate: 0 -110%;
 		}
 	}
-	.island-pill,
-	.island-full {
-		transition: opacity 0.22s ease 0.08s;
+	/* Open is where each piece is laid out; the pill and the shut panel are moves away from it. */
+	.island-move {
+		transform-origin: 0 0;
+		transition:
+			translate 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+			scale 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+			width 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+			opacity 0.2s ease;
 	}
-	.island:not([data-pill]) .island-pill,
-	.island[data-pill] .island-full {
+	.island:not([data-pill]) .island-pill {
+		translate: 0 -34px;
+	}
+	.island:not([data-pill]) .island-bars {
+		translate: 130px 0;
+	}
+	.island[data-pill] .island-cover {
+		translate: 84px -3px;
+		scale: 0.6;
+	}
+	.island-cover :global(button),
+	.island-cover :global(button > div) {
+		transition: border-radius 0.42s ease;
+	}
+	.island[data-pill] .island-cover :global(button),
+	.island[data-pill] .island-cover :global(button > div) {
+		border-radius: 50%;
+	}
+	.island[data-pill] .island-title {
+		width: 144px;
+		translate: 68px -3px;
+	}
+	.island[data-pill] .island-artist {
 		opacity: 0;
-		pointer-events: none;
-		transition: opacity 0.12s ease;
+		translate: 0 -10px;
+	}
+	/* Just past the pill's right edge, so the growing shape uncovers them as they come in. */
+	.island[data-pill] .island-transport {
+		translate: 62px 0;
+	}
+	.island[data-pill] .island-tray {
+		translate: 0 -18px;
+	}
+	.island:not([data-tall]) .island-drop {
+		translate: 0 -40px;
+	}
+	@starting-style {
+		.island .island-drop {
+			translate: 0 -40px;
+		}
+	}
+	/* Out of focus on the way open, and into it; a new song rises in the same way. */
+	.island:not([data-pill]) :is(.island-title, .island-transport, .island-tray, .island-drop) {
+		animation: island-focus 0.46s ease-out backwards;
+	}
+	.island-change {
+		animation: island-rise 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+	}
+	.island-pop {
+		animation: island-pop 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+	}
+	@keyframes island-focus {
+		from {
+			filter: blur(8px);
+		}
+	}
+	@keyframes island-rise {
+		from {
+			opacity: 0;
+			translate: 0 10px;
+			filter: blur(6px);
+		}
+	}
+	@keyframes island-pop {
+		from {
+			opacity: 0;
+			scale: 0.6;
+			rotate: -12deg;
+			filter: blur(6px);
+		}
+	}
+	:global(html[data-motion='off']) .island :is(.island-move, .island-change, .island-pop) {
+		transition: none;
+		animation: none;
 	}
 	.bars i {
 		width: 2px;

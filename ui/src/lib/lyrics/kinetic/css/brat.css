@@ -1,0 +1,44 @@
+/* Brat: the album's flat colour and small squeezed type. It reaches past the room to fill the stage. */
+.kx .kx-brat {
+	position: absolute;
+	inset: -40cqh -40cqw;
+	display: grid;
+	place-items: center;
+}
+.kx .kx-brat p {
+	width: max-content;
+	max-width: 62cqw;
+	margin: 0;
+	text-align: center;
+	text-wrap: balance;
+	text-transform: lowercase;
+	font: 400 min(9cqw, 16cqh) / 1.02 'Arial Narrow', Arial, sans-serif;
+	letter-spacing: -0.02em;
+	/* Squeezed narrow and a little soft, like a picture saved once too often. */
+	transform: scaleX(0.84);
+	filter: blur(0.028em);
+}
+.kx .kx-brat span {
+	display: inline-block;
+	opacity: 0.14;
+	transition: opacity 0.12s linear;
+}
+.kx .kx-brat span.kx-hit {
+	opacity: 1;
+}
+/* Picked by itself over the theater's own backdrop, it is the square cover and not the whole wall. */
+.kx-stage[data-follow][data-auto] .kx .kx-brat {
+	inset: auto;
+	top: calc(50% - 38cqh);
+	left: calc(50% - min(38cqh, 44cqw));
+	width: min(76cqh, 88cqw);
+	height: 76cqh;
+	box-shadow: 0 4cqh 9cqh rgb(0 0 0 / 0.55);
+}
+.kx-stage[data-follow][data-auto] .kx .kx-brat p {
+	max-width: min(66cqh, 76cqw);
+}
+.kx-stage:not([data-follow][data-auto]):has(.kx[data-look='brat']) .kx-gloss {
+	color: var(--kx-brat-ink);
+	text-shadow: none;
+}

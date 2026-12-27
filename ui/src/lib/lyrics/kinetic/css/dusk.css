@@ -41,7 +41,7 @@
 	max-width: 7.5em;
 	margin-bottom: -0.12em;
 }
-.kx .kx-long :is(.kx-lead, .kx-tail) {
+.kx .kx-wordy :is(.kx-lead, .kx-tail) {
 	max-width: 13em;
 }
 .kx .kx-up {
@@ -75,7 +75,7 @@
 .kx .kx-just {
 	width: 46cqw;
 }
-.kx .kx-just .kx-set {
+.kx .kx-just .kx-even {
 	font-size: 1.25em;
 	line-height: 1.12;
 	text-align: justify;

@@ -6,10 +6,14 @@ import { OUT, make, type Room, type Scene } from './common.ts';
 
 const SETS = ['ketik', 'kaset', 'sampul', 'tv'] as const;
 const PHOTO = { ketik: 'mesin-ketik', kaset: 'kaset', sampul: 'sampul', tv: 'televisi' };
+// Every line frames the same thing anew and moves the lamp on it: [zoom, turn, lamp x, lamp y].
+const SHOTS = [[1, 0, -22, -14], [1.3, 0, 10, -6], [1.1, 2.6, 24, 9], [1.22, -2.4, -10, 14]];
 
 export function retro({ host, tl, calm }: Room): Scene {
 	let set: (typeof SETS)[number] = 'ketik';
 	let area: HTMLElement;
+	let box: HTMLElement;
+	let lamp: HTMLElement;
 	let line: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];
 	let row = -1;
@@ -17,13 +21,14 @@ export function retro({ host, tl, calm }: Room): Scene {
 
 	const build = () => {
 		set = SETS[part % SETS.length];
-		const box = make('div', '', `kx-set kx-set-${set}`);
+		box = make('div', '', `kx-set kx-set-${set}`);
 		const img = box.appendChild(document.createElement('img'));
 		img.alt = '';
 		img.src = `/retro/${PHOTO[set]}.webp`;
 		// The cassette's two hubs, cut from the same photograph, so that they can turn.
 		if (set === 'kaset') box.append(make('i', '', 'kx-hub kx-hub-left'), make('i', '', 'kx-hub kx-hub-right'));
 		area = box.appendChild(make('div', '', 'kx-area'));
+		lamp = box.appendChild(make('i', '', 'kx-lamp'));
 		host.replaceChildren(box);
 		line = undefined;
 	};
@@ -56,6 +61,10 @@ export function retro({ host, tl, calm }: Room): Scene {
 					part = sectionsOf(tl)[row];
 					build();
 				}
+				const [zoom, turn, lx, ly] = SHOTS[row % SHOTS.length];
+				// The typewriter's sheet starts at the very top: pushed far in, its older lines are sliced off.
+				box.style.transform = calm ? '' : `scale(${set === 'ketik' ? Math.min(zoom, 1.1) : zoom}) rotate(${turn}deg)`;
+				lamp.style.transform = `translate(${lx}%, ${ly}%)`;
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => {
 					const span = make('span', set === 'ketik' ? '' : text);

@@ -1,5 +1,5 @@
 // What the lyrics are about, and what the stage does about it: the colour of its light, the glow on a
-// word that names a feeling, the sticker slapped on, and the way one picture gives way to the next.
+// word that names a feeling, and the way one picture gives way to the next.
 // Pure, so `feel.check.ts` can pin it down.
 import type { Word } from './core.ts';
 
@@ -34,29 +34,6 @@ export function moodOfLines(rows: Word[][]): Mood | '' {
 
 /** The colour of the lamp for a feeling: 0 warm, 1 cool, 2 rose; undefined leaves it to the section. */
 export const gradeOf: Record<Mood | '', number | undefined> = { sedih: 1, malam: 1, telepon: 1, cinta: 2, api: 0, senang: 0, pergi: 1, '': undefined };
-
-/** The characters (`static/stiker`), each with what it blurts out, by feeling. */
-const STICKERS: Record<Mood | '', [who: string, says: string][]> = {
-	sedih: [['troppi', 'nangis dulu ges'], ['patapim', 'sabar ya bestie'], ['troppi', 'mental aman?'], ['patapim', 'kok sakit sih']],
-	cinta: [['balerina', 'cie baper'], ['bananini', 'salting brutal'], ['balerina', 'mleyot aku'], ['bananini', 'uhuy']],
-	api: [['bombardiro', 'bombardir!'], ['tungtung', 'awas ngamuk'], ['bombardiro', 'gas poll']],
-	malam: [['lirili', 'belum tidur?'], ['ambalabu', 'begadang lagi'], ['lirili', 'overthinking jam 2']],
-	pergi: [['ambalabu', 'dah, pamit'], ['camelo', 'jangan pergi dong'], ['ambalabu', 'ditinggal lagi']],
-	senang: [['bananini', 'gokil!'], ['tralalero', 'joget dulu'], ['tralalero', 'asik banget']],
-	telepon: [['patapim', 'di-read doang'], ['camelo', 'angkat woy'], ['patapim', 'centang satu']],
-	'': [
-		['tungtung', 'TUNG TUNG TUNG'], ['tralalero', 'tralalero tralala'], ['camelo', 'anomali terdeteksi'], ['patapim', 'brr brr patapim'],
-		['bombardiro', 'bombardiro datang'], ['lirili', 'lirili larila'], ['tungtung', 'sahuuur!'], ['balerina', 'cappuccina mode'],
-		['bananini', 'wkwkwk'], ['troppi', 'relate bgt']
-	]
-};
-
-/** The sticker for a section: the same song gets the same ones, and no two running are alike. */
-export function stickerFor(mood: Mood | '', section: number, seed: number) {
-	const set = STICKERS[mood];
-	const [who, says] = set[(seed + section) % set.length];
-	return { who, says };
-}
 
 export type Turn = 'tembus' | 'sapu' | 'buka' | 'tenggelam' | 'mekar' | 'hantam' | 'gelap';
 

@@ -3,11 +3,22 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { copyText } from '$lib/system/clipboard';
 	import { wallAddress } from '$lib/system/wallpaper.svelte';
+	import { wallWatchers } from '$lib/api/system';
 	import { appearance, setAppearance } from '$lib/theme/theme.svelte';
 	import { toast } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	const url = $derived(wallAddress(appearance.wallKey));
+
+	// A wallpaper app that has the address open is connected; asked only while this is on screen.
+	let watching = $state(0);
+	$effect(() => {
+		if (!appearance.wallpaper) return;
+		const ask = () => wallWatchers().then((n) => (watching = n), () => {});
+		ask();
+		const timer = setInterval(ask, 2000);
+		return () => clearInterval(timer);
+	});
 
 	function set(wallpaper: boolean) {
 		// 128 random bits, made once, so the address stays the same from then on.
@@ -24,6 +35,9 @@
 </label>
 <p class="mt-1 text-xs text-muted-foreground">{t('kinetic.wallpaper_hint')}</p>
 {#if appearance.wallpaper && appearance.wallKey}
+	<p class="mt-2 text-xs font-medium {watching ? 'text-primary' : 'text-muted-foreground'}" role="status">
+		{watching ? t('kinetic.wallpaper_connected', { count: watching }) : t('kinetic.wallpaper_waiting')}
+	</p>
 	<label class="mt-2 flex cursor-pointer items-center justify-between gap-3 text-sm">
 		{t('kinetic.wallpaper_rain')}
 		<Switch checked={appearance.wallRainOn} onCheckedChange={(wallRainOn) => setAppearance({ wallRainOn })} />

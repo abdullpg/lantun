@@ -2,6 +2,19 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2712.225617 (2026-12-27)
+
+- Lirik kinetik mengikuti latar theater (hujan, sampul, latar bergerak). Gaya kertas dan foto muncul sebagai lembar di atasnya; latar bawaan tiap gaya bisa dinyalakan kembali.
+- Gaya baru **Brat**: satu bidang warna dengan teks kecil huruf kecil, berganti warna tiap baris, hijau dan putih sebagai warna utama. Di Otomatis ia tampil sebagai kartu persegi.
+- Baris sebelumnya tampil di potongan kertas, dan terjemahan ditulis kecil dengan huruf tulisan tangan (Mynerve).
+- Kamera mendekat setelah satu baris selesai dinyanyikan. Satu gaya dipakai 2 sampai 3 baris sebelum berganti.
+- Terjemahan Groq ikut membaca deskripsi album dan dilarang menambah hal yang tidak ada di lirik.
+- Mini island menempel di tepi atas, punya bilah progres, dan panel cari, pustaka, antrean, serta sumber lirik.
+- Tab Settings baru **Theater & wallpaper**. Wallpaper sama dengan theater: tema, latar, dan jam.
+- Stiker meme dihapus.
+- Diperbaiki: bidang hitam di bawah dan di samping gaya berfoto, lirik terpotong atau keluar layar, halaman senja yang terdorong ke atas, tinta gelap di atas latar gelap, bayangan 3D yang keras, dan kursor ketik ponsel yang mendahului teksnya.
+- Perbaikan mesin dari Limusic 2.0.1: server audio yang tidak menjawab tidak lagi menghabiskan antrean, posisi tetap di tempat saat dijeda, suara hidup lagi setelah layanan suara Linux dimulai ulang, login Windows bertahan saat YouTube memperbarui sesi, saran pencarian untuk akun yang tak pernah diberi saran, durasi podcast berjam-jam, sampul file lokal yang rusak, romanisasi yang meleset satu baris, serta pengamanan gambar dari perangkat tertaut dan server sinkron.
+
 ## 2.2712.213626 (2026-12-27)
 
 - Stiker meme "anomali" (Tung Tung Sahur, Tralalero Tralala, dan lain-lain) dengan teks yang mengikuti isi lirik, satu tiap bagian lagu, diletakkan di sudut yang paling sedikit menutupi kata. Bisa dimatikan di menu kinetik.

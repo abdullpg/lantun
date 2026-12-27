@@ -8,6 +8,7 @@
 		PaintBoardIcon,
 		PlayCircleIcon,
 		MusicNote01Icon,
+		Image01Icon,
 		PencilEdit02Icon,
 		SentIcon,
 		Tap01Icon,
@@ -117,6 +118,7 @@
 		themes: PaintBoardIcon,
 		layout: TextFontIcon,
 		player: PlayCircleIcon,
+		stage: Image01Icon,
 		lyricslook: MusicNote01Icon,
 		motion: SparklesIcon,
 		discord: DiscordIcon,
@@ -132,7 +134,7 @@
 	const LAYOUT = [
 		['account', ['account', 'contributing']],
 		['player', ['audio', 'queue', 'video', 'lyrics', 'karaoke', 'hotkeys']],
-		['interface', ['themes', 'layout', 'player', 'lyricslook', 'motion']],
+		['interface', ['themes', 'layout', 'player', 'stage', 'lyricslook', 'motion']],
 		['integrations', ['discord', 'scrobbling', 'devices', 'plugins']],
 		['application', ['general', 'data', 'network']],
 		['help', ['help', 'about']]
@@ -1147,7 +1149,7 @@
 					<DevicesSettings />
 				{:else if tab === 'plugins'}
 					<PluginsSettings />
-				{:else if tab === 'themes' || tab === 'layout' || tab === 'player' || tab === 'motion'}
+				{:else if tab === 'themes' || tab === 'layout' || tab === 'player' || tab === 'stage' || tab === 'motion'}
 					<AppearanceSettings view={tab} />
 				{:else}
 				<!-- relative: an absolute child (the lyrics sources' sr-only live region) would otherwise

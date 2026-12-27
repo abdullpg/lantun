@@ -47,7 +47,9 @@ async function enrich(id: string, lyrics: api.Lyrics) {
 	// What the song is, for Groq to read the lyric in context. Only when it is the one playing.
 	const now = playback.now;
 	const song =
-		now?.videoId === id ? { title: now.title, artists: now.artists, album: now.album } : undefined;
+		now?.videoId === id
+			? { title: now.title, artists: now.artists, album: now.album, albumId: now.album_id }
+			: undefined;
 	try {
 		const result = await api.translateLyrics(id, song);
 		// The cache still held the previous source (a pick is shown before it is stored): an answer

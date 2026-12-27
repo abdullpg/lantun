@@ -54,7 +54,7 @@ fn route(method: &Method, host: Option<&str>, path: &str, query: Option<&str>, k
     if !host.is_some_and(|h| ours.iter().any(|o| o == h)) {
         return Route::Refused(403);
     }
-    const ASSETS: [&str; 10] = [
+    const ASSETS: [&str; 9] = [
         "/_app/",
         "/fonts/",
         "/kertas/",
@@ -63,7 +63,6 @@ fn route(method: &Method, host: Option<&str>, path: &str, query: Option<&str>, k
         "/bunga/",
         "/retro/",
         "/emoji3d/",
-        "/stiker/",
         "/rain/",
     ];
     match path {
@@ -183,6 +182,11 @@ pub fn start(app: tauri::AppHandle, key: String) -> Result<String, String> {
     *running = Some((key, task));
     tracing::info!(PORT, "wallpaper page served on loopback");
     Ok(url)
+}
+
+/// How many wallpaper pages are connected right now.
+pub fn watchers() -> usize {
+    FEED.receiver_count()
 }
 
 pub fn stop() {

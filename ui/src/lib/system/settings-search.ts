@@ -21,6 +21,7 @@ export type SettingsTab =
 	| 'themes'
 	| 'layout'
 	| 'player'
+	| 'stage'
 	| 'lyricslook'
 	| 'motion'
 	| 'discord'
@@ -59,6 +60,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 	['themes', null, [['settings.tabs.themes', 'settings.tabs.themes_hint']]],
 	['layout', null, [['settings.tabs.layout', 'settings.tabs.layout_hint']]],
 	['player', null, [['settings.tabs.player', 'settings.tabs.player_hint']]],
+	['stage', null, [['settings.tabs.stage', 'settings.tabs.stage_hint']]],
 	['lyricslook', null, [['settings.tabs.lyricslook', 'settings.tabs.lyricslook_hint']]],
 	['motion', null, [['settings.tabs.motion', 'settings.tabs.motion_hint']]],
 	['discord', null, [['settings.tabs.discord', 'settings.tabs.discord_hint']]],
@@ -157,16 +159,27 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.cover_lyric_romanized', 'settings.themes.cover_lyric_romanized_hint'],
 			['settings.themes.player_album', 'settings.themes.player_album_hint'],
 			['settings.themes.open_player', 'settings.themes.open_player_hint'],
-			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
-			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
-			['settings.themes.moving_background', 'settings.themes.moving_background_hint'],
 			['settings.themes.popup_light', 'settings.themes.popup_light_hint'],
 			['settings.themes.glass', 'settings.themes.glass_hint'],
 			['settings.themes.vinyl', 'settings.themes.vinyl_hint'],
-			['settings.themes.backdrop', 'settings.themes.backdrop_hint'],
 			['settings.themes.lyric_align', 'settings.themes.lyric_align_hint'],
 			['settings.themes.lyric_fx', 'settings.themes.lyric_fx_hint'],
-			['settings.themes.lyric_font', 'settings.themes.lyric_font_hint'],
+			['settings.themes.lyric_font', 'settings.themes.lyric_font_hint']
+		]
+	],
+	[
+		'stage',
+		'settings.sections.background',
+		[
+			['kinetic.toggle'],
+			['kinetic.style_label'],
+			['kinetic.mode_label'],
+			['kinetic.live'],
+			['kinetic.own_background'],
+			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
+			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
+			['settings.themes.moving_background', 'settings.themes.moving_background_hint'],
+			['settings.themes.backdrop', 'settings.themes.backdrop_hint'],
 			['settings.themes.theater_clock', 'settings.themes.theater_clock_hint'],
 			['settings.themes.theater_clock_side', undefined, 'settings.themes.theater_clock'],
 			['settings.themes.theater_clock_format', undefined, 'settings.themes.theater_clock']

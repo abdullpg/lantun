@@ -16,6 +16,20 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2712.225617',
+		date: '2026-12-27',
+		body: `Build 2.2712.225617
+
+- **Kinetic lyrics stand on your theater backdrop** (rain, cover or moving background). Paper and photo styles arrive as sheets on it.
+- **New style, Brat:** one flat colour and small lower-case type, a new colour with every line, led by the green and the white.
+- **Under the words:** the line just sung on a slip of paper, and a small handwritten translation.
+- **Translation through Groq** also reads the album description and is told to invent nothing.
+- **Mini island:** sits flush with the top edge, has a progress bar and panels for search, library, queue and lyric sources.
+- **Theater & wallpaper** has its own Settings tab. The meme stickers are gone.
+- **Fixed:** black bands under picture styles, words cut off or leaving the screen, and hard 3D shadows.
+- **Engine fixes from Limusic 2.0.1:** a silent audio server no longer empties the queue, pause keeps its place, search suggestions for accounts that never got any, and sign-in surviving a session renewal.`
+	},
+	{
 		version: '2.2712.213626',
 		date: '2026-12-27',
 		body: `Build 20261227-213626

@@ -57,7 +57,20 @@ Pilihan latar bergerak lain: Garis suara, Titik cetak, Alur piringan, dan Pola p
 
 ### Mode teater dan lirik kinetik
 
-Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kata digerakkan mengikuti lagu, dengan 22 gaya, di antaranya retro (mesin ketik, kaset, piringan, TV asli), lensa (huruf bertingkat di atas sampul), ketik, gelombang, bunga, sinema, layar ponsel, dan tulisan tangan. Biarkan **Otomatis** kalau mau lagunya yang memilih; pilihannya ikut isi lirik. Latar sampulnya mengalir, sorot cahaya mengikuti kata, dan lebar kameranya bisa diatur. Ada tiga mode: Ringan, Standar, dan Maksimal. Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. Layar tidak akan tidur selama musik diputar di mode ini. **F1** menyembunyikan semua kontrol tanpa menggeser apa pun. **Mode wallpaper** (di menu kinetik atau Settings > Appearance) memberi alamat lokal yang bisa dibuka di Wallpaper Engine atau Lively; Lantun harus tetap berjalan.
+Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kata digerakkan mengikuti lagu, dengan 22 gaya, di antaranya retro (mesin ketik, kaset, piringan, TV asli), lensa, ketik, gelombang, bunga, sinema, layar ponsel, tulisan tangan, dan **brat** (satu bidang warna yang berganti tiap baris, hijau dan putih sebagai warna utama). Biarkan **Otomatis** kalau mau lagunya yang memilih; pilihannya ikut isi lirik.
+
+![Enam gaya lirik kinetik di atas latar hujan](assets/docs/lantun-kinetik.png)
+
+*Lagu, lirik, dan sampul di gambar itu contoh buatan sendiri.*
+
+- **Ikut latar theater.** Hujan, sampul, atau latar bergerak yang kamu pakai tetap terlihat di belakang liriknya. Gaya berbasis kertas dan foto muncul sebagai lembar di atasnya. Kalau mau tiap gaya memakai latarnya sendiri, nyalakan "Latar bawaan tiap gaya".
+- **Baris sebelumnya dan terjemahan** ada di bawah: baris yang baru lewat di potongan kertas, artinya ditulis kecil dengan huruf tulisan tangan.
+- Setelah satu baris selesai dinyanyikan, kameranya mendekat pelan ke baris itu.
+- Terjemahan lewat **Groq** ikut dikirimi judul, artis, album, dan deskripsi album, dengan larangan menambah hal yang tidak ada di liriknya. Terjemahan Google (bawaan) tidak memakai konteks itu.
+- Ada tiga mode: Ringan, Standar, dan Maksimal. Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. **F1** menyembunyikan semua kontrol tanpa menggeser apa pun.
+- **Mode wallpaper** memberi alamat lokal yang bisa dibuka di Wallpaper Engine atau Lively, dengan tema, latar, dan jam yang sama dengan mode teater. Lantun harus tetap berjalan.
+
+Semua setelannya di Settings > **Theater & wallpaper**.
 
 ### Pencarian
 
@@ -110,7 +123,11 @@ Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. K
 
 <img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
 
-Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Appearance). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
+Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Theater & wallpaper). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
+
+Saat island disorot, pil di bawah judul adalah bilah progres, dan tombol di kirinya membuka panel: **cari** lagu, **pustaka** (playlist dan album), **antrean**, dan **sumber lirik**, tanpa membuka jendela utama.
+
+![Island dengan panel cari dan pustaka](assets/docs/lantun-island.png)
 
 Ukuran ringkas, juga lewat menu `…`:
 

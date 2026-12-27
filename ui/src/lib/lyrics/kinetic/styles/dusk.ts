@@ -18,7 +18,7 @@ export function dusk({ host, tl, light, calm }: Room): Scene {
 			el.style.transitionDelay = tl.timed || calm ? '0ms' : `${k * 70}ms`;
 			return el;
 		});
-		const next = make('div', '', texts.length > 8 ? 'kx-dusk kx-long' : 'kx-dusk');
+		const next = make('div', '', texts.length > 8 ? 'kx-dusk kx-wordy' : 'kx-dusk');
 		const part = (cls: string, from: number, to: number) => {
 			if (to <= from) return;
 			// The longest word of a group is set up a size: no two neighbours quite the same.
@@ -29,7 +29,7 @@ export function dusk({ host, tl, light, calm }: Room): Scene {
 		};
 		if (r % 3 === 2 && texts.length > 3) {
 			next.classList.add('kx-just');
-			part('kx-set', 0, texts.length);
+			part('kx-even', 0, texts.length);
 		} else {
 			const long = (k: number) => texts[k].length + (tl.timed && words[k].held ? 6 : 0);
 			const hero = texts.reduce((best, _, k) => (long(k) > long(best) ? k : best), 0);

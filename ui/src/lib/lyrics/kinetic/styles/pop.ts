@@ -91,7 +91,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 				const chars = [...text].map((c) => el.appendChild(make('span', c, 'kx-ch')));
 				chars[(w.n * 3 + 1) % chars.length].classList.add('kx-odd');
 				box!.append(el);
-				fit(el, host, 0.7);
+				fit(el, host, 0.64);
 				const step = Math.min(55, ((w.end - w.start) * 0.5) / chars.length);
 				chars.forEach((c, k) => {
 					const u = chars.length > 1 ? k / (chars.length - 1) - 0.5 : 0;
@@ -104,7 +104,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 			}
 			const tall = el.appendChild(make('span', w.held ? drawOut(w.text, DRAWN) : w.text, 'kx-tall'));
 			box!.append(el);
-			fit(el, host, 0.7);
+			fit(el, host, 0.64);
 			// The poster word is stretched to the height of the stage, as far as it stays readable.
 			if (kind === 'solid') tall.style.transform = `scaleY(${Math.max(1, Math.min(1.9, (host.clientHeight * 0.62) / el.offsetHeight))})`;
 			tall.textContent = w.text;

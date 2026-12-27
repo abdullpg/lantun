@@ -92,6 +92,9 @@ const SCAPES: [Draw, string][] = [
 	[aurora, '#8dff86']
 ];
 
+// Every line frames the sea anew and takes its own place on it: [where the words stand, zoom, turn].
+const SHOTS = [['left', 1, 0], ['mid', 1.24, -4], ['right', 1.14, 3], ['left', 1.34, 2], ['mid', 1.08, 0]] as const;
+
 export function gelombang({ host, tl, light, calm }: Room): Scene {
 	const sea = host.appendChild(make('div', '', 'kx-sea'));
 	const canvas = sea.appendChild(document.createElement('canvas'));
@@ -105,6 +108,7 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 	let scape = SCAPES[0];
 	let t = 0;
 	let at = -2;
+	let row = -1;
 	const paint = () => {
 		g.clearRect(0, 0, canvas.width, canvas.height);
 		scape[0](g, canvas.width, canvas.height, t);
@@ -115,6 +119,12 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 			scape = SCAPES[sectionsOf(tl)[w.row] % SCAPES.length];
 			pair.style.color = scape[1];
 			lean(pair, w.row);
+			if (w.row !== row) {
+				row = w.row;
+				const [side, zoom, turn] = SHOTS[row % SHOTS.length];
+				pair.dataset.side = side;
+				canvas.style.transform = calm ? '' : `scale(${zoom}) rotate(${turn}deg)`;
+			}
 			paint();
 			if (i < 0 || i === at) return undefined;
 			const old = tl.words[at];

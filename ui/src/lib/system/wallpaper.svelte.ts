@@ -71,7 +71,11 @@ export function serveWallpaper(): () => void {
 			void themed;
 			const now = playback.now;
 			const root = getComputedStyle(document.documentElement);
+			// Dark or light, the palette and the motion setting are written on the root element. The page
+			// is another browser and would otherwise follow that one's idea of them.
+			const { className, dataset } = document.documentElement;
 			const state = {
+				root: { className, data: { ...dataset } },
 				now: now && cover && cover.from === now.thumbnail ? { ...now, thumbnail: cover.data } : now,
 				theme: Object.fromEntries(INK.map((v) => [v, root.getPropertyValue(v).trim()]).filter(([, x]) => x)),
 				lyrics: now && nowLyrics.id === now.videoId ? nowLyrics.lyrics : null,
@@ -81,7 +85,9 @@ export function serveWallpaper(): () => void {
 					kineticColor: appearance.kineticColor,
 					kineticWide: appearance.kineticWide,
 					kineticLive: appearance.kineticLive,
-					kineticStickers: appearance.kineticStickers,
+					kineticOwnBackground: appearance.kineticOwnBackground,
+					vividBackground: appearance.vividBackground,
+					livingBackground: appearance.livingBackground,
 					lyricFont: appearance.lyricFont,
 					motion: appearance.motion,
 					smoothFrames: appearance.smoothFrames,
@@ -98,7 +104,10 @@ export function serveWallpaper(): () => void {
 					sceneSpeed: appearance.sceneSpeed,
 					sceneSize: appearance.sceneSize,
 					sceneIntensity: appearance.sceneIntensity,
-					artworkBackground: appearance.artworkBackground
+					artworkBackground: appearance.artworkBackground,
+					theaterClock: appearance.theaterClock,
+					theaterClockSide: appearance.theaterClockSide,
+					theaterClockFormat: appearance.theaterClockFormat
 				},
 				words: { romanized: prefs.romanized, translated: prefs.translated }
 			};

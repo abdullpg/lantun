@@ -334,7 +334,7 @@
 }
 .kx .kx-sheet h4 {
 	margin: 0 0 1.6cqh;
-	font: 700 7cqh / 1 var(--kx-display);
+	font: 700 min(7cqh, 6.4cqw) / 1 var(--kx-display);
 	color: #9b1c24;
 }
 .kx .kx-lines p {

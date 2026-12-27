@@ -53,17 +53,21 @@ const sung = (ms: number) =>
 const quick = sung(2000);
 eq(lookFor('halaman', 0, quick), 'halaman');
 eq(['pop', 'lensa', 'sorot', 'strip', 'tipo', 'bentuk'].includes(lookFor('auto', 2, { ...quick, chorus: new Set([2]) })), true);
-// Sections: eight lines at the most, cut at a long break and around the chorus.
-eq(sectionsOf(quick), [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
-// A pause cuts only once the passage has had its four lines.
+// Sections: two or three lines each, shared out evenly; cut at a long break and around the chorus.
+const sizes = (at: number[]) => at.reduce((n, p) => ((n[p] = (n[p] ?? 0) + 1), n), [] as number[]);
+eq(sizes(sectionsOf(quick)), [3, 3, 3, 3, 2, 2]);
+// A pause cuts only once the passage has had its two lines.
 const breathed = sung(2000);
 for (const at of [2, 5]) for (const x of breathed.rows.slice(at).flat()) [x.start, x.end] = [x.start + 2000, x.end + 2000];
-eq(sectionsOf(breathed).slice(0, 7), [0, 0, 0, 0, 0, 1, 1]);
+eq(sectionsOf(breathed).slice(0, 7), [0, 0, 1, 1, 1, 2, 2]);
 eq(sectionsOf({ ...quick, chorus: new Set([2, 3]) }).slice(0, 6), [0, 0, 1, 1, 2, 2]);
+// A chorus six lines long still changes picture inside it.
+const refrain = { ...quick, chorus: new Set([0, 1, 2, 3, 4, 5]) };
+eq(lookFor('auto', 0, refrain) === lookFor('auto', 3, refrain), false);
 const rest = sung(2000);
 for (const x of rest.rows.slice(3).flat()) [x.start, x.end] = [x.start + 8000, x.end + 8000];
 eq(sectionsOf(rest).slice(0, 5), [0, 0, 0, 1, 1]);
-// Automatic: sixteen sections, and not one look comes twice; the same song is planned the same way.
+// Automatic: the first sixteen sections, and not one look comes twice; the same song is planned the same way.
 const long = (word: string) =>
 	timeline(Array.from({ length: 128 }, (_, i) => ({
 		time_ms: i * 2500,
@@ -71,7 +75,7 @@ const long = (word: string) =>
 		text: `${word} a b c ${i}`,
 		words: [word, 'a', 'b', 'c', `${i}`].map((text, k) => ({ text: `${text} `, start_ms: i * 2500 + k * 500, end_ms: i * 2500 + (k + 1) * 500 }))
 	})));
-const planned = (tl: ReturnType<typeof long>) => Array.from({ length: 16 }, (_, k) => lookFor('auto', k * 8, tl));
+const planned = (tl: ReturnType<typeof long>) => Array.from({ length: 16 }, (_, k) => lookFor('auto', k * 3, tl));
 eq(new Set(planned(long('satu'))).size, 16);
 eq(planned(long('satu')), planned(long('satu')));
 // Other songs open with other looks, and between them every one gets its turn.
@@ -80,11 +84,11 @@ eq(new Set(songs.map((p) => p[0])).size > 6, true);
 eq(new Set(songs.flat()).size, fitting(long('satu').rows.slice(0, 8), true).length);
 // Automatic reads the lines: fast ones are set in a look that keeps up.
 const fast = sung(1200);
-eq([0, 8].every((r) => fitting(fast.rows.slice(r, r + 8), true).includes(lookFor('auto', r, fast))), true);
+eq([0, 9].every((r) => fitting(fast.rows.slice(r, r + 8), true).includes(lookFor('auto', r, fast))), true);
 // A mark goes to one word a section at most: the longest held, never a short one.
 const slow = sung(9000);
 eq(stressed(quick).size, 0);
-eq([...stressed(slow)].map((x) => x.row), [0, 8]);
+eq([...stressed(slow)].map((x) => x.row), [0, 3, 6, 9, 12, 14]);
 const big = sung(2000).rows.slice(0, 4).map((r) => r.map((x) => ({ ...x, text: 'mempertanggungjawabkan' })));
 eq(fitting(big, true).some((s) => s === 'putar' || s === 'kolase'), false);
 

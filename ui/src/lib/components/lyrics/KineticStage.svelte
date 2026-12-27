@@ -5,7 +5,7 @@
 	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
-	import { backOut, cubicOut } from 'svelte/easing';
+	import { cubicOut } from 'svelte/easing';
 	import { getSettings, type Lyrics } from '$lib/api';
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
@@ -13,7 +13,7 @@
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
 	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
-	import { feelOf, gradeOf, moodOfLines, stickerFor, turnFor, TURNS, type Turn } from '$lib/lyrics/kinetic/feel';
+	import { feelOf, gradeOf, moodOfLines, turnFor, TURNS, type Turn } from '$lib/lyrics/kinetic/feel';
 	import { pour } from '$lib/lyrics/kinetic/live';
 	import { lamp } from '$lib/lyrics/kinetic/light';
 	import { artRoom } from '$lib/theme/artroom.svelte';
@@ -39,7 +39,8 @@
 	import '$lib/lyrics/kinetic/css/ketik.css';
 	import '$lib/lyrics/kinetic/css/light.css';
 	import '$lib/lyrics/kinetic/css/takes.css';
-	import '$lib/lyrics/kinetic/css/sticker.css';
+	import '$lib/lyrics/kinetic/css/brat.css';
+	import '$lib/lyrics/kinetic/css/fx.css';
 
 	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
 		$props();
@@ -52,12 +53,16 @@
 		hueOf(appearance.kineticColor || room.accent || '') ??
 			[...(playback.now?.videoId ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
 	);
+	/** Theater's own background shows behind every look, unless the looks' own are asked for. */
+	const follow = $derived(!appearance.kineticOwnBackground);
 	/** A scene (rain and the like) is behind the words: the fields turn to glass so it shows. */
 	const glass = $derived(appearance.backdrop !== 'auto');
+	/** How far the camera goes in on a line that has been read, where it is not the usual. */
+	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, senja: 0.08 };
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
-	const ASIDE: Partial<Record<string, number>> = { strip: 17, pop: 9, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 1, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 1, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3 };
+	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
+	const LEAN: Record<string, number> = { roda: 1, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 1, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0 };
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
@@ -106,7 +111,7 @@
 	let pool: HTMLCanvasElement | undefined = $state();
 	let cover: HTMLImageElement | undefined;
 	let flows = $state(true);
-	const living = $derived(appearance.kineticLive && !glass && appearance.kineticMode !== 'light' && (intro || flows));
+	const living = $derived(appearance.kineticLive && !follow && !glass && appearance.kineticMode !== 'light' && (intro || flows));
 	const flow = $derived(pool && pour(pool));
 	let rig: HTMLElement | undefined = $state();
 	const beam = $derived(rig && lamp(rig));
@@ -154,16 +159,11 @@
 			fill: 'forwards'
 		}).finished.then(() => old.remove(), () => old.remove());
 	}
-	/** The sticker of the section on stage, and the corner it is slapped on. */
-	let sticker = $state<{ key: string; who: string; says: string; side: 'left' | 'right'; high: boolean } | null>(null);
-	const slap = (_: Element, { ms }: { ms: number }) => ({
-		duration: calm ? 0 : ms,
-		easing: backOut,
-		css: (t: number) => `opacity: ${Math.min(1, t * 2.5)}; scale: ${2 - t}; rotate: ${(1 - t) * -24}deg`
-	});
-	const peel = (_: Element) => ({ duration: calm ? 0 : 260, css: (t: number) => `opacity: ${t}; scale: ${0.6 + 0.4 * t}` });
 	/** The line's translation, under the words, when the lyrics panel shows translations. */
 	let gloss = $state('');
+	/** The line just sung, kept under looks that show one line at a time. */
+	let before = $state('');
+	const ONE_LINE = new Set(['sorot', 'bunga', 'tipo', 'bentuk', 'sinema', 'gelombang', 'lensa', 'ketik', 'roda', 'putar', 'senja', 'brat']);
 	/** A silence this long puts the record up. */
 	const PAUSE = 6000;
 	/** The record is up because the next line is a while off. */
@@ -206,7 +206,7 @@
 			sung.style.setProperty('--kx-lasts', `${Math.max(240, Math.min(900, w.end - w.start))}ms`);
 			sung.setAttribute('data-singing', '');
 		};
-		gloss = '';
+		gloss = before = '';
 		let scene: Scene | undefined;
 		let look = '';
 		let at = -2;
@@ -216,6 +216,8 @@
 		/** 0 while the lines are being sung, easing to 1 when nothing is: the camera wanders. */
 		let roam = 0;
 		const cam = { x: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
+		/** The push in once a line is all read. Stiff and a touch short of damped, so it lands hard. */
+		const punch = new Spring(0, 90, 14);
 		let anchor: Anchor | undefined;
 		let heard = NaN;
 		let cancel: (() => void) | null = null;
@@ -229,7 +231,6 @@
 			return mood;
 		};
 		const seed = [...(playback.now?.videoId ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0);
-		sticker = null;
 		/** The way one look gives way to another, read from what is coming. */
 		const turnInto = (row: number, part: number): Turn => {
 			const rows = tl.rows.filter((_, r) => sectionsOf(tl)[r] === part);
@@ -315,33 +316,11 @@
 			mark(word);
 			if (word && !still) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
 			if (changedPart && !settling && !still && !light) untrack(() => beam)?.burst(0.8);
-			// A new sticker with each section, on the far side from the word being sung.
-			if (changedPart && at >= 0) {
-				// In the corner that covers the fewest words, else across from the one being sung.
-				const stage = el.closest('.kx-stage')!.getBoundingClientRect();
-				const words = [...el.querySelectorAll('span, .kx-lines p')].map((n) => n.getBoundingClientRect());
-				const box = word?.getBoundingClientRect();
-				const x = box ? box.left + box.width / 2 : stage.left + stage.width / 2;
-				const far = x < stage.left + stage.width / 2 ? 'right' : 'left';
-				const near = far === 'left' ? 'right' : 'left';
-				const [w, h] = [stage.width * 0.24, stage.height * 0.38];
-				const covered = ([side, high]: readonly ['left' | 'right', boolean]) => {
-					const left = side === 'left' ? stage.left : stage.right - w;
-					const top = high ? stage.top : stage.bottom - h;
-					return words.reduce(
-						(n, r) => n + Math.max(0, Math.min(r.right, left + w) - Math.max(r.left, left)) * Math.max(0, Math.min(r.bottom, top + h) - Math.max(r.top, top)),
-						0
-					);
-				};
-				const [side, high] = ([[far, false], [near, false], [far, true], [near, true]] as const)
-					.map((c) => [c, covered(c)] as const)
-					.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
-				sticker = { key: `${part}`, ...stickerFor(moodAt(part), part, seed), side, high };
-			}
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
 			gloss = glossed && said && said.toLowerCase() !== line!.text.trim().toLowerCase() ? said : '';
+			before = ONE_LINE.has(next) && row ? (lyrics?.lines[tl.at[row - 1]]?.text.trim() ?? '') : '';
 		};
 		// The voices sung over the line on stage, each a slip of its own, lighting word by word.
 		const others = new Map<(typeof tl.asides)[number], HTMLElement>();
@@ -424,7 +403,12 @@
 			const gone = Math.max(0, Math.min(1, (ms - from_) / Math.max(2500, to - from_)));
 			const eased = gone * gone * (3 - 2 * gone);
 			const push = 0.045 * (line % 2 ? eased : 1 - eased) * hold;
-			room.style.scale = String(cam.s.step(dt) + push + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
+			// Read to the end (the last word mostly sung), the camera goes in on the line, and pulls back
+			// as the next one starts. Pages and columns go in less: there is already plenty on them.
+			const on = tl.words[Math.max(0, i)];
+			const read = i >= 0 && on.n === tl.rows[on.row].length - 1 && ms >= on.start + (on.end - on.start) * (tl.timed ? 0.5 : 0.8);
+			punch.aim(read && hold && !card ? (ZOOM[look] ?? 0.14) : 0);
+			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
 			room.style.rotate = `${Math.sin(t * 0.47) * 0.28 * hold + Math.sin(t * 0.19) * 1.4 * roam}deg`;
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
@@ -471,6 +455,7 @@
 			'400 40px "Kx Book"',
 			'italic 500 40px "Kx Book"',
 			'400 40px "Kx Hand"',
+			'400 40px "Kx Note"',
 			'400 40px "Kx Script"',
 			...['Poster', 'Fat', 'Fell', 'Marker', 'Type', 'Retro', 'Quirk'].map((f) => `400 40px "Kx ${f}"`),
 			'italic 400 40px "Kx Fell"',
@@ -512,11 +497,13 @@
 	in:fade|global={{ duration: calm ? 0 : 450 }}
 	data-kinetic
 	data-mode={appearance.kineticMode}
-	data-gloss={gloss ? '' : undefined}
-	data-field={intro ? 'a' : field || undefined}
+	data-foot={gloss || before ? '' : undefined}
+	data-auto={appearance.kineticStyle === 'auto' ? '' : undefined}
+	data-field={follow ? undefined : intro ? 'a' : field || undefined}
+	data-follow={follow ? '' : undefined}
 	data-intro={intro ? '' : undefined}
 	data-full={full ? '' : undefined}
-	data-glass={glass ? '' : undefined}
+	data-glass={glass || follow ? '' : undefined}
 	data-live={living ? '' : undefined}
 	data-side={side}
 	data-grade={grade}
@@ -539,11 +526,6 @@
 	<!-- The words are drawn for the eye; the lyrics tab is where they are read. -->
 	<div bind:this={host} class="kx" data-rain aria-hidden="true"></div>
 	<div bind:this={beside} class="kx-asides" aria-hidden="true"></div>
-	{#if gloss && !intro}
-		{#key gloss}
-			<p class="kx-gloss" transition:fade={{ duration: calm ? 0 : 250 }}>{gloss}</p>
-		{/key}
-	{/if}
 	{#if intro && playback.now && ready === art}
 		{#key playback.now.videoId}
 			<!-- The record drops in from small; when the words start the camera goes through it. -->
@@ -562,13 +544,20 @@
 		{/key}
 	{/if}
 	</div>
-	{#if appearance.kineticStickers && sticker && !intro}
-		{#key sticker.key}
-			<figure class="kx-sticker" data-side={sticker.side} data-high={sticker.high ? '' : undefined} aria-hidden="true" in:slap={{ ms: 520 }} out:peel>
-				<figcaption>{sticker.says}</figcaption>
-				<img src="/stiker/{sticker.who}.webp" alt="" />
-			</figure>
-		{/key}
+	<!-- Outside the camera: a zoom on the words never pushes these off the screen. -->
+	{#if (gloss || before) && !intro}
+		<div class="kx-foot">
+			{#if before}
+				{#key before}
+					<p class="kx-slip" in:fade={{ duration: calm ? 0 : 250 }}>{before}</p>
+				{/key}
+			{/if}
+			{#if gloss}
+				{#key gloss}
+					<p class="kx-gloss" in:fade={{ duration: calm ? 0 : 250 }}>{gloss}</p>
+				{/key}
+			{/if}
+		</div>
 	{/if}
 	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i></div>
 </div>

@@ -50,8 +50,12 @@ pub fn keep_offline(state: &Arc<AppState>) {
             tried.insert(w.video_id.clone());
             let req = offline_request(w);
             let video_id = req.video_id.clone();
-            let song =
-                crate::translate::SongInfo::new(&req.title, &req.artists, req.album.as_deref());
+            let song = crate::translate::SongInfo::new(
+                &req.title,
+                &req.artists,
+                req.album.as_deref(),
+                None,
+            );
             let again = everything.then(|| req.clone());
             let found = cached_or_fetched(&state, req).await.is_some();
             if let Some(again) = again {

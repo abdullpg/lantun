@@ -80,6 +80,7 @@ export interface NowPlaying {
 	thumbnail?: string;
 	duration?: string;
 	album?: string | null;
+	album_id?: string | null;
 	streamClient: string;
 	/** The user's rating of the track (null if unknown). */
 	rating?: Rating | null;
