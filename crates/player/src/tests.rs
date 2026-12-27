@@ -1610,3 +1610,20 @@ fn band_levels_map_astats_decibels() {
     let db = [None, Some(f64::NEG_INFINITY), Some(-120.0), Some(-35.5), Some(3.0)];
     assert_eq!(levels_from_db(&db), [-90.0, -90.0, -90.0, -35.5, 0.0]);
 }
+
+#[test]
+fn a_dropped_sound_stream_is_told_from_other_mpv_errors() {
+    use super::mpv::output_dropped;
+    assert!(output_dropped("ao/pulse", "pa_stream_cork() failed: No such entity"));
+    // A stream that has only just started has no timing yet either.
+    assert!(!output_dropped("ao/pulse", "pa_stream_get_timing_info() failed: No data"));
+    assert!(!output_dropped("ffmpeg", "pa_stream_cork() failed: No such entity"));
+}
+
+#[test]
+fn a_paused_position_only_moves_when_it_is_moved() {
+    use super::mpv::pause_drift;
+    assert!(pause_drift(30.068, 30.171), "the card's buffer running out");
+    assert!(!pause_drift(30.0, 95.0), "a seek whose event came before the pause");
+    assert!(!pause_drift(f64::NAN, 42.0), "a track restored paused");
+}

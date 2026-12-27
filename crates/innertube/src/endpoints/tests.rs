@@ -986,3 +986,26 @@ async fn an_answer_a_rate_limit_or_a_dead_network_keeps_visionos_0_1() {
     let down = reqwest::get(format!("http://{closed}/")).await.unwrap_err();
     assert!(!player_refused(&Err(Error::Http(down))), "a network failure");
 }
+
+/// An account YouTube never suggests anything to gets the answer everybody else gets; one it
+/// answers, or nobody signed in, asks once.
+#[tokio::test]
+async fn an_account_without_search_suggestions_asks_without_it() {
+    const SOME: &str = r#"{"contents":[{"searchSuggestionsSectionRenderer":{"contents":[
+        {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"a song"}]}}}]}}]}"#;
+    let server = MockServer::start(|req| {
+        let empty = as_account(req) && req.body.contains("nothing");
+        (200, if empty { "{}".into() } else { SOME.into() })
+    });
+    let it = it_against(&server, true);
+    assert_eq!(it.search_suggestions(&web(), "nothing").await.unwrap().queries.len(), 1);
+    let sent = server.requests();
+    assert_eq!(sent.iter().map(as_account).collect::<Vec<_>>(), [true, false]);
+    assert_eq!(it.search_suggestions(&web(), "song").await.unwrap().queries.len(), 1);
+    assert_eq!(server.requests().len(), 3);
+
+    let nobody = MockServer::start(|_| (200, "{}".into()));
+    let it = it_against(&nobody, false);
+    assert!(it.search_suggestions(&web(), "nothing").await.unwrap().queries.is_empty());
+    assert_eq!(nobody.requests().len(), 1);
+}

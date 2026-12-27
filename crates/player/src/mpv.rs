@@ -280,6 +280,23 @@ pub(super) fn request_mpv_log_at(mpv: &Mpv, level: &str) -> bool {
     rc >= 0
 }
 
+/// mpv's log line for a PulseAudio stream that is no longer there. When WirePlumber restarts and
+/// finds no output yet, PipeWire's PulseAudio server drops the paused stream and tells nobody: mpv
+/// believes it is playing, the position never moves, and no error reaches the app.
+// shortcut: matches mpv's wording; watch for a frozen position if a new mpv changes it.
+pub(super) fn output_dropped(prefix: &str, text: &str) -> bool {
+    prefix == "ao/pulse"
+        && (text.starts_with("pa_stream_cork() failed")
+            || text.starts_with("pa_stream_update_timing_info() failed"))
+}
+
+/// Whether a position reported while paused is the sound card's buffer running out, not a move.
+/// `time-pos` is what was decoded less what the card still holds, so up to half a second after a
+/// pause it steps ahead by that buffer, and playing again takes it back.
+pub(super) fn pause_drift(last: f64, pos: f64) -> bool {
+    (pos - last).abs() < 1.0
+}
+
 pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
     let tx = decks.tx.clone();
     // Only the deck the app is listening to gets to speak. The other one is either silent or
@@ -289,6 +306,8 @@ pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
     let mut duration = 0.0f64;
     // The previous `time-pos`, to spot repeat-one going back to the top (`loop_wrapped`).
     let mut last_pos = f64::NAN;
+    // A seek since the last tick heard while playing: what is reported next is meant (`pause_drift`).
+    let mut sought = false;
     // The file playing is a broadcast (#424). mpv's `duration` for one is the DVR window, which
     // grows a segment at a time, so it is neither a length for the app nor an end to fade at.
     let mut on_air = false;
@@ -306,6 +325,8 @@ pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
     let mut paused = false;
     let mut idle = true;
     let mut playing = false;
+    // The last `ao-reload` for a stream the sound server had dropped ([`output_dropped`]).
+    let mut reloaded: Option<std::time::Instant> = None;
     loop {
         match ev.wait_event(1.0) {
             Some(Ok(event)) => {
@@ -331,8 +352,18 @@ pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                         {
                             let _ = tx.send(PlayerEvent::Looped);
                         }
-                        last_pos = p;
-                        (!leaving).then_some(PlayerEvent::Position(p))
+                        let drift = paused && !sought && pause_drift(last_pos, p);
+                        if !paused {
+                            sought = false;
+                        }
+                        if !drift {
+                            last_pos = p;
+                        }
+                        (!leaving && !drift).then_some(PlayerEvent::Position(p))
+                    }
+                    Event::Seek => {
+                        sought = true;
+                        None
                     }
                     Event::PropertyChange {
                         name: "duration",
@@ -394,6 +425,20 @@ pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                     // that says where a stall is.
                     Event::LogMessage { prefix, level, text, .. } => {
                         let text = text.trim_end();
+                        // Asked of mpv, not read from `paused`: this message comes before the
+                        // unpause it belongs to. Only while playing, so nothing opens an output
+                        // the user has paused. The gap is for a server that drops the new one too.
+                        if output_dropped(prefix, text)
+                            && reloaded.is_none_or(|t| t.elapsed() > Duration::from_secs(2))
+                        {
+                            if let Some(mpv) = decks.mpv(deck) {
+                                if !mpv.get_property::<bool>("pause").unwrap_or(true) {
+                                    tracing::warn!(deck, "sound stream gone, opening a new one");
+                                    let _ = mpv.command("ao-reload", &[]);
+                                    reloaded = Some(std::time::Instant::now());
+                                }
+                            }
+                        }
                         // Everything below `warn` lands at `info`, not `debug`: the app's default
                         // filter is `info`, so a `debug!` here would be silently dropped and
                         // setting `LIMUSIC_MPV_LOG` would appear to do nothing. mpv only sends

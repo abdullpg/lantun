@@ -144,9 +144,19 @@ impl InnerTube {
             context: Context,
             input: String,
         }
+        let path = "music/get_search_suggestions";
         let body = Body { context: self.context_for(client), input: input.to_owned() };
-        let value = self.post("music/get_search_suggestions", client, &body, true).await?;
+        let value = self.post(path, client, &body, true).await?;
         let mut r = browse::parse_search_suggestions(&value);
+        // Some accounts get nothing here for any search, where the same question without the
+        // account is answered.
+        if r.queries.is_empty() && r.items.is_empty() && self.is_logged_in() {
+            tracing::info!("no search suggestions for this account, asking without it");
+            let body = Body { context: self.context_anonymous(client), input: input.to_owned() };
+            if let Ok(value) = self.post(path, client, &body, false).await {
+                r = browse::parse_search_suggestions(&value);
+            }
+        }
         self.drop_video_cards(&mut r.items);
         Ok(r)
     }
