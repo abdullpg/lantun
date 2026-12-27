@@ -20,7 +20,7 @@ const TOGETHER = 120;
 /** A line still held this long after the next one took the stage stays in sight until it ends. */
 const TAIL = 400;
 
-export const STYLES = ['auto', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan'] as const;
+export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
@@ -119,49 +119,120 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 	const words = rows.flat();
 	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
 	// A line at a time: only the styles that set whole lines.
-	if (!timed) return chars > 60 ? ['editorial', 'layar', 'halaman', 'tulisan'] : ['editorial', 'layar', 'halaman', 'senja', 'tulisan'];
+	if (!timed) return chars > 60 ? ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'] : ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'];
 	// The time each line takes, not the gaps between them.
 	const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
 	const speed = secs ? words.length / secs : 0;
-	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'halaman'];
-	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman'];
+	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman'];
+	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang'];
 	const per = words.length / rows.length;
 	const huge = words.some((w) => w.text.length >= HUGE);
-	return (['roda', 'layar', 'putar', 'senja', 'kolase', 'editorial', 'paragraf', 'halaman'] as const).filter(
+	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'editorial', 'paragraf', 'halaman'] as const).filter(
 		(s) =>
 			!(huge && (s === 'putar' || s === 'kolase')) &&
-			!(per > LONG && (s === 'putar' || s === 'senja' || s === 'kolase')) &&
-			!(per <= SHORT && (s === 'kolase' || s === 'editorial' || s === 'paragraf' || s === 'halaman'))
+			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase')) &&
+			!(per <= SHORT && (s === 'cd' || s === 'kolase' || s === 'editorial' || s === 'paragraf' || s === 'halaman'))
 	);
+}
+
+/** A silence this long between two lines ends a section. */
+const BREAK = 4000;
+/** No look stays longer than this many lines. */
+const MOST = 6;
+
+const parts = new WeakMap<Timeline, number[]>();
+
+/** The section each row is in, counted from 0: a new one after a break in the singing, where the
+ *  chorus starts or ends, and after `MOST` lines. */
+export function sectionsOf(tl: Timeline): number[] {
+	let out = parts.get(tl);
+	if (out) return out;
+	let part = 0;
+	let held = 0;
+	out = tl.rows.map((row, i) => {
+		const before = tl.rows[i - 1];
+		if (before && (held >= MOST || row[0].start - before[before.length - 1].end > BREAK || tl.chorus.has(i) !== tl.chorus.has(i - 1))) {
+			part++;
+			held = 0;
+		}
+		held++;
+		return part;
+	});
+	parts.set(tl, out);
+	return out;
+}
+
+/** The words worth a mark (a pen stroke, a box): at most one in a section, the one the singer stays
+ *  on longest. Only lyrics that time their words say which that is, so others get none. */
+export function stressed(tl: Timeline): Set<Word> {
+	const at = sectionsOf(tl);
+	const best = new Map<number, Word>();
+	for (const w of tl.words) {
+		if (!w.held || w.text.length < 3) continue;
+		const top = best.get(at[w.row]);
+		if (!top || w.end - w.start > top.end - top.start) best.set(at[w.row], w);
+	}
+	return new Set(best.values());
+}
+
+/** Words that ask for a picture, in English and Indonesian, and the looks that show it. */
+const MOODS: readonly [RegExp, readonly Look[]][] = [
+	[/\b(phone|call(ing|ed)?|text(ing|ed)?|message|telepon|pesan|ponsel)\b/g, ['ketik', 'layar']],
+	[/\b(flowers?|roses?|bloom|garden|love|heart|bunga|mawar|taman|cinta|hati|sayang)\b/g, ['bunga']],
+	[/\b(sea|ocean|waves?|water|river|sky|moon|stars?|night|dream(ing|s)?|laut|ombak|langit|bulan|bintang|malam|mimpi)\b/g, ['gelombang', 'senja']],
+	[/\b(remember|memor(y|ies)|yesterday|old|photo|song|radio|ingat|kenangan|dulu|foto|lagu)\b/g, ['retro', 'kolase']],
+	[/\b(write|wrote|letter|paper|page|story|tulis|surat|kertas|cerita)\b/g, ['tulisan', 'halaman']],
+	[/\b(lights?|shin(e|ing)|fire|sun|burn(ing)?|cahaya|terang|api|matahari)\b/g, ['sorot', 'sinema']]
+];
+
+/** The looks asked for by what these lines say, the most often mentioned first. */
+export function moodOf(rows: Word[][]): readonly Look[] {
+	const said = rows.flat().map((w) => w.text).join(' ').toLowerCase();
+	return MOODS.map(([re, looks]) => [said.match(re)?.length ?? 0, looks] as const)
+		.filter(([n]) => n)
+		.sort((a, b) => b[0] - a[0])
+		.flatMap(([, looks]) => looks);
 }
 
 const plans = new WeakMap<Timeline, Look[]>();
 
-/** The style each four lines get when set to automatic: of those that fit them, the one that has
- *  gone unseen longest. The same song always gets the same plan. */
+/** The style each row gets when set to automatic, one to a section. The chorus pops every time it
+ *  comes back (lyrics timed by the line set it as a column). Every other section takes, of the styles
+ *  that fit it, the one its words ask for (unless it was among the last three), else the one gone
+ *  unseen longest, and never the one just left. The same song always gets the same plan. */
 function plan(tl: Timeline): Look[] {
 	let out = plans.get(tl);
 	if (out) return out;
+	const at = sectionsOf(tl);
 	const seen = new Map<Look, number>();
+	const recent: Look[] = [];
 	out = [];
-	for (let at = 0; at < tl.rows.length; at += 4) {
-		const fits = fitting(tl.rows.slice(at, at + 4), tl.timed);
-		const pick = fits.reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
-		seen.set(pick, out.length);
-		out.push(pick);
+	for (let from = 0, to = 0; from < tl.rows.length; from = to) {
+		while (to < tl.rows.length && at[to] === at[from]) to++;
+		let pick: Look;
+		if (tl.chorus.has(from)) pick = tl.timed ? 'pop' : 'editorial';
+		else {
+			const rows = tl.rows.slice(from, to);
+			const fits = fitting(rows, tl.timed);
+			const fresh = fits.filter((s) => s !== recent.at(-1));
+			pick =
+				moodOf(rows).find((s) => fits.includes(s) && !recent.slice(-3).includes(s)) ??
+				(fresh.length ? fresh : fits).reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
+		}
+		seen.set(pick, from);
+		recent.push(pick);
+		while (out.length < to) out.push(pick);
 	}
 	plans.set(tl, out);
 	return out;
 }
 
-/** Which style draws a row. On automatic the chorus pops (lyrics timed by the line set it as a
- *  column) and every other four lines follow the song's plan, so nothing flickers. */
+/** Which style draws a row. */
 export function lookFor(style: KineticStyle, row: number, tl: Timeline): Look {
 	// A line at a time: only the styles that set whole lines.
-	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan'];
+	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'];
 	if (style !== 'auto') return tl.timed || whole.includes(style) ? style : 'editorial';
-	if (tl.chorus.has(row)) return tl.timed ? 'pop' : 'editorial';
-	return plan(tl)[Math.floor(row / 4)];
+	return plan(tl)[row];
 }
 
 /** Which screen the `layar` style types a row into: a new one every four lines. */

@@ -1,0 +1,58 @@
+// What the kinetic styles share. Each builds its own nodes inside the host (styled by the file of
+// the same name in `../css`), is told which word is being sung, and moves what it must on every
+// frame. Only `transform`, `opacity` and the odd `filter` change per frame: nothing is laid out again.
+import { Spring, drawOut, poseOf, springFor, type Timeline } from '../core.ts';
+
+/** `show` answers with the word now being sung, where the style has one of its own to point at. */
+export type Scene = { show(i: number): HTMLElement | void; frame(dt: number): void };
+/** `title` is the song's, for the screens that name who is writing. */
+export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean; title: string; artist: string };
+
+export const SPRING = 'linear(0, .36 12%, .75 23%, .99 34%, 1.055 44%, 1.04 55%, 1.008 68%, .996 80%, 1)';
+export const OUT = 'cubic-bezier(.23,1,.32,1)';
+export const spring = () => (CSS.supports('animation-timing-function', SPRING) ? SPRING : 'cubic-bezier(.34,1.4,.64,1)');
+
+export const make = (tag: string, text: string, cls = '') => {
+	const el = document.createElement(tag);
+	el.textContent = text;
+	el.className = cls;
+	return el;
+};
+/** A word wider than its share of the stage is set smaller rather than cut at the edges. */
+export const fit = (el: HTMLElement, host: HTMLElement, share: number) => {
+	const over = el.offsetWidth / (host.clientWidth * share);
+	if (over > 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / over}px`;
+};
+/** Type need not sit level: each line takes its own slant, half the pose's so long ones still read. */
+export const lean = (el: HTMLElement, row: number) => (el.style.rotate = `${poseOf(row)[0] * 0.5}deg`);
+/** Under reduced motion a spring is where it is going at once. */
+export const step = (s: Spring, dt: number, calm: boolean) => (calm ? (s.x = s.to) : s.step(dt));
+
+/** A move timed to its word: a quick one snaps home, a normal one overshoots a touch, a long one
+ *  swings in. */
+export const feel = (ms: number) => {
+	const { k, c } = springFor(ms);
+	return { k: k * 1.8, c: c * 1.3 };
+};
+
+/** How many times a held vowel is repeated at most, one more for every fifth of a second held. */
+export const DRAWN = 4;
+export const hold = (el: HTMLElement, text: string, secs: number) => {
+	const now = drawOut(text, Math.max(0, Math.min(DRAWN, Math.floor((secs - 0.25) / 0.2))));
+	if (el.textContent !== now) el.textContent = now;
+};
+
+/** A pen's loop around a word, or two strokes under it, drawn after the word is written. */
+export const stroke = (loop: boolean) => {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('viewBox', '0 0 100 40');
+	svg.setAttribute('preserveAspectRatio', 'none');
+	if (!loop) svg.setAttribute('class', 'kx-under');
+	const path = svg.appendChild(document.createElementNS(ns, 'path'));
+	path.setAttribute('d', loop
+		? 'M58 3C24 0 3 9 3 21C4 33 34 40 63 38C89 36 99 28 97 18C95 8 74 1 38 5'
+		: 'M2 35C30 31 66 33 98 30M12 39C40 36 62 38 86 36');
+	path.setAttribute('vector-effect', 'non-scaling-stroke');
+	return svg;
+};

@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { chorusOf, indexAt, lookFor, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting } from './core.ts';
+import { chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -52,15 +52,31 @@ const sung = (ms: number) =>
 const quick = sung(2000);
 eq(lookFor('halaman', 0, quick), 'halaman');
 eq(lookFor('auto', 2, { ...quick, chorus: new Set([2]) }), 'pop');
-eq([0, 4, 8, 12].map((r) => lookFor('auto', r, quick)), ['roda', 'layar', 'putar', 'senja']);
+// Sections: six lines at the most, cut at a long break and around the chorus.
+eq(sectionsOf(quick), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
+eq(sectionsOf({ ...quick, chorus: new Set([2, 3]) }).slice(0, 6), [0, 0, 1, 1, 2, 2]);
+const rest = sung(2000);
+for (const x of rest.rows.slice(3).flat()) [x.start, x.end] = [x.start + 8000, x.end + 8000];
+eq(sectionsOf(rest).slice(0, 5), [0, 0, 0, 1, 1]);
+eq([0, 5, 6, 12].map((r) => lookFor('auto', r, quick)), ['roda', 'roda', 'sorot', 'bunga']);
 eq(lookFor('auto', 0, sung(6000)), 'tulisan');
 // Automatic reads the lines: fast ones are set whole, a huge word is not turned or pasted, and no
 // style that fits is passed over for one just seen.
-const looks = (ms: number) => [0, 4, 8, 12].map((r) => lookFor('auto', r, sung(ms)));
-eq(looks(1200), ['paragraf', 'layar', 'editorial', 'halaman']);
-eq(looks(6000), ['tulisan', 'senja', 'roda', 'halaman']);
+const looks = (ms: number) => [0, 6, 12].map((r) => lookFor('auto', r, sung(ms)));
+eq(looks(1200), ['paragraf', 'layar', 'editorial']);
+eq(looks(6000), ['tulisan', 'senja', 'roda']);
+// A mark goes to one word a section at most: the longest held, never a short one.
+const slow = sung(9000);
+eq(stressed(quick).size, 0);
+eq([...stressed(slow)].map((x) => x.row), [0, 6, 12]);
 const big = sung(2000).rows.slice(0, 4).map((r) => r.map((x) => ({ ...x, text: 'mempertanggungjawabkan' })));
 eq(fitting(big, true).some((s) => s === 'putar' || s === 'kolase'), false);
+
+// What a section is about picks its look, whatever the turn-taking would have.
+const about = (text: string) => timeline([{ time_ms: 0, end_time_ms: 3000, text }]);
+eq(moodOf(about('angkat telepon dan baca pesan di malam ini').rows), ['ketik', 'layar', 'gelombang', 'senja']);
+eq(moodOf(about('satu dua tiga').rows), []);
+eq([lookFor('auto', 0, about('baca pesan dari telepon')), lookFor('auto', 0, about('ombak di laut'))], ['ketik', 'gelombang']);
 
 eq([0, 3, 4, 8, 12].map(screenOf), ['cari', 'cari', 'obrolan', 'kunci', 'cari']);
 

@@ -3,10 +3,14 @@
 	// app over `services/wallpaper.rs`. It has no backend of its own and controls nothing.
 	import { onMount } from 'svelte';
 	import KineticStage from '../lyrics/KineticStage.svelte';
+	import BackdropStyle from '../settings/BackdropStyle.svelte';
+	import { artRoom } from '$lib/theme/artroom.svelte';
 	import { prefs } from '../lyrics/LyricsView.svelte';
 	import { playback } from '$lib/player/player.svelte';
 	import { nowLyrics } from '$lib/lyrics/nowlyrics.svelte';
 	import { appearance } from '$lib/theme/theme.svelte';
+
+	const room = artRoom();
 
 	onMount(() => {
 		const key = new URLSearchParams(location.search).get('k') ?? '';
@@ -27,5 +31,8 @@
 </script>
 
 <div class="fixed inset-0 overflow-hidden bg-background text-foreground select-none">
+	{#if appearance.backdrop !== 'auto' && appearance.backdrop !== 'off'}
+		<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
+	{/if}
 	<KineticStage lyrics={nowLyrics.lyrics} top="0px" bottom="0px" right="0px" full />
 </div>

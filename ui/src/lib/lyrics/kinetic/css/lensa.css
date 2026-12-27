@@ -1,0 +1,90 @@
+/* Lensa: the cover as the ground, tiers of heavy type over it. */
+.kx .kx-scope {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	background: #e9e6e8;
+}
+.kx .kx-scope > i {
+	position: absolute;
+	inset: -6%;
+	background: var(--kx-cover) center / cover;
+	/* Washed toward white, as in the reference, so dark and bright inks both read. */
+	filter: brightness(1.28) saturate(0.85);
+	opacity: 0.62;
+	animation: kx-gaze 18s ease-in-out infinite alternate;
+}
+.kx .kx-scope > .kx-soft {
+	filter: blur(3.4cqh) brightness(1.28) saturate(0.85);
+}
+/* One spot in focus, the rest of the lens soft. */
+.kx .kx-scope > .kx-sharp {
+	mask-image: radial-gradient(34% 30% at 46% 62%, #000 40%, transparent);
+}
+@keyframes kx-gaze {
+	to {
+		scale: 1.1;
+		translate: -2cqw -1cqh;
+	}
+}
+.kx-stage[data-still] .kx .kx-scope > i {
+	animation-play-state: paused;
+}
+/* The third theme is the purple room of video 20: no cover, a lit wall. */
+.kx .kx-scope[data-theme='2'] {
+	background: linear-gradient(#c3a4ff, #9a1ee6 46%, #3206b4);
+}
+.kx .kx-scope[data-theme='2'] > i {
+	display: none;
+}
+
+.kx .kx-tiers {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: max-content;
+	/* `transform` centres it and is the camera; `scale` is left to the smear. */
+	transform: translate(-50%, -50%);
+	transition: transform 0.5s cubic-bezier(0.22, 1.15, 0.36, 1);
+	font-size: min(9cqw, 16cqh);
+	line-height: 0.98;
+	text-transform: uppercase;
+	/* A soft cast shadow only: hard offsets and outlines read as word art. */
+	text-shadow: 0.05em 0.09em 0.22em rgb(0 0 0 / 0.26);
+}
+.kx .kx-serif-t {
+	font-family: var(--kx-lyric, var(--kx-display));
+}
+.kx .kx-lean-t {
+	font-style: italic;
+}
+.kx .kx-sans-t,
+.kx .kx-deep-t {
+	font-family: var(--kx-lyric, 'Kx Grot', sans-serif);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	-webkit-text-stroke: 0.015em currentColor;
+}
+.kx .kx-tiers p {
+	display: none;
+	width: max-content;
+	margin: 0;
+}
+.kx .kx-tiers p.kx-hit {
+	display: block;
+}
+.kx .kx-tiers p:nth-child(even) {
+	margin-left: 0.55em;
+}
+.kx .kx-tiers span {
+	display: inline-block;
+	white-space: nowrap;
+	opacity: 0;
+}
+.kx .kx-tiers span.kx-hit {
+	opacity: 1;
+}
+.kx .kx-tiers i {
+	display: inline-block;
+	font-style: inherit;
+}

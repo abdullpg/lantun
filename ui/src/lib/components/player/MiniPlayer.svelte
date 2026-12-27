@@ -78,7 +78,15 @@
 	let width = $state(window.innerWidth);
 	let height = $state(window.innerHeight);
 	const island = $derived(height < 98);
-	const pill = $derived(height < 50);
+	// The island rests as a pill drawn inside its window, and opens under the pointer.
+	let opened = $state(false);
+	const pill = $derived(island && !opened);
+	/** The island that came by itself is sent back up before its window goes. */
+	let leaving = $state(false);
+	$effect(() => {
+		const off = getCurrentWindow().listen('island-leave', () => (leaving = true));
+		return () => void off.then((stop) => stop());
+	});
 	const compact = $derived(!island && width < 480);
 	// A dead or expired cover URL falls back to nothing drawn (full layout) or the plain logo tile
 	// (compact), never the browser's broken-image icon. Shared between the two layouts: only one
@@ -91,38 +99,36 @@
 	// Same story for the upcoming-queue thumbnails, one flag per track since several rows are on
 	// screen at once.
 	let queueThumbFailed = $state<Set<string>>(new Set());
-	// The island opens under the pointer and folds once it has gone. Asked where the pointer is
-	// rather than trusting `pointerleave`: a small transparent window is not always told.
-	let folding = $state(false);
-	function openIsland() {
-		folding = false;
-		if (pill) api.setMiniIslandOpen(true).catch(() => {});
-	}
+	// The window never changes size: clicks go through it except over what is drawn. A window that
+	// ignores the mouse hears no pointer events, hence asking where it is. Where the desktop will not
+	// say (Wayland) it keeps the mouse and opens on hover.
 	$effect(() => {
-		if (!island || pill) return;
+		if (!island) return;
 		const win = getCurrentWindow();
 		let away = 0;
-		let done: ReturnType<typeof setTimeout> | undefined;
+		let ignoring = false;
+		const ignore = (on: boolean) => {
+			if (on === ignoring) return;
+			ignoring = on;
+			win.setIgnoreCursorEvents(on).catch(() => {});
+		};
 		const poll = setInterval(async () => {
-			// Where the desktop will not say (Wayland), the island stays open until it is used again.
-			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.outerSize()]).catch(() => null);
+			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()]).catch(() => null);
 			if (!asked?.[0]) return;
-			const [p, at, size] = asked;
-			const inside = p.x >= at.x && p.y >= at.y && p.x <= at.x + size.width && p.y <= at.y + size.height;
-			away = inside ? 0 : away + 1;
+			const [p, at, k] = asked;
+			const x = (p.x - at.x) / k;
+			const y = (p.y - at.y) / k;
+			// The pill is the middle 220x34 of the 400x92 window (`mini.rs`).
+			const inside = y >= 0 && (opened ? x >= 0 && x <= width && y <= height : Math.abs(x - width / 2) <= 110 && y <= 34);
 			if (inside) {
-				folding = false;
-				clearTimeout(done);
-				done = undefined;
-			} else if (away >= 3 && !done) {
-				folding = true;
-				done = setTimeout(() => api.setMiniIslandOpen(false).catch(() => {}), motionMs(200));
-			}
-		}, 250);
+				away = 0;
+				opened = true;
+			} else if (opened && ++away >= 4) opened = false;
+			ignore(!inside && !opened);
+		}, 120);
 		return () => {
 			clearInterval(poll);
-			clearTimeout(done);
-			folding = false;
+			ignore(false);
 		};
 	});
 
@@ -429,16 +435,16 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	data-tauri-drag-region={island ? undefined : 'deep'}
-	onpointerenter={island ? openIsland : undefined}
+	onpointerenter={island ? () => (opened = true) : undefined}
 	onwheel={island ? islandWheel : undefined}
-	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden border border-border bg-card text-foreground {island
-		? pill
-			? 'rounded-full'
-			: `rounded-[28px] ${folding ? 'island-fold' : 'island-grow'}`
-		: 'card-in rounded-[26px]'}"
+	data-pill={pill ? '' : undefined}
+	data-leaving={leaving ? '' : undefined}
+	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden bg-card text-foreground {island
+		? 'island'
+		: 'card-in rounded-[26px] border border-border'}"
 >
-	{#if pill}
-		<button class="flex h-full w-full cursor-pointer items-center gap-2.5 ps-1 pe-3.5" onclick={openIsland} aria-label={t('player.mini_island')}>
+	{#if island}
+		<button class="island-pill absolute inset-x-[90px] top-0 flex h-[34px] cursor-pointer items-center gap-2.5 ps-1 pe-3.5" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}>
 			{@render cover('size-6 rounded-full')}
 			<span class="min-w-0 flex-1 truncate text-start text-xs font-semibold tabular-nums">{heading}</span>
 			<!-- Three bars that move while it plays and rest while it is paused. -->
@@ -446,7 +452,7 @@
 				<i></i><i></i><i></i>
 			</span>
 		</button>
-	{:else if island}
+		<div class="island-full flex h-full flex-col" inert={pill}>
 		<div class="flex h-14 shrink-0 items-center gap-2.5 ps-2.5 pe-3">
 			{@render coverButton('size-10', 'rounded-2xl')}
 			<div class="min-w-0 flex-1" title={[now?.title, now?.artists].filter(Boolean).join(' · ')}>
@@ -470,6 +476,7 @@
 			>
 				<HugeiconsIcon icon={ArrowExpand01Icon} class="h-3.5 w-3.5" />
 			</button>
+		</div>
 		</div>
 	{:else if compact}
 		<div class="flex min-h-0 flex-1 items-center gap-3 p-3">
@@ -649,21 +656,37 @@
 	.card-in {
 		animation: card-in var(--dur-slow) var(--ease-out) backwards;
 	}
-	/* The island opening out of its pill and folding back: the window already has the large size,
-	   so only what shows of it moves. */
-	.island-grow {
-		animation: island-grow var(--dur-slow) cubic-bezier(0.32, 0.72, 0, 1) backwards;
+	/* The island: one window, one layout. Only the shape showing and the two faces' opacity move, so
+	   no text is ever stretched or laid out again. It drops in from the top edge and leaves by it. */
+	.island {
+		clip-path: inset(0 0 0 0 round 28px);
+		translate: 0 0;
+		transition:
+			clip-path 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+			translate 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.island-fold {
-		animation: island-grow var(--dur-base) cubic-bezier(0.32, 0.72, 0, 1) reverse forwards;
+	.island[data-pill] {
+		clip-path: inset(0 90px 58px 90px round 17px);
 	}
-	@keyframes island-grow {
-		from {
-			clip-path: inset(0 90px 58px 90px round 999px);
+	.island[data-leaving] {
+		translate: 0 -110%;
+		transition-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
+		transition-duration: 0.24s;
+	}
+	@starting-style {
+		.island {
+			translate: 0 -110%;
 		}
-		to {
-			clip-path: inset(0 0 0 0 round 28px);
-		}
+	}
+	.island-pill,
+	.island-full {
+		transition: opacity 0.22s ease 0.08s;
+	}
+	.island:not([data-pill]) .island-pill,
+	.island[data-pill] .island-full {
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.12s ease;
 	}
 	.bars i {
 		width: 2px;

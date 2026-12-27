@@ -1,0 +1,56 @@
+import { Spring, type Word } from '../core.ts';
+import { OUT, make, step, type Room, type Scene } from './common.ts';
+
+/** The line set into a page of the song's other lines, the camera moving to it. */
+export function page({ host, tl, light, calm }: Room): Scene {
+	let sheet: HTMLElement | undefined;
+	let spans: HTMLElement[] = [];
+	let row = -1;
+	const cam = { x: new Spring(0, 130, 17), y: new Spring(0, 130, 17), s: new Spring(1, 110, 15) };
+	const said = tl.rows.map((r) => r.map((w) => w.text).join(' '));
+	const build = (line: Word[]) => {
+		const at = line[0].row;
+		// Other lines of this song stand in for prose: always in the reader's language, and it
+		// changes with every page.
+		const prose = (from: number, n: number) =>
+			Array.from({ length: n }, (_, k) => said[(at + from + k * 3) % said.length]).join('. ') + '.';
+		const next = make('div', '', 'kx-page');
+		for (let n = 0; n < 5 + (at % 4); n++) next.append(make('p', prose(n * 2 + 1, 4), n % 3 === 1 ? 'kx-lean' : ''));
+		const p = make('p', prose(1, 1 + (at % 2)) + ' ');
+		const words = line.map((w) => make('span', `${w.text} `));
+		p.append(...words, prose(2, 3));
+		next.append(p);
+		for (let n = 0; n < 7; n++) next.append(make('p', prose(n * 2 + 4, 4), n % 4 === 2 ? 'kx-lean' : ''));
+		return [next, words] as const;
+	};
+	return {
+		show(i) {
+			const w = tl.words[Math.max(0, i)];
+			const fresh = w.row !== row;
+			if (fresh) {
+				const old = sheet;
+				old?.animate([{ opacity: 1 }, { opacity: 0, translate: '-18cqw -30cqh', filter: light || calm ? 'none' : 'blur(9px)' }],
+					{ duration: 260, easing: OUT, fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+				[sheet, spans] = build(tl.rows[w.row]);
+				row = w.row;
+				host.append(sheet);
+				if (old)
+					sheet.animate([{ opacity: 0, filter: light || calm ? 'none' : 'blur(9px)' }, { opacity: 1 }],
+						{ duration: 320, delay: 90, easing: OUT, fill: 'backwards' });
+			}
+			spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && k <= w.n));
+			const el = spans[w.n];
+			const x = host.clientWidth / 2 - el.offsetLeft - el.offsetWidth / 2;
+			const y = host.clientHeight / 2 - el.offsetTop - el.offsetHeight / 2;
+			if (fresh) [cam.x.x, cam.y.x, cam.s.x] = [x + host.clientWidth * 0.22, y + host.clientHeight * 0.35, 0.9];
+			cam.x.aim(x);
+			cam.y.aim(y);
+			cam.s.aim(1);
+			// The zoom turns about the line, not the page's corner.
+			sheet!.style.transformOrigin = `${spans[0].offsetLeft}px ${spans[0].offsetTop}px`;
+		},
+		frame(dt) {
+			if (sheet) sheet.style.transform = `translate(${step(cam.x, dt, calm)}px,${step(cam.y, dt, calm)}px) scale(${step(cam.s, dt, calm)})`;
+		}
+	};
+}

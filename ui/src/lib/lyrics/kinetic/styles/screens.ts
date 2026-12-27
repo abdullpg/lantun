@@ -1,0 +1,162 @@
+// The line on a phone: a lock screen that receives it as notifications, a chat, a search field, a new
+// one every four lines. Words arrive one at a time; whatever they push aside slides there.
+import { Spring, screenOf } from '../core.ts';
+import { OUT, make, spring, step, type Room, type Scene } from './common.ts';
+
+/** Words going into one element: a notification's text, a bubble, the search field. */
+type Line = { el: HTMLElement; item: HTMLElement; said: number };
+
+export function screens({ host, tl, calm, title }: Room): Scene {
+	const world = host.appendChild(make('div', '', 'kx-screen'));
+	const cam = { x: new Spring(0, 55, 12), y: new Spring(0, 55, 12), s: new Spring(1, 42, 10), r: new Spring(0, 40, 10) };
+	let row = -1;
+	let kind = '';
+	let list: HTMLElement | undefined;
+	let line: Line | undefined;
+	const text = (r: number) => tl.rows[r].map((w) => w.text).join(' ');
+	/** The time on the phone is the time it is. */
+	const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+	/** Do `change`, then let everything it moved in the list slide from where it was. */
+	const glide = (change: () => void) => {
+		const was = new Map([...(list?.children ?? [])].map((c) => [c as HTMLElement, (c as HTMLElement).offsetTop]));
+		change();
+		if (calm) return;
+		for (const [c, top] of was) {
+			const by = top - c.offsetTop;
+			if (c.isConnected && by) c.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 520, easing: spring() });
+		}
+	};
+
+	/** A new item for line `r`, empty, where this kind of screen puts it. */
+	const add = (r: number): Line => {
+		if (kind === 'cari') {
+			const find = list!;
+			const bar = make('div', '', 'kx-bar');
+			const field = make('div', '', 'kx-field');
+			bar.append(make('i', '', 'kx-lens'), field);
+			// The lines to come, offered as the next things to search for.
+			const next = make('div', '', 'kx-suggest');
+			for (let k = r + 1; k < Math.min(tl.rows.length, r + 4); k++) next.appendChild(make('p', text(k))).prepend(make('i', '', 'kx-lens'));
+			find.replaceChildren(make('p', 'Lantun', 'kx-brand'), bar, next);
+			return { el: field, item: bar, said: 0 };
+		}
+		if (kind === 'obrolan') {
+			const mine = Math.floor(r / 2) % 2 === 0;
+			const item = make('div', '', mine ? 'kx-msg kx-mine' : 'kx-msg');
+			const bubble = item.appendChild(make('div', '', 'kx-bubble'));
+			item.append(make('small', now()));
+			glide(() => {
+				list!.append(item);
+				while (list!.children.length > 7) list!.firstElementChild!.remove();
+			});
+			return { el: bubble, item, said: 0 };
+		}
+		const item = make('div', '', 'kx-card');
+		const body = make('div', '', 'kx-body');
+		const head = body.appendChild(make('div', '', 'kx-head'));
+		head.append(make('b', title), make('small', now()));
+		const words = body.appendChild(make('p', ''));
+		item.append(make('i', '', 'kx-art'), body);
+		// The newest on top, the way a phone stacks them.
+		glide(() => {
+			list!.prepend(item);
+			while (list!.children.length > 4) list!.lastElementChild!.remove();
+		});
+		return { el: words, item, said: 0 };
+	};
+
+	/** The phone, or the bare search page, for the screen that line `r` falls on. */
+	const build = (r: number) => {
+		kind = screenOf(r);
+		host.dataset.screen = kind;
+		const phone = make('div', '', 'kx-phone');
+		const status = make('div', '', 'kx-status');
+		status.append(make('span', now()), make('i', '', 'kx-signal'), make('i', '', 'kx-battery'));
+		phone.append(status, make('i', '', 'kx-notch'));
+		if (kind === 'kunci') {
+			const day = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+			phone.append(make('p', day, 'kx-date'), make('p', now(), 'kx-clock'));
+		}
+		if (kind === 'obrolan') {
+			const top = make('div', '', 'kx-contact');
+			top.append(make('i', '', 'kx-art'), make('b', title));
+			phone.append(top);
+		}
+		list = phone.appendChild(make('div', '', kind === 'cari' ? 'kx-find' : kind === 'obrolan' ? 'kx-talk' : 'kx-lock'));
+		if (kind === 'obrolan') phone.append(make('div', '', 'kx-input'));
+		world.replaceChildren(phone);
+		// What was already sung on this screen is there when it opens.
+		if (kind !== 'cari') for (let k = Math.max(0, r - 2); k < r; k++) add(k).el.textContent = text(k);
+		if (!calm) phone.animate([{ opacity: 0, translate: '0 14cqh', scale: 0.9 }, { opacity: 1 }], { duration: 620, easing: spring() });
+	};
+
+	/** Where the camera looks: in on what is being written. */
+	const look = (cut: boolean) => {
+		if (!line) return;
+		let [x, y] = [0, 0];
+		for (let n: HTMLElement | null = line.item; n && n !== world; n = n.offsetParent as HTMLElement | null)
+			[x, y] = [x + n.offsetLeft, y + n.offsetTop];
+		const [W, H] = [host.clientWidth, host.clientHeight];
+		const fx = W / 2 + (x + line.item.offsetWidth / 2 - W / 2) * 0.5;
+		const fy = y + line.item.offsetHeight / 2;
+		const s = kind === 'cari' ? 1.2 : 1.28;
+		const tilt = kind === 'cari' ? 0 : row % 2 ? 1.6 : -1.6;
+		const to = [W / 2 - fx * s, H * 0.5 - fy * s, s, tilt];
+		[cam.x, cam.y, cam.s, cam.r].forEach((c, n) => (cut ? c.set(to[n]) : c.aim(to[n])));
+	};
+
+	/** One more word at the end of the line, the item growing to take it. */
+	const say = (word: string, wait: number) => {
+		const l = line!;
+		const span = make('span', word);
+		const tall = l.item.offsetHeight;
+		glide(() => {
+			l.el.querySelector('.kx-caret')?.remove();
+			l.el.append(span, ' ', make('i', '', 'kx-caret'));
+		});
+		l.said++;
+		if (calm) return span;
+		if (l.item.offsetHeight !== tall && tall)
+			l.item.animate([{ height: `${tall}px` }, { height: `${l.item.offsetHeight}px` }], { duration: 300, easing: OUT });
+		span.animate([{ opacity: 0, translate: '0 0.45em', scale: 0.7 }, { opacity: 1 }], { duration: 340, delay: wait, easing: spring(), fill: 'backwards' });
+		return span;
+	};
+
+	let said: HTMLElement | undefined;
+	return {
+		show(i) {
+			const w = tl.words[Math.max(0, i)];
+			const fresh = w.row !== row;
+			let built = false;
+			if (fresh) {
+				// Finish the line being left, then open a new one.
+				if (line) for (const x of tl.rows[row].slice(line.said)) say(x.text, 0);
+				line?.el.querySelector('.kx-caret')?.remove();
+				built = !(w.row === row + 1 && screenOf(w.row) === kind);
+				if (built) build(w.row);
+				row = w.row;
+				line = add(row);
+				if (!calm && !built)
+					line.item.animate(
+						kind === 'kunci'
+							? [{ opacity: 0, translate: '0 -130%', scale: 0.86 }, { opacity: 1 }]
+							: [{ opacity: 0, translate: '0 2.4em', scale: 0.8 }, { opacity: 1 }],
+						{ duration: 640, easing: spring() }
+					);
+				said = undefined;
+			}
+			const upto = i < 0 ? 0 : w.n + 1;
+			// A line whose words are not timed is typed out word by word, briskly.
+			const words = tl.timed || i < 0 ? tl.rows[row].slice(line!.said, upto).map((x) => x.text) : line!.said ? [] : tl.rows[row][0].text.split(/\s+/);
+			words.forEach((word, k) => (said = say(word, k * (tl.timed ? 30 : 110))));
+			look(built);
+			return said;
+		},
+		frame(dt) {
+			if (line) look(false);
+			const [x, y, s, r] = [cam.x, cam.y, cam.s, cam.r].map((c) => step(c, dt, calm));
+			world.style.transform = `translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;
+		}
+	};
+}

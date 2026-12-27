@@ -19,6 +19,7 @@ rustypipe_reports/
 # Local design notes & tooling — kept out of the public repo
 /context/
 /progress/
+/catatan/
 /ui/perf/
 /spikes/
 /.agents/

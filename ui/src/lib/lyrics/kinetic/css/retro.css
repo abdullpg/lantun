@@ -1,0 +1,171 @@
+/* Retro: photographs of real things, each set a box of its photograph's shape, so what is written
+   on it stays put at any stage size. Sizes inside are in cqw of that box. */
+.kx .kx-set {
+	--fx: 0.5;
+	--fy: 0.5;
+	/* Covers the stage, with the writing's side of the photograph kept in view. */
+	--w: max(100cqw, 100cqh * var(--ar));
+	position: absolute;
+	left: clamp(100cqw - var(--w), 50cqw - var(--w) * var(--fx), 0px);
+	top: clamp(100cqh - var(--w) / var(--ar), 50cqh - var(--w) / var(--ar) * var(--fy), 0px);
+	width: var(--w);
+	aspect-ratio: var(--ar);
+	container-type: size;
+	transform-origin: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+	animation: kx-push 14s cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+@keyframes kx-push {
+	from {
+		scale: 1;
+	}
+	to {
+		scale: 1.12;
+	}
+}
+.kx-stage[data-still] .kx .kx-set,
+.kx-stage[data-still] .kx .kx-hub {
+	animation-play-state: paused;
+}
+.kx .kx-set > img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	/* Old film: warm, a little faded. */
+	filter: sepia(0.28) contrast(1.06) brightness(0.9);
+}
+/* The dark round the frame of an old print. */
+.kx .kx-set::after {
+	position: absolute;
+	inset: 0;
+	content: '';
+	pointer-events: none;
+	box-shadow: inset 0 0 14cqw 3cqw rgb(0 0 0 / 0.55);
+}
+.kx .kx-area {
+	position: absolute;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	overflow: hidden;
+	text-align: center;
+	text-wrap: balance;
+}
+.kx .kx-area p {
+	margin: 0;
+}
+.kx .kx-area span {
+	display: inline-block;
+	opacity: 0;
+}
+.kx .kx-area span.kx-hit {
+	opacity: 1;
+}
+
+/* The sheet in the typewriter: the line being typed sits on the roller, older ones ride up. */
+.kx .kx-set-ketik {
+	--ar: 1.579;
+	--fy: 0.2;
+}
+.kx .kx-set-ketik .kx-area {
+	top: 5cqh;
+	left: 18cqw;
+	width: 64cqw;
+	height: 29cqh;
+	justify-content: flex-end;
+	font: 400 3.3cqw / 1.35 var(--kx-lyric, 'Kx Type', monospace);
+	color: #14100c;
+}
+.kx .kx-set-ketik .kx-area p:not(:last-child) {
+	opacity: 0.38;
+}
+.kx .kx-set-ketik .kx-area i {
+	font-style: normal;
+}
+
+/* The cassette lies on black. */
+.kx .kx-set-kaset {
+	--ar: 1.572;
+	--w: min(86cqw, 84cqh * var(--ar));
+	left: calc(50cqw - var(--w) / 2);
+	top: calc(50cqh - var(--w) / var(--ar) / 2);
+	filter: drop-shadow(0 3cqh 4cqh rgb(0 0 0 / 0.8));
+	rotate: -2.5deg;
+}
+.kx .kx-set-kaset::after {
+	content: none;
+}
+.kx .kx-set-kaset .kx-area {
+	top: 16%;
+	left: 33.5%;
+	width: 58%;
+	height: 34%;
+	font: 400 5cqw / 1.06 var(--kx-lyric, 'Kx Hand', cursive);
+	color: #1d2a6b;
+}
+/* In cqh of the cassette's own box: the writing lies on the label's two red rules. */
+.kx .kx-set-kaset .kx-area {
+	top: 10cqh;
+	height: 21cqh;
+}
+.kx .kx-hub {
+	position: absolute;
+	inset: 0;
+	background: url('/retro/kaset.webp') 0 0 / 100% 100%;
+	filter: sepia(0.28) contrast(1.06) brightness(0.9);
+	animation: kx-turn 2.4s linear infinite;
+}
+.kx .kx-hub-left {
+	clip-path: circle(5.7% at 29.5% 45.9%);
+	transform-origin: 29.5% 45.9%;
+}
+.kx .kx-hub-right {
+	clip-path: circle(5.7% at 70.8% 45.9%);
+	transform-origin: 70.8% 45.9%;
+}
+@keyframes kx-turn {
+	to {
+		rotate: 1turn;
+	}
+}
+
+/* The record's paper sleeve, written on. */
+.kx .kx-set-sampul {
+	--ar: 1.508;
+	--fx: 0.43;
+}
+.kx .kx-set-sampul .kx-area {
+	top: 17cqh;
+	left: 19cqw;
+	width: 48cqw;
+	height: 66cqh;
+	rotate: -2deg;
+	font: 400 6cqw / 1.14 var(--kx-lyric, 'Kx Marker', cursive);
+	color: #17130f;
+}
+
+/* The tube. */
+.kx .kx-set-tv {
+	--ar: 1.5;
+	--fx: 0.29;
+	--fy: 0.3;
+}
+.kx .kx-set-tv .kx-area {
+	top: 15cqh;
+	left: 16cqw;
+	width: 24.6cqw;
+	height: 27cqh;
+	font: 700 3.6cqw / 1.08 var(--kx-lyric, 'Kx Grot', sans-serif);
+	text-transform: uppercase;
+	color: #eaf6ff;
+	/* The colours a tube's beams leave at the edges of what they draw. */
+	text-shadow: 0.06em 0 rgb(255 60 90 / 0.65), -0.06em 0 rgb(60 190 255 / 0.65), 0 0 0.4em rgb(190 225 255 / 0.55);
+}
+/* Scan lines over the glass. */
+.kx .kx-set-tv .kx-area::after {
+	position: absolute;
+	inset: 0;
+	content: '';
+	background: repeating-linear-gradient(transparent 0 0.32cqh, rgb(10 16 24 / 0.45) 0.32cqh 0.64cqh);
+}

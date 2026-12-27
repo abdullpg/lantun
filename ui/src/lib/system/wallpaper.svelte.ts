@@ -35,9 +35,25 @@ export function serveWallpaper(): () => void {
 					kineticStyle: appearance.kineticStyle,
 					kineticMode: appearance.kineticMode,
 					kineticColor: appearance.kineticColor,
+					kineticWide: appearance.kineticWide,
+					kineticLive: appearance.kineticLive,
 					lyricFont: appearance.lyricFont,
 					motion: appearance.motion,
-					smoothFrames: appearance.smoothFrames
+					smoothFrames: appearance.smoothFrames,
+					backdrop: appearance.wallRain ? 'rain' : appearance.backdrop,
+					// The user's own video and photo live in the app's storage, out of the page's reach.
+					rainView: appearance.rainView === 'video' || appearance.rainView === 'photo' ? 'cover' : appearance.rainView,
+					rainHeight: appearance.rainHeight,
+					rainFps: appearance.rainFps,
+					rainFall: appearance.rainFall,
+					rainFill: appearance.rainFill,
+					rainLightning: appearance.rainLightning,
+					rainClock: appearance.rainClock,
+					rainAuto: appearance.rainAuto,
+					sceneSpeed: appearance.sceneSpeed,
+					sceneSize: appearance.sceneSize,
+					sceneIntensity: appearance.sceneIntensity,
+					artworkBackground: appearance.artworkBackground
 				},
 				words: { romanized: prefs.romanized, translated: prefs.translated }
 			};

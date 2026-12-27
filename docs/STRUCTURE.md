@@ -46,7 +46,7 @@ Folder domain dipetakan ulang di `lib.rs` (`use audio::{…}`), jadi di kode tet
 
 CSS global ada di `ui/src/routes/styles/`. `layout.css` hanya berisi impor, dan urutannya adalah urutan cascade: file belakangan mengalahkan file sebelumnya.
 
-Lirik kinetik di mode teater: logika dan gayanya di `lyrics/kinetic/` (`core.ts` waktu dan pegas, `styles.ts` tiap gaya), tampilannya di `components/lyrics/KineticStage.svelte`. Kertas dan font yang dipakai ada di `ui/static/`.
+Lirik kinetik di mode teater ada di `lyrics/kinetic/`: `core.ts` (waktu, pegas, pemilih gaya), `styles/` dan `css/` (satu file per gaya), `live.ts` (latar sampul), `light.ts` (sorot). Panggungnya `components/lyrics/KineticStage.svelte`. Foto, kertas, dan font ada di `ui/static/`.
 
 ## Kebiasaan
 

@@ -1,0 +1,145 @@
+/* The light over the whole picture (`../light.ts`). */
+.kx-light {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+.kx-light > i {
+	position: absolute;
+	display: block;
+}
+/* The lamp and the dark round it, one sheet larger than the stage, slid to where the word is. */
+.kx-light > .kx-spot {
+	top: -130cqmax;
+	left: -130cqmax;
+	width: 260cqmax;
+	height: 260cqmax;
+	background: radial-gradient(
+		closest-side,
+		rgb(255 240 210 / 0.26),
+		rgb(255 226 180 / 0.1) 9%,
+		transparent 19%,
+		rgb(8 4 14 / 0.2) 34%,
+		rgb(8 4 14 / 0.46) 58%
+	);
+	translate: 50cqw 50cqh;
+	transition:
+		translate 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+		scale 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.kx-light > .kx-shafts {
+	top: -30cqh;
+	left: -25cqw;
+	width: 150cqw;
+	height: 160cqh;
+	transform-origin: 50% 0;
+	/* One broad soft fall of light, no spokes. */
+	background: conic-gradient(from 150deg at 50% 0, transparent, rgb(255 238 214 / 0.13) 30deg, transparent 60deg);
+	filter: blur(3cqh);
+	mask-image: linear-gradient(#000 20%, transparent 85%);
+	mix-blend-mode: screen;
+	transition: rotate 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+	animation: kx-shafts 5.5s ease-in-out infinite alternate;
+}
+@keyframes kx-shafts {
+	from {
+		opacity: 0.45;
+		scale: 0.92 1;
+	}
+	to {
+		opacity: 1;
+		scale: 1.12 1;
+	}
+}
+.kx-light > .kx-glare {
+	inset: 0;
+	opacity: 0;
+	background: radial-gradient(90% 90% at 24% 8%, #fff, #fff4dc 38%, rgb(255 214 160 / 0.7) 70%, rgb(255 190 140 / 0.35));
+}
+/* The word being sung gives off light of its own. */
+.kx-stage:not([data-still], [data-mode='light']) .kx [data-singing] {
+	filter: drop-shadow(0 0 0.22em rgb(255 244 214 / 0.75));
+}
+.kx-stage[data-still] .kx-light > i {
+	animation-play-state: paused;
+}
+.kx-stage:is([data-intro], [data-mode='light']) .kx-light > :is(.kx-spot, .kx-shafts) {
+	display: none;
+}
+/* Paper: light cannot be added to white, so it is the room round it that is shaded. A window falls
+   across the sheet, its bars with it, and creeps as an afternoon does. */
+.kx-stage:is([data-field='putih'], [data-field='abu'], [data-field='kertas'], [data-field='polos'], [data-field='manila'], [data-field='cokelat'], [data-field='senja']) .kx-light > .kx-shafts {
+	top: -25cqh;
+	left: -20cqw;
+	width: 140cqw;
+	height: 150cqh;
+	transform: rotate(-17deg) skewX(-14deg);
+	transform-origin: 50% 50%;
+	/* The lamp's swing to the word is for the night: a window stays put. */
+	rotate: none !important;
+	background:
+		linear-gradient(90deg, #fff 48.6%, #c9b496 49.4% 50.6%, #fff 51.4%),
+		linear-gradient(#fff 45.4%, #c9b496 46.4% 47.8%, #fff 48.8%),
+		linear-gradient(90deg, #cdb89a 17%, #fff 27% 73%, #cdb89a 83%),
+		linear-gradient(#cdb89a 14%, #fff 24% 76%, #cdb89a 86%);
+	background-blend-mode: multiply;
+	mask-image: none;
+	mix-blend-mode: multiply;
+	filter: blur(1.4cqh);
+	opacity: 0.7;
+	animation: kx-window 21s ease-in-out infinite alternate;
+}
+@keyframes kx-window {
+	from {
+		translate: -5cqw -1cqh;
+		opacity: 0.55;
+	}
+	to {
+		translate: 6cqw 2cqh;
+		opacity: 0.8;
+	}
+}
+.kx-stage[data-still] .kx-light > .kx-shafts {
+	animation-play-state: paused !important;
+}
+/* The looks with no picture of their own were flat: two colours turned from the cover pool across
+   the frame and drift, one more for each section, with the floor in shadow. */
+.kx-stage:not([data-glass], [data-mode='light']):has(.kx:is([data-look='roda'], [data-look='sorot'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='layar'])) .kx-shade::after {
+	display: block;
+	position: absolute;
+	inset: -30%;
+	content: '';
+	background:
+		radial-gradient(38% 44% at 24% 72%, oklch(0.62 0.21 calc(var(--kx-h) + var(--kx-turned, 0)) / 0.8), transparent 100%),
+		radial-gradient(34% 40% at 76% 28%, oklch(0.74 0.18 calc(var(--kx-h) + var(--kx-turned, 0) + 140) / 0.7), transparent 100%),
+		linear-gradient(160deg, rgb(10 6 30 / 0.35), transparent 40%, transparent 55%, rgb(6 3 14 / 0.72) 82%);
+	mix-blend-mode: normal;
+	animation: kx-wash 17s ease-in-out infinite alternate;
+}
+.kx-stage[data-grade='1'] {
+	--kx-turned: 55;
+}
+.kx-stage[data-grade='2'] {
+	--kx-turned: -55;
+}
+@keyframes kx-wash {
+	from {
+		transform: translate(-4%, 3%) rotate(-10deg);
+	}
+	to {
+		transform: translate(5%, -4%) rotate(12deg) scale(1.1);
+	}
+}
+.kx-stage[data-still] .kx-shade::after {
+	animation-play-state: paused !important;
+}
+/* And their lamp from above takes the colour, strong enough to be seen. */
+.kx-stage:not([data-glass]):has(.kx:is([data-look='roda'], [data-look='sorot'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'])) .kx-light > .kx-shafts {
+	background: conic-gradient(from 150deg at 50% 0, transparent, oklch(0.94 0.09 var(--kx-h) / 0.34) 30deg, transparent 60deg);
+}
+
+/* Paper keeps its white: there the dark round the lamp is barely laid on. */
+.kx-stage:is([data-field='putih'], [data-field='abu'], [data-field='kertas'], [data-field='polos'], [data-field='manila'], [data-field='ungu']) .kx-light > .kx-spot {
+	opacity: 0.35;
+}

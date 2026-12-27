@@ -67,7 +67,9 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
 - [Sacramento](https://fonts.google.com/specimen/Sacramento), Anton, Abril Fatface, IM Fell English,
   Shrikhand and Mystery Quest, SIL Open Font License 1.1; Permanent Marker and Special Elite, Apache
   License 2.0. All from Google Fonts, with their licence texts in the same folder.
-- [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) and
+- [Young Serif](https://github.com/noirblancrouge/YoungSerif),
+  [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk),
+  [Gochi Hand](https://fonts.google.com/specimen/Gochi+Hand) and
   [EB Garamond](https://github.com/octaviopardo/EBGaramond12), SIL Open Font License 1.1. Licence texts
   are next to the files in `ui/static/fonts/`.
 - Paper photographs Paper001, Paper005 and Paper006 from [ambientCG](https://ambientcg.com), CC0 1.0,
@@ -85,3 +87,21 @@ Plates from Wikimedia Commons, public domain by age. Cropped, and their paper li
 - `anemon.webp`, `lonceng.webp`: Pierre-Joseph Redouté (1759–1840), *Choix des plus belles fleurs*.
 - `mawar.webp`: Pierre-Joseph Redouté, *Les Roses*.
 - `burung.webp`: John James Audubon (1785–1851), *The Birds of America*.
+
+## Kinetic lyrics: photographs (`ui/static/retro/`, `ui/static/bunga/`)
+
+All CC0 1.0. Cropped, cut out from their grounds or darkened, and saved as WebP.
+
+- `mesin-ketik`: [Paper Vintage](https://stocksnap.io/photo/paper-vintage-WRVYIIHEPY), it's me neosiam (StockSnap).
+- `kaset`: [vintage cassette tape](https://www.rawpixel.com/image/5907587/photo-image-tape-public-domain-black) (rawpixel).
+- `sampul`: [vintage vinyl record](https://www.rawpixel.com/image/6032521/photo-image-background-public-domain-vintage) (rawpixel).
+- `televisi`: [old television set](https://www.rawpixel.com/image/3289583/free-photo-image-old-vintage-retro) (rawpixel).
+- `piringan`: [Danchhi gramophone record](https://commons.wikimedia.org/wiki/File:Danchhi_gramophone_record.jpg) (Wikimedia Commons).
+- `bunga/anggrek`: [White Orchid2](https://commons.wikimedia.org/wiki/File:White_Orchid2.jpg) (Wikimedia Commons).
+- `bunga/aster`: [Fleabane With Black Background](https://commons.wikimedia.org/wiki/File:Fleabane_With_Black_Background.jpg) (Wikimedia Commons).
+
+## Kinetic lyrics: 3D emoji (`ui/static/emoji3d/`)
+
+[Fluent Emoji](https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c) Microsoft
+Corporation. The 3D renders, saved as WebP.
+

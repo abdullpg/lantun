@@ -38,7 +38,6 @@ export const wallPublish = (kind: 'state' | 'clock', data: string) => invoke<voi
 export const closeMini = () => invoke<void>('close_mini');
 /** Shrink the widget to its compact size, or back (#301). Remembered for the next open. */
 export const setMiniIsland = (island: boolean) => invoke<void>('set_mini_island', { island });
-export const setMiniIslandOpen = (open: boolean) => invoke<void>('set_mini_island_open', { open });
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
 /** Open the floating lyrics window (Rust lyricswindow.rs), or close it. The app stays as it is. */
 export const toggleLyricsWindow = () => invoke<void>('toggle_lyrics_window');

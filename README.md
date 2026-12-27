@@ -59,7 +59,7 @@ Pilihan latar bergerak lain: Garis suara, Titik cetak, Alur piringan, dan Pola p
 
 ### Mode teater dan lirik kinetik
 
-Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kata digerakkan mengikuti lagu, dengan sepuluh gaya: roda, layar, putar, senja, kolase, pop, editorial, paragraf, halaman buku, dan tulisan tangan. Biarkan **Otomatis** kalau mau lagunya yang memilih. Ada tiga mode: Ringan, Standar, dan Maksimal (huruf ikut mengembang saat bass). Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. Layar tidak akan tidur selama musik diputar di mode ini. **F1** menyembunyikan semua kontrol tanpa menggeser apa pun. **Mode wallpaper** (di menu kinetik atau Settings > Appearance) memberi alamat lokal yang bisa dibuka di Wallpaper Engine atau Lively; Lantun harus tetap berjalan.
+Tekan `T`. Tombol teks di kanan atas menyalakan **lirik kinetik**: kata demi kata digerakkan mengikuti lagu, dengan 22 gaya, di antaranya retro (mesin ketik, kaset, piringan, TV asli), lensa (huruf bertingkat di atas sampul), ketik, gelombang, bunga, sinema, layar ponsel, dan tulisan tangan. Biarkan **Otomatis** kalau mau lagunya yang memilih; pilihannya ikut isi lirik. Latar sampulnya mengalir, sorot cahaya mengikuti kata, dan lebar kameranya bisa diatur. Ada tiga mode: Ringan, Standar, dan Maksimal. Font lirik, romanisasi, terjemahan, dan setelan gerak ikut dipakai. Layar tidak akan tidur selama musik diputar di mode ini. **F1** menyembunyikan semua kontrol tanpa menggeser apa pun. **Mode wallpaper** (di menu kinetik atau Settings > Appearance) memberi alamat lokal yang bisa dibuka di Wallpaper Engine atau Lively; Lantun harus tetap berjalan.
 
 ### Pencarian
 
@@ -112,7 +112,7 @@ Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. K
 
 <img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
 
-Di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
+Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Appearance). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
 
 Ukuran ringkas, juga lewat menu `…`:
 

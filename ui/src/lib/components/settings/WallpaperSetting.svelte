@@ -24,6 +24,10 @@
 </label>
 <p class="mt-1 text-xs text-muted-foreground">{t('kinetic.wallpaper_hint')}</p>
 {#if appearance.wallpaper && appearance.wallKey}
+	<label class="mt-2 flex cursor-pointer items-center justify-between gap-3 text-sm">
+		{t('kinetic.wallpaper_rain')}
+		<Switch checked={appearance.wallRain} onCheckedChange={(wallRain) => setAppearance({ wallRain })} />
+	</label>
 	<code class="mt-2 block rounded-lg bg-foreground/5 px-2 py-1.5 text-xs break-all select-all">{url}</code>
 	<button
 		type="button"

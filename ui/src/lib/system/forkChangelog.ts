@@ -16,6 +16,18 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2712.193939',
+		date: '2026-12-27',
+		body: `Build 20261227-193939
+
+- **Eleven new kinetic styles:** Spotlight, Flowers, Strips, CD, Type, Shapes, Cinema, Retro, Waves, Wide lens and Typed, each built on its own.
+- **Light and colour:** a window falls across the paper looks, two colours from the cover pool behind the soft ones, and a lamp follows the sung word. Type leans a little, line by line.
+- **Living background** and a **camera width** slider in theater's kinetic menu. Automatic also reads what a verse is about.
+- **Rain in wallpaper mode**, with the full pictures thinning out so it shows through.
+- **The island** appears by itself when the main window is minimised, closed to tray or out of focus. You can switch that off.
+- **Fixed:** words cut at the edges, lyrics running off the disc, a second typing cursor, a hard dark panel while the camera moved.`
+	},
+	{
 		version: '2.3.1645+1226',
 		date: '2026-12-27',
 		body: `Build 20261227-1645

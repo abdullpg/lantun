@@ -1,0 +1,269 @@
+/* Ketik: a typed line on a flat ground, with what it is about flying round it. The grounds are
+   turned from the cover's hue (`--kx-h`), so no two records type on the same paper. */
+.kx .kx-ketik {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	transition:
+		background-color 0.14s,
+		color 0.14s;
+}
+/* Paper. */
+.kx .kx-ketik[data-ground='0'] {
+	--kx-lit: oklch(0.5 0.19 calc(var(--kx-h) + 150));
+	--kx-caret: oklch(0.34 0.11 var(--kx-h));
+	color: oklch(0.22 0.04 var(--kx-h));
+	background:
+		radial-gradient(70% 90% at 80% 8%, #fff, transparent 70%),
+		linear-gradient(122deg, oklch(0.86 0.09 var(--kx-h)), transparent 46%, transparent 58%, oklch(0.83 0.11 calc(var(--kx-h) + 80))),
+		url('/kertas/putih.webp') oklch(0.95 0.025 var(--kx-h));
+	background-blend-mode: soft-light, multiply, multiply;
+}
+/* Night. */
+.kx .kx-ketik[data-ground='1'] {
+	--kx-lit: oklch(0.82 0.14 var(--kx-h));
+	--kx-caret: oklch(0.68 0.21 var(--kx-h));
+	color: oklch(0.9 0.08 calc(var(--kx-h) + 170));
+	background:
+		radial-gradient(55% 70% at 84% 88%, oklch(0.5 0.17 calc(var(--kx-h) + 150) / 0.55), transparent),
+		radial-gradient(90% 100% at 30% 20%, oklch(0.34 0.09 var(--kx-h)), oklch(0.13 0.02 var(--kx-h)));
+}
+/* The cover's colour at full voice. */
+.kx .kx-ketik[data-ground='2'] {
+	--kx-lit: oklch(0.93 0.13 calc(var(--kx-h) + 180));
+	--kx-caret: #fff;
+	color: #fff;
+	background: radial-gradient(100% 120% at 75% 15%, oklch(0.63 0.19 calc(var(--kx-h) + 40)), oklch(0.45 0.17 var(--kx-h)));
+}
+/* Its opposite, pale. */
+.kx .kx-ketik[data-ground='3'] {
+	--kx-lit: oklch(0.46 0.2 var(--kx-h));
+	--kx-caret: oklch(0.26 0.07 calc(var(--kx-h) + 190));
+	color: oklch(0.24 0.06 calc(var(--kx-h) + 190));
+	background:
+		radial-gradient(75% 95% at 18% 10%, rgb(255 255 255 / 0.85), transparent 70%),
+		linear-gradient(300deg, oklch(0.76 0.14 var(--kx-h) / 0.75), transparent 55%),
+		url('/kertas/manila.webp') center / cover,
+		oklch(0.88 0.09 calc(var(--kx-h) + 190));
+	background-blend-mode: normal, normal, soft-light, normal;
+}
+.kx .kx-leaf {
+	position: absolute;
+	inset: 0;
+}
+.kx .kx-leaf p {
+	position: absolute;
+	z-index: 1;
+	margin: 0;
+	font: italic 700 min(5.6cqw, 10cqh) / 1.2 var(--kx-lyric, 'Kx Grot', sans-serif);
+	letter-spacing: -0.015em;
+}
+/* The one long line, typed rightward. */
+.kx .kx-lay-line p {
+	top: 44%;
+	left: 7cqw;
+	white-space: nowrap;
+	transition: translate 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kx .kx-leaf span {
+	position: relative;
+	display: inline-block;
+}
+.kx .kx-leaf span i {
+	position: relative;
+	font-style: inherit;
+	opacity: 0;
+}
+/* The block that types: shown only while its letter is the newest (`land` in the style). */
+.kx .kx-leaf span i::after {
+	position: absolute;
+	z-index: 1;
+	top: 0.04em;
+	bottom: 0.04em;
+	left: calc(100% + 0.05em);
+	width: 0.66em;
+	content: '';
+	background: var(--kx-caret);
+	opacity: 0;
+}
+.kx .kx-leaf span.kx-hit i {
+	opacity: 1;
+}
+.kx .kx-leaf span.kx-now {
+	color: var(--kx-lit);
+}
+.kx .kx-leaf span.kx-now::after {
+	position: absolute;
+	top: 0.14em;
+	bottom: 0.14em;
+	left: calc(100% + 0.06em);
+	width: 0.07em;
+	content: '';
+	background: var(--kx-lit);
+	animation:
+		kx-wait var(--kx-typed, 1ms) steps(1) backwards,
+		kx-blink 0.8s steps(1) var(--kx-typed, 0ms) infinite;
+}
+@keyframes kx-wait {
+	from,
+	to {
+		opacity: 0;
+	}
+}
+@keyframes kx-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+/* The thing, round and round the words. */
+.kx .kx-token {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 17cqh;
+	height: 17cqh;
+	offset-path: ellipse(36cqw 33cqh at 50cqw 50cqh);
+	offset-rotate: 0deg;
+	filter: drop-shadow(-1.4cqh 0.4cqh 0.5cqh rgb(0 0 0 / 0.16));
+	animation: kx-round 11s linear infinite;
+}
+@keyframes kx-round {
+	from {
+		offset-distance: 0%;
+	}
+	to {
+		offset-distance: 100%;
+	}
+}
+.kx .kx-lay-ring p {
+	top: 50%;
+	left: 50%;
+	width: max-content;
+	max-width: 46cqw;
+	translate: -50% -50%;
+	text-align: center;
+	text-wrap: balance;
+}
+
+/* Words strung across the screen, the thing among them. */
+.kx .kx-lay-spread p {
+	top: 50%;
+	left: 6cqw;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	width: 88cqw;
+	translate: 0 -50%;
+}
+.kx .kx-middle {
+	width: 28cqh;
+	height: 28cqh;
+	filter: drop-shadow(0 2cqh 2.4cqh rgb(0 0 0 / 0.3));
+	animation: kx-bob 2.4s ease-in-out infinite alternate;
+}
+
+/* A column of words beside the thing on its gem. */
+.kx .kx-lay-column p {
+	top: 50%;
+	right: 6cqw;
+	max-width: 46cqw;
+	translate: 0 -50%;
+	font-size: min(7.6cqw, 13cqh);
+	line-height: 1.02;
+}
+.kx .kx-prize {
+	position: absolute;
+	z-index: 1;
+	top: 36cqh;
+	left: 14cqw;
+	width: 30cqh;
+	height: 30cqh;
+	filter: drop-shadow(0 2cqh 2.4cqh rgb(0 0 0 / 0.3));
+	animation: kx-bob 2.6s ease-in-out infinite alternate;
+}
+.kx .kx-flown {
+	position: absolute;
+	top: 20cqh;
+	width: 18cqh;
+	height: 18cqh;
+	filter: drop-shadow(0 1.6cqh 2cqh rgb(0 0 0 / 0.28));
+}
+@keyframes kx-bob {
+	to {
+		transform: translateY(-2.4cqh) rotate(9deg);
+	}
+}
+
+/* The gem: four points drawn in, most of it past the edge, turning and swelling. */
+.kx .kx-gem {
+	position: absolute;
+	top: calc(50% - 45cqh);
+	left: -34cqh;
+	width: 90cqh;
+	height: 90cqh;
+	background: linear-gradient(150deg, oklch(0.68 0.13 calc(var(--kx-h) + 180)), oklch(0.84 0.09 calc(var(--kx-h) + 150)) 45%, oklch(0.75 0.13 calc(var(--kx-h) + 60)));
+	opacity: 0.85;
+	clip-path: polygon(50% 0, 55% 30%, 64% 41%, 76% 47%, 100% 50%, 76% 53%, 64% 59%, 55% 70%, 50% 100%, 45% 70%, 36% 59%, 24% 53%, 0 50%, 24% 47%, 36% 41%, 45% 30%);
+	transition: scale 0.5s cubic-bezier(0.34, 1.6, 0.64, 1);
+	animation: kx-turnabout 9s cubic-bezier(0.5, 0, 0.3, 1) infinite alternate;
+}
+.kx .kx-lay-column .kx-gem {
+	left: calc(14cqw - 30cqh);
+	background: linear-gradient(160deg, oklch(0.9 0.08 var(--kx-h)), oklch(0.66 0.16 var(--kx-h)));
+}
+@keyframes kx-turnabout {
+	from {
+		rotate: -8deg;
+	}
+	to {
+		rotate: 22deg;
+	}
+}
+
+/* The word again, large and faint above, smaller and dark below. */
+.kx .kx-over,
+.kx .kx-under-word {
+	position: absolute;
+	translate: -50% 0;
+	white-space: nowrap;
+	font: italic 500 min(11cqw, 19cqh) / 1 'Kx Book', serif;
+	opacity: 0;
+}
+.kx .kx-over {
+	filter: blur(0.25cqh);
+	color: color-mix(in oklab, currentColor 45%, transparent);
+}
+.kx .kx-under-word {
+	font-size: min(5.4cqw, 9.6cqh);
+}
+.kx .kx-tick {
+	position: absolute;
+	width: 3.4cqw;
+	height: 0.42cqh;
+	border-radius: 1cqh;
+	background: currentColor;
+	transform-origin: 0 50%;
+}
+.kx .kx-leaf svg {
+	position: absolute;
+	top: -0.18em;
+	left: -0.3em;
+	width: calc(100% + 0.6em);
+	height: calc(100% + 0.36em);
+	overflow: visible;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 0.22cqh;
+	opacity: 0.55;
+}
+.kx .kx-scan {
+	position: absolute;
+	z-index: 3;
+	inset: -4% 0;
+	background: repeating-linear-gradient(transparent 0 1.3cqh, rgb(255 255 255 / 0.34) 1.3cqh 1.8cqh, rgb(120 200 120 / 0.2) 1.8cqh 2.6cqh);
+	opacity: 0;
+}
+.kx-stage[data-still] .kx :is(.kx-token, .kx-gem, .kx-prize, .kx-middle, .kx-leaf span::after) {
+	animation-play-state: paused;
+}

@@ -1,0 +1,39 @@
+/* Gelombang: the waves on a canvas, two words over them. */
+.kx .kx-sea {
+	position: absolute;
+	inset: 0;
+	background: #030305;
+}
+.kx .kx-sea canvas {
+	width: 100%;
+	height: 100%;
+}
+.kx .kx-pair {
+	position: absolute;
+	top: 50%;
+	left: 9cqw;
+	translate: 0 -50%;
+	font: 700 min(15cqw, 26cqh) / 0.98 var(--kx-lyric, 'Kx Grot', sans-serif);
+	letter-spacing: -0.04em;
+	text-shadow: 0 0.3cqh 2.4cqh rgb(0 0 0 / 0.85);
+}
+.kx .kx-pair p {
+	width: max-content;
+	margin: 0;
+	transform-origin: 0 100%;
+}
+.kx .kx-pair .kx-prev {
+	min-height: 1em;
+	font-size: 0.45em;
+	opacity: 0.72;
+}
+/* A whole line at a time. */
+.kx .kx-long {
+	right: 9cqw;
+	font-size: min(7cqw, 13cqh);
+	line-height: 1.08;
+}
+.kx .kx-long p {
+	width: auto;
+	text-wrap: balance;
+}

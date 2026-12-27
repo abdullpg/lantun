@@ -2,6 +2,22 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2712.193939 (2026-12-27)
+
+Nomor versi sekarang `2.<tanggal bulan>.<jam menit detik>`.
+
+- Gaya kinetik baru: Sorot, Bunga, Strip, CD, Tipografi, Bentuk, Sinema, Retro, Gelombang, Lensa, dan Ketik.
+- Latar sampul yang mengalir, sorot cahaya yang mengikuti kata, dan kilatan saat lagu ganti bagian.
+- Penggeser **Lebar kamera** di menu kinetik.
+- Otomatis ikut isi lirik (telepon, bunga, laut, kenangan, surat, cahaya).
+- Kartu piringan hitam di awal lagu dan saat jeda panjang. Gerak ikut dentum dihapus.
+- Mode wallpaper bisa menampilkan hujan, dan gaya berlatar penuh menipis supaya hujan terlihat.
+- Island muncul sendiri saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus (bisa dimatikan).
+- Font yang terlalu umum diganti (Young Serif, Familjen Grotesk, Gochi Hand).
+- Cahaya jendela yang jatuh di gaya kertas, gradien warna dari sampul di gaya berlatar buram, dan teks sedikit miring tiap baris.
+- Diperbaiki: huruf terpotong di Sorot dan Bentuk, lirik keluar piringan di CD, dua kursor di Ketik, bidang gelap bertepi keras saat kamera bergeser, Ketik untuk lirik per baris, dan tata letak Bunga dan CD di layar 4:3.
+- Rilis 2.3.x tidak pernah terbit karena satu tes pemutar kehabisan waktu di CI; tes itu kini dijalankan satu per satu.
+
 ## 2.3.1645+1226 (2026-12-27)
 
 Rilis 2.3 pertama. Sejak 2.2.3:

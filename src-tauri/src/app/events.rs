@@ -19,6 +19,9 @@ pub(crate) fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent
         }
         _ => {}
     }
+    if let (tauri::WindowEvent::Focused(focused), "main") = (event, window.label()) {
+        mini::follow_focus(window.app_handle(), *focused);
+    }
 
     // Close-to-tray: ✕ hides the main window and playback keeps running; real quit is
     // the tray's Quit item (or the "close_to_tray=false" setting). Label-gated: the

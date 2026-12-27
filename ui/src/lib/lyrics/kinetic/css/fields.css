@@ -1,0 +1,162 @@
+/* What is behind the words: the colour fields, the one lamp and the depth of the big words. */
+/* Fields, every colour turned from one angle of the wheel (`--kx-h`): the ink its complement. Kept
+   to what printing ink on paper reaches, so no cover turns a field neon. A style only asks for
+   --foreground and --primary, so a field restyles them all. */
+.kx-stage[data-field] {
+	--foreground: var(--kx-ink);
+	--primary: var(--kx-alt);
+	--primary-foreground: var(--kx-bg);
+	background: url('/kertas/putih.webp') var(--kx-bg);
+	background-blend-mode: multiply;
+}
+.kx-stage[data-field='0'] {
+	--kx-bg: oklch(0.93 0.035 var(--kx-h));
+	--kx-ink: oklch(0.27 0.06 calc(var(--kx-h) + 180));
+	--kx-alt: oklch(0.48 0.14 calc(var(--kx-h) + 150));
+}
+.kx-stage[data-field='1'] {
+	--kx-bg: oklch(0.36 0.08 calc(var(--kx-h) + 180));
+	--kx-ink: oklch(0.95 0.025 var(--kx-h));
+	--kx-alt: oklch(0.83 0.09 calc(var(--kx-h) + 25));
+}
+.kx-stage[data-field='2'] {
+	--kx-bg: oklch(0.77 0.075 calc(var(--kx-h) + 35));
+	--kx-ink: oklch(0.22 0.05 calc(var(--kx-h) + 215));
+	--kx-alt: oklch(0.38 0.11 calc(var(--kx-h) + 180));
+}
+.kx-stage[data-field='putih'],
+.kx-stage[data-field='abu'] {
+	--kx-bg: #fbfbfa;
+	--kx-ink: #111;
+	--kx-alt: #e8324a;
+	background:
+		radial-gradient(circle, rgb(0 0 0 / 0.09) 0.28cqh, transparent 0.32cqh) 0 0 / 4.4vmin 4.4vmin,
+		var(--kx-bg);
+}
+.kx-stage[data-field='ungu'] {
+	--kx-bg: #2c1157;
+	--kx-ink: #fff;
+	--kx-alt: #e0487a;
+	background: var(--kx-bg);
+}
+.kx-stage[data-field='abu'] {
+	--kx-bg: #e9e7e3;
+	background: url('/kertas/putih.webp') var(--kx-bg);
+	background-blend-mode: multiply;
+}
+.kx-stage:is([data-field='putih'], [data-field='abu']) .kx-shade {
+	background: radial-gradient(120% 110% at 36% 28%, transparent 55%, rgb(20 16 10 / 0.14));
+}
+.kx-stage:is([data-field='putih'], [data-field='abu']) .kx-shade::before,
+.kx-stage:is([data-field='putih'], [data-field='abu']) .kx-shade::after {
+	display: none;
+}
+.kx-stage[data-field='a'],
+.kx-stage[data-field='b'] {
+	/* Off-black, plain: the lamp and the words are all the night needs. */
+	--kx-bg: #0e0d0c;
+	background: var(--kx-bg);
+}
+.kx-stage[data-field='a'] {
+	--kx-ink: oklch(0.96 0.012 var(--kx-h));
+	--kx-alt: oklch(0.78 0.08 calc(var(--kx-h) + 160));
+	--kx-box: oklch(0.42 0.11 var(--kx-h));
+}
+.kx-stage[data-field='b'] {
+	--kx-ink: oklch(0.91 0.035 calc(var(--kx-h) + 160));
+	--kx-alt: oklch(0.8 0.08 var(--kx-h));
+	--kx-box: oklch(0.36 0.1 calc(var(--kx-h) + 240));
+}
+/* Over a moving backdrop only the dark fields turn to glass: paper stays paper, so its ink stays
+   readable, and the rain falls in front of it. */
+.kx-stage[data-field='a'][data-glass],
+.kx-stage[data-field='b'][data-glass] {
+	background: color-mix(in oklab, var(--kx-bg) 42%, transparent);
+}
+/* One warm lamp for the whole set, high on the left: a pool of light on the words that falls off
+   into the far corners, and every shadow on the stage is cast away from it. The film grain over
+   it keeps the falloff from banding. */
+.kx-veil,
+.kx-shade {
+	position: absolute;
+	inset: 0;
+}
+.kx-veil {
+	opacity: 0;
+}
+/* The lamp is not nailed down: a second, smaller pool of it wanders, and the grade over the
+   picture turns warm, cool or rose with the section of the song. */
+.kx-stage[data-field]:not([data-mode='light']) .kx-shade::before {
+	position: absolute;
+	top: -30%;
+	left: -20%;
+	width: 85%;
+	height: 110%;
+	content: '';
+	background: radial-gradient(closest-side, rgb(255 226 178 / 0.3), rgb(255 226 178 / 0.1) 55%, transparent);
+	mix-blend-mode: soft-light;
+	animation: kx-lamp 13s ease-in-out infinite alternate;
+	will-change: transform;
+}
+@keyframes kx-lamp {
+	from {
+		transform: translate(0, 0) scale(0.95);
+	}
+	50% {
+		transform: translate(62%, 26%) scale(1.2);
+	}
+	to {
+		transform: translate(105%, -4%) scale(1);
+	}
+}
+.kx-stage[data-field] .kx-shade::after {
+	position: absolute;
+	inset: 0;
+	content: '';
+	background-color: rgb(255 148 66 / 0.34);
+	mix-blend-mode: soft-light;
+	transition: background-color 1.2s ease;
+}
+.kx-stage[data-grade='1'] .kx-shade::after {
+	background-color: rgb(62 132 214 / 0.34);
+}
+.kx-stage[data-grade='2'] .kx-shade::after {
+	background-color: rgb(214 74 128 / 0.3);
+}
+.kx-stage[data-still] .kx-shade::before {
+	animation-play-state: paused;
+}
+
+.kx-stage[data-field] .kx-shade {
+	background: radial-gradient(
+		105% 100% at 38% 30%,
+		rgb(255 238 208 / 0.3),
+		rgb(255 238 208 / 0.12) 28%,
+		transparent 46%,
+		rgb(34 18 6 / 0.22) 68%,
+		rgb(24 12 3 / 0.56)
+	);
+}
+.kx-stage[data-field]:not([data-full]) .kx-shade {
+	background:
+		linear-gradient(color-mix(in oklab, var(--background) 82%, transparent), transparent 16%, transparent 62%, color-mix(in oklab, var(--background) 92%, transparent) 92%),
+		linear-gradient(to left, color-mix(in oklab, var(--background) 80%, transparent) var(--kx-right), transparent calc(var(--kx-right) * 1.35));
+}
+/* Depth: the big words stand off the field, and the neon ones bloom into the dark. */
+.kx-stage[data-field] .kx-mid > span,
+.kx-stage[data-field] .kx-phrase {
+	text-shadow:
+		0.02em 0.03em 0 color-mix(in oklab, var(--kx-bg) 45%, black),
+		0.05em 0.09em 0.22em rgb(0 0 0 / 0.35);
+}
+.kx-stage[data-field] .kx-reel.kx-now.kx-boxed {
+	text-shadow: none;
+	box-shadow: 0.06em 0.09em 0 rgb(0 0 0 / 0.35);
+}
+/* On off-black the lamp is only a breath of warmth, and no grade tints it. */
+.kx-stage:is([data-field='a'], [data-field='b']) .kx-shade {
+	background: radial-gradient(80% 75% at 36% 26%, rgb(255 226 188 / 0.09), transparent 70%);
+}
+.kx-stage:is([data-field='a'], [data-field='b']) .kx-shade::after {
+	display: none;
+}

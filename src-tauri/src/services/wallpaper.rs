@@ -54,7 +54,17 @@ fn route(method: &Method, host: Option<&str>, path: &str, query: Option<&str>, k
     if !host.is_some_and(|h| ours.iter().any(|o| o == h)) {
         return Route::Refused(403);
     }
-    const ASSETS: [&str; 5] = ["/_app/", "/fonts/", "/kertas/", "/kolase/", "/bahan/"];
+    const ASSETS: [&str; 9] = [
+        "/_app/",
+        "/fonts/",
+        "/kertas/",
+        "/kolase/",
+        "/bahan/",
+        "/bunga/",
+        "/retro/",
+        "/emoji3d/",
+        "/rain/",
+    ];
     match path {
         "/wall" => Route::Page,
         "/events" if query.and_then(|q| q.strip_prefix("k=")) == Some(key) => Route::Events,
@@ -210,6 +220,8 @@ mod tests {
         let ask = |m: Method, h: &str, p: &str, q: Option<&str>| route(&m, Some(h), p, q, "secret");
         assert_eq!(ask(Method::GET, &host, "/wall", None), Route::Page);
         assert_eq!(ask(Method::GET, &host, "/bahan/bata.webp", None), Route::Asset);
+        assert_eq!(ask(Method::GET, &host, "/rain/harbor.webm", None), Route::Asset);
+        assert_eq!(ask(Method::GET, &host, "/bunga/aster.webp", None), Route::Asset);
         assert_eq!(ask(Method::GET, &host, "/events", Some("k=secret")), Route::Events);
         assert_eq!(ask(Method::GET, &host, "/events", Some("k=guess")), Route::Refused(403));
         assert_eq!(ask(Method::GET, &host, "/events", None), Route::Refused(403));

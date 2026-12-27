@@ -71,12 +71,6 @@ pub async fn set_mini_island(app: tauri::AppHandle, island: bool) -> Result<(), 
     crate::mini::set_island(&app, island)
 }
 
-/// The island opening under the pointer, or folding back to its pill.
-#[tauri::command]
-pub async fn set_mini_island_open(app: tauri::AppHandle, open: bool) -> Result<(), String> {
-    crate::mini::set_island_open(&app, open)
-}
-
 #[tauri::command]
 pub async fn set_mini_compact(app: tauri::AppHandle, compact: bool) -> Result<(), String> {
     crate::mini::set_compact(&app, compact)

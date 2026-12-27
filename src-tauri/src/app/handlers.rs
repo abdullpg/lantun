@@ -136,7 +136,6 @@ pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         commands::mini_ready,
         commands::set_mini_compact,
         commands::set_mini_island,
-        commands::set_mini_island_open,
         commands::toggle_lyrics_window,
         commands::show_main,
         commands::show_splash,

@@ -1,0 +1,80 @@
+/* The editorial column. */
+/* On a flat field the faint lines need more ink than they do over the dark stage. */
+.kx-stage[data-field] .kx-column p {
+	opacity: 0.3;
+}
+.kx-stage[data-field] .kx-column p.kx-next {
+	opacity: 0.5;
+}
+.kx-stage[data-field] .kx-column p.kx-now {
+	opacity: 1;
+}
+
+.kx-stage[data-field] .kx-para span:not(.kx-line) {
+	color: color-mix(in oklab, var(--foreground) 55%, transparent);
+}
+
+/* The lime poster is set in the display serif, like a magazine cover. */
+.kx-stage[data-field='0'] .kx-column,
+.kx-stage[data-field='0'] .kx-mid > span {
+	font-family: var(--kx-lyric, var(--kx-display));
+	font-weight: var(--kx-weight, 400);
+}
+
+/* Editorial column: the current line in full, the ones around it held back. */
+.kx[data-look='editorial'] {
+	mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.kx .kx-column {
+	position: absolute;
+	top: 0;
+	left: 12cqw;
+	width: 72cqw;
+	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	font-size: min(6cqw, 12cqh);
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+	color: var(--foreground);
+	will-change: transform;
+}
+.kx .kx-column p {
+	margin: 0 0 0.4em;
+	text-wrap: balance;
+	opacity: 0.14;
+	transition: opacity 0.3s ease-out;
+}
+.kx .kx-column p.kx-next {
+	opacity: 0.32;
+}
+.kx .kx-column p.kx-now {
+	opacity: 1;
+}
+.kx .kx-slot {
+	display: inline-block;
+	overflow: clip;
+	padding-bottom: 0.08em;
+	vertical-align: top;
+	perspective: 4em;
+}
+.kx .kx-roll {
+	display: inline-block;
+	transform-origin: 50% 100%;
+}
+.kx .kx-now .kx-roll:not(.kx-hit) {
+	/* Not there yet, for the rain too. */
+	visibility: hidden;
+	transform: translateY(105%) rotateX(40deg);
+}
+.kx .kx-held {
+	font-family: var(--kx-book);
+	font-style: italic;
+	font-weight: 500;
+	font-size: 1.14em;
+	color: var(--kx-soft);
+}
+/* Only on the way up: a line that becomes current is emptied at once. */
+.kx .kx-roll.kx-hit {
+	transition-property: transform;
+	transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}

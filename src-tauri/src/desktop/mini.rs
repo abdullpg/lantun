@@ -12,11 +12,12 @@
 //! would be cheaper, but it throws away everything the app has rendered on every toggle. Revisit
 //! only if idle memory in mini mode ever matters more than an instant restore.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
 
@@ -31,11 +32,19 @@ const COMPACT: (f64, f64) = (360.0, 104.0);
 /// `"true"` while the user wants it compact. Sticky: the widget reopens at the size it was left.
 const COMPACT_KEY: &str = "mini_compact";
 /// The island: cover, title, a few buttons and the sung line, hanging just under the top middle of the screen.
-/// It rests as a small pill and opens under the pointer. It is not dragged, so it keeps no spot of
-/// its own, and switching back returns the card to where it was.
+/// The window keeps this size: the page draws the resting pill and the opening inside it, and lets
+/// clicks through around the pill, so nothing is ever resized under the pointer. It is not dragged,
+/// so it keeps no spot of its own, and switching back returns the card to where it was. It is the
+/// shape the widget takes until the user picks the card.
 const ISLAND: (f64, f64) = (400.0, 92.0);
-const PILL: (f64, f64) = (220.0, 34.0);
 const ISLAND_KEY: &str = "mini_island";
+/// `"false"` when the island should not show by itself.
+const AUTO_KEY: &str = "island_auto";
+/// Set while the island is up on its own, beside the app rather than in its place.
+static AUTO: AtomicBool = AtomicBool::new(false);
+/// How long the app stays out of focus before the island comes down, and how long it takes to leave.
+const SETTLE: Duration = Duration::from_millis(500);
+const LEAVE: Duration = Duration::from_millis(260);
 /// Inset from the screen edge the first time it opens.
 const MARGIN: f64 = 24.0;
 /// Where the user last dragged it, as physical `"x,y"`. Physical because monitor geometry is, and
@@ -52,56 +61,117 @@ static ASKED: Mutex<Option<Instant>> = Mutex::new(None);
 /// **Main thread only** — GTK wants window creation there, same rule as the login and cipher
 /// webviews. `commands::open_mini` does the hop.
 pub fn open(app: &AppHandle) -> Result<(), String> {
-    if app.get_webview_window(LABEL).is_some() {
+    // Asked for by hand: it is the user's widget from here on.
+    AUTO.store(false, Ordering::SeqCst);
+    if let Some(win) = app.get_webview_window(LABEL) {
+        let _ = win.set_focusable(true);
+        let shape = size(app);
+        reshape(app, &win, shape, is_island(app))?;
         reveal(app);
     } else {
-        let asked = Instant::now();
-        *ASKED.lock().unwrap() = Some(asked);
-        let (w, h) = size(app);
-        let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-            // Distinct from the main window's "Limusic" so compositor window rules (niri, KDE) can
-            // match it, and set here because they only read the title the window is created with
-            // (#362). Deliberately untranslated: a localised title breaks the rule on a language
-            // switch. The app_id can't differ instead, GTK sets that once per process.
-            .title("Lantun Mini Player")
-            .inner_size(w, h)
-            .resizable(false)
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            // A square WM shadow around a rounded transparent window looks broken.
-            .shadow(false)
-            // Positioned before it is shown, so it never flashes wherever the WM guessed first.
-            .visible(false);
-        let win = crate::http::proxied(win)
-            .build()
-            .map_err(|e| format!("couldn't open the mini player: {e}"))?;
-
-        // WebKitGTK's view keeps a 200px minimum height and GTK sizes the window to fit it, so on
-        // Linux the 180px widget came out 200 and the compact one couldn't shrink at all. Without
-        // the view's own size request, the window's size is the only one left. Synchronous here:
-        // this runs on the main thread, so it lands before the window is first shown.
-        #[cfg(target_os = "linux")]
-        let _ = win.with_webview(|wv| {
-            use gtk::prelude::WidgetExt;
-            wv.inner().set_size_request(1, 1);
-        });
-        if let Some(p) = placement(app, &win, (w, h), is_island(app)) {
-            let _ = win.set_position(p);
-        }
-        // Same treatment as the main window: this is a second web process, and it needs the media
-        // and 3D stacks even less than the app does.
-        #[cfg(target_os = "linux")]
-        crate::tune_webview_labelled(app, LABEL, false);
-        tracing::debug!(ms = asked.elapsed().as_millis() as u64, "mini: webview built");
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(REVEAL_TIMEOUT).await;
-            let app = handle.clone();
-            let _ = handle.run_on_main_thread(move || reveal(&app));
-        });
+        build(app)?;
     }
+    Ok(())
+}
+
+/// The main window lost or got back the keyboard. Out of focus with something to play (minimized,
+/// closed to the tray, or behind another app) the island comes down from the top; back, it goes up.
+pub fn follow_focus(app: &AppHandle, focused: bool) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if focused {
+            leave(&app).await;
+            return;
+        }
+        tokio::time::sleep(SETTLE).await;
+        let Some(state) = app.try_state::<Arc<AppState>>() else { return };
+        if state.db.get_setting(AUTO_KEY).as_deref() == Some("false")
+            || state.shown_item().await.is_none()
+        {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            // Focus moved to a window of ours (a dialog, the sign-in page) is not leaving the app.
+            let ours = handle.webview_windows().values().any(|w| w.is_focused().unwrap_or(false));
+            if ours || handle.get_webview_window(LABEL).is_some() {
+                return;
+            }
+            AUTO.store(true, Ordering::SeqCst);
+            if let Err(e) = build(&handle) {
+                AUTO.store(false, Ordering::SeqCst);
+                tracing::warn!("island: {e}");
+            }
+        });
+    });
+}
+
+/// Send an island that came by itself back up, then take it down.
+async fn leave(app: &AppHandle) {
+    if !AUTO.load(Ordering::SeqCst) {
+        return;
+    }
+    let _ = app.emit_to(LABEL, "island-leave", ());
+    tokio::time::sleep(LEAVE).await;
+    if AUTO.swap(false, Ordering::SeqCst) {
+        if let Some(w) = app.get_webview_window(LABEL) {
+            let _ = w.destroy();
+        }
+    }
+}
+
+/// Make the widget's window, hidden until its page is ready. **Main thread only.**
+fn build(app: &AppHandle) -> Result<(), String> {
+    let auto = AUTO.load(Ordering::SeqCst);
+    let asked = Instant::now();
+    *ASKED.lock().unwrap() = Some(asked);
+    let (w, h) = size(app);
+    let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
+        // Distinct from the main window's "Limusic" so compositor window rules (niri, KDE) can
+        // match it, and set here because they only read the title the window is created with
+        // (#362). Deliberately untranslated: a localised title breaks the rule on a language
+        // switch. The app_id can't differ instead, GTK sets that once per process.
+        .title("Lantun Mini Player")
+        .inner_size(w, h)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        // One that comes by itself must not take the keyboard from whatever the user turned to.
+        .focusable(!auto)
+        .focused(!auto)
+        // A square WM shadow around a rounded transparent window looks broken.
+        .shadow(false)
+        // Positioned before it is shown, so it never flashes wherever the WM guessed first.
+        .visible(false);
+    let win = crate::http::proxied(win)
+        .build()
+        .map_err(|e| format!("couldn't open the mini player: {e}"))?;
+
+    // WebKitGTK's view keeps a 200px minimum height and GTK sizes the window to fit it, so on
+    // Linux the 180px widget came out 200 and the compact one couldn't shrink at all. Without
+    // the view's own size request, the window's size is the only one left. Synchronous here:
+    // this runs on the main thread, so it lands before the window is first shown.
+    #[cfg(target_os = "linux")]
+    let _ = win.with_webview(|wv| {
+        use gtk::prelude::WidgetExt;
+        wv.inner().set_size_request(1, 1);
+    });
+    if let Some(p) = placement(app, &win, (w, h), is_island(app)) {
+        let _ = win.set_position(p);
+    }
+    // Same treatment as the main window: this is a second web process, and it needs the media
+    // and 3D stacks even less than the app does.
+    #[cfg(target_os = "linux")]
+    crate::tune_webview_labelled(app, LABEL, false);
+    tracing::debug!(ms = asked.elapsed().as_millis() as u64, "mini: webview built");
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(REVEAL_TIMEOUT).await;
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || reveal(&app));
+    });
     Ok(())
 }
 
@@ -109,6 +179,11 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
 pub fn reveal(app: &AppHandle) {
     let Some(w) = app.get_webview_window(LABEL) else { return };
     let asked = ASKED.lock().unwrap().take();
+    // Come by itself: shown beside the app, which stays as it is.
+    if AUTO.load(Ordering::SeqCst) {
+        let _ = w.show();
+        return;
+    }
     // Already up and the app already out of the way: the late timeout, nothing to do.
     let main = app.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false));
     if main.is_none() && w.is_visible().unwrap_or(false) {
@@ -158,13 +233,16 @@ fn flag(app: &AppHandle, key: &str) -> bool {
 }
 
 fn is_island(app: &AppHandle) -> bool {
-    flag(app, ISLAND_KEY)
+    AUTO.load(Ordering::SeqCst)
+        || app
+            .try_state::<Arc<AppState>>()
+            .is_some_and(|s| s.db.get_setting(ISLAND_KEY).is_none_or(|v| v != "false"))
 }
 
 /// The size to open at: whichever the user left it at.
 fn size(app: &AppHandle) -> (f64, f64) {
     if is_island(app) {
-        PILL
+        ISLAND
     } else if flag(app, COMPACT_KEY) {
         COMPACT
     } else {
@@ -178,20 +256,14 @@ pub fn set_island(app: &AppHandle, island: bool) -> Result<(), String> {
     let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
     // Where it stands now belongs to the shape it is leaving.
     save_position(app);
+    // Choosing a shape makes it the user's widget, which stays.
+    AUTO.store(false, Ordering::SeqCst);
+    let _ = win.set_focusable(true);
     if let Some(state) = app.try_state::<Arc<AppState>>() {
         state.db.set_setting(ISLAND_KEY, if island { "true" } else { "false" });
     }
     let shape = size(app);
     reshape(app, &win, shape, island)
-}
-
-/// Open the island out of its pill, or fold it back. Nothing while the widget is the card.
-pub fn set_island_open(app: &AppHandle, open: bool) -> Result<(), String> {
-    if !is_island(app) {
-        return Ok(());
-    }
-    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
-    reshape(app, &win, if open { ISLAND } else { PILL }, true)
 }
 
 /// Give the window a new size and put it where that shape belongs.
@@ -256,6 +328,7 @@ pub fn close(app: &AppHandle) {
         return;
     }
     save_position(app);
+    AUTO.store(false, Ordering::SeqCst);
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = handle.get_webview_window(LABEL) {

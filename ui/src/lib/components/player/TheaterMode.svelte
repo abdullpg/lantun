@@ -708,6 +708,17 @@
 					</label>
 					{@render choices('kinetic.style_label', STYLES, appearance.kineticStyle, (kineticStyle) => setAppearance({ kineticStyle }))}
 					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
+					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
+						{t('kinetic.live')}
+						<Switch checked={appearance.kineticLive} disabled={!appearance.theaterKinetic}
+							onCheckedChange={(kineticLive) => setAppearance({ kineticLive })} />
+					</label>
+					<label class="block text-xs text-muted-foreground">
+						{t('kinetic.wide_label')}
+						<input type="range" min="0" max="100" step="5" value={appearance.kineticWide} disabled={!appearance.theaterKinetic}
+							oninput={(e) => setAppearance({ kineticWide: e.currentTarget.valueAsNumber })}
+							class="mt-1.5 w-full cursor-pointer accent-primary disabled:cursor-default disabled:opacity-40" />
+					</label>
 					<!-- One angle of the colour wheel; every palette of the stage is turned from it. -->
 					<div role="group" aria-label={t('kinetic.color_label')}>
 						<p class="mb-1.5 text-xs text-muted-foreground">{t('kinetic.color_label')}</p>

@@ -144,6 +144,8 @@ export const appearance = $state({
 	glass: true,
 	/** A vinyl record peeking out from behind the stage's cover. */
 	vinyl: true,
+	/** The wallpaper page rains whatever the app's own backdrop is. */
+	wallRain: true,
 	/** What is behind the player view and theater mode. 'auto' is the cover's wash. */
 	backdrop: 'auto' as Backdrop,
 	/** The moving backgrounds' strength, pace and shape size, 0..100 (`scenes.ts`). */
@@ -205,6 +207,10 @@ export const appearance = $state({
 	/** The colour the kinetic palettes are turned from, as hex; '' takes it from the cover. */
 	kineticColor: '',
 	kineticMode: 'std' as KineticMode,
+	/** How wide the lens on the stage is: 0 flat on, 100 well to one side. */
+	kineticWide: 30,
+	/** The cover flows behind the words instead of a flat field. */
+	kineticLive: true,
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
 	wallpaper: false,
 	wallKey: '',
@@ -797,6 +803,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
+			'wallRain', 'kineticLive',
 			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
@@ -808,6 +815,7 @@ function readStored(): void {
 		if (STYLES.includes(saved?.kineticStyle)) appearance.kineticStyle = saved.kineticStyle;
 		if (typeof saved?.kineticColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.kineticColor)) appearance.kineticColor = saved.kineticColor;
 		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
+		if (typeof saved?.kineticWide === 'number') appearance.kineticWide = Math.min(100, Math.max(0, saved.kineticWide));
 		if (typeof saved?.wallKey === 'string' && /^[0-9a-f]{32}$/.test(saved.wallKey)) appearance.wallKey = saved.wallKey;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		// The scenes that were replaced, to the one nearest each.

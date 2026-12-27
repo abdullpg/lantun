@@ -1,0 +1,113 @@
+/* Paper: photographs of real sheets (CC0, `static/kertas`), edge to edge and lit by the stage's
+   lamp. No card, ruling or painted binding: a sheet that fills the picture reads as paper. */
+.kx-stage[data-field='polos'],
+.kx-stage[data-field='manila'],
+.kx-stage[data-field='cokelat'] {
+	--kx-ink: #1b1a2e;
+	--kx-alt: oklch(0.46 0.15 var(--kx-h));
+	--kx-bg: #f4f0e6;
+	background: url('/kertas/putih.webp') var(--kx-bg);
+}
+.kx-stage[data-field='manila'] {
+	--kx-bg: #cfae7e;
+	background-image: url('/kertas/manila.webp');
+}
+.kx-stage[data-field='cokelat'] {
+	--kx-bg: #b39472;
+	background-image: url('/kertas/cokelat.webp');
+}
+/* Lines scrolled past fade out before the edge rather than being sliced by it. */
+.kx[data-look='halaman'],
+.kx[data-look='tulisan'] {
+	mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+
+/* Book page */
+.kx .kx-page {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 140cqw;
+	font: 400 min(3.6cqw, 7.2cqh) / 1.5 var(--kx-book);
+	text-align: justify;
+	hyphens: auto;
+	color: #2a241d;
+	mix-blend-mode: multiply;
+	will-change: transform;
+}
+.kx .kx-page p {
+	margin: 0;
+	text-indent: 1.6em;
+}
+.kx .kx-page p.kx-lean {
+	font-style: italic;
+}
+.kx .kx-page span {
+	font-weight: 400;
+	color: #0d0a07;
+	-webkit-text-stroke: 0.025em currentColor;
+	/* A highlighter's stroke: uneven ends, ink showing through. */
+	background: linear-gradient(100deg, transparent 1%, var(--kx-felt) 4%, var(--kx-felt) 95%, transparent 99%)
+		no-repeat left 60% / 0% 78%;
+	--kx-felt: color-mix(in oklab, var(--primary) 35%, #ffe14d);
+	border-radius: 0.5em 0.2em;
+	transition: background-size 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.kx .kx-page span.kx-hit {
+	background-size: 100% 78%;
+}
+
+/* Handwriting on a plain sheet. */
+.kx .kx-note {
+	--kx-rule: min(14cqh, 8.6cqw);
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	min-height: 100%;
+	padding: var(--kx-rule) 12cqw calc(var(--kx-rule) * 8);
+	font: 400 calc(var(--kx-rule) * 0.78) / var(--kx-rule) 'Kx Hand', cursive;
+	color: #1b2350;
+	text-align: center;
+	text-wrap: balance;
+	will-change: transform;
+}
+.kx .kx-note p {
+	margin: 0;
+}
+.kx .kx-ink {
+	display: inline-block;
+	visibility: hidden;
+}
+.kx .kx-ink.kx-hit {
+	visibility: visible;
+}
+.kx .kx-ink {
+	position: relative;
+}
+.kx .kx-ink svg {
+	position: absolute;
+	top: -6%;
+	left: -12%;
+	width: 124%;
+	height: 112%;
+	overflow: visible;
+	fill: none;
+	stroke: #b3262e;
+	stroke-width: 2.4px;
+	stroke-linecap: round;
+}
+.kx .kx-ink svg.kx-under {
+	top: 16%;
+}
+.kx .kx-ink.kx-hit svg {
+	animation: kx-draw 0.5s 0.3s cubic-bezier(0.35, 0.1, 0.45, 1) both;
+}
+@keyframes kx-draw {
+	from {
+		clip-path: inset(-25% 100% -25% -12%);
+	}
+	to {
+		clip-path: inset(-25% -12% -25% -12%);
+	}
+}

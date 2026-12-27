@@ -1,0 +1,99 @@
+/* Dusk: warm paper lit from the middle, and the same page with the lamp out. */
+.kx-stage[data-field='senja'],
+.kx-stage[data-field='malam'] {
+	--kx-ink: #210807;
+	--kx-alt: #210807;
+	--kx-bg: #e7d3c0;
+	background:
+		url('/kertas/putih.webp'),
+		radial-gradient(75% 70% at 44% 40%, #fffaf2, #f0ddc4 42%, #c3a376 72%, #7d5f2e);
+	background-blend-mode: multiply;
+	box-shadow: inset 0 0 30vmin 4vmin rgb(78 54 16 / 0.72);
+}
+.kx-stage[data-field='malam'] {
+	--kx-ink: #f5dfcc;
+	--kx-alt: #f5dfcc;
+	--kx-bg: #1d0303;
+	background: url('/kertas/putih.webp') #2b0b08;
+	background-blend-mode: multiply;
+	box-shadow: inset 0 0 26vmin #000;
+}
+.kx[data-look='senja'] {
+	display: grid;
+	place-items: center;
+	color: var(--foreground);
+}
+.kx .kx-dusk {
+	grid-area: 1 / 1;
+	display: flex;
+	flex-direction: column;
+	width: max-content;
+	max-width: 80cqw;
+	font: 400 min(6.2cqw, 11.6cqh) / 1 var(--kx-lyric, 'Kx Fell', var(--kx-book));
+}
+.kx .kx-dusk p {
+	margin: 0;
+	text-align: center;
+	text-wrap: balance;
+}
+.kx .kx-lead {
+	align-self: flex-start;
+	max-width: 7.5em;
+	margin-bottom: -0.12em;
+}
+.kx .kx-long :is(.kx-lead, .kx-tail) {
+	max-width: 13em;
+}
+.kx .kx-up {
+	font-size: 1.55em;
+	line-height: 0.95;
+}
+.kx .kx-just .kx-up {
+	font-size: 1em;
+}
+.kx .kx-hero {
+	font-size: 2.9em;
+	line-height: 0.92;
+	white-space: nowrap;
+}
+.kx .kx-hero.kx-short {
+	font-size: 3.7em;
+}
+.kx .kx-tail {
+	font-style: italic;
+	align-self: flex-end;
+	max-width: 10em;
+	font-size: 0.86em;
+}
+.kx .kx-script {
+	align-self: center;
+	margin-top: -0.15em;
+	padding-left: 2em;
+	font: 400 1.7em/1 'Kx Script', 'Segoe Script', cursive;
+	rotate: -5deg;
+}
+.kx .kx-just {
+	width: 46cqw;
+}
+.kx .kx-just .kx-set {
+	font-size: 1.25em;
+	line-height: 1.12;
+	text-align: justify;
+	text-align-last: justify;
+	text-wrap: wrap;
+}
+.kx .kx-dusk span {
+	display: inline-block;
+	opacity: 0;
+	translate: 0 0.35em;
+	scale: 1.12;
+	filter: blur(0.12em);
+	transition-property: opacity, translate, scale, filter;
+	transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.kx .kx-dusk span.kx-hit {
+	opacity: 1;
+	translate: 0 0;
+	scale: 1;
+	filter: blur(0);
+}

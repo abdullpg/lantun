@@ -1,0 +1,202 @@
+/* Flying letters. */
+.kx .kx-ch {
+	display: inline-block;
+	white-space: pre;
+}
+.kx .kx-letters .kx-odd {
+	color: var(--primary);
+}
+
+/* Reel */
+.kx .kx-reel {
+	padding: 0 0.14em 0.06em;
+	font: 800 min(18cqw, 34cqh) / 1.08 var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	letter-spacing: -0.035em;
+	color: var(--kx-alt);
+}
+.kx .kx-reel.kx-now {
+	color: var(--kx-ink);
+}
+.kx .kx-reel.kx-now.kx-boxed {
+	background: var(--kx-box);
+	rotate: -1.5deg;
+}
+
+/* A new verse, a new face. */
+.kx .kx-reel.kx-face-1 {
+	font: var(--kx-weight, 400) min(20cqw, 38cqh) / 1.08 var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
+	letter-spacing: 0;
+	text-transform: uppercase;
+}
+.kx .kx-reel.kx-face-2 {
+	font: var(--kx-weight, 400) min(18cqw, 34cqh) / 1.08 var(--kx-lyric, 'Kx Fat', 'Kx Grot', var(--font-heading));
+	letter-spacing: -0.01em;
+}
+
+/* Turn */
+.kx .kx-world {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	will-change: transform;
+}
+.kx .kx-face {
+	display: inline-block;
+}
+.kx .kx-turn {
+	position: absolute;
+	top: 0;
+	left: 0;
+	white-space: nowrap;
+	font: 800 min(7cqw, 14cqh) / 1 var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	letter-spacing: -0.035em;
+	color: var(--foreground);
+}
+.kx .kx-turn.kx-second {
+	color: var(--primary);
+}
+.kx .kx-turn.kx-big {
+	font: var(--kx-weight, 400) min(12cqw, 24cqh) / 1 var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
+	letter-spacing: 0;
+	text-transform: uppercase;
+}
+.kx .kx-turn.kx-accent {
+	font-family: var(--kx-lyric, 'Kx Fat', var(--kx-display));
+	font-weight: var(--kx-weight, 400);
+	font-size: min(10cqw, 20cqh);
+	color: var(--primary);
+}
+
+/* Paragraph */
+.kx[data-look='paragraf'] {
+	mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
+}
+.kx .kx-para {
+	position: absolute;
+	top: 50%;
+	left: 12cqw;
+	width: 76cqw;
+	text-align: center;
+	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	font-size: min(4.4cqw, 9cqh);
+	font-weight: 700;
+	line-height: 1.75;
+	will-change: transform;
+}
+.kx .kx-para span {
+	display: inline-block;
+	position: relative;
+	z-index: 1;
+	color: color-mix(in oklab, var(--foreground) 36%, transparent);
+	transition: color 0.2s;
+}
+.kx .kx-para span.kx-line {
+	color: var(--foreground);
+}
+.kx .kx-para span.kx-hit {
+	color: var(--primary-foreground);
+}
+.kx .kx-mark {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100px;
+	transform-origin: 0 0;
+	background: var(--primary);
+}
+
+/* Pop */
+.kx .kx-mid {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+}
+.kx .kx-mid > span {
+	grid-area: 1 / 1;
+	justify-self: center;
+	white-space: nowrap;
+	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	font-size: min(19cqw, 40cqh);
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+	color: var(--foreground);
+}
+.kx .kx-solid > span {
+	font-size: min(24cqw, 52cqh);
+	color: var(--primary);
+}
+.kx .kx-solid > span {
+	font-family: var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
+	font-weight: var(--kx-weight, 400);
+	letter-spacing: 0;
+}
+.kx .kx-slide > span {
+	font-family: var(--kx-lyric, 'Kx Retro', 'Kx Grot', var(--font-heading));
+	font-weight: var(--kx-weight, 400);
+	letter-spacing: 0;
+}
+.kx .kx-letters > span {
+	font-family: var(--kx-lyric, 'Kx Quirk', var(--kx-display));
+	font-weight: var(--kx-weight, 400);
+	letter-spacing: 0;
+}
+.kx .kx-pile {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 100%;
+	translate: 0 -50%;
+	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
+	font-size: min(11cqw, calc(62cqh / var(--rows, 1)));
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	line-height: 1.08;
+	text-transform: uppercase;
+	color: var(--foreground);
+}
+.kx .kx-phrase {
+	width: max-content;
+	margin-inline: auto;
+	white-space: nowrap;
+	font-size: 1.28em;
+}
+.kx .kx-phrase:nth-child(even) {
+	translate: 0.5em 0;
+	font-size: 0.82em;
+	font-family: var(--kx-lyric, 'Kx Fat', var(--kx-display));
+	font-weight: var(--kx-weight, 400);
+	color: var(--primary);
+}
+.kx .kx-phrase span {
+	display: inline-block;
+	opacity: 0;
+}
+/* Each phrase on its own torn strip, slapped down askew. */
+.kx .kx-strips {
+	font-family: var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
+	font-weight: var(--kx-weight, 400);
+	letter-spacing: 0.01em;
+	line-height: 1.2;
+}
+.kx .kx-strips .kx-phrase {
+	padding: 0 0.1em 0 0.3em;
+	rotate: -2.5deg;
+	clip-path: polygon(0 4%, 100% 0, 98.5% 96%, 1% 100%);
+}
+.kx .kx-strips .kx-phrase.kx-on {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.kx .kx-strips .kx-phrase.kx-on:nth-child(even) {
+	rotate: 3deg;
+	background: var(--foreground);
+	color: var(--kx-bg);
+}
+.kx .kx-tall {
+	display: inline-block;
+}
+.kx .kx-solid .kx-tall {
+	text-transform: uppercase;
+}
