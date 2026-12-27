@@ -202,7 +202,12 @@ export const appearance = $state({
 	/** Theater mode: the song's words take the stage (`KineticStage`), in the chosen style and weight. */
 	theaterKinetic: false,
 	kineticStyle: 'auto' as KineticStyle,
+	/** The colour the kinetic palettes are turned from, as hex; '' takes it from the cover. */
+	kineticColor: '',
 	kineticMode: 'std' as KineticMode,
+	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
+	wallpaper: false,
+	wallKey: '',
 	/** Derive the whole palette from Matugen. Off by default. */
 	matugen: false,
 	/** Theater mode: a small clock in a top corner, for a screen that hides the system clock. */
@@ -780,6 +785,7 @@ function readStored(): void {
 			'theaterLyrics',
 			'theaterQueue',
 			'theaterKinetic',
+			'wallpaper',
 			'matugen',
 			'glass',
 			'vinyl',
@@ -800,7 +806,9 @@ function readStored(): void {
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (STYLES.includes(saved?.kineticStyle)) appearance.kineticStyle = saved.kineticStyle;
+		if (typeof saved?.kineticColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.kineticColor)) appearance.kineticColor = saved.kineticColor;
 		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
+		if (typeof saved?.wallKey === 'string' && /^[0-9a-f]{32}$/.test(saved.wallKey)) appearance.wallKey = saved.wallKey;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		// The scenes that were replaced, to the one nearest each.
 		else if (saved?.backdrop === 'aurora') appearance.backdrop = 'ridges';

@@ -64,8 +64,24 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
 
 ## Kinetic lyrics: fonts and paper
 
+- [Sacramento](https://fonts.google.com/specimen/Sacramento), Anton, Abril Fatface, IM Fell English,
+  Shrikhand and Mystery Quest, SIL Open Font License 1.1; Permanent Marker and Special Elite, Apache
+  License 2.0. All from Google Fonts, with their licence texts in the same folder.
 - [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) and
   [EB Garamond](https://github.com/octaviopardo/EBGaramond12), SIL Open Font License 1.1. Licence texts
   are next to the files in `ui/static/fonts/`.
 - Paper photographs Paper001, Paper005 and Paper006 from [ambientCG](https://ambientcg.com), CC0 1.0,
   resized and saved as WebP in `ui/static/kertas/`.
+
+## Desk textures (`ui/static/bahan/`)
+
+Photographs Bricks101, WoodFloor040 and Cork001 from [ambientCG](https://ambientcg.com), CC0 1.0,
+saved as WebP.
+
+## Collage prints (`ui/static/kolase/`)
+
+Plates from Wikimedia Commons, public domain by age. Cropped, and their paper lightened.
+
+- `anemon.webp`, `lonceng.webp`: Pierre-Joseph Redouté (1759–1840), *Choix des plus belles fleurs*.
+- `mawar.webp`: Pierre-Joseph Redouté, *Les Roses*.
+- `burung.webp`: John James Audubon (1785–1851), *The Birds of America*.

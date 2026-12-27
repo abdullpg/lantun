@@ -55,9 +55,12 @@ Those two use the GPU the most.
 you like, a rainy street behind fogged glass, or one of several quieter moving backgrounds.
 
 **Theater mode and kinetic lyrics** (`T`). The text button at the top right animates the lyrics word
-by word: tunnel, paragraph, pop, book page, handwritten or editorial, or left to the song. Three
+by word, in ten styles: reel, screens, turn, dusk, collage, pop, editorial, paragraph, book page and
+handwriting, or picked for each verse on Automatic. Three
 detail levels: Light, Standard and Full (letters swell with the bass). Your lyric font, romanization,
-translation and motion settings are followed, and the screen stays on while music plays.
+translation and motion settings are followed, and the screen stays on while music plays. **F1** hides every control without moving anything.
+**Wallpaper mode** (in the kinetic menu or Settings > Appearance) gives a local address to open in
+Wallpaper Engine or Lively; Lantun has to keep running.
 
 **Equalizer and effects.** The **Audio** page has a simple view, a slider view with meters, and a
 curve. 10, 15 or 31 bands or parametric, presets you can import and export, headphone presets from

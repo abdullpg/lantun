@@ -30,6 +30,10 @@ export const saveDiagnostics = (path: string) => invoke<void>('save_diagnostics'
 export const openMini = () => invoke<void>('open_mini');
 /** The widget's page has drawn: Rust shows it and hides the app (mini.rs `reveal`). */
 export const miniReady = () => invoke<void>('mini_ready');
+/** Wallpaper mode (`services/wallpaper.rs`): serve the page, stop, and tell it what is playing. */
+export const wallStart = (key: string) => invoke<string>('wall_start', { key });
+export const wallStop = () => invoke<void>('wall_stop');
+export const wallPublish = (kind: 'state' | 'clock', data: string) => invoke<void>('wall_publish', { kind, data });
 /** Close the widget and bring the app back. */
 export const closeMini = () => invoke<void>('close_mini');
 /** Shrink the widget to its compact size, or back (#301). Remembered for the next open. */

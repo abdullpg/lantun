@@ -337,7 +337,6 @@
 		"video": "Video",
 		"playing_from": "Playing from",
 		"exit_theater": "Exit theater mode",
-		"bare_hint": "Press F1 to bring the controls back",
 		"fullscreen_video": "Fullscreen video",
 		"exit_fullscreen_video": "Exit fullscreen video",
 		"up_next": "Up next",
@@ -3055,7 +3054,15 @@
 	"kinetic": {
 		"toggle": "Kinetic lyrics",
 		"auto": "Automatic",
-		"terowongan": "Tunnel",
+		"roda": "Reel",
+		"layar": "Screens",
+		"wallpaper": "Wallpaper mode",
+		"wallpaper_hint": "Show the kinetic lyrics as your desktop wallpaper.",
+		"wallpaper_how": "Wallpaper Engine: Open wallpaper → Open from URL. Lively: Add wallpaper → paste the address. Keep Lantun running.",
+		"wallpaper_copy": "Copy address",
+		"senja": "Dusk",
+		"putar": "Turn",
+		"kolase": "Collage",
 		"paragraf": "Paragraph",
 		"pop": "Pop",
 		"halaman": "Book page",
@@ -3066,6 +3073,9 @@
 		"style_label": "Style",
 		"mode_label": "Detail",
 		"editorial": "Editorial",
-		"lines_hint": "This song has no word timing, so it is shown a line at a time: editorial, book page or handwritten."
+		"lines_hint": "This song has no word timing, so it is shown a line at a time: editorial, book page or handwritten.",
+		"color_label": "Colour",
+		"color_cover": "From the cover",
+		"color_own": "Pick my own"
 	}
 }

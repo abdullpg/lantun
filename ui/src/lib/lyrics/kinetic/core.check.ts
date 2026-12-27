@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { chorusOf, indexAt, lookFor, Spring, timeline } from './core.ts';
+import { chorusOf, indexAt, lookFor, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -29,6 +29,11 @@ eq(indexAt(tl.words, 99999), 4);
 eq([...chorusOf(['verseone', 'comehome', 'staywithme', 'versetwo', 'comehome', 'staywithme'])], [1, 2, 4, 5]);
 eq([...chorusOf(['yeahyeah', 'verseone', 'yeahyeah'])], []);
 
+// Four lines in five sit at an angle.
+eq(Array.from({ length: 10 }, (_, r) => poseOf(r)[0]).filter(Boolean).length, 8);
+eq([drawOut('forever', 3), drawOut('sayang', 2), drawOut('mmm', 4)], ['foreveeeer', 'sayaaang', 'mmm']);
+eq([hueOf('#ff0000'), hueOf('#0000ff'), hueOf('#808080'), hueOf('red')], [29, 264, null, null]);
+
 // Without word times a line is one entry, and only the line-setting styles draw it.
 const lined = timeline([{ time_ms: 0, end_time_ms: 3000, text: 'satu dua tiga' }, { time_ms: 3000, text: 'empat lima' }]);
 eq([lined.timed, lined.words.map((w) => w.text)], [false, ['satu dua tiga', 'empat lima']]);
@@ -47,8 +52,36 @@ const sung = (ms: number) =>
 const quick = sung(2000);
 eq(lookFor('halaman', 0, quick), 'halaman');
 eq(lookFor('auto', 2, { ...quick, chorus: new Set([2]) }), 'pop');
-eq([0, 4, 8, 12].map((r) => lookFor('auto', r, quick)), ['terowongan', 'editorial', 'paragraf', 'halaman']);
+eq([0, 4, 8, 12].map((r) => lookFor('auto', r, quick)), ['roda', 'layar', 'putar', 'senja']);
 eq(lookFor('auto', 0, sung(6000)), 'tulisan');
+// Automatic reads the lines: fast ones are set whole, a huge word is not turned or pasted, and no
+// style that fits is passed over for one just seen.
+const looks = (ms: number) => [0, 4, 8, 12].map((r) => lookFor('auto', r, sung(ms)));
+eq(looks(1200), ['paragraf', 'layar', 'editorial', 'halaman']);
+eq(looks(6000), ['tulisan', 'senja', 'roda', 'halaman']);
+const big = sung(2000).rows.slice(0, 4).map((r) => r.map((x) => ({ ...x, text: 'mempertanggungjawabkan' })));
+eq(fitting(big, true).some((s) => s === 'putar' || s === 'kolase'), false);
+
+eq([0, 3, 4, 8, 12].map(screenOf), ['cari', 'cari', 'obrolan', 'kunci', 'cari']);
+
+// Two singers at once, a background shout and a note held over the next line: the stage keeps one
+// line at a time in order, the rest stand beside it.
+const w = (text: string, start_ms: number, end_ms: number, bg = false) => ({ text, start_ms, end_ms, bg });
+const duet = timeline([
+	{ time_ms: 0, text: 'aku (hei) di sini', agent: 'v1', words: [w('aku ', 0, 400), w('(hei)', 200, 700, true), w('di ', 500, 800), w('sini', 900, 3000)] },
+	{ time_ms: 600, text: 'kamu juga', agent: 'v2', words: [w('kamu ', 600, 1000), w('juga', 1100, 1500)] },
+	{ time_ms: 2000, text: 'lalu pergi', agent: 'v1', words: [w('lalu ', 2000, 2400), w('pergi', 2500, 3200)] }
+]);
+eq(duet.words.map((x) => x.text), ['aku', 'di', 'sini', 'lalu', 'pergi']);
+eq(duet.words.every((x, i, all) => !i || all[i - 1].start <= x.start), true);
+eq(duet.asides.map((a) => [a.words.map((x) => x.text).join(' '), a.start, a.end, a.far]), [
+	['(hei)', 200, 700, false],
+	['kamu juga', 600, 1500, true],
+	['aku di sini', 2000, 3000, false]
+]);
+// Untimed lines that share a cue.
+const shared = timeline([{ time_ms: 0, text: 'satu' }, { time_ms: 0, text: 'dua' }, { time_ms: 5000, text: 'tiga' }]);
+eq([shared.words.map((x) => x.text), shared.asides.map((a) => [a.words[0].text, a.end])], [['satu', 'tiga'], [['dua', 5000]]]);
 
 // A first move and a long one arrive at once; a short one travels.
 const column = new Spring(0);

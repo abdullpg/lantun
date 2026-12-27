@@ -33,6 +33,24 @@ pub async fn close_mini(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Serve the wallpaper page (services/wallpaper.rs) and give its address.
+#[tauri::command]
+pub async fn wall_start(app: tauri::AppHandle, key: String) -> Result<String, String> {
+    crate::services::wallpaper::start(app, key)
+}
+
+#[tauri::command]
+pub async fn wall_stop() -> Result<(), String> {
+    crate::services::wallpaper::stop();
+    Ok(())
+}
+
+/// What the wallpaper page shows, from the app that knows.
+#[tauri::command]
+pub async fn wall_publish(kind: String, data: String) -> Result<(), String> {
+    crate::services::wallpaper::publish(&kind, &data)
+}
+
 /// Open or close the floating lyrics window (lyricswindow.rs). The main window stays as it is.
 #[tauri::command]
 pub async fn toggle_lyrics_window(app: tauri::AppHandle) -> Result<(), String> {

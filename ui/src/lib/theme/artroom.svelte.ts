@@ -164,6 +164,10 @@ export function artRoom(on: () => boolean = () => true) {
 		get washVars() {
 			return washVars;
 		},
+		/** The cover's own colour as hex, `null` for a greyscale or unread cover. */
+		get accent() {
+			return accent;
+		},
 		get mesh() {
 			return mesh;
 		},

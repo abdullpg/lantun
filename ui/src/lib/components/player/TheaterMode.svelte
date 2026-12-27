@@ -36,7 +36,7 @@
 	import { drawer, recede } from '$lib/motion/drawer';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { fade, fly, scale } from 'svelte/transition';
+	import { fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { TextCreationIcon,
@@ -120,6 +120,8 @@
 	import CoverLight from './CoverLight.svelte';
 	import TheaterBackdrop from './TheaterBackdrop.svelte';
 	import BackdropStyle from '../settings/BackdropStyle.svelte';
+	import ColorPicker from '../shell/ColorPicker.svelte';
+	import WallpaperSetting from '../settings/WallpaperSetting.svelte';
 
 	const close = () => (ui.theaterOpen = false);
 
@@ -199,130 +201,29 @@
 		wake();
 		return () => clearTimeout(idleTimer);
 	});
-	// F1: hide every piece of chrome (dock, top strip, clock, pointer) and keep the lyrics and the
-	// picture. It rides on `calm`, which already fades the chrome and hands the room to the lyrics,
-	// but does not time out and does not wake on the pointer. F1 or Esc brings it back.
+	// F1: hide every control and leave the screen exactly as it is, clock and words where they were.
+	// Nothing grows, moves or restyles. It does not time out; F1 or Esc brings the controls back.
 	let bare = $state(false);
+	/** Whether the room had already grown (the dock idled away) when F1 was pressed: it stays so. */
+	let kept = false;
 	let footerHost = $state<HTMLElement | null>(null);
-	let beforeBare: Element | null = null;
-	// `fx` is on while the chrome moves out or back (that choreography is CSS, see the style block);
-	// the picture, title and words change room instead, and FLIP covers that: measure, flip the state,
-	// measure again, then animate the difference as translate/scale (never the layout). A second F1
-	// in mid-flight measures where things are now, cancels, and goes from there.
-	let fx = $state(false);
-	let fxTimer: ReturnType<typeof setTimeout>;
-	let titleBox: HTMLElement | undefined = $state();
 	let line: HTMLElement | undefined = $state();
-	let hint = $state(false);
-	let hintTimer: ReturnType<typeof setTimeout>;
-	let moving: Animation[] = [];
-	onMount(() => () => {
-		clearTimeout(hintTimer);
-		clearTimeout(fxTimer);
-		moving.forEach((a) => a.cancel());
-	});
-	function move(el: Element, frames: Keyframe[], delay: number, ms: number, easing: string) {
-		moving.push(
-			el.animate(frames, {
-				duration: motionMs(ms),
-				delay: motionMs(delay),
-				easing,
-				fill: 'backwards'
-			})
-		);
-	}
-	const OVERSHOOT = 'cubic-bezier(0.34, 1.35, 0.64, 1)';
-	const SETTLE = 'cubic-bezier(0.2, 0, 0, 1)';
-	const still = { translate: '0 0', scale: 1 };
-	const titleSize = () => {
-		const h = titleBox?.querySelector('h1');
-		return h ? parseFloat(getComputedStyle(h).fontSize) : 0;
-	};
+	let beforeBare: Element | null = null;
 	async function toggleBare() {
-		const pic = picBox?.getBoundingClientRect();
-		const title = titleBox?.getBoundingClientRect();
-		const size = titleSize();
-		const col = lyricsCol?.getBoundingClientRect();
-		if (!bare) beforeBare = document.activeElement;
-		bare = !bare;
-		fx = true;
-		clearTimeout(fxTimer);
-		fxTimer = setTimeout(() => (fx = false), motionMs(900));
-		await tick();
-		moving.forEach((a) => a.cancel());
-		moving = [];
-		if (bare) {
-			// The implicit end keyframe is the live value, so a tick during the draw is not a jump.
-			if (line) move(line, [{ transform: 'scaleX(0)' }, {}], 320, 900, 'cubic-bezier(0.22, 1, 0.36, 1)');
-			// A pointer to the way home, once: once the chrome has left, gone inside 2.3 s.
-			clearTimeout(hintTimer);
-			hint = true;
-			hintTimer = setTimeout(() => (hint = false), 2300);
-		} else hint = false;
-		// Out: the words step aside as the chrome starts to leave, then the picture grows into their
-		// room and the title after it. Back: the picture first.
-		if (motionMs(1)) {
-			if (picBox && pic) {
-				const to = picBox.getBoundingClientRect();
-				move(
-					picBox,
-					[
-						{
-							translate: `${pic.left - to.left}px ${pic.top - to.top}px`,
-							scale: pic.width / (to.width || 1)
-						},
-						still
-					],
-					bare ? 100 : 0,
-					bare ? 640 : 520,
-					bare ? OVERSHOOT : SETTLE
-				);
-			}
-			if (titleBox && title && size) {
-				const to = titleBox.getBoundingClientRect();
-				// Centred text grows from its middle, left-set text from its left edge.
-				const mid = columns ? 0 : 0.5;
-				titleBox.style.transformOrigin = `${mid * 100}% 0`;
-				move(
-					titleBox,
-					[
-						{
-							translate: `${title.left + title.width * mid - to.left - to.width * mid}px ${title.top - to.top}px`,
-							scale: size / (titleSize() || size)
-						},
-						still
-					],
-					bare ? 180 : 40,
-					bare ? 620 : 480,
-					bare ? OVERSHOOT : SETTLE
-				);
-			}
-			if (lyricsCol && col) {
-				const to = lyricsCol.getBoundingClientRect();
-				// Wrapped text can't be tweened: it dips while the column moves.
-				// The offsets are measured corner to corner, so it has to shrink from the corner too.
-				lyricsCol.style.transformOrigin = '0 0';
-				move(
-					lyricsCol,
-					[
-						{
-							translate: `${col.left - to.left}px ${col.top - to.top}px`,
-							scale: 0.92,
-							opacity: 1
-						},
-						{ opacity: 0.25, offset: 0.35 },
-						{ ...still, opacity: 1 }
-					],
-					bare ? 0 : 60,
-					bare ? 600 : 480,
-					SETTLE
-				);
-			}
+		if (!bare) {
+			beforeBare = document.activeElement;
+			kept = idle && !playback.paused && !overDock;
 		}
+		bare = !bare;
+		if (bare) return;
+		wake();
 		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
-		if (!bare && beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
+		await tick();
+		if (beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
 	}
 	const calm = $derived(bare || (idle && !playback.paused && !overDock));
+	/** Whether the stage takes the controls' room. F1 leaves it as it found it. */
+	const grown = $derived(bare ? kept : calm);
 	// Out faster than in. Opacity only.
 	const dur = $derived(bare ? 'duration-(--dur-base)' : 'duration-(--dur-enter)');
 	// Cinema: the picture fills the screen, the title, lyrics and queue step aside and the header
@@ -347,7 +248,7 @@
 	let dockH = $state(0);
 	let roomFree = $state(false);
 	$effect(() => {
-		if (!calm) {
+		if (!grown) {
 			roomFree = false;
 			return;
 		}
@@ -358,14 +259,15 @@
 	function onKey(e: KeyboardEvent) {
 		// On its way out: the keys are the app's again.
 		if (!shown) return;
-		wake();
+		const f1 = e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+		if (!f1) wake();
 		// A dialog or menu open over this one (the palette, the shortcut sheet, a track menu) already
 		// took the key: bits-ui listens on the document and preventDefaults it, and its Escape should
 		// only close itself, not the view underneath.
 		if (e.defaultPrevented) return;
-		if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) {
+		if (f1) {
 			e.preventDefault();
-			toggleBare();
+			if (!e.repeat) toggleBare();
 			return;
 		}
 		if (e.key === 'Escape') {
@@ -496,13 +398,12 @@
 				easing: 'cubic-bezier(0.33, 1, 0.68, 1)' // cubicOut
 			});
 	});
-	// F1 sends the queue off with the rest of the chrome: it steps out of the layout (see below).
-	const both = $derived(lyricsColumn && queueShown && !bare);
+	const both = $derived(lyricsColumn && queueShown);
 	/** A column beside the picture: it moves over to the left and its title gets smaller. */
-	const columns = $derived(lyricsColumn || (queueShown && !bare));
+	const columns = $derived(lyricsColumn || queueShown);
 	/** With words to read the stage is theirs: the cover steps down to a small row over the dock.
-	 *  A song with none, the lyrics switched off, bare or a music video keep the big picture. */
-	const centered = $derived((lyricsColumn || kineticOn) && !showVideo() && !bare);
+	 *  A song with none, the lyrics switched off or a music video keep the big picture. */
+	const centered = $derived((lyricsColumn || kineticOn) && !showVideo());
 	function toggleLyrics() {
 		const on = !lyricsShown;
 		setAppearance({ theaterLyrics: on, ...(on && !roomy.current && { theaterQueue: false }) });
@@ -552,22 +453,18 @@
 		ro.observe(el);
 		return () => ro.disconnect();
 	});
-	// F1 sets the title larger, so it needs more room.
-	const titleRoom = $derived(
-		`${(columns ? 6.5 : 8) + (bare ? 1.5 : 0)}rem - ${twoLines ? (columns ? 2.6 : 3.5) : 0}rem`
-	);
-	// F1 makes the picture the centre of the stage: the header and dock's height are its to take.
+	const titleRoom = $derived(`${columns ? 6.5 : 8}rem - ${twoLines ? (columns ? 2.6 : 3.5) : 0}rem`);
 	const side = $derived(
 		columns
 			? showVideo()
 				? `min(100cqw, (100cqh - ${titleRoom}) * 16 / 9)`
-				: `min(100cqw, 100cqh - ${titleRoom}, ${bare ? 56 : 34}rem)`
+				: `min(100cqw, 100cqh - ${titleRoom}, 34rem)`
 			: showVideo()
 				? `min(100cqw, (100cqh - ${titleRoom}) * 16 / 9, 96rem)`
-				: `min(100cqw, 100cqh - ${titleRoom}, ${bare ? 64 : 44}rem)`
+				: `min(100cqw, 100cqh - ${titleRoom}, 44rem)`
 	);
-	const titleScale = $derived(columns ? (bare ? 0.08 : 0.065) : bare ? 0.085 : 0.07);
-	const titleMax = $derived(bare ? '4rem' : columns ? '2.25rem' : '3rem');
+	const titleScale = $derived(columns ? 0.065 : 0.07);
+	const titleMax = $derived(columns ? '2.25rem' : '3rem');
 
 	// "Theater effects": the heavy layer of motion, at full motion only.
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
@@ -701,8 +598,6 @@
 	bind:this={view}
 	inert={!shown}
 	data-theater
-	data-bare={bare || undefined}
-	data-fx={fx || undefined}
 	class="fixed inset-0 z-40 flex flex-col overflow-hidden text-foreground select-none inert:bg-background {video.hole
 		? ''
 		: cinema
@@ -730,7 +625,6 @@
 			mesh={room.mesh}
 			glow={room.glow}
 			live={windowView.visible && pageVisible && !playback.paused}
-			boost={bare}
 			{heavy}
 			visible={windowView.visible && pageVisible}
 			aurora={room.aurora}
@@ -759,10 +653,10 @@
 	<header
 		class="{cinema
 			? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: 'relative z-10'} chrome flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
+			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
 			? 'opacity-0'
 			: ''}"
-		style="height:{headerH};--cy:-100%;--k:1;--kb:3"
+		style="height:{headerH}"
 		data-reveal="4"
 		inert={bare}
 	>
@@ -806,7 +700,7 @@
 					title={t('kinetic.toggle')} aria-label={t('kinetic.toggle')}>
 					<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
 				</Popover.Trigger>
-				<Popover.Content align="end" class="w-72 gap-3">
+				<Popover.Content align="end" class="max-h-[80vh] w-72 gap-3 overflow-y-auto">
 					<label class="flex cursor-pointer items-center justify-between gap-3 font-medium">
 						{t('kinetic.toggle')}
 						<Switch checked={appearance.theaterKinetic}
@@ -814,6 +708,25 @@
 					</label>
 					{@render choices('kinetic.style_label', STYLES, appearance.kineticStyle, (kineticStyle) => setAppearance({ kineticStyle }))}
 					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
+					<!-- One angle of the colour wheel; every palette of the stage is turned from it. -->
+					<div role="group" aria-label={t('kinetic.color_label')}>
+						<p class="mb-1.5 text-xs text-muted-foreground">{t('kinetic.color_label')}</p>
+						<div class="grid grid-cols-2 gap-1">
+							{#each [['color_cover', ''], ['color_own', appearance.kineticColor || '#e0487a']] as const as [key, hex] (key)}
+								<button type="button" aria-pressed={!appearance.kineticColor === !hex} disabled={!appearance.theaterKinetic}
+									onclick={() => setAppearance({ kineticColor: hex })}
+									class="cursor-pointer truncate rounded-lg px-1.5 py-1.5 text-xs transition-colors hover:bg-foreground/10 disabled:cursor-default disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+									{t(`kinetic.${key}`)}
+								</button>
+							{/each}
+						</div>
+						{#if appearance.kineticColor && appearance.theaterKinetic}
+							<div class="mt-2">
+								<ColorPicker value={appearance.kineticColor} onchange={(kineticColor) => setAppearance({ kineticColor })} />
+							</div>
+						{/if}
+					</div>
+					<div class="border-t border-border/60 pt-3"><WallpaperSetting /></div>
 					{#if words && !wordTimed(words.lines)}
 						<p class="text-xs text-muted-foreground">{t('kinetic.lines_hint')}</p>
 					{/if}
@@ -843,10 +756,10 @@
 	</header>
 
 	{#if appearance.theaterClock}
-		<div data-reveal="4" style="--cx:4rem;--k:1.5;--kb:2" class="chrome pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}">
+		<div data-reveal="4" class="pointer-events-none absolute inset-0 z-20">
 			<TheaterClock
 				height={headerH}
-				{calm}
+				calm={grown}
 				hasHeaderText={centered || !queueShown}
 				textWidth={headerTextWidth}
 			/>
@@ -856,9 +769,10 @@
 	{#if kineticOn && !cinema}
 		<KineticStage
 			lyrics={words}
-			top={calm ? '0px' : headerH}
-			bottom={calm ? '0px' : `calc(${dockH}px + 6rem)`}
-			right={queueShown && !calm ? '24rem' : '0px'}
+			top={grown ? '0px' : headerH}
+			bottom={grown ? '0px' : `calc(${dockH}px + 6rem)`}
+			right={queueShown && !grown ? '24rem' : '0px'}
+			full={calm}
 		/>
 	{/if}
 
@@ -867,10 +781,7 @@
 	     backdrop instead of sinking under it. -->
 	{#if !cinema}
 		<div
-			class="relative z-10 mx-auto flex min-h-0 w-full flex-1 gap-10 px-8 {bare
-				? ''
-				: `max-w-[110rem] xl:px-14 ${both ? 'xl:gap-12' : 'xl:gap-20'}`}"
-			style="margin-top:{bare ? `-${headerH}` : '0'}"
+			class="relative z-10 mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 gap-10 px-8 xl:px-14 {both ? 'xl:gap-12' : 'xl:gap-20'}"
 		>
 			<!-- A size container, so the picture is sized against the space actually left for it
 			     (cqw/cqh) instead of guessing at the window. -->
@@ -878,7 +789,7 @@
 				class={centered
 					? `absolute left-8 z-20 transition-opacity xl:left-14 ${dur} ${calm ? 'pointer-events-none opacity-0' : ''}`
 					: `flex min-w-0 flex-1 items-center justify-center [container-type:size] ${kineticOn ? 'invisible' : ''}`}
-				style={centered ? `bottom:${dockH}px` : `padding-block:${bare ? '3rem' : `0 ${dockH}px`}`}
+				style={centered ? `bottom:${dockH}px` : `padding-block:0 ${dockH}px`}
 				data-theater-pic
 			>
 				<div
@@ -986,7 +897,6 @@
 					<div data-reveal="1" class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}>
 					{#key playback.now?.videoId}
 						<div
-							bind:this={titleBox}
 							in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
 							class:stagger={heavy}
 						>
@@ -1054,12 +964,12 @@
 					bind:this={lyricsCol}
 					data-reveal="2"
 					data-theater-centered={centered || undefined}
-					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {bare || centered
+					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {centered
 					? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
 					: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
 						? 'hidden'
 						: 'flex'}"
-					style="padding-block:{bare ? '3rem' : `0 ${centered ? (roomFree ? headerH : `calc(${dockH}px + 2.5rem)`) : roomFree ? headerH : `${dockH}px`}`}"
+					style="padding-block:0 {centered ? (roomFree ? headerH : `calc(${dockH}px + 2.5rem)`) : roomFree ? headerH : `${dockH}px`}"
 				>
 					<LyricsView expanded bind:missing={noLyrics} footerHost={centered ? footerHost : null} />
 				</div>
@@ -1076,15 +986,10 @@
 					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
 					data-reveal="3"
 					inert={bare}
-					style="--cx:5rem;--k:0;--kb:2.5;padding-bottom:{roomFree
-						? headerH
-						: `${dockH}px`}"
-					class="chrome z-0 flex min-h-0 shrink-0 flex-col overflow-hidden {bare
-						? 'absolute right-8 bottom-0 xl:right-14'
-						: 'relative'} {lyricsColumn
-						? 'w-[22rem]'
-						: 'w-[28rem] xl:w-[34rem]'}"
-					style:top={bare ? headerH : undefined}
+					style="padding-bottom:{roomFree ? headerH : `${dockH}px`}"
+					class="relative z-0 flex min-h-0 shrink-0 flex-col overflow-hidden transition-opacity {dur} {bare
+						? 'opacity-0'
+						: ''} {kineticOn ? 'ml-auto' : ''} {lyricsColumn ? 'w-[22rem]' : 'w-[28rem] xl:w-[34rem]'}"
 				>
 					<QueueList />
 				</div>
@@ -1155,12 +1060,11 @@
 	<div
 		role="group"
 		data-reveal="5"
-		style="--cy:100%;--k:0;--kb:0"
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
 		inert={bare}
-		class="chrome absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
+		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
 			? 'pt-2 pb-4'
 			: 'pt-3 pb-7'} {calm ? 'opacity-0' : ''}"
 	>
@@ -1413,24 +1317,12 @@
 	<!-- In calm, the dock's scrubber comes down to a hairline along the bottom edge: how far into the
 	     song, with nothing to click. A transform, so a tick moves a layer instead of repainting. -->
 	<div
-		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm
+		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
 			? ''
 			: 'opacity-0'}"
 	>
 		<div bind:this={line} class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
 	</div>
-	<!-- The one thing F1 leaves: with the chrome gone the hairline draws itself in (scaleX from 0 to
-	     where the song is) and is a plain progress line after that. -->
-	{#if hint}
-		<p
-			role="status"
-			in:fade={{ delay: motionMs(500), duration: motionMs(200) }}
-			out:fade={{ duration: motionMs(160) }}
-			class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-xs font-medium tracking-wide text-muted-foreground"
-		>
-			{t('player.bare_hint')}
-		</p>
-	{/if}
 </section>
 
 {#snippet mode(on: boolean, label: string)}
@@ -1472,34 +1364,6 @@
 {/snippet}
 
 <style>
-	/* F1: each piece of chrome leaves its own way (header up, clock and queue right, dock down), one
-	   after the other (`--k`), and comes back in the other order (`--kb`). `visibility` flips at the
-	   end so they leave the tab order and the hit test. Transitions, so a second F1 turns them round
-	   where they are. */
-	[data-bare] .chrome {
-		opacity: 0;
-		visibility: hidden;
-		translate: var(--cx, 0) var(--cy, 0);
-		scale: 0.96;
-	}
-	[data-fx] .chrome {
-		--d: calc(var(--kb, 0) * var(--step) * 1.75);
-		--t: calc(var(--dur-enter) * 0.9);
-		transition:
-			opacity var(--t) var(--ease-out) var(--d),
-			translate var(--t) var(--ease-spring) var(--d),
-			scale var(--t) var(--ease-spring) var(--d),
-			visibility 0s linear var(--d);
-	}
-	[data-fx][data-bare] .chrome {
-		--d: calc(var(--k, 0) * var(--step) * 1.75);
-		--t: var(--dur-slow);
-		transition:
-			opacity var(--t) var(--ease-in) var(--d),
-			translate var(--t) var(--ease-in) var(--d),
-			scale var(--t) var(--ease-in) var(--d),
-			visibility 0s linear calc(var(--t) + var(--d));
-	}
 	/* Theater effects: the cover breathes, and the artist line follows the title in. */
 	.breathe {
 		animation: breathe 4s steps(96) infinite alternate paused;

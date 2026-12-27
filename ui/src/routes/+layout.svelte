@@ -54,6 +54,8 @@
 	import { handleImportDrop, initImport } from '$lib/library/import.svelte';
 	import { revealSections } from '$lib/motion/reveal';
 	import MiniPlayer from '$lib/components/player/MiniPlayer.svelte';
+	import WallStage from '$lib/components/shell/WallStage.svelte';
+	import { serveWallpaper } from '$lib/system/wallpaper.svelte';
 	import { miniReady } from '$lib/api';
 	import FloatingLyrics from '$lib/components/lyrics/FloatingLyrics.svelte';
 	import NowPlaying from '$lib/components/player/NowPlaying.svelte';
@@ -227,6 +229,8 @@
 	const isMini = browser && getCurrentWindow().label === 'mini';
 	// The floating lyrics window (Rust `lyricswindow.rs`) branches the same way.
 	const isLyrics = browser && getCurrentWindow().label === 'lyrics';
+	// The wallpaper page: this SPA in a browser, served by `services/wallpaper.rs`.
+	const isWall = browser && getCurrentWindow().label === 'wall';
 
 	// Apply the saved accent color before the first paint (ssr=false → nothing renders until now).
 	if (browser) initTheme();
@@ -241,6 +245,8 @@
 	});
 
 	onMount(() => {
+		// Not a window of ours: it has no backend to report to or listen to.
+		if (isWall) return;
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
 		initErrorLog();
 		installImgFallback(); // lives as long as the window: no teardown
@@ -264,6 +270,7 @@
 		// mounted for days and a mount-only check would never see a release published in between.
 		const updateTimer = setInterval(checkForUpdatesQuiet, QUIET_INTERVAL_MS);
 		const teardownApp = initApp();
+		const teardownWall = serveWallpaper();
 		const teardownVerse = offerVerse();
 		const teardownLimusic = watchLimusic();
 		const teardownZoom = initZoom();
@@ -313,6 +320,7 @@
 			void backupListener.then((unlisten) => unlisten?.());
 			clearInterval(updateTimer);
 			teardownApp();
+			teardownWall();
 			teardownVerse();
 			teardownLimusic();
 			teardownWin();
@@ -372,7 +380,9 @@
 
 <!-- The mini player is the whole window when it is the window: no titlebar, no sidebar, no routes,
      and no toasts (a banner would cover most of a 560x180 widget). -->
-{#if isMini}
+{#if isWall}
+	<WallStage />
+{:else if isMini}
 	<MiniPlayer />
 {:else if isLyrics}
 	<FloatingLyrics />

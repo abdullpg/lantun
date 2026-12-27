@@ -172,26 +172,10 @@ html:is(.theme-amoled, .theme-mono, [data-popup-light='off']) :is(.bg-popover, [
 	animation: tab-fade calc(var(--dur-base) * 0.6) var(--ease-out) backwards;
 }
 
-/* Theater, F1 (nothing but the words and the picture): the line being sung is the only light in the
-   room. The others step back, and it carries a soft halo of the cover's colour. A text-shadow on the
-   one line only, so it repaints with that line and nothing else (docs/UI-PERFORMANCE.md). */
-[data-bare] .lyric-line:not(.on) {
-	opacity: 0.3;
-}
-[data-bare] .lyric-line.on {
-	text-shadow: 0 0 36px color-mix(in oklab, var(--cover-light, var(--primary)) 55%, transparent);
-}
-[data-bare] .lyric-line.on {
-	scale: 1.14;
-}
-
 /* A sung line is drawn larger than its box (`scale`), and the scroller cuts whatever sticks out of
-   its sides: keep that much room beside the lines. 1.03 normally, 1.14 in theater's F1. */
+   its sides: keep that much room beside the lines. */
 [data-lyrics-scroll] > div:has(> [data-line]) {
 	padding-inline: 3%;
-}
-[data-bare] [data-lyrics-scroll] > div:has(> [data-line]) {
-	padding-inline: 12.5%;
 }
 /* A shelf running past its edge fades its own cards out. A shade of the page colour painted over
    them showed as a hard-edged box wherever the page is not one flat colour: a video, artwork.

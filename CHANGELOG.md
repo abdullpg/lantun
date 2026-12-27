@@ -2,26 +2,30 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 2.3.1522+1226 (2026-12-27)
+## 2.3.1645+1226 (2026-12-27)
 
 Rilis 2.3 pertama. Sejak 2.2.3:
 
-- Lirik kinetik di mode teater: tujuh gaya, tiga tingkat detail, mengikuti font lirik, romanisasi, dan terjemahan.
+- Lirik kinetik di mode teater: sepuluh gaya (Roda, Layar, Putar, Senja, Kolase, Pop, Editorial, Paragraf, Halaman, Tulisan) dan Otomatis, tiga tingkat detail, warna dari sampul atau pilihan sendiri.
+- Mode wallpaper: panggung kinetik sebagai wallpaper di Wallpaper Engine atau Lively. Nyalakan di Settings > Appearance atau di menu kinetik mode teater, lalu tempel alamatnya.
 - Plugin (WebAssembly, bertanda tangan): Saring Versi, Salin Lirik, Cari di Web.
 - Island: mini player menempel di tengah atas layar.
 - Lirik video musik diselaraskan lewat subtitle.
 - Layar tidak tidur saat mode teater atau video diputar.
 - Lebih ringan, dan kode ditata ulang per fitur.
 
-Perbaikan di versi ini:
+Baru di versi ini:
 
-- Hujan di kaca kini mengenai lirik kinetik, dan memercik di kata yang dinyanyikan.
-- Kata yang dinyanyikan memukul mengikuti dentum, lebih keras saat reff.
-- Mode teater memakai seluruh layar saat kontrol tersembunyi, tanpa garis kotak dan coretan buram.
-- Gaya yang berganti langsung muncul di baris aktif, dengan transisi masuk singkat.
-- Lirik yang tidak punya waktu per kata tampil per baris (editorial, halaman buku, atau tulisan tangan), tidak lagi ditebak per kata.
-- Kata-kata tidak lagi memudar saat jeda instrumental.
-- Lirik versi panjang tidak lagi disorot di potongan yang lebih pendek (tampil sebagai teks biasa; geser waktunya kalau mau menyamakan sendiri).
+- Gaya baru: **Layar** (kotak pencarian, obrolan, layar kunci, liriknya diketik) dan **Senja** (kertas dan huruf cetak tua). Gaya Terowongan diganti Roda, Putar, dan Kolase.
+- Bahan asli: foto kertas, kayu, bata, dan gabus, serta sampul lagu, menggantikan gradasi buatan. Delapan font tambahan.
+- Otomatis membaca tiap bait (kecepatan, jumlah dan panjang kata) sebelum memilih gaya.
+- Duet, vokal latar, dan nada panjang yang sudah disusul baris berikutnya tampil sebagai label sendiri dan menyala per kata.
+- **F1** kini hanya menyembunyikan kontrol. Tidak ada yang membesar atau bergeser; jam dan lirik tetap di tempat.
+- Antrean tidak lagi tertimpa lirik kinetik.
+- Kata tidak lagi saling menimpa saat ukuran panggung berubah atau katanya sangat panjang.
+- Hujan di kaca mengenai lirik kinetik, dan kata yang dinyanyikan memukul mengikuti dentum.
+- Lirik tanpa waktu per kata tampil per baris. Kata tidak lagi memudar saat jeda.
+- Lirik versi panjang tidak lagi disorot di potongan yang lebih pendek.
 
 ## 2.3.1435+1226 (2026-12-27)
 

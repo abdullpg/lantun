@@ -16,6 +16,19 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.3.1645+1226',
+		date: '2026-12-27',
+		body: `Build 20261227-1645
+
+- **Two new kinetic styles:** Screens (a search field, a chat, a lock screen, the lyrics typed in) and Dusk (paper and old print type). The tunnel gave way to Reel, Turn and Collage.
+- **Real material** instead of computed gradients: photographed paper, wood, brick and cork, and the song's own cover. Eight more faces.
+- **Automatic reads each verse** (how fast, how many words, how long) before picking a style.
+- **Duets, background vocals and held notes** stand in their own slips and light word by word.
+- **Wallpaper mode:** the kinetic stage in Wallpaper Engine or Lively. Switch it on in Settings > Appearance or in theater's kinetic menu.
+- **F1 only hides** the controls now: nothing grows or moves, the clock and the words stay put.
+- **The queue** no longer sits under the kinetic words, and words no longer land on each other.`
+	},
+	{
 		version: '2.3.1522+1226',
 		date: '2026-12-27',
 		body: `Build 20261227-1522

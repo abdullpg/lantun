@@ -2,16 +2,25 @@
 // spring everything moves on. Pure, so `core.check.ts` can pin it down.
 import type { LyricLine } from '../../api';
 import { estimateWords } from '../lyricmotion.ts';
-import { groups } from '../lyricvoices.ts';
+import { groups, voices } from '../lyricvoices.ts';
 import { isGap } from '../lyricgap.ts';
 
 /** `held` is a word the singer stays on, known only where the lyrics time their words. */
 export type Word = { text: string; row: number; n: number; start: number; end: number; held: boolean };
-/** `rows` are the sung lines only, breaks left out; `at` is each one's index in the lyrics. Lyrics
- *  that don't time their words are not `timed`: each row is then one entry, the whole line. */
-export type Timeline = { words: Word[]; rows: Word[][]; at: number[]; chorus: Set<number>; timed: boolean };
+/** A second voice beside the line on stage: background vocals, a singer over another, or the end of a
+ *  held line that the next has already started over. `far` is the other singer of a duet. */
+export type Aside = { words: { text: string; start: number; end: number }[]; start: number; end: number; far: boolean };
+/** `rows` are the lines that take the stage, one at a time and in order; `at` is each one's index in
+ *  the lyrics. Whatever is sung at the same time is in `asides`. Lyrics that don't time their words
+ *  are not `timed`: each row is then one entry, the whole line. */
+export type Timeline = { words: Word[]; rows: Word[][]; at: number[]; chorus: Set<number>; timed: boolean; asides: Aside[] };
 
-export const STYLES = ['auto', 'terowongan', 'paragraf', 'pop', 'halaman', 'tulisan', 'editorial'] as const;
+/** A line that starts before the one on stage has begun its last word is sung along with it. */
+const TOGETHER = 120;
+/** A line still held this long after the next one took the stage stays in sight until it ends. */
+const TAIL = 400;
+
+export const STYLES = ['auto', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
@@ -28,28 +37,49 @@ export function timeline(lines: LyricLine[]): Timeline {
 	const rows: Word[][] = [];
 	const said: string[] = [];
 	const at: number[] = [];
+	const asides: Aside[] = [];
+	const sides = voices(lines);
+	/** The line on stage before this one; `ends` is when its singing is known to stop, 0 if a guess. */
+	let lead: { row: Word[]; ends: number; far: boolean } | undefined;
 	lines.forEach((l, i) => {
 		if (l.time_ms === undefined || isGap(l.text)) return;
-		// Background vocals would read as part of the lead line.
 		const real = !!l.words?.length;
+		const far = !!sides?.[i].far;
+		const joined = (part: NonNullable<LyricLine['words']>) =>
+			groups(part)
+				.map((g) => ({ text: g.map((w) => w.text).join('').trim(), start: g[0].start_ms, end: g[g.length - 1].end_ms }))
+				.filter((w) => w.text);
+		// Background vocals would read as part of the lead line: they stand beside it, on their own times.
 		let timed = (l.words ?? []).filter((w) => !w.bg);
+		const behind = joined((l.words ?? []).filter((w) => w.bg));
+		if (timed.length && behind.length) asides.push({ words: behind, start: behind[0].start, end: behind[behind.length - 1].end, far });
 		if (!timed.length) timed = l.words ?? [];
 		if (!timed.length) timed = estimateWords(lines, i, l.text.trim());
-		// Guessed word times drift from the singer: without real ones the line arrives whole.
-		if (!byWord) timed = [{ text: l.text.trim(), start_ms: l.time_ms, end_ms: l.end_time_ms ?? lines[i + 1]?.time_ms ?? l.time_ms + 4000 }];
-		const row: Word[] = [];
-		for (const g of groups(timed)) {
-			const text = g.map((w) => w.text).join('').trim();
-			const [start, end] = [g[0].start_ms, g[g.length - 1].end_ms];
-			if (text) row.push({ text, row: rows.length, n: row.length, start, end, held: real && end - start > 900 });
+		// Guessed word times drift from the singer: without real ones the line arrives whole. Lines
+		// that share a cue all last until the next one.
+		if (!byWord) {
+			const later = lines.find((x) => (x.time_ms ?? 0) > l.time_ms!)?.time_ms;
+			timed = [{ text: l.text.trim(), start_ms: l.time_ms, end_ms: l.end_time_ms ?? later ?? l.time_ms + 4000 }];
 		}
+		const row: Word[] = joined(timed).map((w, n) => ({ ...w, row: rows.length, n, held: real && w.end - w.start > 900 }));
 		if (!row.length) return;
+		const start = row[0].start;
+		const ends = real || l.end_time_ms !== undefined ? row[row.length - 1].end : 0;
+		if (lead) {
+			if (start < lead.row[lead.row.length - 1].start + TOGETHER) {
+				asides.push({ words: row, start, end: row[row.length - 1].end, far });
+				return;
+			}
+			if (lead.ends - start > TAIL) asides.push({ words: lead.row, start, end: lead.ends, far: lead.far });
+		}
+		lead = { row, ends, far };
 		rows.push(row);
 		at.push(i);
 		words.push(...row);
 		said.push(l.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
 	});
-	return { words, rows, at, chorus: chorusOf(said), timed: byWord };
+	asides.sort((a, b) => a.start - b.start);
+	return { words, rows, at, chorus: chorusOf(said), timed: byWord, asides };
 }
 
 /** Lines that come back as a block: said more than once, next to another that is too. One line
@@ -73,26 +103,97 @@ export function indexAt(words: Word[], ms: number): number {
 	return low - 1;
 }
 
-/** Fewer words a second than this is a line with time to be written out by hand. */
+/** Words a second: under `SLOW` there is time to write by hand, over `FAST` only whole lines keep up. */
 const SLOW = 1.6;
+const FAST = 3.4;
+/** Words to a line: a short one needs a style that fills the screen with little, a long one a page. */
+const SHORT = 2.5;
+const LONG = 8;
+/** A word this long breaks the styles that turn or paste words side by side. */
+const HUGE = 13;
 
-/** Which style draws a row. Picked by the song itself when set to automatic: the chorus pops, a
- *  slow verse is handwritten, the rest take turns. Decided by fours, so it doesn't flicker. */
-export function lookFor(style: KineticStyle, row: number, tl: Timeline): Exclude<KineticStyle, 'auto'> {
-	if (!tl.timed) {
-		// A line at a time: only the styles that set whole lines.
-		if (style === 'editorial' || style === 'halaman' || style === 'tulisan') return style;
-		if (style !== 'auto' || tl.chorus.has(row)) return 'editorial';
-		return (['editorial', 'halaman', 'tulisan'] as const)[Math.floor(row / 4) % 3];
+type Look = Exclude<KineticStyle, 'auto'>;
+
+/** The styles that set these lines well, going by how fast they are sung and how they are shaped. */
+export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
+	const words = rows.flat();
+	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
+	// A line at a time: only the styles that set whole lines.
+	if (!timed) return chars > 60 ? ['editorial', 'layar', 'halaman', 'tulisan'] : ['editorial', 'layar', 'halaman', 'senja', 'tulisan'];
+	// The time each line takes, not the gaps between them.
+	const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
+	const speed = secs ? words.length / secs : 0;
+	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'halaman'];
+	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman'];
+	const per = words.length / rows.length;
+	const huge = words.some((w) => w.text.length >= HUGE);
+	return (['roda', 'layar', 'putar', 'senja', 'kolase', 'editorial', 'paragraf', 'halaman'] as const).filter(
+		(s) =>
+			!(huge && (s === 'putar' || s === 'kolase')) &&
+			!(per > LONG && (s === 'putar' || s === 'senja' || s === 'kolase')) &&
+			!(per <= SHORT && (s === 'kolase' || s === 'editorial' || s === 'paragraf' || s === 'halaman'))
+	);
+}
+
+const plans = new WeakMap<Timeline, Look[]>();
+
+/** The style each four lines get when set to automatic: of those that fit them, the one that has
+ *  gone unseen longest. The same song always gets the same plan. */
+function plan(tl: Timeline): Look[] {
+	let out = plans.get(tl);
+	if (out) return out;
+	const seen = new Map<Look, number>();
+	out = [];
+	for (let at = 0; at < tl.rows.length; at += 4) {
+		const fits = fitting(tl.rows.slice(at, at + 4), tl.timed);
+		const pick = fits.reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
+		seen.set(pick, out.length);
+		out.push(pick);
 	}
-	if (style !== 'auto') return style;
-	if (tl.chorus.has(row)) return 'pop';
-	const block = Math.floor(row / 4);
-	const words = tl.rows.slice(block * 4, block * 4 + 4).flat();
-	// Counted from one word's start to the next: how long each is held is a guess on untimed lyrics.
-	const secs = words.length > 1 ? (words[words.length - 1].start - words[0].start) / 1000 : 0;
-	if (secs && (words.length - 1) / secs < SLOW) return 'tulisan';
-	return (['terowongan', 'editorial', 'paragraf', 'halaman'] as const)[block % 4];
+	plans.set(tl, out);
+	return out;
+}
+
+/** Which style draws a row. On automatic the chorus pops (lyrics timed by the line set it as a
+ *  column) and every other four lines follow the song's plan, so nothing flickers. */
+export function lookFor(style: KineticStyle, row: number, tl: Timeline): Look {
+	// A line at a time: only the styles that set whole lines.
+	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan'];
+	if (style !== 'auto') return tl.timed || whole.includes(style) ? style : 'editorial';
+	if (tl.chorus.has(row)) return tl.timed ? 'pop' : 'editorial';
+	return plan(tl)[Math.floor(row / 4)];
+}
+
+/** Which screen the `layar` style types a row into: a new one every four lines. */
+export const screenOf = (row: number) => (['cari', 'obrolan', 'kunci'] as const)[Math.floor(row / 4) % 3];
+
+/** Where a line sits: degrees of tilt, and a sideways shift in % of the stage. Four lines in five
+ *  are off level and off centre: an oblique reads as movement, and the eye goes to what did not land
+ *  where the last thing did. Small angles only, single words stay as quick to read. */
+const POSES = [[-9, -12], [7, 11], [0, 0], [-6, 8], [10, -9], [-11, 10], [8, -11], [0, 0], [5, 12], [-8, -7]] as const;
+export const poseOf = (row: number) => POSES[row % POSES.length];
+
+/** A held note drawn out in the word itself, the way it is sung: its last vowel repeated. */
+export function drawOut(text: string, extra: number): string {
+	const at = text.search(/[aeiou](?=[^aeiou]*$)/i);
+	return at < 0 ? text : text.slice(0, at) + text[at].repeat(extra) + text.slice(at);
+}
+
+/** A colour's place on the OKLCH wheel in degrees, or `null` for a grey or anything unreadable. The
+ *  stage's palettes are all turned from this one angle. */
+export function hueOf(hex: string): number | null {
+	const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+	if (!m) return null;
+	const [r, g, b] = m.slice(1).map((h) => {
+		const c = parseInt(h, 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+	const mid = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+	const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+	const x = 1.9779984951 * l - 2.428592205 * mid + 0.4505937099 * s;
+	const y = 0.0259040371 * l + 0.7827717662 * mid - 0.808675766 * s;
+	return Math.hypot(x, y) < 0.02 ? null : Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /** The spring follows the singing: a quick word snaps into place, a held one floats in. */

@@ -337,7 +337,6 @@
 		"video": "Video",
 		"playing_from": "Memutar dari",
 		"exit_theater": "Keluar dari mode teater",
-		"bare_hint": "Tekan F1 untuk menampilkan kontrol",
 		"fullscreen_video": "Video layar penuh",
 		"exit_fullscreen_video": "Keluar dari mode layar penuh",
 		"up_next": "Selanjutnya",
@@ -3055,7 +3054,15 @@
 	"kinetic": {
 		"toggle": "Lirik kinetik",
 		"auto": "Otomatis",
-		"terowongan": "Terowongan",
+		"roda": "Roda",
+		"layar": "Layar",
+		"wallpaper": "Mode wallpaper",
+		"wallpaper_hint": "Tampilkan lirik kinetik sebagai wallpaper desktop.",
+		"wallpaper_how": "Wallpaper Engine: Buka wallpaper → Buka dari URL. Lively: Tambah wallpaper → tempel alamatnya. Lantun harus tetap berjalan.",
+		"wallpaper_copy": "Salin alamat",
+		"senja": "Senja",
+		"putar": "Putar",
+		"kolase": "Kolase",
 		"paragraf": "Paragraf",
 		"pop": "Pop",
 		"halaman": "Halaman buku",
@@ -3066,6 +3073,9 @@
 		"style_label": "Gaya",
 		"mode_label": "Mode",
 		"editorial": "Editorial",
-		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris: editorial, halaman buku, atau tulisan tangan."
+		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris: editorial, halaman buku, atau tulisan tangan.",
+		"color_label": "Warna",
+		"color_cover": "Dari sampul",
+		"color_own": "Pilih sendiri"
 	}
 }

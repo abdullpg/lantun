@@ -5,3 +5,4 @@ pub(crate) mod discord;
 pub(crate) mod lastfm;
 pub(crate) mod listenbrainz;
 pub(crate) mod listentogether;
+pub(crate) mod wallpaper;

@@ -35,6 +35,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import * as Popover from '$lib/components/ui/popover';
 	import ColorPicker from '$lib/components/shell/ColorPicker.svelte';
+	import WallpaperSetting from './WallpaperSetting.svelte';
 	import Segmented from '../shell/Segmented.svelte';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { LEVELS as ZOOM_LEVELS, setZoom, zoom } from '$lib/motion/zoom.svelte';
@@ -563,6 +564,7 @@
 					desc: t('settings.themes.lyric_fx_hint'),
 					below: lyricFxPicker
 				})}
+				<div class="px-4 py-3"><WallpaperSetting /></div>
 				{@render row({
 					title: t('settings.themes.theater_clock'),
 					desc: t('settings.themes.theater_clock_hint'),

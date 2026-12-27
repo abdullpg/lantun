@@ -26,6 +26,9 @@ pub(crate) fn only_ui<R: tauri::Runtime>(
 pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::search,
+        commands::wall_start,
+        commands::wall_stop,
+        commands::wall_publish,
         commands::search_offline,
         commands::search_lyrics,
         commands::search_all,

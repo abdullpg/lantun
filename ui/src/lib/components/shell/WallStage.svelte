@@ -1,0 +1,31 @@
+<script lang="ts">
+	// The wallpaper page: the kinetic stage alone, in a browser (Wallpaper Engine, Lively), fed by the
+	// app over `services/wallpaper.rs`. It has no backend of its own and controls nothing.
+	import { onMount } from 'svelte';
+	import KineticStage from '../lyrics/KineticStage.svelte';
+	import { prefs } from '../lyrics/LyricsView.svelte';
+	import { playback } from '$lib/player/player.svelte';
+	import { nowLyrics } from '$lib/lyrics/nowlyrics.svelte';
+	import { appearance } from '$lib/theme/theme.svelte';
+
+	onMount(() => {
+		const key = new URLSearchParams(location.search).get('k') ?? '';
+		const feed = new EventSource(`/events?k=${encodeURIComponent(key)}`);
+		feed.addEventListener('state', (e) => {
+			const state = JSON.parse(e.data);
+			playback.now = state.now;
+			nowLyrics.id = state.now?.videoId ?? '';
+			nowLyrics.lyrics = state.lyrics;
+			Object.assign(appearance, state.look);
+			Object.assign(prefs, state.words);
+		});
+		feed.addEventListener('clock', (e) => Object.assign(playback, JSON.parse(e.data)));
+		// The app has closed: hold still until it is back (the browser retries on its own).
+		feed.onerror = () => (playback.paused = true);
+		return () => feed.close();
+	});
+</script>
+
+<div class="fixed inset-0 overflow-hidden bg-background text-foreground select-none">
+	<KineticStage lyrics={nowLyrics.lyrics} top="0px" bottom="0px" right="0px" full />
+</div>

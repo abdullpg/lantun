@@ -1,0 +1,36 @@
+<script lang="ts">
+	// Wallpaper mode's switch, address and two lines of how-to. Used in Settings and in theater.
+	import { Switch } from '$lib/components/ui/switch';
+	import { copyText } from '$lib/system/clipboard';
+	import { wallAddress } from '$lib/system/wallpaper.svelte';
+	import { appearance, setAppearance } from '$lib/theme/theme.svelte';
+	import { toast } from '$lib/player/player.svelte';
+	import { t } from '$lib/i18n.svelte';
+
+	const url = $derived(wallAddress(appearance.wallKey));
+
+	function set(wallpaper: boolean) {
+		// 128 random bits, made once, so the address stays the same from then on.
+		const wallKey =
+			appearance.wallKey ||
+			Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+		setAppearance({ wallpaper, wallKey });
+	}
+</script>
+
+<label class="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium">
+	{t('kinetic.wallpaper')}
+	<Switch checked={appearance.wallpaper} onCheckedChange={set} />
+</label>
+<p class="mt-1 text-xs text-muted-foreground">{t('kinetic.wallpaper_hint')}</p>
+{#if appearance.wallpaper && appearance.wallKey}
+	<code class="mt-2 block rounded-lg bg-foreground/5 px-2 py-1.5 text-xs break-all select-all">{url}</code>
+	<button
+		type="button"
+		onclick={() => copyText(url).catch((e) => toast.error(String(e)))}
+		class="mt-1.5 cursor-pointer rounded-lg bg-foreground/10 px-2.5 py-1.5 text-xs transition-colors hover:bg-foreground/15"
+	>
+		{t('kinetic.wallpaper_copy')}
+	</button>
+	<p class="mt-2 text-xs text-muted-foreground">{t('kinetic.wallpaper_how')}</p>
+{/if}

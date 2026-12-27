@@ -14,7 +14,6 @@
 		mesh,
 		glow,
 		live,
-		boost,
 		heavy,
 		visible,
 		aurora
@@ -25,8 +24,6 @@
 		glow: string;
 		/** False while nobody can see it or the song is paused: everything stops where it is. */
 		live: boolean;
-		/** F1: the room comes up once. */
-		boost: boolean;
 		/** "Theater effects" (and full motion): aurora, bass bloom. */
 		heavy: boolean;
 		visible: boolean;
@@ -67,7 +64,6 @@
 <div
 	class="pointer-events-none absolute inset-0"
 	data-live={live || undefined}
-	data-boost={boost || undefined}
 >
 	{#if wash}
 		{#key wash}
@@ -92,23 +88,12 @@
 	{#key mesh}
 		<div transition:fade={{ duration: motionMs(1100) }} class="absolute inset-0">
 			<div class="absolute -inset-[15%]" style="background-image:{mesh}"></div>
-			<div class="lift absolute inset-0" style="background-image:{mesh}"></div>
 		</div>
 	{/key}
 	<div bind:this={bass} class="bass opacity-0" style="background-image:{glow}"></div>
 </div>
 
 <style>
-	/* F1's lift is a second coat of the room light fading in. Don't scale this room instead: scaling
-	   the box that holds the moving layers cost two frames in three on F1 (measured). */
-	.lift {
-		opacity: 0;
-		will-change: opacity;
-		transition: opacity calc(var(--dur-enter) * 1.45) var(--ease-out);
-	}
-	[data-boost] .lift {
-		opacity: 1;
-	}
 	/* 25% of the window at 5x covers it with 12.5% to spare on each side; a translate in % is of the
 	   small box, so 24% here is 6% of the window. */
 	.drift {
