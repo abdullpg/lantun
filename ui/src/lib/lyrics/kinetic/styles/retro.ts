@@ -2,7 +2,7 @@
 // put on each the way it takes words: typed on the sheet, written on the cassette's label or the
 // record sleeve, lit on the tube.
 import { sectionsOf } from '../core.ts';
-import { OUT, make, type Room, type Scene } from './common.ts';
+import { OUT, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 const SETS = ['ketik', 'kaset', 'sampul', 'tv'] as const;
 const PHOTO = { ketik: 'mesin-ketik', kaset: 'kaset', sampul: 'sampul', tv: 'televisi' };
@@ -20,6 +20,7 @@ export function retro({ host, tl, calm }: Room): Scene {
 	let part = -1;
 
 	const build = () => {
+		const old = box;
 		set = SETS[part % SETS.length];
 		box = make('div', '', `kx-set kx-set-${set}`);
 		const img = box.appendChild(document.createElement('img'));
@@ -29,7 +30,14 @@ export function retro({ host, tl, calm }: Room): Scene {
 		if (set === 'kaset') box.append(make('i', '', 'kx-hub kx-hub-left'), make('i', '', 'kx-hub kx-hub-right'));
 		area = box.appendChild(make('div', '', 'kx-area'));
 		lamp = box.appendChild(make('i', '', 'kx-lamp'));
-		host.replaceChildren(box);
+		// One thing is slid off the table as the next is slid on: never swapped on the spot.
+		if (!old || calm) host.replaceChildren(box);
+		else {
+			host.append(box);
+			const move = { duration: 560, easing: 'cubic-bezier(.65,0,.25,1)' };
+			old.animate([{ translate: '0 0' }, { translate: '-105cqw 0' }], { ...move, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove());
+			box.animate([{ translate: '105cqw 0' }, { translate: '0 0' }], move);
+		}
 		line = undefined;
 	};
 
@@ -48,8 +56,8 @@ export function retro({ host, tl, calm }: Room): Scene {
 				easing: OUT
 			});
 		} else
-			// A marker crossing the label, left to right.
-			el.animate([{ clipPath: 'inset(-20% 100% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% -5%)' }], { duration: lasts, easing: 'linear' });
+			// A marker crossing the label, left to right: quick, or a half-drawn word reads as a cut one.
+			el.animate([{ clipPath: 'inset(-20% 100% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% -5%)' }], { duration: Math.min(lasts, 220), easing: 'linear' });
 	};
 
 	return {
@@ -73,8 +81,13 @@ export function retro({ host, tl, calm }: Room): Scene {
 				});
 				// The sheet keeps what was typed before; the other things hold one line at a time.
 				if (set === 'ketik') while (area.childElementCount > 2) area.firstElementChild!.remove();
-				else area.replaceChildren();
+				else {
+					// Only as far as the label or the tube is wide: the words stay on their thing.
+					if (line) leaveAside(line, calm, '10cqw');
+					line?.remove();
+				}
 				line = area.appendChild(make('p', ''));
+				if (set !== 'ketik') arrive(line, calm, '10cqw');
 				line.append(...spans.flatMap((el) => [el, ' ']));
 				area.style.fontSize = '';
 				const over = line.offsetHeight / area.clientHeight;

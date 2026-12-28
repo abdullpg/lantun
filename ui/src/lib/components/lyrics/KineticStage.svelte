@@ -14,7 +14,7 @@
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
 	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
-	import { feelOf, gradeOf, moodOfLines, turnFor, TURNS, type Turn } from '$lib/lyrics/kinetic/feel';
+	import { feelOf, gradeOf, moodOfLines } from '$lib/lyrics/kinetic/feel';
 	import { pour } from '$lib/lyrics/kinetic/live';
 	import { lamp } from '$lib/lyrics/kinetic/light';
 	import { artRoom } from '$lib/theme/artroom.svelte';
@@ -61,8 +61,10 @@
 	const glass = $derived(appearance.backdrop !== 'auto');
 	/** How far the camera goes in on a line that has been read, where it is not the usual. */
 	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, senja: 0.08 };
-	/** The longest a look takes to leave before the next one starts. */
-	const LEAVE = 130;
+	/** The camera's move from one look to the next. */
+	const PAN: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(.65,0,.25,1)' };
+	/** How long before its first word a new look sets off, about what it takes to be readable. */
+	const EARLY = 240;
 	/** The longest a look takes to arrive: nothing to read for longer than this looks like a fault. */
 	const ARRIVE = 340;
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
@@ -100,12 +102,14 @@
 	const calm = $derived(reduced.current || appearance.motion !== 'full');
 	/** The record on the opening card waits for its cover, so it never arrives blank. */
 	const art = $derived(thumb(playback.now?.thumbnail, 600) ?? '');
+	/** The song whose cover has been decoded. */
 	let ready = $state('');
 	$effect(() => {
 		const url = art;
+		const id = playback.now?.videoId ?? '';
 		const img = new Image();
 		const done = () => {
-			ready = url;
+			ready = id;
 			cover = img;
 			flow?.frame(0, cover, false);
 		};
@@ -121,12 +125,14 @@
 	const flow = $derived(pool && pour(pool));
 	let rig: HTMLElement | undefined = $state();
 	const beam = $derived(rig && lamp(rig));
-	/** From `from` times its size to its place, or from its place to there on the way out. */
-	const grow = (_: Element, { from, ms }: { from: number; ms: number }) => ({
+	/** The record rolls in from one side and off to the other, turning as far as it travels. */
+	const roll = (_: Element, { way, ms }: { way: number; ms: number }) => ({
 		duration: calm ? 0 : ms,
 		easing: cubicOut,
-		css: (t: number) => `opacity: ${t}; transform: scale(${from + (1 - from) * t})`
+		css: (t: number) => `transform: translateX(${(1 - t) * way * 80}cqw) rotate(${(1 - t) * way * 420}deg)`
 	});
+	/** Which side this song's record comes from. */
+	const from = $derived((playback.now?.videoId ?? '').charCodeAt(0) % 2 ? 1 : -1);
 	/** The picture left behind stays a moment over the new one, under the words, and dissolves. */
 	function dissolve() {
 		if (!veil || calm || appearance.kineticMode === 'light') return;
@@ -201,7 +207,7 @@
 	});
 	/** The record is up because the next line is a while off. */
 	let waiting = $state(false);
-	let dots: HTMLElement | undefined = $state();
+	let dots: SVGElement | undefined = $state();
 	let wake = () => {};
 	/** The newest hit of the low end, 0 to 1, until a frame has taken it. */
 	let beat = 0;
@@ -249,6 +255,8 @@
 		const light = appearance.kineticMode === 'light';
 		const still = calm;
 		const offset = late;
+		const sheeted = follow;
+		const scened = glass;
 		const glossed = prefs.translated;
 		// Read so a new lyric font lays the words out again.
 		void appearance.lyricFont;
@@ -275,9 +283,9 @@
 		let settling = false;
 		/** 0 while the lines are being sung, easing to 1 when nothing is: the camera wanders. */
 		let roam = 0;
-		const cam = { x: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
-		/** The push in once a line is all read. Stiff and a touch short of damped, so it lands hard. */
-		const punch = new Spring(0, 90, 14);
+		const cam = { x: new Spring(0, 34, 12), s: new Spring(1, 26, 11) };
+		/** The push in once a line is all read. Stiff and damped: it arrives fast and stays, never past. */
+		const punch = new Spring(0, 90, 19);
 		/** What is left of the last hit: a chorus arriving, and in full detail the drum. */
 		let thump = 0;
 		const react = reactor(document.documentElement.lang.startsWith('id') ? 'id' : 'en');
@@ -315,20 +323,6 @@
 			if (mood === undefined) moods.set(part, (mood = moodOfLines(tl.rows.filter((_, r) => sectionsOf(tl)[r] === part))));
 			return mood;
 		};
-		/** The way one look gives way to another, read from what is coming. */
-		const turnInto = (row: number, part: number): Turn => {
-			const rows = tl.rows.filter((_, r) => sectionsOf(tl)[r] === part);
-			const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
-			const before = tl.rows[row - 1];
-			return turnFor({
-				gap: before ? tl.rows[row][0].start - before[before.length - 1].end : 0,
-				chorus: tl.chorus.has(row) && !tl.chorus.has(row - 1),
-				mood: moodAt(part),
-				speed: tl.timed && secs ? rows.flat().length / secs : 0,
-				section: part
-			});
-		};
-
 		const show = () => {
 			const row = tl.words[Math.max(0, at)].row;
 			const next = lookFor(style, row, tl);
@@ -339,6 +333,13 @@
 			const take = part % 3;
 			const root = el.closest<HTMLElement>('.kx-stage');
 			const mood = moodAt(part);
+			const swaps = next !== look;
+			if (swaps) {
+				el.parentElement!.style.transition = 'none';
+				// The last look's push in would carry the new one past the edges.
+				punch.set(0);
+				closed = -1;
+			}
 			// Written only when it changes: each one is a restyle of everything on the stage.
 			const dress = (key: string, value: string) => {
 				if (root && root.dataset[key] !== value) root.dataset[key] = value;
@@ -360,24 +361,29 @@
 			// Only another look is built afresh: the same one carries on where it was, so a chat keeps
 			// its messages and a page its writing.
 			if (next !== look) {
-				const turn = !!look && !still && !light ? TURNS[turnInto(row, part)] : undefined;
-				// The old picture leaves as the new one arrives: a copy of it, on its way out.
-				if (turn && !settling) {
+				// The camera travels from one picture to the next: both are on screen the whole way, the
+				// new one over the old. Aside one way, the other, or straight through, by section.
+				const turn = !!look && !still && !light && !settling;
+				const way = part % 3;
+				const far = next === 'brat' || look === 'brat' ? 180 : 100;
+				if (turn) {
+					for (const old of el.parentElement!.querySelectorAll('.kx')) if (old !== el) old.remove();
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					out.animate(turn.out, { duration: Math.min(turn.outMs, LEAVE), easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' })
-						.finished.then(() => out.remove(), () => out.remove());
+					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0 } : { transform: `translateX(${way ? far : -far}cqw)` };
+					out.animate([{ transform: 'none' }, to], PAN).finished.then(() => out.remove(), () => out.remove());
 				}
 				look = next;
 				el.replaceChildren();
 				el.dataset.look = next;
+				el.toggleAttribute('data-sheet', sheeted && (scened || !FULL.has(next)));
 				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '' });
-				if (turn && !settling) {
-					el.animate(turn.in, { duration: Math.min(turn.inMs, ARRIVE), delay: LEAVE - 30, fill: 'backwards', easing: turn.ease });
-					// Some arrivals begin fully visible, so the new look is held out of sight meanwhile.
-					el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: LEAVE - 30 });
-				}
+				if (turn)
+					el.animate(
+						[way === 2 ? { transform: 'scale(0.6)', opacity: 0 } : { transform: `translateX(${way ? -far : far}cqw)` }, { transform: 'none' }],
+						PAN
+					);
 			}
 			el.toggleAttribute('data-chorus', !light && tl.chorus.has(row));
 			// A new field with each section of the song.
@@ -437,6 +443,13 @@
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
 			gloss = glossed && said && said.toLowerCase() !== line!.text.trim().toLowerCase() ? said : '';
+			if (swaps) settleCamera();
+		};
+		/** Take up the new camera pose at once: reading a size applies the styles without a transition. */
+		const settleCamera = () => {
+			const room = el.parentElement!;
+			void room.offsetWidth;
+			room.style.transition = '';
 		};
 		// The voices sung over the line on stage, each a slip of its own, lighting word by word.
 		const others = new Map<(typeof tl.asides)[number], HTMLElement>();
@@ -480,6 +493,12 @@
 				anchor = reanchor(anchor, (heard = playback.position), now, playback.speed);
 			const ms = (anchor ? clockAt(anchor, now) : playback.position) * 1000 - offset;
 			let i = indexAt(tl.words, ms);
+			const coming = indexAt(tl.words, ms + EARLY);
+			if (
+				scene && coming === i + 1 && i >= 0 && ms >= tl.words[i].end &&
+				tl.words[coming].row !== tl.words[i].row && lookFor(style, tl.words[coming].row, tl) !== look
+			)
+				i = coming;
 			// A report a hair behind the running clock is no seek: the word stays, not sung twice.
 			if (i === at - 1 && tl.words[at] && tl.words[at].start - ms < 300) i = at;
 			// A seek, "back" to the start, the window coming back far on: built again from there, so
@@ -518,7 +537,10 @@
 			if (waiting) dots?.style.setProperty('--kx-wait', Math.min(1, Math.max(0, (ms - from) / (next.start - from))).toFixed(2));
 			if (card !== intro) {
 				dissolve();
+				el.parentElement!.style.transition = 'none';
 				intro = card;
+				flushSync();
+				settleCamera();
 			}
 			sing(ms);
 			scene!.frame(dt);
@@ -686,22 +708,29 @@
 	<!-- The words are drawn for the eye; the lyrics tab is where they are read. -->
 	<div bind:this={host} class="kx" data-rain aria-hidden="true"></div>
 	<div bind:this={beside} class="kx-asides" aria-hidden="true"></div>
-	{#if intro && playback.now && ready === art}
+	{#if intro && playback.now && ready === playback.now.videoId}
 		{#key playback.now.videoId}
-			<!-- The record drops in from small; when the words start the camera goes through it. -->
-			<div class="kx-title" in:grow={{ from: 0.3, ms: 900 }} out:grow={{ from: 2.1, ms: 520 }}>
-				<div class="kx-disc">
-					<div class="kx-spin">
-						{#if art}<img src={art} alt="" />{/if}
+				<!-- The record rolls in; while it waits, a ring round it fills until the next line. -->
+				<div class="kx-title">
+					<div class="kx-deck" in:roll|global={{ way: from, ms: 1100 }} out:roll|global={{ way: -from, ms: 560 }}>
+						<div class="kx-disc">
+							<div class="kx-spin">
+								{#if art}<img src={art} alt="" />{/if}
+							</div>
+						</div>
+						{#if waiting}
+							<svg bind:this={dots} class="kx-orbit" viewBox="0 0 100 100" aria-hidden="true" transition:fade={{ duration: calm ? 0 : 400 }}>
+								<circle cx="50" cy="50" r="48" pathLength="1" />
+								<circle class="kx-fill" cx="50" cy="50" r="48" pathLength="1" />
+							</svg>
+						{/if}
+					</div>
+					<div class="kx-credit" in:fade|global={{ duration: calm ? 0 : 500, delay: calm ? 0 : 450 }} out:fade|global={{ duration: calm ? 0 : 200 }}>
+						<p class="kx-name">{playback.now.title}</p>
+						<p>{playback.now.artists}</p>
 					</div>
 				</div>
-				<p class="kx-name truncate">{playback.now.title}</p>
-				<p class="truncate">{playback.now.artists}</p>
-			{#if waiting}
-				<p bind:this={dots} class="kx-wait" aria-hidden="true"><i style:--n={0}></i><i style:--n={1}></i><i style:--n={2}></i></p>
-			{/if}
-			</div>
-		{/key}
+			{/key}
 	{/if}
 	</div>
 	<!-- Outside the camera: a zoom on the words never pushes these off the screen. -->

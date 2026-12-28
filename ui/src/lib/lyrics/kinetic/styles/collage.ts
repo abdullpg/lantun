@@ -1,5 +1,5 @@
 import { Spring, stressed } from '../core.ts';
-import { OUT, make, step, stroke, type Room, type Scene } from './common.ts';
+import { OUT, make, step, stroke, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 /** Public-domain plates (Redouté, Audubon), their paper turned white so they sit on ours. */
 const PRINTS = ['anemon', 'burung', 'mawar', 'lonceng'];
@@ -50,6 +50,7 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 					const lasts = tl.rows[row][k].end - tl.rows[row][k].start;
 					el.style.transitionDuration = `${calm ? 0 : Math.max(90, Math.min(360, lasts * 0.8))}ms`;
 				});
+				leaveAside(line, calm);
 				line.style.fontSize = '';
 				line.replaceChildren(...spans.flatMap((el) => [el, ' ']));
 				for (const el of spans) {
@@ -63,7 +64,7 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 				// The camera moves across the desk to each new line, never jumping there.
 				push.aim(row % 2 ? 1.06 : 1);
 				pan.aim(((row % 3) - 1) * 1.6);
-				if (!calm) line.animate([{ opacity: 0, scale: 0.93 }, { opacity: 1, scale: 1 }], { duration: 420, easing: OUT });
+				arrive(line, calm);
 			}
 			spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && k <= w.n));
 			return i >= 0 ? spans[w.n] : undefined;

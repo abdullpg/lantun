@@ -1,6 +1,6 @@
 // Coloured paper strips on a white dotted sheet, each sliding in with its words, and a flat colour
 // wiping across between one line and the next.
-import { OUT, fit, lean, make, spring, type Room, type Scene } from './common.ts';
+import { OUT, fit, lean, make, spring, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 /** About how many letters one strip holds. */
 const WIDE = 9;
@@ -17,6 +17,7 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 			if (w.row !== row) {
 				const turned = row >= 0;
 				row = w.row;
+				if (stack) leaveAside(stack, calm || light);
 				stack?.remove();
 				stack = sheet.appendChild(make('div', '', 'kx-stack'));
 				lean(stack, row);
@@ -42,6 +43,7 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 				const over = stack.offsetHeight / (host.clientHeight * 0.72);
 				if (over > 1) stack.style.fontSize = `${parseFloat(getComputedStyle(stack).fontSize) / over}px`;
 				if (turned && !calm && !light) {
+					arrive(stack, calm);
 					wipe.style.background = ['#f5b800', '#0c0c0c', '#e8324a'][row % 3];
 					wipe.animate([{ translate: '-101% 0' }, { translate: '0 0', offset: 0.45 }, { translate: '101% 0' }], {
 						duration: 440,

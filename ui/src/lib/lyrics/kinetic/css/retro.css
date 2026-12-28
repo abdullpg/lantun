@@ -111,8 +111,9 @@
 }
 .kx .kx-set-kaset .kx-area {
 	top: 16%;
-	left: 33.5%;
-	width: 58%;
+	left: 34.5%;
+	/* The label's two red rules end here: a longer line takes the second rule, never the plastic. */
+	width: 45.5%;
 	height: 34%;
 	font: 400 5cqw / 1.06 var(--kx-lyric, 'Kx Hand', cursive);
 	color: #1d2a6b;
@@ -179,10 +180,25 @@
 	/* The colours a tube's beams leave at the edges of what they draw. */
 	text-shadow: 0.06em 0 rgb(255 60 90 / 0.65), -0.06em 0 rgb(60 190 255 / 0.65), 0 0 0.4em rgb(190 225 255 / 0.55);
 }
+/* The picture is light on curved glass, not a label stuck on it: it is added to the photograph, and
+   its scan lines and glow fade out round the middle of the tube with no edge of their own. */
+.kx .kx-set-tv .kx-area {
+	isolation: auto;
+	mix-blend-mode: screen;
+}
+.kx .kx-set-tv .kx-area::before {
+	position: absolute;
+	inset: -16% -14%;
+	content: '';
+	border-radius: 50%;
+	background: radial-gradient(closest-side, rgb(150 190 235 / 0.3), rgb(120 160 210 / 0.12) 65%, transparent);
+	pointer-events: none;
+}
 /* Scan lines over the glass. */
 .kx .kx-set-tv .kx-area::after {
 	position: absolute;
-	inset: 0;
+	inset: -16% -14%;
 	content: '';
-	background: repeating-linear-gradient(transparent 0 0.32cqh, rgb(10 16 24 / 0.45) 0.32cqh 0.64cqh);
+	mask-image: radial-gradient(closest-side, #000 45%, transparent);
+	background: repeating-linear-gradient(transparent 0 0.32cqh, rgb(10 16 24 / 0.3) 0.32cqh 0.64cqh);
 }

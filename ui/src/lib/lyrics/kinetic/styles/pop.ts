@@ -30,7 +30,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 			const stacked = kind === 'pile' || kind === 'strip';
 			if (w.row !== row) {
 				row = w.row;
-				if (box) leave(box, { opacity: 0, transform: 'translateY(-28cqh) scale(.94)' });
+				if (box) leave(box, { opacity: 0, transform: 'translateX(-60cqw)' });
 				box = make('div', '', stacked ? (kind === 'strip' ? 'kx-pile kx-strips' : 'kx-pile') : `kx-mid kx-${kind}`);
 				host.append(box);
 				// The whole line is laid out at once, unseen, so no word ever jumps to make room.
@@ -81,9 +81,9 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 			}
 			for (const old of box!.children)
 				leave(old, kind === 'letters'
-					? { opacity: 0, transform: 'translateY(24cqh) rotate(4deg)' }
+					? { opacity: 0, transform: 'translateX(-38cqw) rotate(-4deg)' }
 					: kind === 'solid'
-					? { opacity: 0, transform: 'translateY(-26cqh) scale(1.35)' }
+					? { opacity: 0, transform: 'translateX(-38cqw) scale(1.35)' }
 					: { opacity: 0, transform: 'translateX(38cqw) skewX(12deg)' });
 			const el = (said = make('span', ''));
 			if (kind === 'letters') {

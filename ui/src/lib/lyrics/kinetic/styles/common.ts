@@ -60,3 +60,21 @@ export const stroke = (loop: boolean) => {
 	path.setAttribute('vector-effect', 'non-scaling-stroke');
 	return svg;
 };
+
+/** A line is carried off to the left as the next comes from the right: never swapped where it stands.
+ *  The moves are added to whatever already places the element. */
+const PASS: KeyframeAnimationOptions = { duration: 440, easing: 'cubic-bezier(.65,0,.25,1)', composite: 'add' };
+const aside = (far: string) => ({ transform: `translateX(${far})` });
+/** Leave a copy of `el` behind to slide away: call it before `el` is emptied or removed. */
+export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
+	if (calm || !el.childElementCount) return;
+	const ghost = el.cloneNode(true) as HTMLElement;
+	ghost.querySelector('[data-singing]')?.removeAttribute('data-singing');
+	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
+	el.before(ghost);
+	ghost.animate([aside('0px'), aside(`-${far}`)], { ...PASS, fill: 'forwards' });
+	ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 440, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+};
+export const arrive = (el: HTMLElement, calm: boolean, far = '70cqw') => {
+	if (!calm) el.animate([aside(far), aside('0px')], PASS);
+};

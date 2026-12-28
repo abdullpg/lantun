@@ -27,7 +27,7 @@
 	opacity: 1;
 }
 /* Picked by itself over the theater's own backdrop, it is the square cover and not the whole wall. */
-.kx-stage[data-follow][data-auto] .kx .kx-brat {
+.kx-stage[data-auto] .kx[data-sheet] .kx-brat {
 	inset: auto;
 	top: calc(50% - 38cqh);
 	left: calc(50% - min(38cqh, 44cqw));
@@ -35,7 +35,7 @@
 	height: 76cqh;
 	box-shadow: 0 4cqh 9cqh rgb(0 0 0 / 0.55);
 }
-.kx-stage[data-follow][data-auto] .kx .kx-brat p {
+.kx-stage[data-auto] .kx[data-sheet] .kx-brat p {
 	max-width: min(66cqh, 76cqw);
 }
 .kx-stage:not([data-follow][data-auto])[data-look='brat'] .kx-gloss {

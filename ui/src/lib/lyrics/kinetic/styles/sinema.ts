@@ -2,7 +2,7 @@
 // behind, black bars above and below, and the line set in a fine italic beside it. Each section dips
 // through black and changes sides.
 import { sectionsOf } from '../core.ts';
-import { OUT, fit, make, type Room, type Scene } from './common.ts';
+import { OUT, fit, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 export function sinema({ host, tl, light, calm }: Room): Scene {
 	const film = host.appendChild(make('div', '', 'kx-film'));
@@ -29,11 +29,13 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 				}
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => make('span', text));
+				leaveAside(caption, calm || light);
 				caption.style.fontSize = '';
 				caption.replaceChildren(...spans.flatMap((el) => [el, ' ']));
 				const tall = caption.offsetHeight / (host.clientHeight * 0.6);
 				if (tall > 1) caption.style.fontSize = `${parseFloat(getComputedStyle(caption).fontSize) / Math.sqrt(tall)}px`;
 				fit(caption, host, 0.4);
+				arrive(caption, calm || light);
 			}
 			spans.forEach((el, k) => {
 				const sung = i >= 0 && (!tl.timed || k <= w.n);

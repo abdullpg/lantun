@@ -46,7 +46,7 @@ export function brat({ host, tl, calm }: Room): Scene {
 				spans = texts.map((text) => make('span', text));
 				line.append(...spans.flatMap((el) => [el, ' ']));
 				// The words stay inside what is coloured: the whole stage, or only the card.
-				const card = stage?.matches('[data-follow][data-auto]');
+				const card = host.hasAttribute('data-sheet') && stage?.hasAttribute('data-auto');
 				const [wide, high] = card ? [field.clientWidth * 0.84, field.clientHeight * 0.76] : [host.clientWidth * 0.78, host.clientHeight * 0.62];
 				for (let k = 0; k < 8; k++) {
 					// `scrollWidth` also counts one long word that cannot wrap; 0.84 is the squeeze.

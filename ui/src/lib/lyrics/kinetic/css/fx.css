@@ -32,7 +32,7 @@
 
 /* Over the theater's own backdrop there is no field under the words: what was printed on paper brings
    its sheet along, and the old photograph is a print laid on the backdrop. */
-.kx-stage[data-follow] .kx:is([data-look='halaman'], [data-look='tulisan']) {
+.kx-stage .kx[data-sheet]:is([data-look='halaman'], [data-look='tulisan']) {
 	top: 4cqh;
 	right: 14cqw;
 	bottom: 6cqh;
@@ -43,24 +43,24 @@
 	box-shadow: 0 3cqh 7cqh rgb(0 0 0 / 0.55);
 	mask-image: none;
 }
-.kx-stage[data-follow][data-foot] .kx:is([data-look='halaman'], [data-look='tulisan']) {
+.kx-stage[data-foot] .kx[data-sheet]:is([data-look='halaman'], [data-look='tulisan']) {
 	bottom: 18cqh;
 }
-.kx-stage[data-follow] .kx .kx-page {
+.kx-stage .kx[data-sheet] .kx-page {
 	width: 100%;
 	padding: 0 4cqw;
 }
-.kx-stage[data-follow] .kx .kx-sheet {
+.kx-stage .kx[data-sheet] .kx-sheet {
 	padding: 2.4cqh 1.6cqw 3cqh;
 	background: url('/kertas/putih.webp') #f4eee2;
 	background-blend-mode: multiply;
 	box-shadow: 0 2.4cqh 5cqh rgb(0 0 0 / 0.45);
 	color: #1c1813;
 }
-.kx-stage[data-follow] .kx[data-look='kolase'] {
+.kx-stage .kx[data-sheet][data-look='kolase'] {
 	--kx-ink: #221c17;
 }
-.kx-stage[data-follow] .kx .kx-set:not(.kx-set-kaset) {
+.kx-stage .kx[data-sheet] .kx-set:not(.kx-set-kaset) {
 	--w: min(84cqw, 76cqh * var(--ar));
 	top: calc(46cqh - var(--w) / var(--ar) / 2);
 	left: calc(50cqw - var(--w) / 2);
@@ -68,21 +68,21 @@
 	rotate: -1.1deg;
 }
 /* Ink that was printed on white turns to white, and nothing blacks out part of the backdrop. */
-.kx-stage[data-follow] .kx .kx-type {
+.kx-stage .kx[data-sheet] .kx-type {
 	color: #f6f4ef;
 }
-.kx-stage[data-follow] .kx .kx-t-3 {
+.kx-stage .kx[data-sheet] .kx-t-3 {
 	-webkit-text-stroke-color: #f6f4ef;
 }
-.kx-stage[data-follow] .kx[data-look='kolase'] {
+.kx-stage .kx[data-sheet][data-look='kolase'] {
 	--kx-alt: oklch(0.43 0.15 var(--kx-h));
 	color: #221c17;
 }
-.kx-stage[data-follow] .kx .kx-sheet {
+.kx-stage .kx[data-sheet] .kx-sheet {
 	max-height: 74cqh;
 	overflow: hidden;
 }
-.kx-stage[data-follow] .kx .kx-bars {
+.kx-stage .kx[data-sheet] .kx-bars {
 	display: none;
 }
 /* The desk is crowded with white paper: the translation needs a ground of its own on it. */
@@ -92,14 +92,14 @@
 	background: color-mix(in oklab, var(--background) 78%, transparent);
 }
 /* Writing that runs past its sheet fades into the paper instead of being sliced through a letter. */
-.kx-stage[data-follow] .kx:is([data-look='halaman'], [data-look='tulisan'])::after {
+.kx-stage .kx[data-sheet]:is([data-look='halaman'], [data-look='tulisan'])::after {
 	position: absolute;
 	inset: 0;
 	content: '';
 	pointer-events: none;
 	background: linear-gradient(#efe6d2, transparent 16%, transparent 84%, #efe6d2);
 }
-.kx-stage[data-follow] .kx .kx-sheet {
+.kx-stage .kx[data-sheet] .kx-sheet {
 	mask-image: linear-gradient(#000 86%, transparent);
 }
 

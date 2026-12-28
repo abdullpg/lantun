@@ -13,6 +13,7 @@
 	import { asSong, enqueueItem, rowMeta } from '$lib/library/browse';
 	import { quotes, type Quote } from '$lib/lyrics/quotes.svelte';
 	import { durationSecs, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
+	import { KIND_CLASS, KIND_LABEL, lyricsKind } from '$lib/lyrics/lyricsSources';
 	import { annotate } from '$lib/plugins/plugins.svelte';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { thumb } from '$lib/library/thumb';
@@ -204,6 +205,20 @@
 			});
 	});
 
+	// Like the app's own source picker: every source is asked, and says what it has.
+	let results = $state<Record<string, api.Lyrics | null | 'error'>>({});
+	let askedFor = '';
+	$effect(() => {
+		const now = playback.now;
+		if (tab !== 'lyrics' || !providers || !now || askedFor === now.videoId) return;
+		const id = (askedFor = now.videoId);
+		results = {};
+		for (const p of providers)
+			api.getLyrics({ videoId: id, title: now.title, artists: now.artists, album: now.album ?? undefined, duration: durationSecs(now.duration), source: p.id })
+				.then((l) => askedFor === id && (results[p.id] = l))
+				.catch(() => askedFor === id && (results[p.id] = 'error'));
+	});
+
 	$effect(() => {
 		if (tab !== 'lyrics' || providers) return;
 		api.lyricsProviders()
@@ -292,6 +307,18 @@
 {#snippet source(id: string | null, name: string, sub: string, on: boolean)}
 	<button class={row} onclick={() => pick(id)} disabled={!!busy} aria-pressed={on}>
 		{@render lines(name, busy === (id ?? 'auto') ? t('common.loading') : sub, on)}
+		{#if id}
+			{@const r = results[id]}
+			{#if r === undefined}
+				<span class="h-4 w-12 shrink-0 animate-pulse rounded-full bg-muted"></span>
+			{:else if r === 'error'}
+				<span class="shrink-0 text-[0.625rem] text-muted-foreground">{t('lyrics.unreachable')}</span>
+			{:else if r}
+				<span class="shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-semibold {KIND_CLASS[lyricsKind(r)]}">{t(KIND_LABEL[lyricsKind(r)])}</span>
+			{:else}
+				<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{t('lyrics.not_found')}</span>
+			{/if}
+		{/if}
 		{#if on}<HugeiconsIcon icon={Tick02Icon} class="size-4 shrink-0 text-primary" />{/if}
 	</button>
 {/snippet}
@@ -433,7 +460,7 @@
 		{:else}
 			{@render source(null, t('lyrics.automatic'), shown && !shown.pinned ? shown.source : '', !shown?.pinned)}
 			{#each providers as p (p.id)}
-				{@render source(p.id, p.name, '', !!shown?.pinned && shown.provider === p.id)}
+				{@render source(p.id, p.name, shown?.provider === p.id ? t('player.lyrics') : '', shown?.provider === p.id)}
 			{/each}
 		{/if}
 	</div>

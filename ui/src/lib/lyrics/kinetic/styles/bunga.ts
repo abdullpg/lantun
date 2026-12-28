@@ -2,7 +2,7 @@
 // (CC0, `static/bunga`) large to one side, light burning in from the upper left, and a few fine
 // words of serif. No stickers, no spokes.
 import { sectionsOf } from '../core.ts';
-import { OUT, fit, lean, make, type Room, type Scene } from './common.ts';
+import { OUT, fit, lean, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 export function bunga({ host, tl, light, calm }: Room): Scene {
 	const garden = host.appendChild(make('div', '', 'kx-garden'));
@@ -35,16 +35,14 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				const first = Math.ceil(texts.length * 0.62);
 				spans = texts.map((text) => make('span', text));
-				const old = block;
-				old?.animate([{}, { opacity: 0, filter: calm || light ? 'none' : 'blur(1.4cqh)' }], { duration: 420, easing: OUT, fill: 'forwards' }).finished.then(
-					() => old.remove(),
-					() => {}
-				);
+				if (block) leaveAside(block, calm || light);
+				block?.remove();
 				block = make('div', '', `kx-verse kx-verse-${row % 2}`);
 				lean(block, row);
 				block.appendChild(make('p', '', 'kx-serif')).append(...spans.slice(0, first).flatMap((el) => [el, ' ']));
 				if (first < spans.length) block.appendChild(make('p', '', 'kx-after')).append(...spans.slice(first).flatMap((el) => [el, ' ']));
 				garden.insertBefore(block, flash);
+				arrive(block, calm || light);
 				fit(block, host, 0.6);
 				// Set low in some takes: a long line is made smaller rather than run off the bottom.
 				const tall = block.offsetHeight / Math.max(1, host.clientHeight * 0.92 - block.offsetTop);

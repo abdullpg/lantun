@@ -440,7 +440,21 @@
 	border-radius: 50%;
 	background: none;
 }
-/* Only the two small ones turn: the large ones ride the camera, which costs nothing more. */
+/* The small ones turn, the two large ones float: moves only, which the compositor does alone. */
+.kx .kx-orb {
+	animation: kx-float 13s ease-in-out infinite alternate;
+}
+.kx .kx-ring {
+	animation: kx-float 17s ease-in-out -6s infinite alternate-reverse;
+}
+@keyframes kx-float {
+	from {
+		translate: -2cqw 2cqh;
+	}
+	to {
+		translate: 3cqw -4cqh;
+	}
+}
 .kx .kx-square,
 .kx .kx-star {
 	animation: kx-drift 9s ease-in-out infinite alternate;

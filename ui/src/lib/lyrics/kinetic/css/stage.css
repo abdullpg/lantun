@@ -66,32 +66,54 @@
 	font-size: min(2.4cqw, 4.4cqh);
 }
 .kx-title p {
-	max-width: 80cqw;
+	max-width: 84cqw;
 	margin: 0;
 	opacity: 0.75;
 }
+/* The whole title, on two lines where it is long: never cut off with dots. */
 .kx-title .kx-name {
-	margin-top: 0.5em;
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	text-wrap: balance;
+	margin-top: 0.7em;
 	font: var(--kx-weight, 400) 2.4em/1.15 var(--kx-lyric, var(--kx-display));
 	opacity: 1;
 }
-/* The wait for the next line, as three dots filling in turn. */
-.kx-title .kx-wait {
-	display: flex;
-	gap: 0.7em;
-	margin-top: 0.7em;
-	opacity: 1;
+.kx-credit {
+	display: grid;
+	justify-items: center;
 }
-.kx-wait i {
-	width: 0.7em;
-	height: 0.7em;
-	border-radius: 50%;
-	background: currentColor;
-	opacity: clamp(0.22, calc(var(--kx-wait, 0) * 3 - var(--n)), 1);
+/* The wait for the next line: a ring closing round the record. */
+.kx-deck {
+	position: relative;
+}
+.kx-orbit {
+	position: absolute;
+	inset: -5%;
+	width: 110%;
+	height: 110%;
+	overflow: visible;
+	rotate: -90deg;
+	pointer-events: none;
+	fill: none;
+	stroke-width: 1.1;
+	stroke-linecap: round;
+}
+.kx-orbit circle {
+	stroke: color-mix(in oklab, currentColor 16%, transparent);
+}
+.kx-orbit circle.kx-fill {
+	stroke: var(--primary);
+	stroke-dasharray: 1;
+	stroke-dashoffset: calc(1 - var(--kx-wait, 0));
+	filter: drop-shadow(0 0 1.5px var(--primary));
 }
 .kx-disc {
 	position: relative;
-	width: min(48cqh, 66cqw);
+	width: min(44cqh, 62cqw);
 	aspect-ratio: 1;
 	border-radius: 50%;
 	box-shadow: 2cqh 3.4cqh 6cqh rgb(0 0 0 / 0.6);

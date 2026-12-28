@@ -2,6 +2,13 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## Belum dirilis
+
+- Lirik kinetik: pergantian gaya dan baris sekarang digeser seperti kamera, yang lama dan baru terlihat bersamaan; gaya baru berangkat sedikit sebelum katanya dinyanyikan.
+- Diperbaiki: `brat` mendadak mengecil jadi kartu saat berpindah, kamera lensa lebar masih bergeser beberapa detik sesudah ganti gaya, teks kaset keluar dari label, layar TV terlihat tempelan, kartu piringan berkedip, dan gerak yang melampaui target lalu kembali.
+- Lingkaran di gaya `bentuk` ikut bergerak.
+- Tab lirik di island menunjukkan isi tiap sumber, seperti pemilih sumber di aplikasi.
+
 ## 2.2812.150602 (2026-12-28)
 
 **Island**

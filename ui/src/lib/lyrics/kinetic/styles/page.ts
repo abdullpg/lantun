@@ -6,7 +6,7 @@ export function page({ host, tl, light, calm }: Room): Scene {
 	let sheet: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];
 	let row = -1;
-	const cam = { x: new Spring(0, 130, 17), y: new Spring(0, 130, 23), s: new Spring(1, 110, 15) };
+	const cam = { x: new Spring(0, 130, 23), y: new Spring(0, 130, 23), s: new Spring(1, 110, 21) };
 	const said = tl.rows.map((r) => r.map((w) => w.text).join(' '));
 	const build = (line: Word[]) => {
 		const at = line[0].row;

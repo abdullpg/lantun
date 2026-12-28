@@ -1,7 +1,7 @@
 // Hand lettering thrown in among flat shapes, on white or on deep violet by the section, and a star
 // opening over the picture when it changes.
 import { sectionsOf } from '../core.ts';
-import { OUT, fit, lean, make, spring, type Room, type Scene } from './common.ts';
+import { OUT, fit, lean, make, spring, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 /** Kind, left %, top %, size in cqh: two large ones cut by the frame on opposite corners and two
  *  small accents, so they compose the picture instead of scattering round the words. */
@@ -33,12 +33,12 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 					// The other side of the picture for the next section, under the opening star.
 					room.toggleAttribute('data-flip', part % 2 === 1);
 				}
-				const old = block;
-				old?.animate([{}, { opacity: 0, scale: 1.5, filter: calm || light ? 'none' : 'blur(1.4cqh)' }], { duration: 280, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'forwards' })
-					.finished.then(() => old.remove(), () => {});
+				if (block) leaveAside(block, calm || light);
+				block?.remove();
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				block = room.insertBefore(make('div', '', 'kx-letters-fly'), star);
 				lean(block, row);
+				arrive(block, calm || light);
 				// The longest word is the loud one, so "the" is never shouted.
 				const loud = texts.reduce((best, t, k) => (t.length > texts[best].length ? k : best), 0);
 				spans = texts.map((text, k) => make('span', text, k === loud ? 'kx-loud' : ''));

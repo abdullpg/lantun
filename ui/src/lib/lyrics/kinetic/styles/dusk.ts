@@ -1,4 +1,4 @@
-import { OUT, make, type Room, type Scene } from './common.ts';
+import { OUT, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 /** A page at dusk: each line set tight as one piece, its longest word large, the small words tucked
  *  against it and the last written in a fine script. Every third line is justified instead. */
@@ -45,11 +45,11 @@ export function dusk({ host, tl, light, calm }: Room): Scene {
 		show(i) {
 			const w = tl.words[Math.max(0, i)];
 			if (w.row !== row) {
-				const old = block;
-				old?.animate([{ opacity: 1 }, { opacity: 0, scale: 1.08, filter: light || calm ? 'none' : 'blur(8px)' }],
-					{ duration: 280, easing: OUT, fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+				if (block) leaveAside(block, calm || light);
+				block?.remove();
 				row = w.row;
 				block = host.appendChild(build(row));
+				arrive(block, calm || light);
 				const widest = Math.max(block.offsetWidth, ...spans.map((el) => el.offsetWidth));
 				const over = Math.max(widest / (host.clientWidth * 0.8), block.offsetHeight / (host.clientHeight * 0.8));
 				if (over > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / over}px`;
