@@ -16,6 +16,15 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2812.150602',
+		date: '2026-12-28',
+		body: `Build 2.2812.150602
+
+- **Smaller island**, panel included.
+- **It tucks away:** left alone for 10 seconds, or while another program is full screen (Windows), it becomes a thin glowing rainbow line in the top corner. Hover or click the line to open it.
+- **Softer glow** round the island's cover.`
+	},
+	{
 		version: '2.2812.85904',
 		date: '2026-12-28',
 		body: `Build 2.2812.85904

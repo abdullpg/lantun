@@ -86,6 +86,16 @@ pub async fn set_mini_island_panel(
 }
 
 #[tauri::command]
+pub async fn set_island_tuck(app: tauri::AppHandle, on: bool) -> Result<(), String> {
+    crate::mini::set_island_tuck(&app, on)
+}
+
+#[tauri::command]
+pub async fn island_fullscreen() -> bool {
+    crate::mini::other_fullscreen()
+}
+
+#[tauri::command]
 pub async fn hold_mini_island(app: tauri::AppHandle, on: bool) {
     crate::mini::hold(&app, on)
 }

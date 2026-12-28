@@ -36,9 +36,10 @@ const COMPACT_KEY: &str = "mini_compact";
 /// clicks through around the pill, so nothing is ever resized under the pointer. It is not dragged,
 /// so it keeps no spot of its own, and switching back returns the card to where it was. It is the
 /// shape the widget takes until the user picks the card.
-const ISLAND: (f64, f64) = (400.0, 100.0);
+/// Both island sizes are the page's 400px layout drawn at 0.85 (`ISLAND_ZOOM` in MiniPlayer).
+const ISLAND: (f64, f64) = (340.0, 85.0);
 /// The island with its search or playlists open: taller, from the same top edge.
-const ISLAND_OPEN: (f64, f64) = (400.0, 420.0);
+const ISLAND_OPEN: (f64, f64) = (340.0, 357.0);
 /// `"left"` or `"right"` of the top edge; anything else is the middle.
 const SPOT_KEY: &str = "island_spot";
 const ISLAND_KEY: &str = "mini_island";
@@ -305,6 +306,71 @@ pub fn set_island_panel(app: &AppHandle, open: bool, typing: bool) -> Result<(),
         let _ = win.set_focusable(false);
     }
     Ok(())
+}
+
+/// Move the island into the screen's corner, where it rests as a thin glowing line, or back.
+pub fn set_island_tuck(app: &AppHandle, on: bool) -> Result<(), String> {
+    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
+    if !is_island(app) {
+        return Ok(());
+    }
+    let Some(mut p) = placement(app, &win, ISLAND, true) else { return Ok(()) };
+    if on {
+        if let Ok(Some(m)) = win.current_monitor() {
+            let area = m.work_area();
+            let right = app
+                .try_state::<Arc<AppState>>()
+                .is_some_and(|s| s.db.get_setting(SPOT_KEY).as_deref() == Some("right"));
+            let free = area.size.width as i32 - win.outer_size().map_or(0, |s| s.width as i32);
+            p.x = area.position.x + if right { free } else { 0 };
+        }
+    }
+    win.set_position(p).map_err(|e| e.to_string())
+}
+
+/// Is another program covering its whole display (a video, a game, a slideshow)?
+#[cfg(windows)]
+pub fn other_fullscreen() -> bool {
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowRect,
+        GetWindowThreadProcessId, GWL_STYLE, WS_CAPTION,
+    };
+    // SAFETY: plain queries about a window handle; a stale one only makes them fail.
+    unsafe {
+        let w = GetForegroundWindow();
+        if w.is_invalid() || w == GetShellWindow() {
+            return false;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(w, Some(&mut pid));
+        let mut class = [0u16; 16];
+        let n = GetClassNameW(w, &mut class) as usize;
+        // The desktop itself covers the display; so does Lantun's own theater, which isn't "other".
+        if pid == std::process::id() || String::from_utf16_lossy(&class[..n]) == "WorkerW" {
+            return false;
+        }
+        // A maximized window keeps its caption style; with an auto-hidden taskbar it covers too.
+        if GetWindowLongW(w, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0 {
+            return false;
+        }
+        let mut r = Default::default();
+        let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetWindowRect(w, &mut r).is_err()
+            || !GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mut m).as_bool()
+        {
+            return false;
+        }
+        let d = m.rcMonitor;
+        r.left <= d.left && r.top <= d.top && r.right >= d.right && r.bottom >= d.bottom
+    }
+}
+
+#[cfg(not(windows))]
+pub fn other_fullscreen() -> bool {
+    false
 }
 
 /// Give the window a new size and put it where that shape belongs.

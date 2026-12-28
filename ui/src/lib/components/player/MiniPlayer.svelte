@@ -49,6 +49,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from '../shell/LiveBadge.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
+	import { untrack } from 'svelte';
 	import IslandPanel from './IslandPanel.svelte';
 	import { parseYtLink } from '$lib/integrations/ytlink';
 	import { parseInviteLink } from '$lib/integrations/invite';
@@ -76,6 +77,7 @@
 			if (s.island_size === 'small' || s.island_size === 'line') islandSize = s.island_size;
 			islandOpen = s.island_open ?? 'hover';
 			islandPeek = s.island_peek !== 'false';
+			cornerRight = s.island_spot === 'right';
 		})
 		.catch(() => (islandPeek = true));
 
@@ -94,12 +96,35 @@
 	let width = $state(window.innerWidth);
 	let height = $state(window.innerHeight);
 	// By width: the open island is taller than the compact card.
-	const island = $derived(width > 380 && width < 420);
+	// The island is its 400px layout drawn smaller (`ISLAND` in mini.rs), so its window is 340 wide.
+	const ISLAND_ZOOM = 0.85;
+	const island = $derived(width > 320 && width < 350);
 	// The island rests as a pill drawn inside its window, and opens under the pointer.
 	let opened = $state(false);
 	let sized = $state(false);
 	let tall = $state(false);
 	const pill = $derived(island && !opened && !tall);
+	// Left alone for ten seconds, or with something else full screen, the pill tucks into the
+	// corner as a thin glowing line.
+	let resting = $state(false);
+	let fullscreen = $state(false);
+	let touched = Date.now();
+	const wake = () => {
+		touched = Date.now();
+		resting = false;
+	};
+	const tucked = $derived(pill && (resting || fullscreen));
+	/** Stays true while it is open from the corner, so the window doesn't leave the pointer. */
+	let cornered = $state(false);
+	let cornerRight = $state(false);
+	$effect(() => {
+		if (!island) return;
+		if (tucked) cornered = true;
+		else if (!opened && !tall) cornered = false;
+	});
+	$effect(() => {
+		if (island) api.setIslandTuck(cornered).catch(() => {});
+	});
 	/** The island that came by itself is sent back up before its window goes. */
 	let leaving = $state(false);
 	$effect(() => {
@@ -181,7 +206,10 @@
 		const id = now?.videoId;
 		if (!island || !id || id === peekedAt || islandPeek === undefined) return;
 		peekedAt = id;
-		if (!islandPeek) return;
+		// Never over a video or a game.
+		if (!islandPeek || untrack(() => fullscreen)) return;
+		untrack(wake);
+		cornered = false;
 		peeking = true;
 		opened = true;
 		clearTimeout(peekTimer);
@@ -201,25 +229,45 @@
 		let away = 0;
 		let near = 0;
 		let ignoring = false;
+		let ticks = 0;
 		const ignore = (on: boolean) => {
 			if (on === ignoring) return;
 			ignoring = on;
 			win.setIgnoreCursorEvents(on).catch(() => {});
 		};
+		// Tucked away there is only a line to watch: poll less.
+		const every = tucked ? 300 : 120;
 		const poll = setInterval(async () => {
+			if ((ticks += every) >= 900) {
+				ticks = 0;
+				fullscreen = await api.islandFullscreen().catch(() => false);
+			}
 			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()]).catch(() => null);
 			if (!asked?.[0]) return;
 			tracked = true;
 			const [p, at, k] = asked;
-			const x = (p.x - at.x) / k;
-			const y = (p.y - at.y) / k;
+			const x = (p.x - at.x) / k / ISLAND_ZOOM;
+			const y = (p.y - at.y) / k / ISLAND_ZOOM;
 			// The pill is in the middle of the window's top edge (`mini.rs`).
 			const [half, high] = PILL[islandSize];
-			const inside = y >= 0 && (opened ? x >= 0 && x <= width && y <= height : Math.abs(x - width / 2) <= half && y <= high);
+			const wide = width / ISLAND_ZOOM;
+			const inside =
+				y >= 0 &&
+				(opened
+					? x >= 0 && x <= wide && y <= height / ISLAND_ZOOM
+					: tucked
+						? y <= 12 && (cornerRight ? x >= wide - 64 && x <= wide : x >= 0 && x <= 64)
+						: Math.abs(x - wide / 2) <= half && y <= high);
+			// The line itself only opens: waking on it would move the pill away from the pointer.
+			if ((inside && !tucked) || opened || tall) wake();
+			else if (Date.now() - touched > 10_000) resting = true;
 			if (inside) {
 				away = 0;
 				// A pointer on its way to a tab under it passes; one that rests there opens it.
-				if (!opened && islandOpen === 'hover' && ++near >= 2) opened = true;
+				if (!opened && islandOpen === 'hover' && ++near >= 2) {
+					opened = true;
+					wake();
+				}
 			} else {
 				near = 0;
 				// With the panel open it stays: a click elsewhere, Esc or its own button closes it.
@@ -232,7 +280,7 @@
 			}
 			// A peek nobody is pointing at must not take clicks from what is under it.
 			ignore(!inside && !tall && (!opened || peeking));
-		}, 120);
+		}, every);
 		return () => {
 			clearInterval(poll);
 			ignore(false);
@@ -244,6 +292,7 @@
 	let wheeledTimer: ReturnType<typeof setTimeout>;
 	function islandWheel(e: WheelEvent) {
 		wheelVolume(e);
+		wake();
 		wheeled = true;
 		clearTimeout(wheeledTimer);
 		wheeledTimer = setTimeout(() => (wheeled = false), 1200);
@@ -594,11 +643,16 @@
 	data-leaving={leaving ? '' : undefined}
 	data-size={island ? islandSize : undefined}
 	data-tall={tall ? '' : undefined}
+	data-tuck={tucked ? (cornerRight ? 'right' : 'left') : undefined}
+	style={island ? `zoom:${ISLAND_ZOOM};width:${width / ISLAND_ZOOM}px;height:${height / ISLAND_ZOOM}px` : undefined}
 	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden bg-card text-foreground {island
 		? 'island'
 		: 'card-in rounded-[26px] border border-border'}"
 >
 	{#if island}
+		{#if tucked}
+			<button class="island-tuck" onclick={() => ((opened = true), wake())} aria-label={t('player.mini_island')}></button>
+		{/if}
 		<!-- One cover and one title, which travel between the pill and the open island; the rest slides
 		     in from outside the pill. Nothing is drawn twice and faded over itself. -->
 		<button class="island-pill island-move absolute inset-x-[90px] top-0 h-[34px] cursor-pointer" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}></button>
@@ -889,7 +943,7 @@
 			linear-gradient(color-mix(in oklab, var(--foreground) 6%, transparent), transparent 100px);
 	}
 	.island-cover {
-		filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.45));
+		filter: drop-shadow(0 0 6px color-mix(in oklab, var(--primary) 55%, transparent));
 	}
 	.island :global(button:not(.island-pill)) {
 		transition-property: color, background-color, opacity, scale, border-radius;
@@ -996,6 +1050,53 @@
 		.island .island-drop {
 			opacity: 0;
 		}
+	}
+	/* Resting: only the line is drawn. No motion, and everything else is not rendered at all. */
+	.island[data-pill][data-tuck] {
+		scale: none;
+		background: transparent;
+		transition: none;
+		/* A shape, not `none`: opening, the island grows out of this corner. */
+		clip-path: inset(0 calc(100% - 68px) calc(100% - 16px) 0 round 0 0 8px 8px);
+	}
+	.island[data-pill][data-tuck='right'] {
+		clip-path: inset(0 0 calc(100% - 16px) calc(100% - 68px) round 0 0 8px 8px);
+	}
+	.island[data-tuck] > :not(.island-tuck) {
+		display: none;
+	}
+	.island-tuck {
+		position: absolute;
+		top: 2px;
+		left: 10px;
+		width: 44px;
+		height: 4px;
+		border-radius: 2px;
+		cursor: pointer;
+		animation: island-tuck 0.45s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff);
+	}
+	/* The glow is the same colours blurred once: it never moves, so it costs one paint. */
+	.island-tuck::after {
+		content: '';
+		position: absolute;
+		inset: -1px;
+		background: inherit;
+		filter: blur(4px);
+		pointer-events: none;
+	}
+	.island[data-tuck='right'] .island-tuck {
+		left: auto;
+		right: 10px;
+	}
+	@keyframes island-tuck {
+		from {
+			opacity: 0;
+			scale: 2.6 1;
+		}
+	}
+	:global(html[data-motion='off']) .island-tuck {
+		animation: none;
 	}
 	.island-change {
 		animation: island-rise 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;

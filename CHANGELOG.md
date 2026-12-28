@@ -2,6 +2,15 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2812.150602 (2026-12-28)
+
+**Island**
+
+- Sedikit lebih kecil (85% dari sebelumnya), termasuk panelnya.
+- Didiamkan 10 detik, atau saat program lain layar penuh (video, game, presentasi), island menyusut jadi garis pelangi berpendar di pojok atas (kiri, atau kanan bila posisinya kanan). Sorot atau klik garisnya untuk membuka. Saat layar penuh ia tidak muncul sendiri waktu ganti lagu.
+- Deteksi layar penuh hanya di Windows. Video di jendela biasa tidak dihitung.
+- Sampul di island diberi pendar tipis, dan garisnya muncul dengan animasi.
+
 ## 2.2812.85904 (2026-12-28)
 
 **Island**

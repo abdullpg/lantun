@@ -42,6 +42,8 @@ export const closeMini = () => invoke<void>('close_mini');
 export const setMiniIsland = (island: boolean) => invoke<void>('set_mini_island', { island });
 export const setMiniIslandPanel = (open: boolean, typing: boolean) =>
 	invoke<void>('set_mini_island_panel', { open, typing });
+export const setIslandTuck = (on: boolean) => invoke<void>('set_island_tuck', { on });
+export const islandFullscreen = () => invoke<boolean>('island_fullscreen');
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
 /** Keep an island that came by itself from leaving while it has a question open. */
 export const holdMiniIsland = (on: boolean) => invoke<void>('hold_mini_island', { on });
