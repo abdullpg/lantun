@@ -96,7 +96,7 @@ export function denyut(room: Room): Scene {
 				spans[key(texts)].classList.add('kx-p-key');
 				next.appendChild(words);
 				if (shot === 'puncak') {
-					lockup(words, spans as HTMLElement[], key(texts), wide * 0.86, high);
+					lockup(words, spans as HTMLElement[], key(texts, room.tl.timed ? room.tl.rows[row] : undefined), wide * 0.86, high);
 					inside(words, [wide * 0.92, high * 0.9]);
 				}
 				else if (shot === 'jalan') {

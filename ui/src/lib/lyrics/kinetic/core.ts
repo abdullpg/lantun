@@ -229,6 +229,17 @@ export function shapeOf(rows: Word[][]): readonly Look[] {
 /** Words that carry no weight: repeating one is no reason to shout it. */
 export const SMALL = /^(the|and|you|that|all|my|to|a|of|in|is|it|me|i|yang|dan|aku|kau|kamu|ini|itu|di|ke)$/;
 
+/** Which word carries the line: the one the singer stays on, else the longest that means something.
+ *  `sung` is left out where the words have no times of their own. */
+export function peak(texts: string[], sung?: { start: number; end: number }[]): number {
+	const score = (text: string, k: number) => {
+		const said = text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+		const stay = sung?.length === texts.length ? Math.min(10, (sung[k].end - sung[k].start) / 150) : 0;
+		return SMALL.test(said) ? stay / 4 : said.length + stay;
+	};
+	return texts.reduce((best, t, k) => (score(t, k) > score(texts[best], best) ? k : best), 0);
+}
+
 /** A camera held by hand, `t` seconds in: [how far off true sideways in %, roll in degrees]. Sines
  *  that never line up, so it does not read as a loop. No rise and fall: words keep their height. */
 export const handheld = (t: number): [number, number] => [

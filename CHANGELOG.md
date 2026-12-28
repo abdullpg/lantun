@@ -9,7 +9,8 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Jedug dan guncangan dicabut: kamera tidak lagi memukul mengikuti drum, tidak ada kilatan putih, cincin, percikan, atau kata yang berdenyut.
 - Kamera panggung bergerak seperti dipegang tangan dan sedikit menoleh ke kata yang dinyanyikan. Sudut tiap baris di gaya poster berbeda, gerak di dalamnya pelan.
 - **Angkasa** dibuat ulang: kata menyusuri garis lengkung, kamera ikut berputar supaya kata yang dinyanyikan tegak, debu ikut lewat, pijar ungu diganti halo putih lembut.
-- Satu kata besar dan sisanya kecil, diukur per baris: di angkasa, Denyut, dan sinema berselang-seling.
+- Satu kata besar dan sisanya kecil, diukur per baris: di angkasa, Denyut, dan sinema berselang-seling. Yang dibesarkan adalah kata yang ditahan penyanyinya.
+- Sinema ganti bagian lewat buram lensa dengan cahaya sesaat.
 - Pijar lebar saat reff dihapus, matahari sinema diredam, garis **gelombang** digambar seperti peta kontur.
 - Stiker emoji hanya muncul kalau kata di liriknya memintanya.
 - Teks yang bisa menggumpal saat baru dibuka: huruf lebar kini ditunggu sebelum kata disusun.

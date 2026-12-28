@@ -26,7 +26,11 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 					part = next;
 					age = 0;
 					film.dataset.side = part % 2 ? 'right' : 'left';
-					if (!calm && !light) dip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: OUT });
+					if (!calm && !light) {
+						dip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: OUT });
+						// Found out of focus and over-bright, as a lens finds a new shot.
+						film.animate([{ filter: 'blur(14px) brightness(1.35)' }, { filter: 'blur(0) brightness(1)' }], { duration: 900, easing: OUT });
+					}
 				}
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => make('span', text));
@@ -37,7 +41,7 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 				if (tall > 1) caption.style.fontSize = `${parseFloat(getComputedStyle(caption).fontSize) / Math.sqrt(tall)}px`;
 				if (row % 2 === 0 && texts.length > 2 && texts.length < 12) {
 					caption.style.fontSize = '';
-					lockup(caption, spans, key(texts), caption.clientWidth, host.clientHeight * 0.62);
+					lockup(caption, spans, key(texts, tl.timed ? tl.rows[row] : undefined), caption.clientWidth, host.clientHeight * 0.62);
 				}
 				fit(caption, host, 0.4);
 				arrive(caption, calm || light);

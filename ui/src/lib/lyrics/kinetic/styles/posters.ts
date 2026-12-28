@@ -1,7 +1,7 @@
 // Four poster looks (`../css/posters.css`): a stacked block, a printed sheet, pastel balloons and a
 // night the camera travels across. A line is never swapped where it stands: the old one is carried
 // off as the new one comes, and nothing moves up or down.
-import { SMALL } from '../core.ts';
+import { peak, SMALL } from '../core.ts';
 import { OUT, arrive, leaveAside, make, type Room, type Scene } from './common.ts';
 
 // Asked for early: a line measured in a fallback face would be set at the wrong size.
@@ -87,8 +87,7 @@ export function inside(el: HTMLElement, [wide, high]: [number, number]) {
 	}
 }
 export const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-/** Which word carries the line: the longest. */
-export const key = (texts: string[]) => texts.reduce((best, t, k) => (bare(t).length > bare(texts[best]).length ? k : best), 0);
+export const key = peak;
 
 /** The word that carries the line huge in the middle, what comes before it small above and the rest
  *  small below. Every row is measured and set to a width, which CSS cannot do. */
@@ -326,7 +325,7 @@ export function angkasa(room: Room): Scene {
 			const bend = tl.timed ? ((v >> 1) % 2 ? -1.6 : 1.6) / Math.max(4, texts.length) : 0;
 			const shuts = SHUT.test(texts.join(' '));
 			const from = [x, y];
-			const big = key(texts);
+			const big = key(texts, tl.timed ? tl.rows[row] : undefined);
 			const spans = texts.map((t, k) => {
 				const el = group.appendChild(make('span', ''));
 				el.append(...[...t].map((c) => make('b', c)));

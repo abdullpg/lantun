@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { handheld, chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
+import { peak, handheld, chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -158,3 +158,8 @@ for (let t = 0; t < 600; t += 1 / 30) {
 	const [x, roll] = handheld(t);
 	if (Math.abs(x) > 0.52 || Math.abs(roll) > 0.26 || Math.abs(handheld(t + 1 / 30)[0] - x) > 0.03) throw new Error(`handheld at ${t}`);
 }
+
+// The held word wins over the longer one; small words never do by length.
+const held = (ms: number[]) => ms.map((d, k) => ({ start: k * 2000, end: k * 2000 + d }));
+if (peak(['and', 'love', 'everything'], held([200, 1400, 200])) !== 1) throw new Error('peak: held');
+if (peak(['that', 'me', 'sun']) !== 2) throw new Error('peak: small');
