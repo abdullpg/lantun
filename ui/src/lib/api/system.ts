@@ -43,6 +43,8 @@ export const setMiniIsland = (island: boolean) => invoke<void>('set_mini_island'
 export const setMiniIslandPanel = (open: boolean, typing: boolean) =>
 	invoke<void>('set_mini_island_panel', { open, typing });
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
+/** Keep an island that came by itself from leaving while it has a question open. */
+export const holdMiniIsland = (on: boolean) => invoke<void>('hold_mini_island', { on });
 /** Open the floating lyrics window (Rust lyricswindow.rs), or close it. The app stays as it is. */
 export const toggleLyricsWindow = () => invoke<void>('toggle_lyrics_window');
 

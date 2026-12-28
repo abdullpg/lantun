@@ -8,7 +8,7 @@ type Line = { el: HTMLElement; item: HTMLElement; said: number };
 
 export function screens({ host, tl, calm, title }: Room): Scene {
 	const world = host.appendChild(make('div', '', 'kx-screen'));
-	const cam = { x: new Spring(0, 55, 12), y: new Spring(0, 55, 12), s: new Spring(1, 42, 10), r: new Spring(0, 40, 10) };
+	const cam = { x: new Spring(0, 55, 12), y: new Spring(0, 55, 15), s: new Spring(1, 42, 10), r: new Spring(0, 40, 10) };
 	let row = -1;
 	/** Close on the line being written, or back far enough to see the phone. */
 	let near = false;
@@ -105,9 +105,16 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 		const fy = y + line.item.offsetHeight / 2;
 		// Close: the phone's width takes most of the stage's, so the words are read from across a room.
 		const phone = world.firstElementChild as HTMLElement;
-		const s = near ? Math.max(1.3, Math.min(2.3, (W * 0.64) / phone.offsetWidth)) : kind === 'cari' ? 1.2 : 1.28;
+		const s = near ? Math.max(1.15, Math.min(1.35, (W * 0.5) / phone.offsetWidth)) : kind === 'cari' ? 1.08 : 1.12;
 		const tilt = kind === 'cari' ? 0 : row % 2 ? 1.6 : -1.6;
 		const to = [W / 2 - fx * s, H * 0.5 - fy * s, s, tilt];
+		// A phone that fits the stage stays whole on it: the camera slides no further than its edges,
+		// with room left for the stage's own push and tilt.
+		const [top, tall] = [phone.offsetTop * s, phone.offsetHeight * s];
+		if (tall <= H * 0.89) to[1] = Math.max(H * 0.05 - top, Math.min(H * 0.94 - top - tall, to[1]));
+		// Close up it runs off one end of the frame, never both: its top stays in sight for as long as
+		// the line being written can still sit inside the picture.
+		else to[1] = Math.min(Math.max(to[1], H * 0.04 - top), Math.max(to[1], H * 0.76 - fy * s));
 		[cam.x, cam.y, cam.s, cam.r].forEach((c, n) => (cut ? c.set(to[n]) : c.aim(to[n])));
 	};
 

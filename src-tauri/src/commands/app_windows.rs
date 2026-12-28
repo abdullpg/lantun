@@ -86,6 +86,11 @@ pub async fn set_mini_island_panel(
 }
 
 #[tauri::command]
+pub async fn hold_mini_island(app: tauri::AppHandle, on: bool) {
+    crate::mini::hold(&app, on)
+}
+
+#[tauri::command]
 pub async fn set_mini_compact(app: tauri::AppHandle, compact: bool) -> Result<(), String> {
     crate::mini::set_compact(&app, compact)
 }

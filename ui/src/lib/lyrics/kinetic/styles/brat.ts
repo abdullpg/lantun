@@ -62,7 +62,7 @@ export function brat({ host, tl, calm }: Room): Scene {
 			spans.forEach((el, k) => {
 				const hit = i >= 0 && (!tl.timed || k <= w.n);
 				if (hit && !el.classList.contains('kx-hit') && !calm)
-					el.animate([{ scale: '1 1.3', translate: '0 -0.1em' }, { scale: '1 1', translate: '0 0' }], { duration: 260, easing: OUT });
+					el.animate([{ filter: 'blur(0.14em)' }, { filter: 'blur(0)' }], { duration: 220, easing: OUT });
 				el.classList.toggle('kx-hit', hit);
 			});
 			return undefined;

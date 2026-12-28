@@ -64,7 +64,7 @@
 </script>
 
 <div
-	class="pointer-events-none absolute top-0 z-20 flex items-center text-2xl font-medium tabular-nums text-foreground/60 [--pad:2rem] xl:[--pad:3.5rem] {positionClass} {ready
+	class="pointer-events-none absolute top-0 z-20 flex items-center text-2xl font-medium tabular-nums text-foreground/60 [text-shadow:0_0_0.5em_var(--background),0_0_1em_var(--background)] [--pad:2rem] xl:[--pad:3.5rem] {positionClass} {ready
 		? 'transition-[left,right] duration-500 ease-in-out'
 		: 'transition-none'}"
 	style="height:{height}; {sideStyle}"

@@ -14,6 +14,14 @@
 	--kx-display: 'Kx Display', 'Sitka Display', Georgia, serif;
 	--kx-book: 'Kx Book', 'Sitka Text', Georgia, serif;
 }
+/* With theater's own background behind, no field sets the palette and the theme stands in: left
+   unset, a paper slip was lettered in the colour of its own paper. */
+.kx-stage:not([data-field]) {
+	--kx-bg: var(--background);
+	--kx-ink: var(--foreground);
+	--kx-alt: var(--primary);
+	--kx-box: color-mix(in oklab, var(--primary) 45%, transparent);
+}
 .kx-room {
 	position: absolute;
 	top: var(--kx-top);
@@ -23,7 +31,13 @@
 	container-type: size;
 	/* What keeps the words readable over whatever the backdrop is doing. */
 	/* `closest-side`: it has faded out by the edges, so the stage shows no box. */
-	background: radial-gradient(closest-side, color-mix(in oklab, var(--background) 55%, transparent), transparent);
+	--kx-pool: color-mix(in oklab, var(--background) 68%, var(--kx-tone, var(--background)));
+	background: radial-gradient(
+		closest-side,
+		color-mix(in oklab, var(--kx-pool) 36%, transparent),
+		color-mix(in oklab, var(--kx-pool) 24%, transparent) 62%,
+		transparent
+	);
 }
 .kx-stage[data-field] .kx-room {
 	background: none;
@@ -34,6 +48,11 @@
 	transition:
 		rotate 0.6s cubic-bezier(0.22, 1, 0.36, 1),
 		translate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Bare lettering keeps a margin: the camera still comes in on it, and a letter on the edge of the
+   screen reads as cut. Pictures and surfaces stay full. */
+.kx:is([data-look='sorot'], [data-look='tipo'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='senja'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf']) {
+	scale: 0.92;
 }
 /* The opening card: the song as a record. The disc turns under a light that stays put. */
 .kx-title {
@@ -139,17 +158,67 @@
 /* The wide lens: the whole picture seen from a little to one side, the camera crossing over as the
    words change sides. Grown a touch so the turned edges stay past the frame. */
 .kx-stage .kx-room {
-	transform: perspective(110cqw) rotateY(calc(var(--kx-wide, 0) * var(--kx-from, -12deg))) rotateX(calc(var(--kx-wide, 0) * 5deg))
-		scale(calc(1 + var(--kx-wide, 0) * 0.08));
-	transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+	transform: perspective(110cqw) rotateY(calc(var(--kx-wide, 0) * var(--kx-from, -12deg))) rotateX(calc(var(--kx-wide, 0) * var(--kx-tilt, 3deg)))
+		scale(calc(1 + var(--kx-wide, 0) * 0.04));
+	/* Slow: the camera is carried from one height to the next, never jumps there. */
+	transition:
+		transform 3.2s cubic-bezier(0.45, 0, 0.25, 1),
+		opacity 0.6s ease;
 }
-.kx-stage[data-side='left'] {
+/* Paused: the words step back with the camera (`rest` in the stage). */
+.kx-stage[data-paused] .kx-room {
+	opacity: 0.76;
+}
+/* The camera's height (`show` in the stage): low, looking up at a chorus; high, looking down on
+   what is sad or leaving; else near level. */
+.kx-stage[data-angle='low'] {
+	--kx-tilt: 11deg;
+}
+.kx-stage[data-angle='high'] {
+	--kx-tilt: -9deg;
+}
+/* The lens crosses to the other side with a section of the song, not with every line: each swing
+   carries the words at the edges up and down. */
+.kx-stage[data-take='1'] {
 	--kx-from: 12deg;
 }
-.kx-stage:is([data-still], [data-intro], [data-mode='light']) .kx-room {
+/* `brat` is one flat colour wider than the screen: tilted, it cost a quarter of the GPU for nothing
+   to see. */
+.kx-stage:is([data-calm], [data-intro], [data-mode='light'], [data-flat], [data-look='brat']) .kx-room {
 	transform: none;
 }
 
+/* The colour of what the section is about (`show` in the stage). It tints the pool the words stand
+   in: a layer of its own cost a tenth of an Intel UHD 630, and a registered property easing between
+   two of these restyled the whole stage on every frame. */
+.kx-stage[data-tone='cover'] {
+	--kx-tone: oklch(0.72 0.11 var(--kx-h));
+}
+.kx-stage[data-tone='sedih'] {
+	--kx-tone: #3b6fd6;
+}
+.kx-stage[data-tone='cinta'] {
+	--kx-tone: #e0567f;
+}
+.kx-stage[data-tone='api'] {
+	--kx-tone: #ff7a2f;
+}
+.kx-stage[data-tone='malam'] {
+	--kx-tone: #7a6cf0;
+}
+.kx-stage[data-tone='pergi'] {
+	--kx-tone: #3fa79a;
+}
+.kx-stage[data-tone='senang'] {
+	--kx-tone: #ffbe33;
+}
+.kx-stage[data-tone='telepon'] {
+	--kx-tone: #3fcf74;
+}
+/* A look that fills the screen: theater's layers under it are not drawn, only to be covered. */
+[data-kx-covers] > [data-beneath] {
+	visibility: hidden;
+}
 /* The cover as a living ground (`../live.ts`), over the field's own colour. */
 .kx-live {
 	position: absolute;
@@ -221,10 +290,8 @@
 		rgb(4 8 18 / 0.4) 58%
 	);
 }
-.kx-stage[data-glass] .kx-light > .kx-shafts {
-	display: none;
-}
 
-.kx-stage:has(.kx[data-look='ketik']) .kx-light > :is(.kx-spot, .kx-shafts) {
+
+.kx-stage[data-look='ketik'] .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }

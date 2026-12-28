@@ -3,17 +3,14 @@
 import { sectionsOf } from '../core.ts';
 import { OUT, fit, lean, make, spring, type Room, type Scene } from './common.ts';
 
-/** Kind, left %, top %, size in cqh, seconds to drift. */
-const SHAPES = [
-	['square', 8, 62, 26, 9], ['ring', 78, 8, 20, 11], ['star', 86, 68, 16, 7], ['square', 66, 74, 14, 8],
-	['ring', 4, 10, 30, 13], ['star', 44, 4, 9, 6], ['square', 90, 36, 10, 10]
-] as const;
+/** Kind, left %, top %, size in cqh: two large ones cut by the frame on opposite corners and two
+ *  small accents, so they compose the picture instead of scattering round the words. */
+const SHAPES = [['orb', 76, -30, 92], ['ring', -12, 54, 76], ['square', 10, 14, 12], ['star', 87, 75, 11]] as const;
 
 export function bentuk({ host, tl, light, calm }: Room): Scene {
 	const room = host.appendChild(make('div', '', 'kx-shapes'));
-	for (const [kind, x, y, size, secs] of SHAPES) {
-		const el = room.appendChild(make('i', '', `kx-shape kx-${kind}`));
-		el.style.cssText = `left:${x}%;top:${y}%;width:${size}cqh;height:${size}cqh;animation-duration:${secs}s`;
+	for (const [kind, x, y, size] of SHAPES) {
+		room.appendChild(make('i', '', `kx-shape kx-${kind}`)).style.cssText = `--x:${x}%;--y:${y}%;--s:${size}cqh`;
 	}
 	const star = room.appendChild(make('i', '', 'kx-iris'));
 	let block: HTMLElement | undefined;
@@ -33,6 +30,8 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 							easing: 'cubic-bezier(.6,0,.3,1)'
 						});
 					part = next;
+					// The other side of the picture for the next section, under the opening star.
+					room.toggleAttribute('data-flip', part % 2 === 1);
 				}
 				const old = block;
 				old?.animate([{}, { opacity: 0, scale: 1.5, filter: calm || light ? 'none' : 'blur(1.4cqh)' }], { duration: 280, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'forwards' })

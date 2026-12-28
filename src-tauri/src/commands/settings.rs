@@ -7,7 +7,7 @@ use super::*;
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-pub(crate) const UI_SETTINGS: [&str; 42] = [
+pub(crate) const UI_SETTINGS: [&str; 47] = [
     "volume",
     "offline_mode",
     "audio_cache_limit_mb",
@@ -50,6 +50,11 @@ pub(crate) const UI_SETTINGS: [&str; 42] = [
     "crossfade",
     "crossfade_secs",
     "locale",
+    "island_auto",
+    "island_peek",
+    "island_size",
+    "island_spot",
+    "island_open",
 ];
 
 /// Settings represented by switches in the UI. Keep their persisted representation canonical so
@@ -78,6 +83,8 @@ pub(super) const BOOLEAN_UI_SETTINGS: &[&str] = &[
     "sticky_shuffle",
     "shuffle_whole_queue",
     "system_titlebar",
+    "island_auto",
+    "island_peek",
 ];
 
 /// GTK's `gtk-decoration-layout` (`menu:close`, `:minimize,maximize,close`), read once on the main

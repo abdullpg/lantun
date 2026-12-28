@@ -71,8 +71,11 @@ to open in Wallpaper Engine or Lively, with the same theme, backdrop and clock a
 Lantun has to keep running. All of it is under Settings > **Theater & wallpaper**.
 
 **Mini island.** Away from the app, a small island drops from the top of the screen. Closed, the song's
-position is a ring round the cover. Hover it for controls, a water line you can drag, and a panel with
-search, library, queue and lyric sources.
+position is a ring round the cover. Rest the pointer on it for controls, a water line you can drag, and a
+panel with search (like Ctrl+K), library, queue and lyric sources, which stays open until you click
+elsewhere. Drop or paste a link on it: YouTube and Spotify open straight away, anything else asks first.
+Settings > **Island** sets its size (normal, small or a thin line), position, how it opens and whether it
+peeks on a new song.
 
 ![The island's search and library panel](assets/docs/lantun-island.png)
 

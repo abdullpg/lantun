@@ -29,6 +29,7 @@
 		ArrowRight01Icon,
 		Download04Icon,
 		Upload04Icon,
+		RectangularIcon,
 		VolumeHighIcon,
 		Queue01Icon,
 		Video01Icon,
@@ -119,6 +120,7 @@
 		layout: TextFontIcon,
 		player: PlayCircleIcon,
 		stage: Image01Icon,
+		island: RectangularIcon,
 		lyricslook: MusicNote01Icon,
 		motion: SparklesIcon,
 		discord: DiscordIcon,
@@ -132,11 +134,13 @@
 	};
 	// The rail, group by group. Small tabs on purpose: no one tab is a wall of controls.
 	const LAYOUT = [
-		['account', ['account', 'contributing']],
-		['player', ['audio', 'queue', 'video', 'lyrics', 'karaoke', 'hotkeys']],
-		['interface', ['themes', 'layout', 'player', 'stage', 'lyricslook', 'motion']],
+		['account', ['account']],
+		['player', ['audio', 'queue', 'video', 'karaoke']],
+		['lyrics', ['lyrics', 'lyricslook', 'contributing']],
+		['interface', ['themes', 'layout', 'player', 'motion']],
+		['screens', ['stage', 'island']],
 		['integrations', ['discord', 'scrobbling', 'devices', 'plugins']],
-		['application', ['general', 'data', 'network']],
+		['application', ['general', 'hotkeys', 'data', 'network']],
 		['help', ['help', 'about']]
 	] as const;
 	const GROUPS = $derived(
@@ -725,6 +729,12 @@
 		{ id: 'HIGH', key: 'settings.playback.quality_high' }
 	] as const;
 
+	// The island reads these when its window opens (`MiniPlayer.svelte`, `mini.rs`).
+	function setIslandPref(key: 'island_auto' | 'island_peek' | 'island_size' | 'island_spot' | 'island_open', value: string) {
+		settings[key] = value;
+		api.setSetting(key, value).catch((e) => toast.error(String(e)));
+	}
+
 	async function setQuality(q: string) {
 		settings.quality = q;
 		await api.setSetting('quality', q);
@@ -975,6 +985,33 @@
 			>{text.slice(i, i + firstTerm.length)}</mark
 		>{text.slice(i + firstTerm.length)}{/if}
 {/snippet}
+
+{#snippet islandAutoSwitch()}<Switch
+		checked={settings.island_auto !== 'false'}
+		onCheckedChange={(on) => setIslandPref('island_auto', String(on))}
+	/>{/snippet}
+{#snippet islandPeekSwitch()}<Switch
+		checked={settings.island_peek !== 'false'}
+		onCheckedChange={(on) => setIslandPref('island_peek', String(on))}
+	/>{/snippet}
+{#snippet islandSizePick()}<Segmented
+		label={t('settings.island.size')}
+		value={settings.island_size ?? 'normal'}
+		options={(['normal', 'small', 'line'] as const).map((value) => ({ value, label: t(`settings.island.size_${value}`) }))}
+		onpick={(v) => setIslandPref('island_size', v)}
+	/>{/snippet}
+{#snippet islandSpotPick()}<Segmented
+		label={t('settings.island.spot')}
+		value={settings.island_spot ?? 'center'}
+		options={(['left', 'center', 'right'] as const).map((value) => ({ value, label: t(`settings.island.spot_${value}`) }))}
+		onpick={(v) => setIslandPref('island_spot', v)}
+	/>{/snippet}
+{#snippet islandOpenPick()}<Segmented
+		label={t('settings.island.open')}
+		value={settings.island_open ?? 'hover'}
+		options={(['hover', 'click'] as const).map((value) => ({ value, label: t(`settings.island.open_${value}`) }))}
+		onpick={(v) => setIslandPref('island_open', v)}
+	/>{/snippet}
 
 <Dialog.Root bind:open={ui.settingsOpen}>
 	<!-- One size for every tab: a dialog that changed width per tab jumped on each click. Tabs without a
@@ -1440,6 +1477,21 @@
 								</div>
 							</div>
 						</section>
+						{:else if tab === 'island'}
+							<section class={GROUP}>
+							<div data-settings-card class={CARD}>
+								{@render row({ title: t('settings.island.auto'), desc: t('settings.island.auto_hint'), control: islandAutoSwitch })}
+								{@render row({ title: t('settings.island.peek'), desc: t('settings.island.peek_hint'), control: islandPeekSwitch })}
+							</div>
+							</section>
+							<section class={GROUP}>
+								<h3 class={LABEL}>{t('settings.sections.closed')}</h3>
+							<div data-settings-card class={CARD}>
+								{@render row({ title: t('settings.island.size'), desc: t('settings.island.size_hint'), control: islandSizePick, tall: true })}
+								{@render row({ title: t('settings.island.spot'), desc: t('settings.island.spot_hint'), control: islandSpotPick, tall: true })}
+								{@render row({ title: t('settings.island.open'), desc: t('settings.island.open_hint'), control: islandOpenPick, tall: true })}
+							</div>
+							</section>
 						{:else if tab === 'hotkeys'}
 							<GlobalHotkeysSettings />
 						{:else if tab === 'general'}

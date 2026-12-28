@@ -26,7 +26,7 @@ export function reel({ host, tl, light, calm }: Room): Scene {
 		fit(el, host, 0.6);
 		el.textContent = w.text;
 		const [y, scale, , lean] = AT[d];
-		const quick = (x: number) => new Spring(x, 380, 34);
+		const quick = (x: number) => new Spring(x, 380, 39);
 		return { el, d, age: 0, y: quick(y * host.clientHeight), s: quick(scale), a: quick(0), r: quick(lean) };
 	};
 	// Copies trailing the word along its path: motion blur made of layers, which costs the compositor

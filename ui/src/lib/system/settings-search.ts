@@ -22,6 +22,7 @@ export type SettingsTab =
 	| 'layout'
 	| 'player'
 	| 'stage'
+	| 'island'
 	| 'lyricslook'
 	| 'motion'
 	| 'discord'
@@ -61,6 +62,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 	['layout', null, [['settings.tabs.layout', 'settings.tabs.layout_hint']]],
 	['player', null, [['settings.tabs.player', 'settings.tabs.player_hint']]],
 	['stage', null, [['settings.tabs.stage', 'settings.tabs.stage_hint']]],
+	['island', null, [['settings.tabs.island', 'settings.tabs.island_hint']]],
 	['lyricslook', null, [['settings.tabs.lyricslook', 'settings.tabs.lyricslook_hint']]],
 	['motion', null, [['settings.tabs.motion', 'settings.tabs.motion_hint']]],
 	['discord', null, [['settings.tabs.discord', 'settings.tabs.discord_hint']]],
@@ -148,6 +150,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		[
 			['settings.themes.interface_font_label', 'settings.themes.interface_font_short_hint'],
 			['settings.themes.heading_font_label', 'settings.themes.heading_font_short_hint'],
+			['settings.themes.lyric_font', 'settings.themes.lyric_font_hint'],
 			['settings.themes.load_font_file', 'settings.themes.load_font_file_hint']
 		]
 	],
@@ -163,13 +166,12 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.glass', 'settings.themes.glass_hint'],
 			['settings.themes.vinyl', 'settings.themes.vinyl_hint'],
 			['settings.themes.lyric_align', 'settings.themes.lyric_align_hint'],
-			['settings.themes.lyric_fx', 'settings.themes.lyric_fx_hint'],
-			['settings.themes.lyric_font', 'settings.themes.lyric_font_hint']
+			['settings.themes.lyric_fx', 'settings.themes.lyric_fx_hint']
 		]
 	],
 	[
 		'stage',
-		'settings.sections.background',
+		'kinetic.toggle',
 		[
 			['kinetic.toggle'],
 			['kinetic.style_label'],
@@ -177,13 +179,44 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['kinetic.live'],
 			['kinetic.own_background'],
 			['kinetic.reactions'],
+			['kinetic.wide_label'],
+			['kinetic.color_label']
+		]
+	],
+	[
+		'stage',
+		'settings.sections.background',
+		[
 			['settings.themes.artwork_background', 'settings.themes.artwork_background_hint'],
 			['settings.themes.vivid_background', 'settings.themes.vivid_background_hint'],
 			['settings.themes.moving_background', 'settings.themes.moving_background_hint'],
-			['settings.themes.backdrop', 'settings.themes.backdrop_hint'],
+			['settings.themes.backdrop', 'settings.themes.backdrop_hint']
+		]
+	],
+	[
+		'stage',
+		'settings.sections.clock',
+		[
 			['settings.themes.theater_clock', 'settings.themes.theater_clock_hint'],
 			['settings.themes.theater_clock_side', undefined, 'settings.themes.theater_clock'],
 			['settings.themes.theater_clock_format', undefined, 'settings.themes.theater_clock']
+		]
+	],
+	[
+		'island',
+		null,
+		[
+			['settings.island.auto', 'settings.island.auto_hint'],
+			['settings.island.peek', 'settings.island.peek_hint']
+		]
+	],
+	[
+		'island',
+		'settings.sections.closed',
+		[
+			['settings.island.size', 'settings.island.size_hint'],
+			['settings.island.spot', 'settings.island.spot_hint'],
+			['settings.island.open', 'settings.island.open_hint']
 		]
 	],
 	[

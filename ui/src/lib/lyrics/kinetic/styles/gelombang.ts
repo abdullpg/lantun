@@ -109,6 +109,8 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 	let t = 0;
 	let at = -2;
 	let row = -1;
+	/** Seconds until the next picture: the sea drifts slowly, and a whole canvas of light is dear. */
+	let due = 0;
 	const paint = () => {
 		g.clearRect(0, 0, canvas.width, canvas.height);
 		scape[0](g, canvas.width, canvas.height, t);
@@ -116,7 +118,9 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 	return {
 		show(i) {
 			const w = tl.words[Math.max(0, i)];
-			scape = SCAPES[sectionsOf(tl)[w.row] % SCAPES.length];
+			const next = SCAPES[sectionsOf(tl)[w.row] % SCAPES.length];
+			if (next !== scape) due = 0;
+			scape = next;
 			pair.style.color = scape[1];
 			lean(pair, w.row);
 			if (w.row !== row) {
@@ -125,7 +129,6 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 				pair.dataset.side = side;
 				canvas.style.transform = calm ? '' : `scale(${zoom}) rotate(${turn}deg)`;
 			}
-			paint();
 			if (i < 0 || i === at) return undefined;
 			const old = tl.words[at];
 			at = i;
@@ -146,6 +149,9 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 		},
 		frame(dt) {
 			if (!calm) t += dt;
+			if ((due -= dt) > 0) return;
+			// A little short of a thirtieth, so a 60 Hz screen paints every other frame, not every third.
+			due = 1 / 30 - 0.004;
 			paint();
 		}
 	};

@@ -2,12 +2,7 @@
 .kx-stage.kx-leaving {
 	pointer-events: none;
 }
-/* The colour of the feeling a word names. */
-.kx-stage:not([data-mode='light']) .kx [data-singing][data-feel]:not([data-feel=''], .kx-lit *) {
-	text-shadow:
-		0 0 0.14em var(--kx-feel),
-		0 0 0.55em var(--kx-feel);
-}
+/* The colour of the feeling a word names (its rim of light is in `light.css`). */
 .kx [data-feel='sedih'] {
 	--kx-feel: #4d9dff;
 }
@@ -91,7 +86,7 @@
 	display: none;
 }
 /* The desk is crowded with white paper: the translation needs a ground of its own on it. */
-.kx-stage:has(.kx[data-look='kolase']) .kx-gloss {
+.kx-stage[data-follow][data-look='kolase'] .kx-gloss {
 	padding: 0.1em 0.7em 0.2em;
 	border-radius: 0.3em;
 	background: color-mix(in oklab, var(--background) 78%, transparent);

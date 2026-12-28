@@ -30,7 +30,7 @@
 		scale: 1;
 	}
 	to {
-		scale: 1.12;
+		scale: 1.06;
 	}
 }
 .kx-stage[data-still] .kx .kx-set,
@@ -100,7 +100,7 @@
 /* The cassette lies on black. */
 .kx .kx-set-kaset {
 	--ar: 1.572;
-	--w: min(86cqw, 84cqh * var(--ar));
+	--w: min(78cqw, 72cqh * var(--ar));
 	left: calc(50cqw - var(--w) / 2);
 	top: calc(50cqh - var(--w) / var(--ar) / 2);
 	filter: drop-shadow(0 3cqh 4cqh rgb(0 0 0 / 0.8));

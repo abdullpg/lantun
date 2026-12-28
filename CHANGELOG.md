@@ -2,6 +2,25 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2812.85904 (2026-12-28)
+
+**Island**
+
+- Pencarian di island sekarang seperti Ctrl+K: riwayat, baris lirik tersimpan, saran lagu, artis, dan album, lalu semua hasil per bagian di panel itu juga. Ada tombol tambah ke antrean dan buka di Lantun, dan panah atas/bawah + Enter.
+- Panel tidak lagi menutup hanya karena pointer pergi. Ia menutup saat diklik di tempat lain, Esc, tombolnya, atau setelah memilih lagu.
+- Seret atau tempel link ke island: YouTube dan Spotify langsung diproses; link lain ditanyakan dulu, dan pertanyaannya tidak tertutup sampai dijawab.
+- Tab setelan baru **Island**: ukuran saat tertutup (normal, kecil, garis), posisi (kiri, tengah, kanan), dibuka dengan diam di atasnya atau klik, dan apakah membuka sebentar saat ganti lagu.
+- Pointer yang sekadar lewat tidak lagi membukanya, dan tooltip tidak muncul di dalam island.
+- Diperbaiki: sakelar "island saat aplikasi tidak fokus" tidak pernah tersimpan.
+
+**Setelan** dikelompokkan ulang: grup Lirik (sumber, gaya, kontribusi) dan Layar (Theater & wallpaper, Island), pintasan global pindah ke Aplikasi, jam theater punya bagiannya sendiri.
+
+**Lirik kinetik**
+
+- Foto dan kertas mengisi layar penuh di atas latar theater; sudut kamera rendah/tinggi per bagian lagu; warna cahaya mengikuti isi lirik; bayangan jendela, kerai, daun, dan lemari; vignette dan bloom hanya di gaya yang cocok.
+- Gaya `bentuk` disusun ulang, `putar` tidak lagi melempar kata sebelumnya keluar layar; keduanya jauh lebih ringan.
+- Diperbaiki: wallpaper kosong setelah aplikasi masuk tray, huruf putih di kertas putih, teks terpotong, teks naik-turun, dan kamera melompat setelah jeda.
+
 ## 2.2812.4128 (2026-12-28)
 
 - Reaksi emoji di semua gaya lirik kinetik: pada kata tertentu (dan saat jeda panjang) emoji 3D dengan satu kata pendek muncul di sudut, dengan sembilan gerak. Daftarnya di `ui/src/lib/lyrics/kinetic/reactions.json`; bisa dimatikan.

@@ -38,8 +38,10 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 				if (stacked) {
 					let phrase: HTMLElement | undefined;
 					let length = 0;
+					// About five rows whatever the line: eight letters to a row made a tower of a long one.
+					const room = Math.max(8, Math.ceil(tl.rows[row].reduce((n, x) => n + x.text.length + 1, 0) / 5));
 					for (const x of tl.rows[row]) {
-						if (!phrase || length + x.text.length > 8) {
+						if (!phrase || length + x.text.length > room) {
 							phrase = box.appendChild(make('div', '', 'kx-phrase'));
 							length = 0;
 						}
@@ -68,11 +70,10 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 				// The words already down give way to the one landing, the nearest the most.
 				for (const other of pile.slice(0, n)) {
 					const ox = other.offsetLeft + other.offsetWidth / 2 - (el.offsetLeft + el.offsetWidth / 2);
-					const oy = other.offsetTop - el.offsetTop;
-					const push = 0.14 * Math.max(0, 1 - Math.hypot(ox, oy) / (el.offsetHeight * 4));
+					const push = 0.14 * Math.max(0, 1 - Math.hypot(ox, other.offsetTop - el.offsetTop) / (el.offsetHeight * 4));
 					if (push)
 						other.animate(
-							[{ translate: '0 0' }, { translate: `${Math.sign(ox) * push}em ${Math.sign(oy) * push}em`, offset: 0.35 }, { translate: '0 0' }],
+							[{ translate: '0 0' }, { translate: `${Math.sign(ox) * push}em 0`, offset: 0.35 }, { translate: '0 0' }],
 							{ duration: 520, delay: 190, easing: OUT }
 						);
 				}

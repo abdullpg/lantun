@@ -22,15 +22,13 @@ export function handwriting({ host, tl, calm }: Room): Scene {
 		note.append(p);
 	}
 	host.append(note);
-	const scroll = new Spring(0, 70, 15);
+	const scroll = new Spring(0, 70, 17);
 	let written = -1;
 	let first = true;
 	return {
 		show(i) {
-			spans.forEach((el, k) => {
-				if (k !== i) el.getAnimations().forEach((a) => a.cancel());
-				el.classList.toggle('kx-hit', k <= i);
-			});
+			if (written !== i) spans[written]?.getAnimations().forEach((a) => a.cancel());
+			spans.forEach((el, k) => el.classList.toggle('kx-hit', k <= i));
 			const at = Math.max(0, i);
 			const el = spans[at];
 			// The pen crosses the word in the time it is sung. A word already there stays as it is.

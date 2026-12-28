@@ -43,8 +43,8 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				// Every other section the desk is laid the other way round.
 					const flip = sectionsOf(tl)[row] % 2;
 					table.toggleAttribute('data-flip', !!flip);
-					cam.x.aim(reading ? (flip ? 9 : -9) : 0);
-				cam.s.aim(reading ? 1.12 : 1 + (row % 2) * 0.07);
+					cam.x.aim(reading ? (flip ? 5 : -5) : 0);
+				cam.s.aim(reading ? 1.06 : 1 + (row % 2) * 0.03);
 				cam.r.aim(row % 2 ? 1.4 : -1.4);
 			}
 			const upto = i < 0 ? 0 : tl.timed ? w.n + 1 : spans.length;

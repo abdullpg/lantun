@@ -16,6 +16,19 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2812.85904',
+		date: '2026-12-28',
+		body: `Build 2.2812.85904
+
+- **Island search works like Ctrl+K:** recent searches, saved lines, songs, artists and albums as you type, then every result in the panel.
+- **The panel stays open** until you click elsewhere, press Esc or pick a song.
+- **Drop or paste a link** on the island: YouTube and Spotify open straight away, anything else asks first.
+- **New Island settings tab:** size (normal, small, line), position, hover or click to open, and whether it opens on a new song. A passing pointer no longer opens it, and no tooltips inside it.
+- **Settings regrouped:** Lyrics and Screens groups, theater clock in its own section.
+- **Kinetic lyrics:** photos and paper fill the screen, camera angles and coloured light by section, soft window shadows; Shapes recomposed and Turn keeps words on screen, both much lighter.
+- **Fixed:** blank wallpaper after the app went to the tray, white text on white paper, clipped and bobbing words, the camera jumping after pause, and the island switch that never saved.`
+	},
+	{
 		version: '2.2812.4128',
 		date: '2026-12-28',
 		body: `Build 2.2812.4128

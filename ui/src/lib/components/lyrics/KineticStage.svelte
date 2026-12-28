@@ -2,7 +2,7 @@
 	// Theater mode's kinetic lyrics: the song's words drawn by one of the styles in `lyrics/kinetic`.
 	// The styles build and move their own nodes; this is the clock, the choice of style and the look.
 	// It follows the app's own settings: lyric font, romanization, translation, motion, frame rate.
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -10,6 +10,7 @@
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
 	import { frameAfter } from '$lib/motion/pace';
+	import { subscribeSpectrum } from '$lib/audio/spectrum.svelte';
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
 	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
@@ -67,7 +68,7 @@
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
 	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 1, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 1, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0 };
+	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0 };
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
@@ -168,9 +169,66 @@
 	let gloss = $state('');
 	/** A silence this long puts the record up. */
 	const PAUSE = 6000;
+	/** Looks that are a picture or a surface of their own: over theater's plain backdrop they fill
+	 *  the screen. With a rain or a scene chosen they lie on it as a sheet, so it stays in sight. */
+	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat']);
+	/** The look on stage, and whether theater's background is what stands behind it. */
+	let staged = $state('');
+	const under = $derived(follow && (glass || intro || !FULL.has(staged)));
+	// Theater's background and a look's own change places softly, whichever way it goes.
+	let wasUnder: boolean | undefined;
+	$effect.pre(() => {
+		const now = under;
+		untrack(() => {
+			const stage = veil?.parentElement;
+			if (stage && wasUnder !== undefined && now !== wasUnder && !calm && appearance.kineticMode !== 'light') {
+				if (now) dissolve();
+				else stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+			}
+			wasUnder = now;
+		});
+	});
+	// A stage that covers the screen hides the layers theater lays under it: they were animated
+	// unseen. Set once it has faded in over them, lifted the moment they are wanted again.
+	$effect(() => {
+		const room = veil?.parentElement?.parentElement;
+		if (!room || under || glass) return;
+		const timer = setTimeout(() => room.setAttribute('data-kx-covers', ''), 700);
+		return () => {
+			clearTimeout(timer);
+			room.removeAttribute('data-kx-covers');
+		};
+	});
 	/** The record is up because the next line is a while off. */
 	let waiting = $state(false);
+	let dots: HTMLElement | undefined = $state();
 	let wake = () => {};
+	/** The newest hit of the low end, 0 to 1, until a frame has taken it. */
+	let beat = 0;
+	// Full detail only: the camera swells on the drum. Listening turns mpv's analyzer filters on, so
+	// it stops with the music and with the window out of sight.
+	$effect(() => {
+		if (appearance.kineticMode !== 'max' || calm || playback.paused || !view.visible) return;
+		let floor = -60;
+		let before = -60;
+		let hit = 0;
+		return subscribeSpectrum((db) => {
+			const low = db.slice(0, Math.ceil(db.length / 5));
+			const level = low.reduce((a, b) => a + b, 0) / low.length;
+			// A beat is the low end jumping up, not merely being loud: a held bass note hits once.
+			const jump = level - before;
+			before = level;
+			floor += (level - floor) * 0.05;
+			const now = performance.now();
+			if (jump > 3 && level > floor + 2 && now - hit > 140) {
+				hit = now;
+				beat = Math.min(1, jump / 9);
+			}
+		});
+	});
+	/** The camera's own drift: [x in %, scale], in and back over 34 seconds. Sideways and in only: a
+	 *  turn or a rise moves every word on screen up or down. */
+	const DRIFT = [[-0.8, 1.01], [0.6, 1.025], [0.9, 1.012]];
 	/** A copy of the picture to leave behind. A canvas is cloned blank, so it is painted over. */
 	const copy = (el: HTMLElement) => {
 		const out = el.cloneNode(true) as HTMLElement;
@@ -220,20 +278,23 @@
 		const cam = { x: new Spring(0, 34, 11), s: new Spring(1, 26, 10) };
 		/** The push in once a line is all read. Stiff and a touch short of damped, so it lands hard. */
 		const punch = new Spring(0, 90, 14);
+		/** What is left of the last hit: a chorus arriving, and in full detail the drum. */
+		let thump = 0;
 		const react = reactor(document.documentElement.lang.startsWith('id') ? 'id' : 'en');
 		let reacted = -1;
 		let closed = -1;
-		/** How far the camera may close before a lit word touches the edge of the screen. */
+		/** How far the camera may close before a lit word, or the thing it is written beside, touches
+		 *  the edge of the screen. */
 		const spare = () => {
 			const view = host!.closest('.kx-stage')!.getBoundingClientRect();
 			const [cx, cy] = [view.left + view.width / 2, view.top + view.height / 2];
 			let most = 1;
-			for (const word of host!.querySelectorAll('.kx-hit, [data-singing]')) {
+			for (const word of host!.querySelectorAll('.kx-hit, [data-singing], .kx-still, .kx-cd, .kx-set-kaset, .kx-phone')) {
 				const b = word.getBoundingClientRect();
 				if (!b.width) continue;
 				const wide = Math.max(cx - b.left, b.right - cx) / (view.width / 2);
 				const tall = Math.max(cy - b.top, b.bottom - cy) / (view.height / 2);
-				most = Math.min(most, 0.96 / Math.max(wide, tall, 0.01) - 1);
+				most = Math.min(most, 0.92 / Math.max(wide, tall, 0.01) - 1);
 			}
 			return Math.max(0, most);
 		};
@@ -242,6 +303,11 @@
 		let cancel: (() => void) | null = null;
 		let last = 0;
 		let idle = 0;
+		/** The camera's own clock: it stands still with the music, so nothing jumps on the way back. */
+		let age = 0;
+		/** 0 while playing, easing to 1 in a pause: the camera steps back. */
+		let rest = 0;
+		let lastMs = NaN;
 		/** What a section is about, read from its own lines once. */
 		const moods = new Map<number, ReturnType<typeof moodOfLines>>();
 		const moodAt = (part: number) => {
@@ -249,7 +315,6 @@
 			if (mood === undefined) moods.set(part, (mood = moodOfLines(tl.rows.filter((_, r) => sectionsOf(tl)[r] === part))));
 			return mood;
 		};
-		const seed = [...(playback.now?.videoId ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0);
 		/** The way one look gives way to another, read from what is coming. */
 		const turnInto = (row: number, part: number): Turn => {
 			const rows = tl.rows.filter((_, r) => sectionsOf(tl)[r] === part);
@@ -273,12 +338,25 @@
 			// the words are measured.
 			const take = part % 3;
 			const root = el.closest<HTMLElement>('.kx-stage');
-			if (root) {
-				root.dataset.take = String(take);
-				// The pattern of light thrown over it: never the same two sections running.
-				root.dataset.gobo = String((part + STYLES.indexOf(next)) % 4);
-			}
+			const mood = moodAt(part);
+			// Written only when it changes: each one is a restyle of everything on the stage.
+			const dress = (key: string, value: string) => {
+				if (root && root.dataset[key] !== value) root.dataset[key] = value;
+			};
+			dress('take', String(take));
+			// The pattern of light thrown over it: never the same two sections running.
+			dress('gobo', String((part + STYLES.indexOf(next)) % 4));
+			// For the rules that dress the whole stage by the look: a `:has()` there is re-asked on every
+			// change in the page (docs/UI-PERFORMANCE.md).
+			dress('look', next);
+			dress('tone', mood || 'cover');
+			dress('angle', tl.chorus.has(row) ? 'low' : mood === 'sedih' || mood === 'pergi' || mood === 'malam' || take === 2 ? 'high' : 'eye');
 			shownPart = part;
+			// Which background stands behind depends on the look, and `brat` measures itself against it.
+			if (next !== staged) {
+				staged = next;
+				flushSync();
+			}
 			// Only another look is built afresh: the same one carries on where it was, so a chat keeps
 			// its messages and a page its writing.
 			if (next !== look) {
@@ -326,7 +404,7 @@
 				// A small move for each line, away from where its words lean.
 				const k = still || light ? 0 : 1;
 				cam.x.aim(-poseOf(row)[1] * 0.14 * k);
-				cam.s.aim(1 + (row % 3) * 0.022 * k);
+				cam.s.aim(1 + (row % 3) * 0.012 * k);
 				drawn = row;
 			}
 			const [lean, shift] = poseOf(row);
@@ -349,8 +427,12 @@
 					}
 				}
 			}
-			if (word && !still) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
-			if (changedPart && !settling && !still && !light) untrack(() => beam)?.burst(0.8);
+			// Light detail draws no lamp: nothing to aim, nothing to measure.
+			if (word && !still && !light) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
+			if (changedPart && !settling && !still && !light) {
+				untrack(() => beam)?.burst(0.8);
+				if (tl.chorus.has(row)) thump = 1;
+			}
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
@@ -400,7 +482,25 @@
 			let i = indexAt(tl.words, ms);
 			// A report a hair behind the running clock is no seek: the word stays, not sung twice.
 			if (i === at - 1 && tl.words[at] && tl.words[at].start - ms < 300) i = at;
-			if (i !== at || !scene) {
+			// A seek, "back" to the start, the window coming back far on: built again from there, so
+			// nothing of the other place is left on it, and brought in through a short blur.
+			const jumped = Math.abs(ms - lastMs) > 1500;
+			lastMs = ms;
+			if (jumped && scene && i !== at) {
+				reacts?.replaceChildren();
+				look = '';
+				drawn = shownPart = reacted = -1;
+				at = i;
+				idle = 0;
+				settling = true;
+				show();
+				settling = false;
+				if (!still && !light)
+					el.animate([{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)' }], {
+						duration: 420,
+						easing: 'cubic-bezier(.22,1,.36,1)'
+					});
+			} else if (i !== at || !scene) {
 				at = i;
 				idle = 0;
 				show();
@@ -414,7 +514,8 @@
 			// A song that opens on its words goes straight to them: no record card for a moment.
 			const card = (i < 0 && tl.words[0].start > 1500) || long || ms > tl.words[tl.words.length - 1].end + 5000;
 			waiting = card && !!next && next.start - from > PAUSE;
-			if (waiting) veil?.parentElement?.style.setProperty('--kx-wait', String(Math.min(1, Math.max(0, (ms - from) / (next.start - from)))));
+			// Written on the dots themselves: on the stage it restyled every word of it, every frame.
+			if (waiting) dots?.style.setProperty('--kx-wait', Math.min(1, Math.max(0, (ms - from) / (next.start - from))).toFixed(2));
 			if (card !== intro) {
 				dissolve();
 				intro = card;
@@ -426,17 +527,28 @@
 			const room = el.parentElement!;
 			const quiet = !still && !light && (i < 0 || ms > tl.words[i].end + 1800);
 			roam += ((quiet ? 1 : 0) - roam) * (1 - Math.exp(-dt * (quiet ? 0.9 : 5)));
-			const t = now / 1000;
+			if (!playback.paused) age += dt;
+			rest += ((playback.paused ? 1 : 0) - rest) * (1 - Math.exp(-dt * 3));
+			const t = age;
 			// Held by hand: a little float under everything, even while the words are coming.
 			const hold = still || light ? 0 : 1;
 			const floatX = (Math.sin(t * 0.73) * 0.32 + Math.sin(t * 1.31) * 0.14) * hold;
-			room.style.translate = `${cam.x.step(dt) + floatX + Math.sin(t * 0.42) * 3.2 * roam}% 0`;
+			// Out along the drift and back the same way, so it never jumps.
+			const way = 1 - Math.abs(((t / 17) % 2) - 1);
+			const leg = way < 0.5 ? 0 : 1;
+			const k = way * 2 - leg;
+			const [dx, grown] = DRIFT[leg].map((v, n) => v + (DRIFT[leg + 1][n] - v) * k * k * (3 - 2 * k));
+			thump = Math.max(beat, thump * Math.exp(-dt * 8));
+			beat = 0;
+			// A hit shakes the camera, sideways only: up and down reads as the words hopping.
+			const shake = thump * Math.sin(t * 52) * 0.4;
+			room.style.translate = `${cam.x.step(dt) + floatX + (dx + shake) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
 			// A take that never stops: in through one line, out through the next, so it has no jump.
 			const line = tl.words[Math.max(0, i)].row;
 			const [from_, to] = [tl.rows[line][0].start, tl.rows[line][tl.rows[line].length - 1].end];
 			const gone = Math.max(0, Math.min(1, (ms - from_) / Math.max(2500, to - from_)));
 			const eased = gone * gone * (3 - 2 * gone);
-			const push = 0.045 * (line % 2 ? eased : 1 - eased) * hold;
+			const push = 0.025 * (line % 2 ? eased : 1 - eased) * hold;
 			// Read to the end (the last word mostly sung), the camera goes in on the line, and pulls back
 			// as the next one starts. Pages and columns go in less: there is already plenty on them.
 			const on = tl.words[Math.max(0, i)];
@@ -445,14 +557,13 @@
 				// Measured once, as the line is finished, before the camera has moved.
 				if (closed !== on.row) {
 					closed = on.row;
-					punch.aim(Math.min(ZOOM[look] ?? 0.14, spare()));
+					punch.aim(Math.min((ZOOM[look] ?? 0.14) * 0.6, spare()));
 				}
 			} else {
 				closed = -1;
 				punch.aim(0);
 			}
-			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (0.09 + 0.05 * Math.sin(t * 0.26)) * roam);
-			room.style.rotate = `${Math.sin(t * 0.47) * 0.28 * hold + Math.sin(t * 0.19) * 1.4 * roam}deg`;
+			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (grown - 1 + thump * 0.025 - rest * 0.025) * hold + 0.03 * roam);
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
 			if (idle < 2 && view.visible) cancel = frameAfter(gap, draw);
@@ -543,11 +654,13 @@
 	data-mode={appearance.kineticMode}
 	data-foot={gloss ? '' : undefined}
 	data-auto={appearance.kineticStyle === 'auto' ? '' : undefined}
-	data-field={follow ? undefined : intro ? 'a' : field || undefined}
-	data-follow={follow ? '' : undefined}
+	data-field={under ? undefined : intro ? 'a' : field || undefined}
+	data-follow={under ? '' : undefined}
 	data-intro={intro ? '' : undefined}
 	data-full={full ? '' : undefined}
-	data-glass={glass || follow ? '' : undefined}
+	data-glass={glass || under ? '' : undefined}
+	data-scene={glass ? '' : undefined}
+	data-fill={follow && !under ? '' : undefined}
 	data-live={living ? '' : undefined}
 	data-side={side}
 	data-grade={grade}
@@ -557,6 +670,9 @@
 	style:--kx-wash={room.wash ? `url("${room.wash}")` : 'none'}
 	style:--kx-cover={playback.now?.thumbnail ? `url("${thumb(playback.now.thumbnail, 1200)}")` : 'none'}
 	data-still={calm || playback.paused ? '' : undefined}
+	data-paused={playback.paused ? '' : undefined}
+	data-calm={calm ? '' : undefined}
+	data-flat={appearance.kineticWide ? undefined : ''}
 	style:--kx-top={top}
 	style:--kx-bottom={bottom}
 	style:--kx-right={right}
@@ -582,7 +698,7 @@
 				<p class="kx-name truncate">{playback.now.title}</p>
 				<p class="truncate">{playback.now.artists}</p>
 			{#if waiting}
-				<p class="kx-wait" aria-hidden="true"><i style:--n={0}></i><i style:--n={1}></i><i style:--n={2}></i></p>
+				<p bind:this={dots} class="kx-wait" aria-hidden="true"><i style:--n={0}></i><i style:--n={1}></i><i style:--n={2}></i></p>
 			{/if}
 			</div>
 		{/key}
@@ -597,5 +713,5 @@
 		</div>
 	{/if}
 	<div bind:this={reacts} class="kx-reacts" aria-hidden="true"></div>
-	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i></div>
+	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i><i class="kx-vignette"></i></div>
 </div>

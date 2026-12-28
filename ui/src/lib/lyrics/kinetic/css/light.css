@@ -28,38 +28,36 @@
 		translate 0.6s cubic-bezier(0.22, 1, 0.36, 1),
 		scale 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-.kx-light > .kx-shafts {
-	top: -30cqh;
-	left: -25cqw;
-	width: 150cqw;
-	height: 160cqh;
-	transform-origin: 50% 0;
-	/* One broad soft fall of light, no spokes. */
-	background: conic-gradient(from 150deg at 50% 0, transparent, rgb(255 238 214 / 0.13) 30deg, transparent 60deg);
-	filter: blur(3cqh);
-	mask-image: linear-gradient(#000 20%, transparent 85%);
-	mix-blend-mode: screen;
-	transition: rotate 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-	animation: kx-shafts 5.5s ease-in-out infinite alternate;
-}
-@keyframes kx-shafts {
-	from {
-		opacity: 0.45;
-		scale: 0.92 1;
-	}
-	to {
-		opacity: 1;
-		scale: 1.12 1;
-	}
-}
 .kx-light > .kx-glare {
 	inset: 0;
 	opacity: 0;
 	background: radial-gradient(90% 90% at 24% 8%, #fff, #fff4dc 38%, rgb(255 214 160 / 0.7) 70%, rgb(255 190 140 / 0.35));
 }
-/* The word being sung gives off light of its own. */
-.kx-stage:not([data-still], [data-mode='light']) .kx [data-singing]:not(.kx-lit *) {
-	text-shadow: 0 0 0.35em rgb(255 244 214 / 0.85);
+/* The word being sung has a tight rim of light, the colour of its feeling where it names one. Only
+   on bare light lettering: on a card, a strip, a box or paper a halo reads as a smudge. */
+.kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
+	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'])
+	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
+	text-shadow: 0 0 0.18em color-mix(in oklab, var(--kx-feel, #fff4d6) 55%, transparent);
+}
+/* In a chorus, and only there, the light spills a little wider, in the colour of the section. */
+.kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
+	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'])
+	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
+	text-shadow:
+		0 0 0.16em color-mix(in oklab, var(--kx-feel, #fff4d6) 62%, transparent),
+		0 0 0.55em color-mix(in oklab, var(--kx-feel, var(--kx-tone, #ffe2b0)) 34%, transparent);
+}
+/* A lens falls off toward its corners: on the photographs and the one spotlit word only. Paper,
+   flat colour and a phone's screen are lit evenly. Over theater's background there is a vignette
+   already (`TheaterMode.svelte`): this one is for the looks that cover it. */
+.kx-light > .kx-vignette {
+	display: none;
+}
+.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-vignette {
+	display: block;
+	inset: 0;
+	background: radial-gradient(122% 112% at 50% 46%, transparent 50%, rgb(7 4 9 / 0.3) 76%, rgb(7 4 9 / 0.6));
 }
 .kx-stage[data-still] .kx-light > i {
 	animation-play-state: paused;
@@ -67,79 +65,44 @@
 .kx-stage:is([data-intro], [data-mode='light']) .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }
-/* A pattern of light over every scene: a window, a blind, leaves, one slanting fall. One element,
-   a flat colour shown through the pattern. On paper that colour is shade, since light cannot be
-   added to white; everywhere else it is light. */
-.kx-stage:not([data-mode='light'], [data-intro], [data-glass]) .kx-light > .kx-shafts {
-	top: -25cqh;
-	left: -20cqw;
-	width: 140cqw;
-	height: 150cqh;
-	rotate: none !important;
-	transform: rotate(-17deg) skewX(-14deg);
-	transform-origin: 50% 50%;
-	background: oklch(0.92 0.09 var(--kx-h));
-	mix-blend-mode: screen;
-	filter: blur(1.4cqh);
-	opacity: 0.2;
-	animation: kx-window 19s ease-in-out infinite alternate;
+/* Shadows thrown across a room, another for each section: a window, a blind, leaves outside, a
+   cupboard in the sun. Pictures (`catatan/uji/buat_bayang.py`) slid slowly, so there is no filter
+   or blend to paint again. Only on looks that stand in a room: a photograph, a phone's screen and
+   flat colour have their own light, and a chosen rain or scene is its own weather. */
+.kx-light > .kx-shafts {
+	display: none;
 }
-.kx-stage:is([data-field='putih'], [data-field='abu'], [data-field='kertas'], [data-field='polos'], [data-field='manila'], [data-field='cokelat'], [data-field='senja']):not([data-mode='light'], [data-intro], [data-glass]) .kx-light > .kx-shafts {
-	background: #8d6f48;
-	mix-blend-mode: multiply;
-	opacity: 0.42;
+.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='kolase'], [data-look='cd'], [data-look='senja'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf']):not([data-mode='light'], [data-intro], [data-scene]) .kx-light > .kx-shafts {
+	display: block;
+	inset: -4% -5%;
+	background: var(--kx-shadow, url('/bahan/bayang-jendela.webp')) center / cover;
+	animation: kx-window 23s ease-in-out infinite alternate;
 }
-/* A window and its bars. */
-.kx-stage[data-gobo='0'] .kx-light > .kx-shafts {
-	mask-image:
-		linear-gradient(90deg, #000 15%, transparent 25% 75%, #000 85%),
-		linear-gradient(#000 13%, transparent 23% 77%, #000 87%),
-		linear-gradient(90deg, transparent 48.4%, #000 49.4% 50.6%, transparent 51.6%),
-		linear-gradient(transparent 45.2%, #000 46.2% 47.8%, transparent 48.8%);
+.kx-stage[data-gobo='1'] {
+	--kx-shadow: url('/bahan/bayang-kerai.webp');
 }
-/* A blind. */
-.kx-stage[data-gobo='1'] .kx-light > .kx-shafts {
-	mask-image:
-		repeating-linear-gradient(transparent 0 6cqh, #000 8cqh 11cqh, transparent 13cqh),
-		radial-gradient(52% 46% at 70% 30%, #000 20%, transparent);
-	mask-composite: intersect;
+.kx-stage[data-gobo='2'] {
+	--kx-shadow: url('/bahan/bayang-daun.webp');
 }
-/* Leaves outside, stirring. */
-.kx-stage[data-gobo='2'] .kx-light > .kx-shafts {
-	mask-image:
-		radial-gradient(9% 4% at 22% 24%, #000 45%, transparent),
-		radial-gradient(5% 9% at 30% 31%, #000 45%, transparent),
-		radial-gradient(11% 5% at 17% 38%, #000 45%, transparent),
-		radial-gradient(7% 7% at 34% 18%, #000 45%, transparent),
-		radial-gradient(10% 4% at 74% 22%, #000 45%, transparent),
-		radial-gradient(5% 10% at 82% 33%, #000 45%, transparent),
-		radial-gradient(12% 6% at 70% 68%, #000 45%, transparent),
-		radial-gradient(6% 11% at 80% 76%, #000 45%, transparent),
-		radial-gradient(9% 5% at 26% 74%, #000 45%, transparent),
-		radial-gradient(14% 7% at 48% 84%, #000 45%, transparent),
-		radial-gradient(8% 4% at 58% 16%, #000 45%, transparent);
-	animation-duration: 6s;
+.kx-stage[data-gobo='3'] {
+	--kx-shadow: url('/bahan/bayang-lemari.webp');
 }
-/* One broad fall of light, the rest of the frame out of it. */
-.kx-stage[data-gobo='3'] .kx-light > .kx-shafts {
-	transform: rotate(22deg);
-	mask-image: linear-gradient(90deg, #000 26%, transparent 39% 57%, #000 72%);
+/* On a sheet the words are ink: the shadow is kept light enough to read through. */
+.kx-stage:is([data-field='polos'], [data-field='manila'], [data-field='cokelat'], [data-field='kertas']) .kx-light > .kx-shafts {
+	opacity: 0.6;
 }
 @keyframes kx-window {
 	from {
-		translate: -5cqw 0;
+		translate: -2% 0;
 	}
 	to {
-		translate: 6cqw 0;
+		translate: 2.5% 0;
 	}
-}
-.kx-stage[data-still] .kx-light > .kx-shafts {
-	animation-play-state: paused !important;
 }
 
 /* The looks with no picture of their own were flat: two colours turned from the cover pool across
    the frame and drift, one more for each section, with the floor in shadow. */
-.kx-stage:not([data-glass], [data-mode='light']):has(.kx:is([data-look='roda'], [data-look='sorot'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='layar'])) .kx-shade::after {
+.kx-stage:not([data-glass], [data-mode='light']):is([data-look='roda'], [data-look='sorot'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='layar']) .kx-shade::after {
 	display: block;
 	position: absolute;
 	inset: -30%;

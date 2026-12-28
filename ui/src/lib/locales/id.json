@@ -410,7 +410,12 @@
 		"scroll_to_end": "Gulir ke bawah",
 		"hide_panel": "Sembunyikan panel samping",
 		"mini_back": "Buka Lantun",
-		"mini_from": "Dari {name}"
+		"mini_from": "Dari {name}",
+		"link_other": "Bukan link YouTube atau Spotify",
+		"link_ask": "Buka di browser?",
+		"link_yes": "Buka",
+		"link_no": "Tidak",
+		"link_drop": "Lepaskan link di sini"
 	},
 	"home": {
 		"good_morning": "Selamat pagi",
@@ -795,7 +800,7 @@
 			"shown_when": "Ditampilkan ketika \"{setting}\" menyala"
 		},
 		"tabs": {
-			"stage_hint": "Latar, hujan, lirik kinetik, wallpaper, dan island.",
+			"stage_hint": "Latar, hujan, lirik kinetik, jam, dan wallpaper.",
 			"stage": "Theater & wallpaper",
 			"general": "Umum",
 			"general_hint": "Bahasa, saat aplikasi dibuka, dan jendela.",
@@ -841,7 +846,9 @@
 			"help_hint": "Pintasan, dukungan, dan diagnostik.",
 			"add_account_hint": "Masuk dengan akun Google lain, keduanya tetap tersimpan.",
 			"plugins": "Plugin",
-			"plugins_hint": "Tambahan kecil yang jalan di kotak pasir."
+			"plugins_hint": "Tambahan kecil yang jalan di kotak pasir.",
+			"island": "Island",
+			"island_hint": "Kapsul di tepi atas layar. Perubahan berlaku saat island muncul lagi."
 		},
 		"devices": {
 			"title": "Putar di mana saja",
@@ -883,7 +890,7 @@
 			"share_yes": "Bagikan"
 		},
 		"sections": {
-			"floating": "Wallpaper dan island",
+			"floating": "Wallpaper",
 			"background": "Latar",
 			"language": "Bahasa",
 			"activity": "Aktivitas",
@@ -908,7 +915,9 @@
 			"discord_links": "Dapat diklik",
 			"discord_buttons": "Tombol",
 			"colors": "Warna",
-			"interface": "Antarmuka"
+			"interface": "Antarmuka",
+			"clock": "Jam",
+			"closed": "Saat tertutup"
 		},
 		"general": {
 			"language": "Bahasa antarmuka",
@@ -1479,7 +1488,9 @@
 			"interface": "Antarmuka",
 			"integrations": "Integrasi",
 			"application": "Aplikasi",
-			"help": "Bantuan"
+			"help": "Bantuan",
+			"lyrics": "Lirik",
+			"screens": "Layar"
 		},
 		"queue_title": "Pengaturan antrean",
 		"translator": {
@@ -1607,6 +1618,26 @@
 			"short_network": "internet",
 			"short_files": "berkas",
 			"short_links": "tautan"
+		},
+		"island": {
+			"auto": "Muncul saat Lantun di belakang",
+			"auto_hint": "Turun saat Anda pindah ke aplikasi lain.",
+			"peek": "Membuka sebentar saat ganti lagu",
+			"peek_hint": "Jika mati, tetap tertutup sampai Anda menghampirinya.",
+			"size": "Ukuran",
+			"size_hint": "Yang lebih kecil menutupi lebih sedikit tab jendela di bawahnya.",
+			"size_normal": "Normal",
+			"size_small": "Kecil",
+			"size_line": "Garis",
+			"spot": "Posisi",
+			"spot_hint": "Di sepanjang tepi atas layar.",
+			"spot_left": "Kiri",
+			"spot_center": "Tengah",
+			"spot_right": "Kanan",
+			"open": "Cara membuka",
+			"open_hint": "Pada Klik, pointer yang sekadar lewat tidak membukanya.",
+			"open_hover": "Arahkan pointer",
+			"open_click": "Klik"
 		}
 	},
 	"downloads": {
@@ -3097,7 +3128,7 @@
 		"mode_label": "Mode",
 		"editorial": "Editorial",
 		"brat": "Brat",
-		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris: editorial, halaman buku, atau tulisan tangan.",
+		"lines_hint": "Lagu ini belum punya waktu per kata, jadi ditampilkan per baris. Sorot, Pita, Roda, Putar, Kolase, Pop, dan Paragraf butuh waktu per kata, jadi diganti Editorial.",
 		"color_label": "Warna",
 		"color_cover": "Dari sampul",
 		"color_own": "Pilih sendiri"

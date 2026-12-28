@@ -38,12 +38,16 @@ const COMPACT_KEY: &str = "mini_compact";
 /// shape the widget takes until the user picks the card.
 const ISLAND: (f64, f64) = (400.0, 100.0);
 /// The island with its search or playlists open: taller, from the same top edge.
-const ISLAND_OPEN: (f64, f64) = (400.0, 320.0);
+const ISLAND_OPEN: (f64, f64) = (400.0, 420.0);
+/// `"left"` or `"right"` of the top edge; anything else is the middle.
+const SPOT_KEY: &str = "island_spot";
 const ISLAND_KEY: &str = "mini_island";
 /// `"false"` when the island should not show by itself.
 const AUTO_KEY: &str = "island_auto";
 /// Set while the island is up on its own, beside the app rather than in its place.
 static AUTO: AtomicBool = AtomicBool::new(false);
+/// Set while the island waits for a yes or a no: it doesn't leave on its own until answered.
+static HELD: AtomicBool = AtomicBool::new(false);
 /// How long the app stays out of focus before the island comes down, and how long it takes to leave.
 const SETTLE: Duration = Duration::from_millis(500);
 const LEAVE: Duration = Duration::from_millis(260);
@@ -110,7 +114,7 @@ pub fn follow_focus(app: &AppHandle, focused: bool) {
 
 /// Send an island that came by itself back up, then take it down.
 async fn leave(app: &AppHandle) {
-    if !AUTO.load(Ordering::SeqCst) {
+    if !AUTO.load(Ordering::SeqCst) || HELD.load(Ordering::SeqCst) {
         return;
     }
     let _ = app.emit_to(LABEL, "island-leave", ());
@@ -124,6 +128,7 @@ async fn leave(app: &AppHandle) {
 
 /// Make the widget's window, hidden until its page is ready. **Main thread only.**
 fn build(app: &AppHandle) -> Result<(), String> {
+    HELD.store(false, Ordering::SeqCst);
     let auto = AUTO.load(Ordering::SeqCst);
     let asked = Instant::now();
     *ASKED.lock().unwrap() = Some(asked);
@@ -145,6 +150,8 @@ fn build(app: &AppHandle) -> Result<(), String> {
         .focused(!auto)
         // A square WM shadow around a rounded transparent window looks broken.
         .shadow(false)
+        // Tauri's own file drop would swallow a link dragged onto the island: the page takes it.
+        .disable_drag_drop_handler()
         // Positioned before it is shown, so it never flashes wherever the WM guessed first.
         .visible(false);
     let win = crate::http::proxied(win)
@@ -266,6 +273,18 @@ pub fn set_island(app: &AppHandle, island: bool) -> Result<(), String> {
     }
     let shape = size(app);
     reshape(app, &win, shape, island)
+}
+
+/// Keep the island up while it has a question open. Answered with the app back in front, an island
+/// that came by itself leaves then.
+pub fn hold(app: &AppHandle, on: bool) {
+    HELD.store(on, Ordering::SeqCst);
+    let main_focused =
+        app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
+    if !on && main_focused {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { leave(&app).await });
+    }
 }
 
 /// Grow the island for its panel, or shrink it back. `typing`: the search box needs the keyboard,
@@ -439,10 +458,15 @@ fn default_spot(
     let area = m.work_area();
     let px = |logical: f64| (logical * m.scale_factor()).round() as i32;
     if island {
-        return Some(PhysicalPosition::new(
-            area.position.x + (area.size.width as i32 - px(w)) / 2,
-            area.position.y,
-        ));
+        let free = area.size.width as i32 - px(w);
+        let spot = app.try_state::<Arc<AppState>>().and_then(|s| s.db.get_setting(SPOT_KEY));
+        let along = match spot.as_deref() {
+            Some("left") => 0,
+            // Short of the edge: the minimize, maximize and close buttons of a window sit there.
+            Some("right") => free - px(60.0),
+            _ => free / 2,
+        };
+        return Some(PhysicalPosition::new(area.position.x + along, area.position.y));
     }
     Some(PhysicalPosition::new(
         area.position.x + area.size.width as i32 - px(w + MARGIN),

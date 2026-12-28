@@ -53,6 +53,7 @@
 
 <div class="fixed inset-0 overflow-hidden bg-background text-foreground select-none">
 	<!-- The same layers theater lays under its words (`TheaterMode.svelte`). -->
+	<div class="contents" data-beneath>
 	{#if appearance.backdrop !== 'auto'}
 		<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
 	{:else}
@@ -73,6 +74,7 @@
 	{/if}
 	<div class="pointer-events-none absolute inset-0" style="background-image:radial-gradient(110% 90% at 50% 42%, transparent 25%, var(--background) 100%)"></div>
 	<div class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"></div>
+	</div>
 	{#if appearance.theaterClock}
 		<TheaterClock height="5rem" />
 	{/if}

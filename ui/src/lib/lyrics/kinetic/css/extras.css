@@ -36,7 +36,7 @@
 }
 @keyframes kx-beat {
 	35% {
-		scale: 1.05;
+		scale: 1.025;
 	}
 }
 
@@ -92,8 +92,13 @@
 	font: 400 min(1.8cqw, 3.3cqh) / 1.3 'Kx Note', cursive;
 	color: color-mix(in oklab, var(--foreground) 80%, transparent);
 	text-shadow:
-		0 0 0.25em var(--kx-bg, var(--background)),
-		0 0 0.7em var(--kx-bg, var(--background));
+		0 0 0.2em var(--kx-bg, var(--background)),
+		0 0 0.5em var(--kx-bg, var(--background)),
+		0 0 1em var(--kx-bg, var(--background));
+}
+/* The blurred flower in the foreground ducks under the translation. */
+.kx-stage[data-foot] .kx .kx-near {
+	bottom: -34cqh;
 }
 /* Only bare lettering makes room for them: a picture or a surface fills the stage to its edge. */
 .kx-stage[data-foot] .kx:is([data-look='sorot'], [data-look='tipo'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='senja'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='halaman'], [data-look='tulisan']) {

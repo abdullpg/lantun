@@ -38,7 +38,7 @@
 .kx-stage[data-follow][data-auto] .kx .kx-brat p {
 	max-width: min(66cqh, 76cqw);
 }
-.kx-stage:not([data-follow][data-auto]):has(.kx[data-look='brat']) .kx-gloss {
+.kx-stage:not([data-follow][data-auto])[data-look='brat'] .kx-gloss {
 	color: var(--kx-brat-ink);
 	text-shadow: none;
 }

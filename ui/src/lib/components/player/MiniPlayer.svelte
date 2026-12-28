@@ -27,6 +27,7 @@
 		ArrowExpand01Icon,
 		Playlist01Icon,
 		MoreHorizontalIcon,
+		Link01Icon,
 		RectangularIcon,
 		GoBackward15SecIcon,
 		GoForward15SecIcon
@@ -49,6 +50,9 @@
 	import LiveBadge from '../shell/LiveBadge.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
 	import IslandPanel from './IslandPanel.svelte';
+	import { parseYtLink } from '$lib/integrations/ytlink';
+	import { parseInviteLink } from '$lib/integrations/invite';
+	import { isSpotifyLink } from '$lib/library/import.svelte';
 	import { MOD, MUTE_COMBO } from '$lib/system/shortcuts';
 	import { fmtClock } from '$lib/player/clock';
 
@@ -59,11 +63,21 @@
 
 	// This window has its own JS state and `initApp(true)` stops short of the settings, so without
 	// this the widget never asked for a translation.
+	// The island's own settings (Settings ▸ Island) come with it: read once, when its window opens.
+	/** Half the closed island's width and its height, as drawn below: where the pointer counts. */
+	const PILL = { normal: [110, 34], small: [81, 25], line: [60, 10] } as const;
+	let islandSize = $state<keyof typeof PILL>('normal');
+	let islandOpen = 'hover';
+	/** Unknown until read, so a first song can't open one that was told not to. */
+	let islandPeek = $state<boolean>();
 	api.getSettings()
 		.then((s) => {
 			prefs.lyricsTranslate = s.lyrics_translate === 'true';
+			if (s.island_size === 'small' || s.island_size === 'line') islandSize = s.island_size;
+			islandOpen = s.island_open ?? 'hover';
+			islandPeek = s.island_peek !== 'false';
 		})
-		.catch(() => {});
+		.catch(() => (islandPeek = true));
 
 	const now = $derived(playback.now);
 	const shuffleOn = $derived(playback.queue.shuffle ?? false);
@@ -83,7 +97,9 @@
 	const island = $derived(width > 380 && width < 420);
 	// The island rests as a pill drawn inside its window, and opens under the pointer.
 	let opened = $state(false);
-	const pill = $derived(island && !opened);
+	let sized = $state(false);
+	let tall = $state(false);
+	const pill = $derived(island && !opened && !tall);
 	/** The island that came by itself is sent back up before its window goes. */
 	let leaving = $state(false);
 	$effect(() => {
@@ -95,17 +111,17 @@
 	// The island's panel. `sized` is the taller window with the panel in it, `tall` the card drawn down
 	// over it: the window grows first and shrinks last, so the card slides instead of popping.
 	let panelTab = $state<'search' | 'library' | 'queue' | 'lyrics'>('search');
-	let sized = $state(false);
-	let tall = $state(false);
 	async function openPanel(tab: typeof panelTab) {
 		panelTab = tab;
-		// The keyboard comes with the search tab, below.
-		await api.setMiniIslandPanel(true, false).catch(() => {});
+		opened = true;
+		// The keyboard comes too: a click elsewhere then takes it away, and that closes the panel.
+		await api.setMiniIslandPanel(true, true).catch(() => {});
 		sized = true;
 		tall = true;
 	}
 	function closePanel() {
-		if (!tall) return;
+		// An open question is closed by its own two buttons only.
+		if (!tall || askLink) return;
 		tall = false;
 		setTimeout(() => {
 			if (tall) return;
@@ -113,10 +129,39 @@
 			api.setMiniIslandPanel(false, false).catch(() => {});
 		}, motionMs(320));
 	}
-	// The tab turned to inside the panel: search needs the keyboard.
-	$effect(() => {
-		if (tall && panelTab === 'search') api.setMiniIslandPanel(true, true).catch(() => {});
-	});
+	// A link dropped on the island, or pasted into its search: YouTube and Spotify go straight to
+	// the app, anything else waits for a yes or a no.
+	let askLink = $state<string | null>(null);
+	let dragging = $state(false);
+	function takeLink(text: string): boolean {
+		const url = /(?:https?:\/\/|spotify:)[^\s"'<>]+/i.exec(text)?.[0];
+		if (!url) return false;
+		const yt = parseYtLink(url);
+		if (yt || isSpotifyLink(url) || parseInviteLink(url)) {
+			closePanel();
+			getCurrentWindow()
+				.emitTo('main', 'open-link', [url])
+				// A song just plays; a page or an import is something to look at.
+				.then(() => (yt?.kind === 'song' ? undefined : api.closeMini()))
+				.catch(() => {});
+		} else {
+			askLink = url;
+			api.holdMiniIsland(true).catch(() => {});
+			openPanel(panelTab);
+		}
+		return true;
+	}
+	function answerLink(open: boolean) {
+		if (open && askLink) api.openExternal(askLink).catch(() => {});
+		askLink = null;
+		api.holdMiniIsland(false).catch(() => {});
+		closePanel();
+	}
+	function onDrop(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		takeLink(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '');
+	}
 	// A dead or expired cover URL falls back to nothing drawn (full layout) or the plain logo tile
 	// (compact), never the browser's broken-image icon. Shared between the two layouts: only one
 	// is ever mounted at a time. Re-arms on every track change, mirroring HomeHero's backdrop.
@@ -134,8 +179,9 @@
 	let peekTimer: ReturnType<typeof setTimeout>;
 	$effect(() => {
 		const id = now?.videoId;
-		if (!island || !id || id === peekedAt) return;
+		if (!island || !id || id === peekedAt || islandPeek === undefined) return;
 		peekedAt = id;
+		if (!islandPeek) return;
 		peeking = true;
 		opened = true;
 		clearTimeout(peekTimer);
@@ -148,10 +194,12 @@
 	// The window never changes size: clicks go through it except over what is drawn. A window that
 	// ignores the mouse hears no pointer events, hence asking where it is. Where the desktop will not
 	// say (Wayland) it keeps the mouse and opens on hover.
+	let tracked = false;
 	$effect(() => {
 		if (!island) return;
 		const win = getCurrentWindow();
 		let away = 0;
+		let near = 0;
 		let ignoring = false;
 		const ignore = (on: boolean) => {
 			if (on === ignoring) return;
@@ -161,24 +209,29 @@
 		const poll = setInterval(async () => {
 			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()]).catch(() => null);
 			if (!asked?.[0]) return;
+			tracked = true;
 			const [p, at, k] = asked;
 			const x = (p.x - at.x) / k;
 			const y = (p.y - at.y) / k;
-			// The pill is the middle 220x34 of the window (`mini.rs`).
-			const inside = y >= 0 && (opened ? x >= 0 && x <= width && y <= height : Math.abs(x - width / 2) <= 110 && y <= 34);
+			// The pill is in the middle of the window's top edge (`mini.rs`).
+			const [half, high] = PILL[islandSize];
+			const inside = y >= 0 && (opened ? x >= 0 && x <= width && y <= height : Math.abs(x - width / 2) <= half && y <= high);
 			if (inside) {
 				away = 0;
-				opened = true;
-			} else if (tall) {
-				// Longer grace with the panel open, and none taken while the user is typing in it.
-				const typing = document.hasFocus() && document.activeElement instanceof HTMLInputElement;
-				if (!typing && ++away >= 12) {
+				// A pointer on its way to a tab under it passes; one that rests there opens it.
+				if (!opened && islandOpen === 'hover' && ++near >= 2) opened = true;
+			} else {
+				near = 0;
+				// With the panel open it stays: a click elsewhere, Esc or its own button closes it.
+				// Counted afresh each time, or a count left over folds the next opening at once.
+				if (!opened || tall || peeking) away = 0;
+				else if (++away >= 4) {
 					away = 0;
-					closePanel();
+					opened = false;
 				}
-			} else if (opened && !peeking && ++away >= 4) opened = false;
+			}
 			// A peek nobody is pointing at must not take clicks from what is under it.
-			ignore(!inside && (!opened || peeking));
+			ignore(!inside && !tall && (!opened || peeking));
 		}, 120);
 		return () => {
 			clearInterval(poll);
@@ -202,6 +255,7 @@
 	// A failed resize leaves the window, and so the layout, as it was: nothing to roll back.
 	const setCompact = (on: boolean) => api.setMiniCompact(on).catch(() => {});
 	const setIsland = (on: boolean) => {
+		if (askLink) return;
 		menuOpen = false;
 		sized = tall = false;
 		api.setMiniIsland(on).catch(() => {});
@@ -239,7 +293,9 @@
 	}
 	// Back to the app. The command destroys this very window, so its reply lands nowhere: the
 	// rejection is swallowed rather than left dangling.
-	const openApp = () => api.closeMini().catch(() => {});
+	const openApp = () => askLink || api.closeMini().catch(() => {});
+	const answerBtn =
+		'h-9 flex-1 cursor-pointer rounded-full text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 	const playBtn =
 		'flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:opacity-60';
 	let menuOpen = $state(false);
@@ -529,10 +585,14 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	data-tauri-drag-region={island ? undefined : 'deep'}
-	onpointerenter={island ? () => (opened = true) : undefined}
+	onpointerenter={island ? () => !tracked && islandOpen === 'hover' && (opened = true) : undefined}
 	onwheel={island ? islandWheel : undefined}
+	ondragover={island ? (e) => (e.preventDefault(), (dragging = opened = true)) : undefined}
+	ondragleave={island ? (e) => e.currentTarget.contains(e.relatedTarget as Node | null) || (dragging = false) : undefined}
+	ondrop={island ? onDrop : undefined}
 	data-pill={pill ? '' : undefined}
 	data-leaving={leaving ? '' : undefined}
+	data-size={island ? islandSize : undefined}
 	data-tall={tall ? '' : undefined}
 	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden bg-card text-foreground {island
 		? 'island'
@@ -542,6 +602,10 @@
 		<!-- One cover and one title, which travel between the pill and the open island; the rest slides
 		     in from outside the pill. Nothing is drawn twice and faded over itself. -->
 		<button class="island-pill island-move absolute inset-x-[90px] top-0 h-[34px] cursor-pointer" inert={!pill} onclick={() => (opened = true)} aria-label={t('player.mini_island')}></button>
+		{#if islandSize === 'line'}
+			<!-- Closed as a line: nothing but how far the song is. -->
+			<span class="island-line pointer-events-none absolute top-0 left-[145px] h-1.5 w-[110px]" style="--played:{now?.live ? 0 : progress * 100}%" aria-hidden="true"></span>
+		{/if}
 		<!-- Closed, the position is a ring round the cover, as on a Dynamic Island. -->
 		<div class="island-cover island-move absolute top-2 left-2.5 flex" style="--played:{now?.live ? 0 : progress}turn" inert={pill}>
 			{#key now?.videoId}
@@ -598,7 +662,33 @@
 		</div>
 		{#if sized}
 			<div class="island-drop island-move absolute inset-x-0 top-[100px] bottom-0 flex flex-col">
-				<IslandPanel bind:tab={panelTab} onclose={closePanel} />
+				{#if askLink}
+					<div class="island-ask flex flex-col items-center gap-2 px-7 pt-8 text-center" role="alertdialog" aria-labelledby="island-ask-title">
+						<span class="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">
+							<HugeiconsIcon icon={Link01Icon} class="size-5" />
+						</span>
+						<p id="island-ask-title" class="text-sm font-semibold">{t('player.link_other')}</p>
+						<p class="line-clamp-3 w-full select-text rounded-xl bg-foreground/8 px-3 py-2 text-xs break-all text-muted-foreground">{askLink}</p>
+						<p class="text-xs text-muted-foreground">{t('player.link_ask')}</p>
+						<div class="flex w-full gap-2 pt-1">
+							<!-- "No" takes the keyboard: Enter must not open a link nobody has read. -->
+							<button {@attach (node) => node.focus()} class="{answerBtn} bg-foreground/10 hover:bg-foreground/15" onclick={() => answerLink(false)}>
+								{t('player.link_no')}
+							</button>
+							<button class="{answerBtn} bg-primary text-primary-foreground hover:bg-primary/85" onclick={() => answerLink(true)}>
+								{t('player.link_yes')}
+							</button>
+						</div>
+					</div>
+				{:else}
+					<IslandPanel bind:tab={panelTab} onclose={closePanel} onlink={takeLink} />
+				{/if}
+			</div>
+		{/if}
+		{#if dragging}
+			<div class="island-catch pointer-events-none absolute inset-x-1.5 top-1.5 flex h-[88px] items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-primary bg-card/95 text-xs font-semibold">
+				<HugeiconsIcon icon={Link01Icon} class="size-4 text-primary" />
+				{t('player.link_drop')}
 			</div>
 		{/if}
 	{:else if compact}
@@ -786,8 +876,10 @@
 	.island {
 		clip-path: inset(0 0 calc(100% - 100px) 0 round 0 0 28px 28px);
 		translate: 0 0;
+		transform-origin: 50% 0;
 		transition:
 			clip-path 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+			scale 0.42s cubic-bezier(0.32, 0.72, 0, 1),
 			translate 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	/* One light, from the cover's corner, in the song's own accent: the face is not a flat slab. */
@@ -811,6 +903,25 @@
 	}
 	.island[data-pill] {
 		clip-path: inset(0 90px calc(100% - 34px) 90px round 0 0 17px 17px);
+	}
+	/* The smaller closed shapes: the same pill drawn three quarters the size, or only a line. */
+	.island[data-pill][data-size='small'] {
+		scale: 0.74;
+	}
+	.island[data-pill][data-size='line'] {
+		clip-path: inset(0 calc(50% - 55px) calc(100% - 6px) calc(50% - 55px) round 0 0 4px 4px);
+	}
+	.island[data-pill][data-size='line'] :is(.island-cover, .island-title, .island-bars) {
+		opacity: 0;
+	}
+	.island-line {
+		background: linear-gradient(90deg, var(--primary) var(--played), color-mix(in oklab, var(--foreground) 35%, transparent) 0);
+		opacity: 0;
+		transition: opacity 0.1s ease;
+	}
+	.island[data-pill] .island-line {
+		opacity: 1;
+		transition: opacity 0.2s ease 0.25s;
 	}
 	.island[data-leaving] {
 		translate: 0 -110%;
@@ -907,7 +1018,19 @@
 			filter: blur(6px);
 		}
 	}
-	:global(html[data-motion='off']) .island :is(.island-move, .island-change, .island-pop) {
+	.island-ask {
+		animation: island-rise 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+	}
+	.island-catch {
+		animation: island-catch 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+	}
+	@keyframes island-catch {
+		from {
+			opacity: 0;
+			scale: 0.9;
+		}
+	}
+	:global(html[data-motion='off']) .island :is(.island-move, .island-change, .island-pop, .island-ask, .island-catch) {
 		transition: none;
 		animation: none;
 	}

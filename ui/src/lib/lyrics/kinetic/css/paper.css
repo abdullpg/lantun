@@ -27,7 +27,9 @@
 	position: absolute;
 	top: 0;
 	left: 0;
-	width: 140cqw;
+	/* As wide as the stage: a wider one had every line cut at both sides. */
+	width: 100%;
+	padding: 0 10cqw;
 	font: 400 min(3.6cqw, 7.2cqh) / 1.5 var(--kx-book);
 	text-align: justify;
 	hyphens: auto;

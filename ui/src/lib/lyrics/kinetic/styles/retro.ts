@@ -7,7 +7,7 @@ import { OUT, make, type Room, type Scene } from './common.ts';
 const SETS = ['ketik', 'kaset', 'sampul', 'tv'] as const;
 const PHOTO = { ketik: 'mesin-ketik', kaset: 'kaset', sampul: 'sampul', tv: 'televisi' };
 // Every line frames the same thing anew and moves the lamp on it: [zoom, turn, lamp x, lamp y].
-const SHOTS = [[1, 0, -22, -14], [1.3, 0, 10, -6], [1.1, 2.6, 24, 9], [1.22, -2.4, -10, 14]];
+const SHOTS = [[1, 0, -22, -14], [1.14, 0, 10, -6], [1.06, 1.4, 24, 9], [1.1, -1.4, -10, 14]];
 
 export function retro({ host, tl, calm }: Room): Scene {
 	let set: (typeof SETS)[number] = 'ketik';
@@ -41,7 +41,7 @@ export function retro({ host, tl, calm }: Room): Scene {
 			const keys = [...el.children] as HTMLElement[];
 			keys.forEach((key, k) => key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: (k * lasts * 0.8) / keys.length, fill: 'backwards' }));
 			// The type bar strikes: the whole sheet gives a little.
-			area.animate([{ translate: '0 0.25cqh' }, { translate: '0 0' }], { duration: 110, easing: OUT });
+			area.animate([{ translate: '0.14cqw 0' }, { translate: '0 0' }], { duration: 110, easing: OUT });
 		} else if (set === 'tv') {
 			el.animate([{ opacity: 0, translate: '-0.3em 0', filter: 'blur(0.16em)' }, { opacity: 0.7, translate: '0.08em 0' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], {
 				duration: 240,
@@ -63,7 +63,7 @@ export function retro({ host, tl, calm }: Room): Scene {
 				}
 				const [zoom, turn, lx, ly] = SHOTS[row % SHOTS.length];
 				// The typewriter's sheet starts at the very top: pushed far in, its older lines are sliced off.
-				box.style.transform = calm ? '' : `scale(${set === 'ketik' ? Math.min(zoom, 1.1) : zoom}) rotate(${turn}deg)`;
+				box.style.transform = calm ? '' : `scale(${set === 'ketik' || set === 'kaset' ? Math.min(zoom, 1.06) : zoom}) rotate(${turn}deg)`;
 				lamp.style.transform = `translate(${lx}%, ${ly}%)`;
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => {

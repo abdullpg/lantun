@@ -37,7 +37,6 @@
 	import ColorPicker from '$lib/components/shell/ColorPicker.svelte';
 	import WallpaperSetting from './WallpaperSetting.svelte';
 	import { MODES as KINETIC_MODES, STYLES } from '$lib/lyrics/kinetic/core';
-	import IslandSetting from './IslandSetting.svelte';
 	import Segmented from '../shell/Segmented.svelte';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { LEVELS as ZOOM_LEVELS, setZoom, zoom } from '$lib/motion/zoom.svelte';
@@ -599,6 +598,17 @@
 				{@render row({ title: t('kinetic.live'), control: kineticLiveSwitch })}
 				{@render row({ title: t('kinetic.own_background'), control: kineticOwnSwitch })}
 				{@render row({ title: t('kinetic.reactions'), control: kineticReactSwitch })}
+				{@render row({ title: t('kinetic.wide_label'), below: kineticWideSlider })}
+				{@render row({
+					title: t('kinetic.color_label'),
+					control: kineticColorSelect,
+					below: appearance.kineticColor ? kineticColorPick : undefined
+				})}
+			</div>
+		</section>
+		<section class={GROUP}>
+			<h3 class={LABEL}>{t('settings.sections.clock')}</h3>
+			<div data-settings-card class={CARD}>
 				{@render row({
 					title: t('settings.themes.theater_clock'),
 					desc: t('settings.themes.theater_clock_hint'),
@@ -620,7 +630,6 @@
 			<h3 class={LABEL}>{t('settings.sections.floating')}</h3>
 			<div data-settings-card class={CARD}>
 				<div class="px-4 py-3"><WallpaperSetting /></div>
-				<div class="px-4 py-3"><IslandSetting /></div>
 			</div>
 		</section>
 		{:else}
@@ -954,6 +963,23 @@
 		checked={appearance.kineticOwnBackground}
 		onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })}
 	/>{/snippet}
+{#snippet kineticWideSlider()}<div class="mt-2">
+		<Slider type="single" thumbLabel={t('kinetic.wide_label')} max={100} step={5} value={appearance.kineticWide}
+			onValueChange={(kineticWide: number) => setAppearance({ kineticWide })} />
+	</div>{/snippet}
+{#snippet kineticColorSelect()}
+	<Select.Root type="single" value={appearance.kineticColor ? 'own' : 'cover'}
+		onValueChange={(v) => setAppearance({ kineticColor: v === 'own' ? appearance.kineticColor || '#e0487a' : '' })}>
+		<Select.Trigger class="w-44" aria-label={t('kinetic.color_label')}>{t(appearance.kineticColor ? 'kinetic.color_own' : 'kinetic.color_cover')}</Select.Trigger>
+		<Select.Content>
+			<Select.Item value="cover" label={t('kinetic.color_cover')}>{t('kinetic.color_cover')}</Select.Item>
+			<Select.Item value="own" label={t('kinetic.color_own')}>{t('kinetic.color_own')}</Select.Item>
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet kineticColorPick()}<div class="mt-3">
+		<ColorPicker value={appearance.kineticColor} onchange={(kineticColor) => setAppearance({ kineticColor })} />
+	</div>{/snippet}
 {#snippet kineticStyleSelect()}
 	<Select.Root type="single" value={appearance.kineticStyle} onValueChange={(v) => setAppearance({ kineticStyle: v as typeof appearance.kineticStyle })}>
 		<Select.Trigger class="w-44" aria-label={t('kinetic.style_label')}>{t(`kinetic.${appearance.kineticStyle}`)}</Select.Trigger>

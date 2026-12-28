@@ -125,9 +125,13 @@ Jendela kecil yang bisa digeser ke mana saja, dibuka dari tombol di bar judul. K
 
 <img src="assets/docs/lantun-mini.png" alt="Mini player penuh dengan antrean" width="600">
 
-Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Theater & wallpaper). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tengah atas layar sebagai pil kecil yang terbuka saat disorot, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
+Saat jendela utama diminimalkan, ditutup ke tray, atau tidak fokus, island muncul sendiri dari atas layar (bisa dimatikan di Settings > Island). Manualnya, di menu `…` ada **Jadikan island**: mini player menempel di tepi atas layar sebagai pil kecil yang terbuka saat pointer berhenti di atasnya, lengkap dengan lirik dan kontrol. Scroll mouse di atasnya mengatur volume.
 
-Saat tertutup, posisi lagu berupa cincin di sekeliling sampul. Saat disorot, ada gelombang air dengan waktu berjalan dan sisa (bisa digeser, dan beriak di bawah pointer), dan tombol di kiri lirik membuka panel: **cari** lagu, **pustaka** (playlist dan album), **antrean**, dan **sumber lirik**, tanpa membuka jendela utama.
+Saat tertutup, posisi lagu berupa cincin di sekeliling sampul. Saat disorot, ada gelombang air dengan waktu berjalan dan sisa (bisa digeser, dan beriak di bawah pointer), dan tombol di kiri lirik membuka panel: **cari** (seperti Ctrl+K), **pustaka** (playlist dan album), **antrean**, dan **sumber lirik**, tanpa membuka jendela utama. Panelnya tetap terbuka sampai diklik di tempat lain atau Esc.
+
+Seret atau tempel link ke island: link YouTube dan Spotify langsung dibuka, link lain ditanyakan dulu.
+
+Di **Settings > Island** bisa dipilih ukuran saat tertutup (normal, kecil, atau hanya garis), posisinya (kiri, tengah, kanan), dibuka dengan diam di atasnya atau klik, dan apakah ia membuka sebentar saat ganti lagu.
 
 ![Island dengan panel cari dan pustaka](assets/docs/lantun-island.png)
 

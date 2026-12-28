@@ -23,8 +23,10 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 				spans = [];
 				let band: HTMLElement | undefined;
 				let held = 0;
+				// About five strips at most: a long line set a word to a strip stood as a tower.
+				const wide = Math.max(WIDE, Math.ceil(tl.rows[row].reduce((n, x) => n + x.text.length + 1, 0) / 4));
 				for (const x of tl.rows[row]) {
-					if (!band || held + x.text.length > WIDE) {
+					if (!band || held + x.text.length > wide) {
 						band = stack.appendChild(make('p', '', `kx-band kx-band-${(stack.children.length + row) % 4}`));
 						held = 0;
 					}
@@ -37,7 +39,7 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 					// A wide band at full slant would ride over its neighbour.
 					if (el.offsetWidth > host.clientWidth * 0.5) el.style.rotate = `${stack.children.length % 2 ? 0.5 : -0.5}deg`;
 				}
-				const over = stack.offsetHeight / (host.clientHeight * 0.82);
+				const over = stack.offsetHeight / (host.clientHeight * 0.72);
 				if (over > 1) stack.style.fontSize = `${parseFloat(getComputedStyle(stack).fontSize) / over}px`;
 				if (turned && !calm && !light) {
 					wipe.style.background = ['#f5b800', '#0c0c0c', '#e8324a'][row % 3];

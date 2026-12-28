@@ -1,6 +1,6 @@
 {
 	"welcome": {
-		"news_title": "What\u0027s new",
+		"news_title": "What's new",
 		"news_hint": "Lantun {version}",
 		"done": "Done",
 		"next": "Next",
@@ -410,7 +410,12 @@
 		"scroll_to_end": "Scroll to bottom",
 		"hide_panel": "Hide side panel",
 		"mini_back": "Open Lantun",
-		"mini_from": "From {name}"
+		"mini_from": "From {name}",
+		"link_other": "Not a YouTube or Spotify link",
+		"link_ask": "Open it in your browser?",
+		"link_yes": "Open",
+		"link_no": "No",
+		"link_drop": "Drop the link here"
 	},
 	"home": {
 		"good_morning": "Good morning",
@@ -903,7 +908,7 @@
 			"shown_when": "Shown when “{setting}” is on"
 		},
 		"tabs": {
-			"stage_hint": "Background, rain, kinetic lyrics, wallpaper and the island.",
+			"stage_hint": "Backdrop, rain, kinetic lyrics, clock and wallpaper.",
 			"stage": "Theater & wallpaper",
 			"plugins": "Plugins",
 			"plugins_hint": "Small add-ons that run in a sandbox.",
@@ -949,7 +954,9 @@
 			"network_hint": "Proxy and stream clients.",
 			"help": "Help",
 			"help_hint": "Shortcuts, support and diagnostics.",
-			"add_account_hint": "Sign in with another Google account and keep both."
+			"add_account_hint": "Sign in with another Google account and keep both.",
+			"island": "Island",
+			"island_hint": "The capsule at the top of the screen. Changes show the next time it appears."
 		},
 		"devices": {
 			"title": "Play anywhere",
@@ -991,7 +998,7 @@
 			"share_yes": "Share"
 		},
 		"sections": {
-			"floating": "Wallpaper and island",
+			"floating": "Wallpaper",
 			"background": "Background",
 			"language": "Language",
 			"activity": "Activity",
@@ -1016,7 +1023,9 @@
 			"discord_links": "Clickable",
 			"discord_buttons": "Buttons",
 			"colors": "Colors",
-			"interface": "Interface"
+			"interface": "Interface",
+			"clock": "Clock",
+			"closed": "When closed"
 		},
 		"general": {
 			"language": "Interface language",
@@ -1587,7 +1596,9 @@
 			"interface": "Interface",
 			"integrations": "Integrations",
 			"application": "Application",
-			"help": "Help"
+			"help": "Help",
+			"lyrics": "Lyrics",
+			"screens": "Screens"
 		},
 		"queue_title": "Queue settings",
 		"translator": {
@@ -1607,6 +1618,26 @@
 			"key_refused": "Groq refused this key. Check it at console.groq.com/keys.",
 			"rate_limited": "Groq's usage limit is reached. Try again shortly.",
 			"not_groq_key": "That is not a Groq key. Groq keys start with gsk_ (made at console.groq.com), not Grok/xAI keys."
+		},
+		"island": {
+			"auto": "Show while Lantun is in the background",
+			"auto_hint": "It comes down when you switch to something else.",
+			"peek": "Open for a moment on a new song",
+			"peek_hint": "Off keeps it closed until you reach for it.",
+			"size": "Size",
+			"size_hint": "Smaller shapes cover less of the window tabs under them.",
+			"size_normal": "Normal",
+			"size_small": "Small",
+			"size_line": "Line",
+			"spot": "Position",
+			"spot_hint": "Along the top edge of the screen.",
+			"spot_left": "Left",
+			"spot_center": "Middle",
+			"spot_right": "Right",
+			"open": "Opens",
+			"open_hint": "With Click, passing the pointer over it does nothing.",
+			"open_hover": "Rest the pointer",
+			"open_click": "Click"
 		}
 	},
 	"downloads": {
@@ -3097,7 +3128,7 @@
 		"mode_label": "Detail",
 		"editorial": "Editorial",
 		"brat": "Brat",
-		"lines_hint": "This song has no word timing, so it is shown a line at a time: editorial, book page or handwritten.",
+		"lines_hint": "This song has no word timing, so it is shown a line at a time. Spotlight, Strips, Reel, Turn, Collage, Pop and Paragraph need word timing and use Editorial instead.",
 		"color_label": "Colour",
 		"color_cover": "From the cover",
 		"color_own": "Pick my own"

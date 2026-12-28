@@ -10,12 +10,12 @@
 }
 .kx .kx-phone {
 	position: absolute;
-	top: 2cqh;
+	top: 10cqh;
 	left: 50%;
 	display: flex;
 	flex-direction: column;
 	width: min(54cqh, 86cqw);
-	height: 96cqh;
+	height: 80cqh;
 	margin-left: calc(min(54cqh, 86cqw) / -2);
 	padding: 5.4cqh 1.8cqh 2cqh;
 	overflow: hidden;

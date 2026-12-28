@@ -1,6 +1,12 @@
-/* Film grain and the camera's slow drift. */
+/* Film grain. The camera's drift is in the stage's clock (`KineticStage.svelte`). */
+
+/* The clock moves the room every frame: on a layer of its own, or the words are painted again each
+   time (GPU 45% -> 70% on an Intel UHD 630 without it). */
+.kx-stage:not([data-mode='light']) .kx-room {
+	will-change: transform;
+}
 /* Film grain: one small noise tile, jumped about a few times a second. */
-.kx-stage[data-field]:not([data-mode='light'])::after {
+.kx-stage[data-field]:not([data-mode='light'], [data-fill])::after {
 	position: absolute;
 	inset: -12%;
 	z-index: 2;
@@ -26,22 +32,4 @@
 }
 .kx-stage[data-still]::after {
 	animation-play-state: paused;
-}
-/* The camera is never quite still: a slow drift in, the way a handheld shot sits. */
-.kx-stage:not([data-mode='light']) .kx-room {
-	animation: kx-camera 17s ease-in-out infinite alternate;
-}
-.kx-stage[data-still] .kx-room {
-	animation-play-state: paused;
-}
-@keyframes kx-camera {
-	from {
-		transform: translate(-0.8%, 0) rotate(-0.55deg) scale(1.01);
-	}
-	50% {
-		transform: translate(0.6%, 0) rotate(0.35deg) scale(1.055);
-	}
-	to {
-		transform: translate(0.9%, 0) rotate(0.65deg) scale(1.02);
-	}
 }

@@ -81,13 +81,16 @@ export function serveWallpaper(): () => void {
 					top: above / screen.height,
 					bottom: Math.max(0, screen.height - screen.availHeight - above) / screen.height
 				},
-				root: { className, lang: document.documentElement.lang, data: { ...dataset } },
+				// Without what is only true of this window: minimized, it says `data-hidden`, which holds
+				// every CSS animation, and on the page words that arrive by animation never showed.
+				root: { className, lang: document.documentElement.lang, data: { ...dataset, hidden: undefined, route: undefined, themeReveal: undefined } },
 				now: now && cover && cover.from === now.thumbnail ? { ...now, thumbnail: cover.data } : now,
 				theme: Object.fromEntries(INK.map((v) => [v, root.getPropertyValue(v).trim()]).filter(([, x]) => x)),
 				lyrics: now && nowLyrics.id === now.videoId ? nowLyrics.lyrics : null,
 				look: {
 					kineticStyle: appearance.kineticStyle,
-					kineticMode: appearance.kineticMode,
+					// Full detail listens to the player's spectrum, which only the app itself can read.
+					kineticMode: appearance.kineticMode === 'max' ? 'std' : appearance.kineticMode,
 					kineticColor: appearance.kineticColor,
 					kineticWide: appearance.kineticWide,
 					kineticLive: appearance.kineticLive,

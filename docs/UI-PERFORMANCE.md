@@ -456,3 +456,24 @@ Headless Edge 60 Hz, Windows, a song playing, medians of five.
   `--enable-low-end-device-mode` saved more and banded every gradient: not used.
 - **No leak** over 20 rounds of every page and both player views: nodes and listeners flat.
 
+
+## 2026-12-28, lirik kinetik
+
+Diukur di Intel UHD 630, i5-10400, Edge headless dengan GPU asli, 1080p. Angka GPU bergeser menurut
+waktu, jadi versi lama dan baru selalu diukur berselang-seling.
+
+Yang mahal, masing-masing di atas latar yang terus bergerak:
+
+| Penyebab | Beban | Yang dilakukan |
+|---|---|---|
+| Satu lapisan tembus pandang seluas layar | sekitar 10% GPU | tidak menambah lapisan; bayangan dan vignette hanya di gaya yang memerlukan |
+| `@property` dengan `inherits: true` yang ditransisikan | seluruh panggung dihitung ulang tiap frame (`editorial` 257 ms/s) | dihapus (41 ms/s) |
+| Lapisan lebih besar dari layar yang dimiringkan 3D (`brat`) | sekitar 27% GPU | `brat` tanpa lensa |
+| Grain dengan `mix-blend-mode: overlay` | sekitar 11% GPU | tidak di gaya yang penuh layar di atas theater |
+| Latar theater tetap beranimasi padahal tertutup penuh | sekitar 12% GPU | `data-kx-covers` menyembunyikan `[data-beneath]` |
+| Banyak bentuk kecil yang masing-masing beranimasi (`bentuk`) | GPU 39%, CPU 65% | dua bidang besar diam, dua kecil berputar: GPU 24%, CPU 35% |
+| Meja `putar`: kata terlempar jauh, kamera memperbesar penuh | GPU 34%, CPU 45% | susunan rapat dan zoom memperhitungkan kata sebelumnya: GPU 24%, CPU 31% |
+
+Sisa yang memang lebih mahal dari sebelumnya: `halaman`, `tulisan`, dan `kolase` naik 13 sampai 23
+poin GPU karena sekarang mengisi layar penuh, bukan kartu di tengah. Mode Ringan lebih hemat dari
+versi sebelumnya (rata-rata enam gaya: GPU 31,9 ke 26,1%, CPU 30,3 ke 28,1%).

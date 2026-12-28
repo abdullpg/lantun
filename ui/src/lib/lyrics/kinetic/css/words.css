@@ -149,7 +149,8 @@
 	width: 100%;
 	translate: 0 -50%;
 	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
-	font-size: min(11cqw, calc(62cqh / var(--rows, 1)));
+	/* Short of the height, with the camera's push and slant still to come. */
+	font-size: min(11cqw, calc(56cqh / var(--rows, 1)));
 	font-weight: 800;
 	letter-spacing: -0.03em;
 	line-height: 1.08;
@@ -177,6 +178,7 @@
 .kx .kx-strips {
 	font-family: var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
 	font-weight: var(--kx-weight, 400);
+	font-size: min(11cqw, calc(50cqh / var(--rows, 1)));
 	letter-spacing: 0.01em;
 	line-height: 1.2;
 }

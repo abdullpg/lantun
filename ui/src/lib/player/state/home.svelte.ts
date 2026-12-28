@@ -20,12 +20,19 @@ const PERSONAL_KEY = 'limusic:personal';
 
 export const personal = $state<Personal>(pl.empty());
 
-if (browser) {
+/** Take in what is stored: at launch, and whenever another window of ours writes it (the island
+ *  records its searches), so the next save here doesn't undo that. */
+export function reloadPersonal() {
 	try {
 		Object.assign(personal, pl.hydrate(JSON.parse(localStorage.getItem(PERSONAL_KEY) ?? 'null')));
 	} catch {
 		// Unreadable blob — start clean rather than break startup.
 	}
+}
+
+if (browser) {
+	reloadPersonal();
+	window.addEventListener('storage', (e) => e.key === PERSONAL_KEY && reloadPersonal());
 }
 
 export function savePersonal() {

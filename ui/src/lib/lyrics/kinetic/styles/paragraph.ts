@@ -12,19 +12,21 @@ export function paragraph({ host, tl, calm }: Room): Scene {
 	// The spaces sit between the spans, so the marker stops where its last word does.
 	p.append(...marks.map((m) => m.el), ...spans.flatMap((el) => [el, ' ']));
 	host.append(p);
-	const scroll = new Spring(0, 90, 17);
+	const scroll = new Spring(0, 90, 19);
 	let first = true;
 	return {
 		show(i) {
 			const at = Math.max(0, i);
 			const row = tl.words[at].row;
 			const rows: { top: number; left: number; w: number; h: number }[] = [];
+			// All the classes first, then all the measuring: taken in turn, each word was a layout of its own.
 			spans.forEach((el, k) => {
 				const same = tl.words[k].row === row;
-				const on = same && k <= i;
 				el.classList.toggle('kx-line', same);
-				el.classList.toggle('kx-hit', on);
-				if (!on) return;
+				el.classList.toggle('kx-hit', same && k <= i);
+			});
+			spans.forEach((el, k) => {
+				if (tl.words[k].row !== row || k > i) return;
 				const r = rows.find((r) => r.top === el.offsetTop);
 				if (r) r.w = el.offsetLeft + el.offsetWidth - r.left;
 				else rows.push({ top: el.offsetTop, left: el.offsetLeft, w: el.offsetWidth, h: el.offsetHeight });

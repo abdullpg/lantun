@@ -8,7 +8,7 @@ export function rotor({ host, tl, light, calm }: Room): Scene {
 	/** How many words stay on the table behind the newest. */
 	const KEPT = 6;
 	const world = host.appendChild(make('div', '', 'kx-world'));
-	const cam = { x: new Spring(0, 190, 25), y: new Spring(0, 190, 25), a: new Spring(0, 120, 16), s: new Spring(1, 160, 21) };
+	const cam = { x: new Spring(0, 190, 25), y: new Spring(0, 190, 28), a: new Spring(0, 120, 16), s: new Spring(1, 160, 21) };
 	let items: Item[] = [];
 	let shown = -2;
 	const place = (k: number) => {
@@ -35,12 +35,19 @@ export function rotor({ host, tl, light, calm }: Room): Scene {
 			const last = frame(prev);
 			const [lw, lh] = side ? [high, wide] : [wide, high];
 			const gap = high * 0.06;
-			const u = side > 0 ? Math.max(...laid.map((o) => o.u + o.w / 2)) + lw / 2 + gap
-				: side < 0 ? Math.min(...laid.map((o) => o.u - o.w / 2)) - lw / 2 - gap
-				: last.u - last.w / 2 + lw / 2;
-			const v = side > 0 ? last.v - last.h / 2 + lh / 2
-				: side < 0 ? last.v + last.h / 2 - lh / 2
-				: Math.max(...laid.map((o) => o.v + o.h / 2)) + lh / 2;
+			let u = last.u - last.w / 2 + lw / 2;
+			let v = side > 0 ? last.v - last.h / 2 + lh / 2 : last.v + last.h / 2 - lh / 2;
+			// Only the words level with the new one can be in its way. Measured against the whole table
+			// it landed far off, and the word it follows was left outside the screen.
+			if (side) {
+				const level = laid.filter((o) => Math.abs(o.v - v) < (o.h + lh) / 2);
+				u = side > 0
+					? Math.max(...level.map((o) => o.u + o.w / 2)) + lw / 2 + gap
+					: Math.min(...level.map((o) => o.u - o.w / 2)) - lw / 2 - gap;
+			} else {
+				const above = laid.filter((o) => Math.abs(o.u - u) < (o.w + lw) / 2);
+				v = Math.max(...above.map((o) => o.v + o.h / 2)) + lh / 2;
+			}
 			x = u * cos - v * sin;
 			y = u * sin + v * cos;
 		}
@@ -62,7 +69,19 @@ export function rotor({ host, tl, light, calm }: Room): Scene {
 			if (!now) return;
 			items.forEach((o, n) => (o.el.style.opacity = String(Math.max(0.2, 1 - (items.length - 1 - n) * 0.2))));
 			for (const c of [cam.x, cam.y, cam.a, cam.s]) Object.assign(c, feel(tl.words[i].end - tl.words[i].start));
-			const zoom = Math.min(2.2, (host.clientWidth * 0.56) / now.w, (host.clientHeight * 0.4) / now.h, next ? cam.s.to * 1.7 : Infinity);
+			let zoom = Math.min(2.2, (host.clientWidth * 0.52) / now.w, (host.clientHeight * 0.34) / now.h, next ? cam.s.to * 1.7 : Infinity);
+			const prev = items[items.length - 2];
+			if (prev) {
+				// The word before stays whole too, as far as the newest can still be read large: half a
+				// word past the edge looked like a fault.
+				const a = (now.turn * Math.PI) / 180;
+				const [cos, sin] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
+				const [dx, dy] = [prev.x - now.x, prev.y - now.y];
+				const flat = (prev.turn - now.turn) % 180 === 0;
+				const across = Math.abs(dx * cos + dy * sin) + (flat ? prev.w : prev.h) / 2;
+				const down = Math.abs(dy * cos - dx * sin) + (flat ? prev.h : prev.w) / 2;
+				zoom = Math.max(zoom * 0.55, Math.min(zoom, (host.clientWidth * 0.45) / across, (host.clientHeight * 0.4) / down));
+			}
 			for (const [spring, to] of [[cam.x, now.x], [cam.y, now.y], [cam.a, now.turn], [cam.s, zoom]] as const)
 				next ? spring.aim(to) : spring.set(to);
 			if (next && !calm && !light)

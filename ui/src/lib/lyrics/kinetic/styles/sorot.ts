@@ -21,8 +21,8 @@ export function sorot({ host, tl, light, calm }: Room): Scene {
 			const w = tl.words[i];
 			const old = lit;
 			// Gone fast, and dimmed from the start: two words never read on top of each other.
-			old?.animate([{ opacity: 0.45 }, { opacity: 0, scale: calm || light ? 1 : 2.8, filter: calm || light ? 'none' : 'blur(1.4cqh)' }], {
-				duration: 170,
+			old?.animate([{ opacity: 0.2 }, { opacity: 0, scale: calm || light ? 1 : 2.8, filter: calm || light ? 'none' : 'blur(1.4cqh)' }], {
+				duration: 80,
 				easing: 'cubic-bezier(.5,0,1,.6)',
 				fill: 'forwards'
 			}).finished.then(() => old.remove(), () => {});

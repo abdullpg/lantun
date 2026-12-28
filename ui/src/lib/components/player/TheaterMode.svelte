@@ -122,6 +122,7 @@
 	import BackdropStyle from '../settings/BackdropStyle.svelte';
 	import ColorPicker from '../shell/ColorPicker.svelte';
 	import WallpaperSetting from '../settings/WallpaperSetting.svelte';
+	import { Slider } from '$lib/components/ui/slider';
 
 	const close = () => (ui.theaterOpen = false);
 
@@ -612,6 +613,7 @@
 		<!-- === Backdrop: the cover's wash and light, drifting (TheaterBackdrop, no live filter), and
 		     over it the still vignette and floor. Behind the artwork-background setting, so the wash is
 		     still a one-click ablation. -->
+		<div class="contents" data-beneath>
 		{#if appearance.backdrop !== 'auto'}
 			<BackdropStyle
 				kind={appearance.backdrop}
@@ -647,6 +649,7 @@
 		<div
 			class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"
 		></div>
+		</div>
 	{/if}
 
 	<!-- === Top strip: where the queue came from, and the way out. === -->
@@ -723,12 +726,11 @@
 						<Switch checked={appearance.kineticReactions} disabled={!appearance.theaterKinetic}
 							onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })} />
 					</label>
-					<label class="block text-xs text-muted-foreground">
-						{t('kinetic.wide_label')}
-						<input type="range" min="0" max="100" step="5" value={appearance.kineticWide} disabled={!appearance.theaterKinetic}
-							oninput={(e) => setAppearance({ kineticWide: e.currentTarget.valueAsNumber })}
-							class="mt-1.5 w-full cursor-pointer accent-primary disabled:cursor-default disabled:opacity-40" />
-					</label>
+					<div class="text-xs text-muted-foreground">
+						<p class="mb-2">{t('kinetic.wide_label')}</p>
+						<Slider type="single" thumbLabel={t('kinetic.wide_label')} max={100} step={5} value={appearance.kineticWide}
+							disabled={!appearance.theaterKinetic} onValueChange={(kineticWide: number) => setAppearance({ kineticWide })} />
+					</div>
 					<!-- One angle of the colour wheel; every palette of the stage is turned from it. -->
 					<div role="group" aria-label={t('kinetic.color_label')}>
 						<p class="mb-1.5 text-xs text-muted-foreground">{t('kinetic.color_label')}</p>

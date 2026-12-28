@@ -39,7 +39,9 @@ export function tooltips(): () => void {
 	const show = () => {
 		// A title written during the wait (filled in once the pointer arrived) is the one to show.
 		if (host?.getAttribute('title')) hold(host);
-		if (!host?.isConnected || !text || alreadyShown(host, text)) return;
+		// Not in the island: it is 400px wide, and a bubble at every pause covered what was being read.
+		// The title is still held above, so the browser's own box doesn't come up instead.
+		if (!host?.isConnected || !text || host.closest('.island') || alreadyShown(host, text)) return;
 		tip = document.createElement('div');
 		tip.className = 'tip';
 		tip.setAttribute('aria-hidden', 'true');
