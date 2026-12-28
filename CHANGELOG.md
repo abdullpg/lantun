@@ -2,6 +2,15 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2812.181500 (2026-12-28)
+
+**Gerak**
+
+- Di semua gaya: huruf kata yang dinyanyikan bergerak satu per satu, kamera memukul dan berguncang, benda ikut bereaksi.
+- Lagu yang diulang difilmkan lain dari putaran sebelumnya.
+- Kata yang sudah dinyanyikan menetap di angkasa dan denyut; sorot di kata terakhir membesar jadi adegan berikutnya.
+- Bunga: teks menjauh dari tangkai dan barisnya lebih lega.
+
 ## 2.2812.173200 (2026-12-28)
 
 **Gaya lirik kinetik baru** (dipilih Otomatis, atau sendiri di setelan)

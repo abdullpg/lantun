@@ -21,6 +21,7 @@
 	import { thumb } from '$lib/library/thumb';
 	import { prefs } from './LyricsView.svelte';
 	import { SCENES, type Scene } from '$lib/lyrics/kinetic/styles';
+	import { mover } from '$lib/lyrics/kinetic/motion';
 	import { reactor, show as reactWith } from '$lib/lyrics/kinetic/react';
 	import '$lib/lyrics/kinetic/faces.css';
 	// In this order: later files win.
@@ -209,6 +210,16 @@
 			room.removeAttribute('data-kx-covers');
 		};
 	});
+	/** How many times each song has come round again: every time it is filmed differently. */
+	const laps = new Map<string, { n: number; far: boolean }>();
+	const lapOf = (ms: number) => {
+		const id = playback.now?.videoId ?? '';
+		const lap = laps.get(id) ?? { n: 0, far: false };
+		laps.set(id, lap);
+		if (ms > 30000) lap.far = true;
+		else if (lap.far && ms < 8000) [lap.n, lap.far] = [lap.n + 1, false];
+		return lap.n;
+	};
 	/** The record is up because the next line is a while off. */
 	let waiting = $state(false);
 	let dots: SVGElement | undefined = $state();
@@ -293,6 +304,8 @@
 		/** What is left of the last hit: a chorus arriving, and in full detail the drum. */
 		let thump = 0;
 		const react = reactor(document.documentElement.lang.startsWith('id') ? 'id' : 'en');
+		const move = mover();
+		let lap = 0;
 		let reacted = -1;
 		let closed = -1;
 		/** How far the camera may close before a lit word, or the thing it is written beside, touches
@@ -329,7 +342,7 @@
 		};
 		const show = () => {
 			const row = tl.words[Math.max(0, at)].row;
-			const next = lookFor(style, row, tl);
+			const next = lookFor(style, row, tl, lap);
 			const part = sectionsOf(tl)[row];
 			const changedPart = part !== shownPart;
 			// Each section is another take of the look (`../../lyrics/kinetic/css/takes.css`), set before
@@ -382,7 +395,7 @@
 				el.replaceChildren();
 				el.dataset.look = next;
 				el.toggleAttribute('data-sheet', sheeted && (scened || !FULL.has(next)));
-				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '' });
+				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '', lap });
 				if (turn)
 					el.animate(
 						[way === 2 ? { transform: 'scale(0.6)', opacity: 0 } : { transform: `translateX(${way ? -far : far}cqw)` }, { transform: 'none' }],
@@ -426,6 +439,7 @@
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
+			if (at >= 0 && !still && !light) move(el, next, word, row, !!tl.words[at].held, tl.chorus.has(row), lap);
 			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && (next === 'brat' || !FIELDS.has(next))) {
 				reacted = at;
 				const sung = tl.words[at];
@@ -497,11 +511,12 @@
 			else if (!anchor || playback.position !== heard)
 				anchor = reanchor(anchor, (heard = playback.position), now, playback.speed);
 			const ms = (anchor ? clockAt(anchor, now) : playback.position) * 1000 - offset;
+			lap = lapOf(ms);
 			let i = indexAt(tl.words, ms);
 			const coming = indexAt(tl.words, ms + EARLY);
 			if (
 				scene && coming === i + 1 && i >= 0 && ms >= tl.words[i].end &&
-				tl.words[coming].row !== tl.words[i].row && lookFor(style, tl.words[coming].row, tl) !== look
+				tl.words[coming].row !== tl.words[i].row && lookFor(style, tl.words[coming].row, tl, lap) !== look
 			)
 				i = coming;
 			// A report a hair behind the running clock is no seek: the word stays, not sung twice.

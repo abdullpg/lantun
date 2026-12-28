@@ -31,20 +31,21 @@ const RED: readonly Shot[] = ['jalan', 'jam'];
 export function denyut(room: Room): Scene {
 	const on = sheet(room, 'denyut');
 	// The red that bursts over the paper for the loud shots.
-	on.field.appendChild(make('i', '', 'kx-p-disc'));
+	const disc = on.field.appendChild(make('i', '', 'kx-p-disc'));
 	let line: HTMLElement | undefined;
 	let shot: Shot | undefined;
-	let run: HTMLElement | undefined;
 	let spans: Element[] = [];
 	return sung(room, {
 		build(texts, row) {
 			const { next, come } = turn(room, on.field, line, row);
 			line = next;
-			shot = shotOf(texts, row, shot);
-			// A line timed as a whole has no word to run along to.
-			if (shot === 'jalan' && !room.tl.timed) shot = 'lingkar';
+			shot = shotOf(texts, row + (room.lap ?? 0), shot);
 			next.dataset.shot = shot;
+			// A loud shot grows out of the mark left on the last word; a quiet one takes the mark back.
 			on.field.toggleAttribute('data-red', RED.includes(shot));
+			// It fades where it stands: shrinking back would sweep it across the new words.
+			disc.style.opacity = RED.includes(shot) ? '1' : '0';
+			if (RED.includes(shot)) disc.style.scale = '3.8';
 			on.ink(RED.includes(shot) ? '#fff6f3' : '#242022');
 			const [wide, high] = on.room();
 			const words = make('p', '');
@@ -68,6 +69,7 @@ export function denyut(room: Room): Scene {
 				} else {
 					next.append(make('i', '', 'kx-p-hand'), make('i', '', 'kx-p-hand kx-p-hand-short'), words);
 					spans = set();
+					inside(words, [parseFloat(side) * 0.64, parseFloat(side) * 0.4]);
 				}
 			} else if (shot === 'ombak') {
 				const wave = draw('svg', { viewBox: '0 0 100 60', class: 'kx-p-wave' }, next);
@@ -94,11 +96,10 @@ export function denyut(room: Room): Scene {
 				spans[key(texts)].classList.add('kx-p-key');
 				next.appendChild(words);
 				if (shot === 'jalan') {
-					run = words;
-					// No single word may be wider than the frame it is run through.
-					const long = Math.max(...spans.map((s) => (s as HTMLElement).offsetWidth));
-					if (long > wide * 0.9) words.style.fontSize = `${(parseFloat(getComputedStyle(words).fontSize) * wide * 0.9) / long}px`;
-				} else {
+					inside(words, [wide * 0.82, high * 0.72]);
+					beside(next, row);
+				}
+				else {
 					inside(words, [wide * (shot === 'satu' ? 0.9 : 0.66), high * (shot === 'satu' ? 0.8 : 0.6)]);
 					if (shot === 'lingkar') {
 						const loop = draw('svg', { viewBox: '0 0 200 100', class: 'kx-p-loop' }, next);
@@ -112,15 +113,20 @@ export function denyut(room: Room): Scene {
 			return spans as unknown as HTMLElement[];
 		},
 		lit(el, k) {
-			// The clock says one word at a time.
-			if (shot === 'jam') spans[k - 1]?.setAttribute('data-past', '');
-			if (shot !== 'jalan' || !run) return;
-			// The camera runs along the line to the word being sung; what would be cut fades instead.
-			const at = el.offsetLeft + el.offsetWidth / 2;
-			run.style.translate = `${run.offsetLeft + run.offsetWidth / 2 - at}px 0`;
-			const half = on.room()[0] * 0.58;
-			for (const s of spans as HTMLElement[])
-				s.toggleAttribute('data-far', s !== el && Math.abs(s.offsetLeft + s.offsetWidth / 2 - at) + s.offsetWidth / 2 > half);
+			// The last word of a line is marked, and that mark is where the next colour grows from.
+			if (k !== spans.length - 1 || !(el instanceof HTMLElement) || !line || RED.includes(shot!)) return;
+			const [to, from] = [el.getBoundingClientRect(), on.field.getBoundingClientRect()];
+			// The field may be shot at an angle: only its own width says how big a screen px is.
+			const k2 = on.field.offsetWidth / Math.max(1, from.width);
+			// Put in place unseen, then grown: it does not travel there.
+			disc.style.transition = 'none';
+			disc.style.scale = '0';
+			disc.style.translate = `${(to.x + to.width / 2 - from.x - from.width / 2) * k2}px ${(to.y + to.height / 2 - from.y - from.height / 2) * k2}px`;
+			void disc.offsetWidth;
+			disc.style.transition = '';
+			disc.style.opacity = '1';
+			disc.style.scale = String((to.width * k2 * 1.3) / Math.max(1, disc.offsetWidth));
+			el.setAttribute('data-mark', '');
 		}
 	});
 }

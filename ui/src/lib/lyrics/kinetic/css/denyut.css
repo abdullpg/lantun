@@ -30,10 +30,10 @@
 	border-radius: 50%;
 	background: radial-gradient(circle at 40% 34%, color-mix(in oklab, var(--p-red), #fff 14%), var(--p-red) 45%, color-mix(in oklab, var(--p-red), #000 22%));
 	scale: 0;
-	transition: scale 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+	transition: scale 0.55s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.2s;
 }
-.kx .kx-p-denyut[data-red] .kx-p-disc {
-	scale: 2.9;
+.kx .kx-p-denyut p span[data-mark] {
+	color: #fff6f3;
 }
 .kx .kx-p-denyut [data-shot] {
 	color: #242022;
@@ -66,22 +66,15 @@
 	letter-spacing: 0.02em;
 }
 .kx .kx-p-denyut [data-shot='bisik'] p {
-	max-width: 40cqw;
-	font-size: min(2.4cqw, 4cqh);
+	max-width: 52cqw;
+	font-size: min(5cqw, 9cqh);
 	letter-spacing: 0;
 	text-transform: lowercase;
 }
 .kx .kx-p-denyut [data-shot='jalan'] p {
-	max-width: none;
-	white-space: nowrap;
-	font-size: min(8.4cqw, 15cqh);
-	transition: translate 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.kx .kx-p-denyut [data-shot='jalan'] span {
-	transition: opacity 0.12s;
-}
-.kx .kx-p-denyut [data-shot='jalan'] span[data-far] {
-	opacity: 0;
+	max-width: 70cqw;
+	text-wrap: balance;
+	font-size: min(9cqw, 16cqh);
 }
 
 .kx .kx-p-denyut [data-shot='lingkar'] span.kx-p-key {
@@ -123,7 +116,7 @@
 	overflow: visible;
 	fill: currentColor;
 	text-transform: uppercase;
-	animation: kx-p-turn 24s linear infinite;
+	animation: kx-p-turn 11s linear infinite;
 }
 .kx .kx-p-round tspan {
 	fill-opacity: 0.3;
@@ -153,17 +146,12 @@
 	animation-duration: 18s;
 }
 .kx .kx-p-denyut [data-shot='jam'] p {
-	display: grid;
 	align-self: end;
 	justify-self: center;
-	margin-bottom: 26%;
-	font-size: min(6cqw, 10cqh);
-}
-.kx .kx-p-denyut [data-shot='jam'] p span {
-	grid-area: 1 / 1;
-}
-.kx .kx-p-denyut [data-shot='jam'] p span[data-past] {
-	visibility: hidden;
+	margin-bottom: 17%;
+	max-width: 30cqw;
+	text-wrap: balance;
+	font-size: min(4.4cqw, 7.6cqh);
 }
 
 .kx .kx-p-wave {
@@ -178,4 +166,28 @@
 .kx .kx-p-wave tspan.kx-p-echo {
 	fill: var(--p-red);
 	fill-opacity: 0.55;
+}
+
+/* Depth: a soft long shadow under the type, away from the lamp at the upper left. */
+.kx .kx-p-denyut [data-shot] p {
+	text-shadow: 0.03em 0.07em 0.02em rgb(0 0 0 / 0.14), 0.08em 0.2em 0.4em rgb(20 8 30 / 0.34);
+}
+/* The long line is set in sizes, not in one: the word that carries it towers, the rest step aside. */
+.kx .kx-p-denyut [data-shot='jalan'] p {
+	rotate: -4deg;
+	font-size: min(7cqw, 12cqh);
+}
+.kx .kx-p-denyut [data-shot='jalan'] p span:nth-of-type(3n) {
+	font-weight: 400;
+	font-stretch: 78%;
+}
+.kx .kx-p-denyut [data-shot='jalan'] span.kx-p-key {
+	display: block;
+	font-size: 2.1em;
+	font-weight: 900;
+	font-stretch: 118%;
+	line-height: 0.96;
+}
+.kx .kx-p-denyut [data-shot='jalan'] p {
+	line-height: 1.14;
 }

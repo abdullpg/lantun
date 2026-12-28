@@ -16,6 +16,15 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2812.181500',
+		date: '2026-12-28',
+		body: `Build 2.2812.181500
+
+- **Alive text in every look:** letters move one by one, the camera hits and shakes, things react to each word.
+- **A repeated song looks different** each time round.
+- **Sung words stay** on screen, and a mark on the last word grows into the next scene.`
+	},
+	{
 		version: '2.2812.173200',
 		date: '2026-12-28',
 		body: `Build 2.2812.173200

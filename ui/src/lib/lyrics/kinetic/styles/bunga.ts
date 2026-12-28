@@ -43,7 +43,7 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				if (first < spans.length) block.appendChild(make('p', '', 'kx-after')).append(...spans.slice(first).flatMap((el) => [el, ' ']));
 				garden.insertBefore(block, flash);
 				arrive(block, calm || light);
-				fit(block, host, 0.6);
+				fit(block, host, 0.38);
 				// Set low in some takes: a long line is made smaller rather than run off the bottom.
 				const tall = block.offsetHeight / Math.max(1, host.clientHeight * 0.92 - block.offsetTop);
 				if (tall > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / Math.sqrt(tall)}px`;

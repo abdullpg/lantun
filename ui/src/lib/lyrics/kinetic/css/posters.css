@@ -225,15 +225,6 @@
 		stroke-dashoffset: -3.7cqmin;
 	}
 }
-.kx .kx-p-tile {
-	position: absolute;
-	width: 20cqmin;
-	aspect-ratio: 1;
-	translate: -50% -50%;
-	border: 0.5cqmin solid #efeaff;
-	box-shadow: 0 0 2.4cqmin #9a7cff, inset 0 0 2.4cqmin #9a7cff;
-	animation: kx-p-turn 9s linear infinite;
-}
 .kx .kx-p-art {
 	position: absolute;
 	width: 30cqmin;
@@ -351,9 +342,6 @@
 .kx .kx-p-world span {
 	text-shadow: 0 0 0.08em #fff, 0 0 0.3em color-mix(in oklab, var(--p-glow), #fff 45%), 0 0 0.9em var(--p-glow);
 }
-.kx .kx-p-tile {
-	box-shadow: 0 0 2.4cqmin var(--p-glow), inset 0 0 2.4cqmin var(--p-glow);
-}
 
 /* Each look has more than one setting, changing with the lines (`data-v`). */
 .kx .kx-p-line[data-v='miring']:not([data-quiet]) {
@@ -382,16 +370,8 @@
 	text-transform: lowercase;
 	border-bottom: 0;
 }
-.kx .kx-p-thread:not([data-on]),
-.kx .kx-p-tile:not([data-on]) {
+.kx .kx-p-thread:not([data-on]) {
 	visibility: hidden;
-}
-.kx .kx-p-tile-1 {
-	border-radius: 50%;
-}
-.kx .kx-p-tile-2 {
-	outline: 0.3cqmin solid #efeaff;
-	outline-offset: 2cqmin;
 }
 
 /* Centred even when one word is wider than the column. */
@@ -403,14 +383,13 @@
 	max-width: none;
 }
 .kx .kx-p-world {
-	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1), scale 0.9s cubic-bezier(0.65, 0, 0.25, 1);
+	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1), scale 0.9s cubic-bezier(0.65, 0, 0.25, 1), rotate 0.9s cubic-bezier(0.65, 0, 0.25, 1);
 }
 .kx .kx-p-world b {
 	font-weight: inherit;
 }
 .kx .kx-p-world span,
-.kx .kx-p-thread,
-.kx .kx-p-tile {
+.kx .kx-p-thread {
 	transition: opacity 0.3s;
 }
 .kx .kx-p-world [data-far],
@@ -420,10 +399,6 @@
 
 .kx .kx-p-world [data-font='tulis'] span {
 	font: 400 min(16cqw, 26cqh) / 1.1 'Kx Script', cursive;
-}
-.kx .kx-p-angkasa[data-spot] {
-	background: conic-gradient(from 152deg at 50% 24%, transparent, rgb(255 255 255 / 0.11) 28deg, transparent 56deg),
-		radial-gradient(46cqw 52cqh at 50% 56%, color-mix(in oklab, var(--p-night), var(--p-glow) 26%), var(--p-night) 55%, #020104);
 }
 .kx .kx-p-burst {
 	position: absolute;
@@ -527,4 +502,70 @@
 .kx .kx-p-thing[src*='jepitan']:not(.kx-p-hang) {
 	width: 6cqmin;
 	rotate: 14deg;
+}
+
+/* A hand script in capitals cannot be read. */
+.kx .kx-p-balon p {
+	text-transform: lowercase;
+}
+/* Things wander far enough to be seen moving, and the low one keeps clear of the translation. */
+.kx .kx-p-float {
+	animation: kx-p-wander 5s ease-in-out infinite alternate;
+}
+.kx .kx-p-float-2 {
+	left: 68%;
+	top: 54%;
+	width: 19cqmin;
+}
+@keyframes kx-p-wander {
+	from {
+		translate: -4cqmin 2cqmin;
+		rotate: -16deg;
+	}
+	to {
+		translate: 5cqmin -4cqmin;
+		rotate: 26deg;
+		scale: 1.14;
+	}
+}
+
+.kx .kx-p-fly {
+	position: absolute;
+	width: 1.1cqmin;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 2cqmin 0.4cqmin var(--p-glow, #a58cff);
+	pointer-events: none;
+}
+/* Flowers: the words stand clear of the spray, with air between their lines. */
+.kx .kx-garden .kx-verse {
+	max-width: 36cqw;
+	line-height: 1.36;
+	letter-spacing: 0.02em;
+}
+.kx .kx-garden[data-take='0'] .kx-verse,
+.kx .kx-garden[data-take='2'] .kx-verse {
+	left: 4cqw;
+}
+.kx .kx-garden[data-take='0'] .kx-spray {
+	right: -11cqw;
+}
+.kx .kx-garden[data-take='1'] .kx-verse {
+	right: 4cqw;
+}
+.kx .kx-garden[data-take='1'] .kx-spray {
+	left: -15cqw;
+}
+
+.kx .kx-p-world {
+	transition: translate 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), scale 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), rotate 0.6s;
+}
+.kx .kx-p-balon [data-v='kiri'] span.kx-p-key {
+	border-left: 0;
+	padding-left: 0;
+}
+/* The blurred daisy lay over the last line, whichever side the words took. */
+.kx .kx-garden .kx-near {
+	display: none;
 }

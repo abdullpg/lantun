@@ -250,7 +250,7 @@ export function shotOf(texts: string[], row: number, last?: Shot): Shot {
 	return [...asked, ...rest].find((s) => s !== last)!;
 }
 
-const plans = new WeakMap<Timeline, Look[]>();
+const plans = new WeakMap<Timeline, Look[][]>();
 
 /** A song's own shuffle of the looks: the same every time for that song, another for the next. */
 function mix(text: string): number {
@@ -268,11 +268,13 @@ const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'denyut', 'blok', 'l
  *  look, the next in turn each time. Every other section takes, of the styles that fit it,
  *  the one its words or their shape ask for (the first time only), else the one gone unseen longest, the unseen
  *  ones in the song's own order; never the one just left. The same song always gets the same plan. */
-function plan(tl: Timeline): Look[] {
-	let out = plans.get(tl);
+function plan(tl: Timeline, lap: number): Look[] {
+	const kept = plans.get(tl) ?? [];
+	plans.set(tl, kept);
+	let out = kept[lap];
 	if (out) return out;
 	const at = sectionsOf(tl);
-	const song = tl.words.slice(0, 80).map((w) => w.text).join(' ');
+	const song = tl.words.slice(0, 80).map((w) => w.text).join(' ') + (lap ? ` ${lap}` : '');
 	const loud = tl.timed ? CHORUS : CHORUS_LINES;
 	let back = mix(song) % loud.length;
 	const seen = new Map<Look, number>();
@@ -298,16 +300,16 @@ function plan(tl: Timeline): Look[] {
 		last = pick;
 		while (out.length < to) out.push(pick);
 	}
-	plans.set(tl, out);
+	kept[lap] = out;
 	return out;
 }
 
 /** Which style draws a row. */
-export function lookFor(style: KineticStyle, row: number, tl: Timeline): Look {
+export function lookFor(style: KineticStyle, row: number, tl: Timeline, lap = 0): Look {
 	// A line at a time: only the styles that set whole lines.
 	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'];
 	if (style !== 'auto') return tl.timed || whole.includes(style) ? style : 'editorial';
-	return plan(tl)[row];
+	return plan(tl, lap)[row];
 }
 
 /** Which screen the `layar` style types into: one for a whole section. */

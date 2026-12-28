@@ -65,7 +65,7 @@ const CAMERA = [
 ].map((pair) => pair.map((transform) => ({ transform })));
 const moves = new WeakMap<HTMLElement, Animation>();
 /** The old line slides off as the new one slides in. */
-export function turn({ tl, calm }: Room, field: HTMLElement, old: HTMLElement | undefined, row: number) {
+export function turn({ tl, calm, lap = 0 }: Room, field: HTMLElement, old: HTMLElement | undefined, row: number) {
 	if (old) {
 		// The copy left behind starts where the camera had got to.
 		moves.get(old)?.commitStyles();
@@ -75,7 +75,7 @@ export function turn({ tl, calm }: Room, field: HTMLElement, old: HTMLElement | 
 	const next = field.appendChild(make('div', '', 'kx-p-line'));
 	const words = tl.rows[row];
 	const ms = Math.max(1400, Math.min(8000, words[words.length - 1].end - words[0].start + 400));
-	if (!calm) moves.set(next, next.animate(CAMERA[row % CAMERA.length], { duration: ms, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'forwards' }));
+	if (!calm) moves.set(next, next.animate(CAMERA[(row + lap) % CAMERA.length], { duration: ms, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'forwards' }));
 	return { next, come: () => old && arrive(next, calm, '100cqw') };
 }
 /** Shrink a line set in `em` until it is inside its room. */
@@ -113,7 +113,7 @@ export function blok(room: Room): Scene {
 				const all = texts.join(' ').length;
 				const count = texts.length < 3 ? texts.length : Math.min(4, Math.max(2, Math.round(Math.sqrt(all / 5))));
 				// Stacked even, one word given a row of its own, or the whole block tipped.
-				const shape = texts.length < 3 ? 'rata' : (['rata', 'besar', 'miring'] as const)[row % 3];
+				const shape = texts.length < 3 ? 'rata' : (['rata', 'besar', 'miring'] as const)[(row + (room.lap ?? 0)) % 3];
 				next.dataset.v = shape;
 				const big = key(texts);
 				const rows: HTMLElement[] = [];
@@ -166,7 +166,7 @@ export function cetak(room: Room): Scene {
 			on.ink('#14100f');
 			const said = texts.map(bare);
 			const again = said.find((t, k) => t.length > 1 && !SMALL.test(t) && said.indexOf(t) !== k);
-			const mode = again || texts.length === 1 ? 'kerumun' : row % 3 === 1 ? 'bingkai' : 'poster';
+			const mode = again || texts.length === 1 ? 'kerumun' : (row + (room.lap ?? 0)) % 3 === 1 ? 'bingkai' : 'poster';
 			next.dataset.mode = mode;
 			next.dataset.v = (['tengah', 'kiri', 'stabilo'] as const)[Math.floor(row / 2) % 3];
 			const big = key(texts);
@@ -226,7 +226,7 @@ export function balon(room: Room): Scene {
 			on.ink(row % 2 ? '#c8385f' : '#fff6ee');
 			const big = key(texts);
 			const spans = texts.map((t, k) => make('span', t, k === big ? 'kx-p-key' : ''));
-			next.dataset.v = (['tinggi', 'kiri', 'gemuk'] as const)[row % 3];
+			next.dataset.v = (['tinggi', 'kiri', 'gemuk'] as const)[(row + (room.lap ?? 0)) % 3];
 			const words = next.appendChild(make('p', ''));
 			words.append(...spans.flatMap((el) => [el, ' ']));
 			inside(words, on.room());
@@ -276,24 +276,28 @@ export function angkasa(room: Room): Scene {
 	/** A wide shot, a close one, a plain one, by line. */
 	let zoom = 1;
 	const look = (el: HTMLElement) => {
-		const at = el.offsetLeft + el.offsetWidth / 2;
-		world.style.scale = String(zoom);
-		world.style.translate = `${zoom * (on.field.clientWidth / 2 - at)}px 0`;
-		// What would stand half off the screen fades out instead.
-		const half = (on.room()[0] * 0.6) / zoom;
-		for (const n of world.querySelectorAll<HTMLElement>('span, .kx-p-tile, .kx-p-art'))
-			n.toggleAttribute('data-far', n !== el && Math.abs(n.offsetLeft + (n.tagName === 'SPAN' ? n.offsetWidth / 2 : 0) - at) + n.offsetWidth / 2 > half);
-		for (const n of world.querySelectorAll<SVGElement>('.kx-p-thread'))
-			n.toggleAttribute('data-far', Math.max(Math.abs(Number(n.dataset.from) - at), Math.abs(Number(n.dataset.to) - at)) > half * 1.25);
+		const said = [...el.parentElement!.querySelectorAll<HTMLElement>('span.kx-hit')];
+		const room_ = on.room()[0];
+		if (!said.includes(el)) said.push(el);
+		// Back as far as the screen needs, but not so far the words are lost: past that the oldest go.
+		while (said.length > 4 || (said.length > 1 && said[said.length - 1].offsetLeft + said[said.length - 1].offsetWidth - said[0].offsetLeft > room_ / 0.7)) said.shift();
+		const from = said[0].offsetLeft;
+		const to = Math.max(...said.map((s) => s.offsetLeft + s.offsetWidth));
+		const near = Math.min(zoom, room_ / Math.max(1, to - from));
+		world.style.scale = String(near);
+		world.style.translate = `${near * (on.field.clientWidth / 2 - (from + to) / 2)}px 0`;
+		for (const n of world.querySelectorAll<HTMLElement>('span, .kx-p-art')) n.toggleAttribute('data-far', !said.includes(n) && n.offsetLeft < from);
+		for (const n of world.querySelectorAll<SVGElement>('.kx-p-thread')) n.toggleAttribute('data-far', Number(n.dataset.to) < from);
 	};
 	return sung(room, {
 		build(texts, row) {
 			on.ink('#f1eaff');
-			zoom = [1, 0.62, 1.4][row % 3];
-			on.field.toggleAttribute('data-spot', row % 3 === 2);
+			const v = row + (room.lap ?? 0);
+			zoom = [1, 0.74, 1.12][v % 3];
+			world.style.rotate = `${[0, 4, -5, 3][v % 4]}deg`;
 			const group = world.appendChild(make('div', ''));
 			lines.push(group);
-			if (row % 3 === 1) group.dataset.font = 'tulis';
+			if (v % 3 === 1) group.dataset.font = 'tulis';
 			// Two lines back is out of sight.
 			if (lines.length > 3) lines.shift()!.remove();
 			const [wide, high] = on.room();
@@ -304,25 +308,19 @@ export function angkasa(room: Room): Scene {
 				const el = group.appendChild(make('span', ''));
 				el.append(...[...t].map((c) => make('b', c)));
 				if (room.tl.rows[row][k]?.held) el.dataset.held = '';
-				inside(el, [wide * 0.7, high * 0.4]);
+				inside(el, [wide * 0.5, high * 0.34]);
 				// A wave, stairs or an arch.
-				const way = row % 3;
-				const top = high * (way === 0 ? Math.sin((row + k) * 1.9) * 0.16
+				const way = v % 3;
+				const top = high * (way === 0 ? Math.sin((v + k) * 1.9) * 0.16
 					: way === 1 ? ((k % 4) - 1.5) * 0.11
 					: -Math.sin(((k + 0.5) / texts.length) * Math.PI) * 0.22 + 0.1);
 				el.style.left = `${x}px`;
 				el.style.top = `calc(50% + ${top}px)`;
-				el.style.rotate = `${Math.sin((row + k) * 2.7) * 9}deg`;
+				el.style.rotate = `${Math.sin((v + k) * 2.7) * 9}deg`;
 				// From the end of the word before, lower middle to lower middle.
 				const low = top + el.offsetHeight * 0.14;
 				if (end) thread(group, end[0], end[1], x - step * 0.08, low, (k % 2 ? -1 : 1) * high * 0.09).dataset.of = String(k);
 				end = [x + el.offsetWidth + step * 0.08, low];
-				if (!k) {
-					const tile = group.appendChild(make('i', '', `kx-p-tile kx-p-tile-${row % 3}`));
-					tile.dataset.of = String(k);
-					tile.style.left = `${x + el.offsetWidth / 2}px`;
-					tile.style.top = `calc(50% + ${top}px)`;
-				}
 				const drawn = DRAWINGS.find(([re]) => re.test(bare(t)));
 				if (drawn) {
 					const art = group.appendChild(make('i', '', `kx-p-art kx-p-${drawn[1]}`));
@@ -343,6 +341,14 @@ export function angkasa(room: Room): Scene {
 			el.parentElement?.querySelectorAll(`[data-of="${k}"]`).forEach((n) => n.setAttribute('data-on', ''));
 			if (calm) return;
 			[...el.children].forEach((c, j) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: j * 45, fill: 'backwards' }));
+			for (let k = 0; k < 7; k++) {
+				const spark = el.parentElement!.appendChild(make('i', '', 'kx-p-fly'));
+				spark.style.left = `${el.offsetLeft + el.offsetWidth * ((k + 0.5) / 7)}px`;
+				spark.style.top = `${el.offsetTop}px`;
+				const a = k * 2.4;
+				spark.animate([{ translate: '0 0', scale: 1, opacity: 1 }, { translate: `${Math.cos(a) * 13}cqmin ${Math.sin(a) * 13}cqmin`, scale: 0.2, opacity: 0 }], { duration: 900 + k * 90, easing: OUT, fill: 'forwards' })
+					.finished.then(() => spark.remove(), () => spark.remove());
+			}
 			if (!el.hasAttribute('data-held')) return;
 			const burst = el.parentElement!.appendChild(make('i', '', 'kx-p-burst'));
 			burst.style.left = `${el.offsetLeft + el.offsetWidth / 2}px`;
