@@ -414,38 +414,24 @@
 	clip-path: polygon(50% 0, 60% 32%, 85% 15%, 72% 43%, 100% 50%, 72% 58%, 85% 85%, 60% 69%, 50% 100%, 40% 69%, 15% 85%, 28% 58%, 0 50%, 28% 43%, 15% 15%, 40% 32%);
 }
 
-/* Bentuk: hand lettering among flat shapes. */
+/* Bentuk: hand lettering among photographs of small things. */
 .kx .kx-shapes {
 	position: absolute;
 	inset: 0;
 }
-.kx .kx-shape {
-	position: absolute;
+.kx .kx-shapes .kx-shape {
 	top: var(--y);
 	left: var(--x);
 	width: var(--s);
-	height: var(--s);
-	/* Flat, in the colour of the section: the large ones faint enough for words to cross them. */
-	background: color-mix(in oklab, var(--kx-tone, var(--primary)) 85%, transparent);
+	animation: kx-drift 9s ease-in-out infinite alternate;
+}
+/* The large ones float and are a little soft, so the words stay in front of them. */
+.kx .kx-shapes .kx-shape:nth-of-type(-n + 2) {
+	animation: kx-float 13s ease-in-out infinite alternate;
+	filter: blur(0.3cqmin) drop-shadow(2cqmin 3cqmin 3cqmin rgb(10 8 20 / 0.35));
 }
 .kx .kx-shapes[data-flip] > .kx-shape {
 	left: calc(100% - var(--x) - var(--s));
-}
-.kx .kx-orb {
-	border-radius: 50%;
-	background: color-mix(in oklab, var(--kx-tone, var(--primary)) 30%, transparent);
-}
-.kx .kx-ring {
-	border: 2.4cqh solid color-mix(in oklab, var(--foreground) 14%, transparent);
-	border-radius: 50%;
-	background: none;
-}
-/* The small ones turn, the two large ones float: moves only, which the compositor does alone. */
-.kx .kx-orb {
-	animation: kx-float 13s ease-in-out infinite alternate;
-}
-.kx .kx-ring {
-	animation: kx-float 17s ease-in-out -6s infinite alternate-reverse;
 }
 @keyframes kx-float {
 	from {
@@ -454,14 +440,6 @@
 	to {
 		translate: 3cqw -4cqh;
 	}
-}
-.kx .kx-square,
-.kx .kx-star {
-	animation: kx-drift 9s ease-in-out infinite alternate;
-}
-.kx .kx-star,
-.kx .kx-iris {
-	clip-path: polygon(50% 0, 62% 36%, 100% 38%, 69% 60%, 80% 96%, 50% 74%, 20% 96%, 31% 60%, 0 38%, 38% 36%);
 }
 @keyframes kx-drift {
 	from {
@@ -476,14 +454,11 @@
 .kx-stage[data-still] .kx .kx-shape {
 	animation-play-state: paused;
 }
-.kx .kx-iris {
-	position: absolute;
+.kx .kx-shapes .kx-iris {
 	top: calc(50% - 6cqh);
 	left: calc(50% - 6cqh);
 	width: 12cqh;
-	height: 12cqh;
 	opacity: 0;
-	background: var(--primary);
 }
 .kx .kx-letters-fly {
 	position: absolute;

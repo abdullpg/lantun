@@ -42,6 +42,8 @@
 	import '$lib/lyrics/kinetic/css/light.css';
 	import '$lib/lyrics/kinetic/css/takes.css';
 	import '$lib/lyrics/kinetic/css/brat.css';
+	import '$lib/lyrics/kinetic/css/posters.css';
+	import '$lib/lyrics/kinetic/css/denyut.css';
 	import '$lib/lyrics/kinetic/css/fx.css';
 
 	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
@@ -60,7 +62,7 @@
 	/** A scene (rain and the like) is behind the words: the fields turn to glass so it shows. */
 	const glass = $derived(appearance.backdrop !== 'auto');
 	/** How far the camera goes in on a line that has been read, where it is not the usual. */
-	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, senja: 0.08 };
+	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, stiker: 0.05, senja: 0.08, blok: 0.04, cetak: 0.03, balon: 0.04, denyut: 0.03 };
 	/** The camera's move from one look to the next. */
 	const PAN: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(.65,0,.25,1)' };
 	/** How long before its first word a new look sets off, about what it takes to be readable. */
@@ -70,7 +72,9 @@
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
 	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0 };
+	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0 };
+	/** Looks that are one field wider than the screen. */
+	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
@@ -177,7 +181,7 @@
 	const PAUSE = 6000;
 	/** Looks that are a picture or a surface of their own: over theater's plain backdrop they fill
 	 *  the screen. With a rain or a scene chosen they lie on it as a sheet, so it stays in sight. */
-	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat']);
+	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
 	/** The look on stage, and whether theater's background is what stands behind it. */
 	let staged = $state('');
 	const under = $derived(follow && (glass || intro || !FULL.has(staged)));
@@ -365,7 +369,7 @@
 				// new one over the old. Aside one way, the other, or straight through, by section.
 				const turn = !!look && !still && !light && !settling;
 				const way = part % 3;
-				const far = next === 'brat' || look === 'brat' ? 180 : 100;
+				const far = FIELDS.has(next) || FIELDS.has(look) ? 180 : 100;
 				if (turn) {
 					for (const old of el.parentElement!.querySelectorAll('.kx')) if (old !== el) old.remove();
 					const out = copy(el);
@@ -402,6 +406,7 @@
 				: next === 'bentuk' ? (block % 2 ? 'ungu' : 'putih')
 				: next === 'sinema' || next === 'retro' || next === 'gelombang' || next === 'lensa' || next === 'ketik' ? 'a'
 				: next === 'cd' ? 'abu'
+				: FIELDS.has(next) ? ''
 				: next === 'roda' || next === 'layar' || next === 'sorot' || next === 'bunga' || glass || (appearance.kineticLive && FLOWS.has(next)) ? (block % 2 ? 'b' : 'a')
 				: String(block % 3);
 			if (was && field !== was) dissolve();
@@ -421,7 +426,7 @@
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
-			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light) {
+			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && (next === 'brat' || !FIELDS.has(next))) {
 				reacted = at;
 				const sung = tl.words[at];
 				// A line timed as a whole is one "word": each of its words is asked in turn.

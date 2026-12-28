@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf } from './core.ts';
+import { chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -52,7 +52,7 @@ const sung = (ms: number) =>
 	);
 const quick = sung(2000);
 eq(lookFor('halaman', 0, quick), 'halaman');
-eq(['pop', 'brat', 'lensa', 'sorot', 'strip', 'tipo', 'bentuk'].includes(lookFor('auto', 3, { ...quick, chorus: new Set([3]) })), true);
+eq(['pop', 'brat', 'denyut', 'stiker', 'blok', 'lensa', 'sorot', 'cetak', 'strip', 'tipo', 'bentuk'].includes(lookFor('auto', 3, { ...quick, chorus: new Set([3]) })), true);
 // Sections: three to six lines each, shared out evenly; cut at a long break and around the chorus.
 const sizes = (at: number[]) => at.reduce((n, p) => ((n[p] = (n[p] ?? 0) + 1), n), [] as number[]);
 eq(sizes(sectionsOf(quick)), [6, 5, 5]);
@@ -96,7 +96,14 @@ eq(fitting(big, true).some((s) => s === 'putar' || s === 'kolase'), false);
 
 // What a section is about picks its look, whatever the turn-taking would have.
 const about = (text: string) => timeline([{ time_ms: 0, end_time_ms: 3000, text }]);
-eq(moodOf(about('angkat telepon dan baca pesan di malam ini').rows), ['ketik', 'layar', 'gelombang', 'senja']);
+eq(moodOf(about('angkat telepon dan baca pesan di malam ini').rows), ['ketik', 'layar', 'gelombang', 'senja', 'angkasa']);
+// And the shape of the lines: one word again and again, or very few to a line.
+eq(shapeOf(about('pergi pergi pergi saja').rows), ['cetak', 'blok']);
+eq(shapeOf(about('tetap di').rows), ['balon', 'angkasa']);
+eq(shapeOf(about('satu dua tiga empat lima').rows), []);
+// `denyut` picks a shot by the line, and never the one it just showed.
+eq(['out of time', 'around around', 'oh ohhh', 'head', 'satu dua tiga empat lima enam tujuh'].map((t) => shotOf(t.split(' '), 0)), ['jam', 'ombak', 'orbit', 'satu', 'jalan']);
+eq([shotOf(['waktu'], 0, 'jam') === 'jam', shotOf(['satu', 'dua', 'tiga'], 0, 'lingkar')], [false, 'jalan']);
 eq(moodOf(about('satu dua tiga').rows), []);
 eq([lookFor('auto', 0, about('baca pesan dari telepon')), lookFor('auto', 0, about('ombak di laut'))], ['ketik', 'gelombang']);
 

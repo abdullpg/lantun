@@ -1,0 +1,181 @@
+/* Denyut (`../styles/denyut.ts`): grainy paper, black type and one loud colour that follows what the
+   section says (`data-tone`). */
+.kx-stage {
+	--p-red: #e2373d;
+}
+.kx-stage:is([data-tone='sedih'], [data-tone='pergi'], [data-tone='malam']) {
+	--p-red: #2d4ea8;
+}
+.kx-stage[data-tone='cinta'] {
+	--p-red: #d61f62;
+}
+.kx-stage[data-tone='api'] {
+	--p-red: #e4491b;
+}
+.kx-stage[data-tone='senang'] {
+	--p-red: #c27a00;
+}
+.kx .kx-p-denyut {
+	background: radial-gradient(64cqw 72cqh at 40% 36%, #fdf6f4 30%, #f0e4e2 65%, #c9b8b8), url('/kertas/putih.webp') center / 50cqmax;
+	background-blend-mode: multiply;
+	color: #242022;
+	font-family: 'Kx Lebar', 'Kx Grot', sans-serif;
+	font-weight: 800;
+}
+/* A circle that grows from the middle until it is the whole field. */
+.kx .kx-p-disc {
+	grid-area: 1 / 1;
+	width: 100cqmin;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: radial-gradient(circle at 40% 34%, color-mix(in oklab, var(--p-red), #fff 14%), var(--p-red) 45%, color-mix(in oklab, var(--p-red), #000 22%));
+	scale: 0;
+	transition: scale 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.kx .kx-p-denyut[data-red] .kx-p-disc {
+	scale: 2.9;
+}
+.kx .kx-p-denyut [data-shot] {
+	color: #242022;
+}
+.kx .kx-p-denyut [data-shot='jalan'],
+.kx .kx-p-denyut [data-shot='jam'] {
+	color: #fff6f3;
+}
+.kx .kx-p-denyut p {
+	width: max-content;
+	max-width: 66cqw;
+	min-width: min-content;
+	margin: 0;
+	font-size: min(8cqw, 14cqh);
+	line-height: 1.04;
+	letter-spacing: -0.035em;
+	text-transform: uppercase;
+}
+.kx .kx-p-denyut b {
+	display: inline-block;
+	font-weight: inherit;
+}
+
+.kx .kx-p-denyut [data-shot='satu'] p {
+	font-size: min(17cqw, 30cqh);
+	color: var(--p-red);
+}
+.kx .kx-p-denyut [data-shot='sebar'] p {
+	font-size: min(16cqw, 27cqh);
+	letter-spacing: 0.02em;
+}
+.kx .kx-p-denyut [data-shot='bisik'] p {
+	max-width: 40cqw;
+	font-size: min(2.4cqw, 4cqh);
+	letter-spacing: 0;
+	text-transform: lowercase;
+}
+.kx .kx-p-denyut [data-shot='jalan'] p {
+	max-width: none;
+	white-space: nowrap;
+	font-size: min(8.4cqw, 15cqh);
+	transition: translate 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.kx .kx-p-denyut [data-shot='jalan'] span {
+	transition: opacity 0.12s;
+}
+.kx .kx-p-denyut [data-shot='jalan'] span[data-far] {
+	opacity: 0;
+}
+
+.kx .kx-p-denyut [data-shot='lingkar'] span.kx-p-key {
+	display: block;
+	font-size: 1.7em;
+	color: var(--p-red);
+}
+.kx .kx-p-loop {
+	position: absolute;
+	left: -12%;
+	top: -20%;
+	width: 124%;
+	height: 140%;
+	overflow: visible;
+	fill: var(--p-red);
+	pointer-events: none;
+}
+.kx .kx-p-loop path {
+	fill: none;
+	stroke: var(--p-red);
+	stroke-width: 1.3;
+	stroke-linecap: round;
+	stroke-dasharray: 1;
+	animation: kx-p-ink 0.7s 0.15s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+@keyframes kx-p-ink {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+/* A clock face of type, and type round the cover. */
+.kx .kx-p-denyut [data-shot='jam'] > *,
+.kx .kx-p-denyut [data-shot='orbit'] > * {
+	grid-area: 1 / 1;
+}
+.kx .kx-p-round {
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	fill: currentColor;
+	text-transform: uppercase;
+	animation: kx-p-turn 24s linear infinite;
+}
+.kx .kx-p-round tspan {
+	fill-opacity: 0.3;
+}
+.kx .kx-p-round tspan.kx-hit,
+.kx .kx-p-wave tspan.kx-hit {
+	fill-opacity: 1;
+}
+.kx .kx-p-print {
+	width: 52%;
+	aspect-ratio: 4 / 3;
+	background: var(--kx-cover, linear-gradient(transparent, transparent)) center / cover, linear-gradient(135deg, var(--p-red), #242022);
+	box-shadow: 1cqmin 2.4cqmin 6cqmin rgb(40 14 16 / 0.36);
+	rotate: -3deg;
+}
+.kx .kx-p-hand {
+	align-self: center;
+	justify-self: center;
+	width: 1cqmin;
+	height: 46%;
+	background: linear-gradient(transparent 4%, currentColor 4% 52%, transparent 52%);
+	animation: kx-p-turn 3s linear infinite;
+}
+.kx .kx-p-hand-short {
+	height: 32%;
+	width: 1.5cqmin;
+	animation-duration: 18s;
+}
+.kx .kx-p-denyut [data-shot='jam'] p {
+	display: grid;
+	align-self: end;
+	justify-self: center;
+	margin-bottom: 26%;
+	font-size: min(6cqw, 10cqh);
+}
+.kx .kx-p-denyut [data-shot='jam'] p span {
+	grid-area: 1 / 1;
+}
+.kx .kx-p-denyut [data-shot='jam'] p span[data-past] {
+	visibility: hidden;
+}
+
+.kx .kx-p-wave {
+	height: auto;
+	overflow: visible;
+	fill: currentColor;
+	text-transform: uppercase;
+}
+.kx .kx-p-wave tspan {
+	fill-opacity: 0.12;
+}
+.kx .kx-p-wave tspan.kx-p-echo {
+	fill: var(--p-red);
+	fill-opacity: 0.55;
+}

@@ -2,11 +2,24 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## Belum dirilis
+## 2.2812.173200 (2026-12-28)
 
-- Lirik kinetik: pergantian gaya dan baris sekarang digeser seperti kamera, yang lama dan baru terlihat bersamaan; gaya baru berangkat sedikit sebelum katanya dinyanyikan.
-- Diperbaiki: `brat` mendadak mengecil jadi kartu saat berpindah, kamera lensa lebar masih bergeser beberapa detik sesudah ganti gaya, teks kaset keluar dari label, layar TV terlihat tempelan, kartu piringan berkedip, dan gerak yang melampaui target lalu kembali.
-- Lingkaran di gaya `bentuk` ikut bergerak.
+**Gaya lirik kinetik baru** (dipilih Otomatis, atau sendiri di setelan)
+
+- **Blok**: huruf lebar ditumpuk jadi blok, kata kuncinya menjulang.
+- **Cetak**: lembar cetak merah-hitam; kata yang diulang mengerumun, atau sampul lagu dijepit di tali.
+- **Pernak-pernik**: bidang dua warna dengan benda asli (bebek karet, dadu, kelereng, kaset) melayang.
+- **Angkasa**: serif bercahaya di langit malam, kamera menyusuri kata lewat garis putus-putus.
+- **Denyut**: tiap baris dapat adegan sesuai isinya (jam, ombak teks, lingkaran di sekitar sampul, kata dilingkari, garis panjang), tidak sama dua kali berturut.
+- Sudut kamera dan warna mengikuti baris dan suasana lirik. Otomatis juga membaca kata yang diulang dan panjang baris.
+- **Bentuk** ganti nama jadi **Barang**: lingkaran dan bintang gambar diganti foto benda.
+- **brat** kini dua pilihan: **brat** selalu penuh layar, **brat stiker** selalu kartu stiker.
+
+**Perbaikan**
+
+- Pergantian gaya dan baris digeser seperti kamera, yang lama dan baru terlihat bersamaan; gaya baru berangkat sedikit sebelum katanya dinyanyikan.
+- `brat` mendadak mengecil jadi kartu saat berpindah, kamera lensa lebar masih bergeser sesudah ganti gaya, teks kaset keluar dari label, layar TV terlihat tempelan, kartu piringan berkedip, dan gerak yang melampaui target lalu kembali.
+- Island: pil tab yang digeser mengecil dan tertinggal dari penunjuk.
 - Tab lirik di island menunjukkan isi tiap sumber, seperti pemilih sumber di aplikasi.
 
 ## 2.2812.150602 (2026-12-28)

@@ -71,7 +71,8 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
   [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk),
   [Gochi Hand](https://fonts.google.com/specimen/Gochi+Hand) and
   [EB Garamond](https://github.com/octaviopardo/EBGaramond12),
-  [Mynerve](https://github.com/carolinashort/MyNerve), SIL Open Font License 1.1. Licence texts
+  [Mynerve](https://github.com/carolinashort/MyNerve),
+  [Archivo](https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1. Licence texts
   are next to the files in `ui/static/fonts/`.
 - Paper photographs Paper001, Paper005 and Paper006 from [ambientCG](https://ambientcg.com), CC0 1.0,
   resized and saved as WebP in `ui/static/kertas/`.
@@ -100,6 +101,15 @@ All CC0 1.0. Cropped, cut out from their grounds or darkened, and saved as WebP.
 - `piringan`: [Danchhi gramophone record](https://commons.wikimedia.org/wiki/File:Danchhi_gramophone_record.jpg) (Wikimedia Commons).
 - `bunga/anggrek`: [White Orchid2](https://commons.wikimedia.org/wiki/File:White_Orchid2.jpg) (Wikimedia Commons).
 - `bunga/aster`: [Fleabane With Black Background](https://commons.wikimedia.org/wiki/File:Fleabane_With_Black_Background.jpg) (Wikimedia Commons).
+
+## Kinetic lyrics: small things (`ui/static/benda/`)
+
+Photographs from Wikimedia Commons, all CC0 1.0, cut out from their grounds and saved as WebP.
+
+- `bebek`: [Day 60 Just ducky](https://commons.wikimedia.org/wiki/File:Day_60_Just_ducky_(32363040674).jpg).
+- `jepitan`: [Plastic clothespins](https://commons.wikimedia.org/wiki/File:Plastic_clothespins.jpg).
+- `dadu`: [Dice, The Metropolitan Museum of Art 38.40.93](https://commons.wikimedia.org/wiki/File:Dice_MET_38.40.93(4).jpg).
+- `kelereng`: [Several marbles](https://commons.wikimedia.org/wiki/File:Several_marbles.jpg).
 
 ## Kinetic lyrics: 3D emoji (`ui/static/emoji3d/`)
 

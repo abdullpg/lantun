@@ -1,0 +1,530 @@
+/* Blok, cetak, balon, angkasa (`../styles/posters.ts`). The field reaches past the room to fill the
+   stage, as brat's does. */
+.kx .kx-p {
+	position: absolute;
+	inset: -40cqh -40cqw;
+	display: grid;
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+	place-items: center;
+	text-align: center;
+}
+.kx-stage[data-auto] .kx[data-sheet] .kx-p {
+	inset: auto;
+	top: calc(50% - 38cqh);
+	left: calc(50% - min(56cqh, 46cqw));
+	width: min(112cqh, 92cqw);
+	height: 76cqh;
+	overflow: hidden;
+	border-radius: 2cqmin;
+	box-shadow: 0 4cqh 9cqh rgb(0 0 0 / 0.55);
+}
+.kx .kx-p-line {
+	grid-area: 1 / 1;
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: max-content;
+}
+.kx .kx-p-line span {
+	display: inline-block;
+	opacity: 0;
+}
+.kx .kx-p-line span.kx-hit {
+	opacity: 1;
+}
+.kx .kx-p-line p {
+	margin: 0;
+	text-wrap: balance;
+}
+.kx-stage:not([data-follow][data-auto]):is([data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut']) .kx-gloss {
+	color: var(--kx-brat-ink);
+	text-shadow: none;
+}
+
+/* Blok: one ink, wide capitals, rows set against each other. */
+.kx .kx-p-blok {
+	background: #fbfbfe;
+	color: #3a46f0;
+	font-family: 'Kx Lebar', 'Kx Grot', sans-serif;
+	font-weight: 900;
+	font-stretch: 125%;
+	text-transform: uppercase;
+	transition: background-color 0.25s, color 0.25s;
+}
+.kx .kx-p-blok[data-flip] {
+	background: #3a46f0;
+	color: #f7f8ff;
+}
+.kx .kx-p-row {
+	width: max-content;
+	white-space: nowrap;
+	line-height: 1;
+	letter-spacing: -0.01em;
+}
+.kx .kx-p-blok .kx-p-line[data-quiet] {
+	display: block;
+	max-width: 46cqw;
+	font: 400 3.4cqmin / 1.5 'Kx Grot', sans-serif;
+	text-transform: none;
+}
+
+/* Cetak: a printed sheet, grain and a soft fall of light to the corners. */
+.kx .kx-p-cetak {
+	background: radial-gradient(ellipse at 50% 45%, #fdfcf8 25%, #e6e1d6 75%);
+	color: #14100f;
+	font-family: 'Kx Grot', sans-serif;
+	font-weight: 700;
+}
+.kx .kx-p-cetak p {
+	width: max-content;
+	max-width: 62cqw;
+	font-size: min(8cqw, 14cqh);
+	line-height: 1;
+	letter-spacing: -0.02em;
+}
+.kx .kx-p-cetak span:nth-of-type(odd) {
+	rotate: -3deg;
+}
+.kx .kx-p-cetak span:nth-of-type(even) {
+	rotate: 2deg;
+}
+.kx .kx-p-cetak span.kx-p-key {
+	color: #d8231c;
+	font: 400 1.7em / 1 'Kx Poster', Impact, sans-serif;
+	text-transform: uppercase;
+}
+.kx .kx-p-cetak [data-mode='kerumun'] {
+	width: min(96cqw, 160cqh);
+	height: 84cqh;
+}
+.kx .kx-p-swarm {
+	position: absolute;
+	inset: 0;
+	animation: kx-p-breathe 6s ease-in-out infinite alternate;
+}
+.kx .kx-p-swarm i {
+	position: absolute;
+	translate: -50% -50%;
+	font-family: 'Kx Poster', Impact, sans-serif;
+	font-style: normal;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+.kx .kx-p-swarm i:nth-child(3n) {
+	color: #d8231c;
+}
+@keyframes kx-p-turn {
+	to {
+		rotate: 1turn;
+	}
+}
+/* The cover as a print stuck on the sheet, its line written on the strip under it. */
+.kx .kx-p-frame {
+	width: min(46cqh, 50cqw);
+	padding: 2cqmin 2cqmin 1cqmin;
+	background: #fff;
+	box-shadow: 0 2cqmin 5cqmin rgb(20 16 15 / 0.3);
+	rotate: -4deg;
+}
+.kx .kx-p-photo {
+	aspect-ratio: 1;
+	/* The second layer shows while the cover is on its way, and if it never comes. */
+	background: var(--kx-cover, linear-gradient(transparent, transparent)) center / cover, linear-gradient(135deg, #d8231c, #14100f);
+}
+.kx .kx-p-frame p {
+	width: auto;
+	min-height: 2.4em;
+	padding-top: 1.4cqmin;
+	font: 400 4.4cqmin / 1.2 'Kx Hand', cursive;
+}
+.kx .kx-p-frame span.kx-p-key {
+	font: inherit;
+	text-transform: none;
+}
+/* Balon: pink and cream by turns. */
+.kx .kx-p-balon {
+	background: #ee6f8f;
+	color: #fff6ee;
+	transition: background-color 0.3s, color 0.3s;
+}
+.kx .kx-p-balon[data-flip] {
+	background: #fdf5ea;
+	color: #c8385f;
+}
+.kx .kx-p-balon p {
+	position: relative;
+	width: max-content;
+	max-width: 70cqw;
+	font: 400 min(11cqw, 18cqh) / 1.05 'Kx Script', cursive;
+}
+.kx .kx-p-balon span.kx-p-key {
+	display: block;
+	font: 400 2.6em / 1 'Kx Poster', Impact, sans-serif;
+	text-transform: uppercase;
+	border-bottom: 0.05em solid;
+}
+/* Angkasa: white serif that glows, seen through a screen's fine lines. */
+.kx .kx-p-angkasa {
+	background: radial-gradient(ellipse at 50% 50%, #171027, #020104 62%);
+	color: #f6f2ff;
+}
+.kx .kx-p-angkasa::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: repeating-linear-gradient(rgb(0 0 0 / 0.34) 0 1px, transparent 1px 3px);
+	pointer-events: none;
+}
+.kx .kx-p-stars {
+	position: absolute;
+	left: 30%;
+	top: 30%;
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	box-shadow: 8cqw 4cqh #cfc6ff, 22cqw 31cqh #fff, 39cqw -3cqh #9d8cff, 51cqw 18cqh #fff, 63cqw 40cqh #cfc6ff, 2cqw 44cqh #fff, 30cqw 52cqh #9d8cff, 58cqw -8cqh #fff, -6cqw 22cqh #cfc6ff, 44cqw 47cqh #fff, 70cqw 9cqh #9d8cff, 14cqw -9cqh #fff;
+	animation: kx-p-float 14s ease-in-out infinite alternate;
+}
+.kx .kx-p-world {
+	position: absolute;
+	inset: 0;
+	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.kx .kx-p-world span {
+	position: absolute;
+	translate: 0 -50%;
+	font: 400 min(13cqw, 21cqh) / 1.1 'Kx Quirk', 'Kx Display', serif;
+	white-space: nowrap;
+	text-shadow: 0 0 0.08em #fff, 0 0 0.3em #b9a6ff, 0 0 0.8em #7b52e0;
+	opacity: 0;
+}
+.kx .kx-p-world span.kx-hit {
+	opacity: 1;
+}
+.kx .kx-p-thread {
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 1px;
+	height: 1px;
+	overflow: visible;
+	fill: #fff;
+	filter: drop-shadow(0 0 1cqmin var(--p-glow, #a58cff));
+}
+.kx .kx-p-thread path {
+	fill: none;
+	stroke: #efeaff;
+	stroke-width: 0.45cqmin;
+	stroke-linecap: round;
+	stroke-dasharray: 2.2cqmin 1.5cqmin;
+	/* The dashes run towards the word being reached. */
+	animation: kx-p-run 0.9s linear infinite;
+}
+@keyframes kx-p-run {
+	to {
+		stroke-dashoffset: -3.7cqmin;
+	}
+}
+.kx .kx-p-tile {
+	position: absolute;
+	width: 20cqmin;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	border: 0.5cqmin solid #efeaff;
+	box-shadow: 0 0 2.4cqmin #9a7cff, inset 0 0 2.4cqmin #9a7cff;
+	animation: kx-p-turn 9s linear infinite;
+}
+.kx .kx-p-art {
+	position: absolute;
+	width: 30cqmin;
+	translate: -50% -50%;
+	opacity: 0;
+	transition: opacity 0.35s;
+	filter: drop-shadow(0 0 1.6cqmin #9a7cff);
+}
+.kx .kx-p-art[data-on] {
+	opacity: 1;
+}
+.kx .kx-p-art svg {
+	display: block;
+	overflow: visible;
+}
+.kx .kx-p-art .f {
+	fill: #f6f2ff;
+}
+.kx .kx-p-art .i {
+	fill: #8b2cf5;
+}
+.kx .kx-p-art .p {
+	fill: #12062a;
+}
+.kx .kx-p-mata[data-on] svg {
+	animation: kx-p-blink 3.2s ease-in-out infinite;
+}
+.kx .kx-p-mata[data-on][data-shut] svg {
+	animation: kx-p-shut 1.6s 0.3s ease-in forwards;
+}
+@keyframes kx-p-blink {
+	92%,
+	100% {
+		scale: 1 1;
+	}
+	96% {
+		scale: 1 0.08;
+	}
+}
+@keyframes kx-p-shut {
+	to {
+		scale: 1 0.06;
+	}
+}
+
+/* Light and colour follow what the section says (`data-tone`, from `../feel.ts`): blue for sorrow and
+   going, rose for love, orange for fire, gold for joy, violet for night. One key light from the upper
+   left, a soft long shadow away from it, a bloom only where the field is dark or saturated. */
+.kx-stage {
+	--p-ink: #3a46f0;
+	--p-deep: #c8385f;
+	--p-pop: #ee6f8f;
+	--p-night: #171027;
+	--p-glow: #7b52e0;
+}
+.kx-stage:is([data-tone='sedih'], [data-tone='pergi']) {
+	--p-ink: #1f3f8f;
+	--p-deep: #2f4f86;
+	--p-pop: #5a7bb5;
+	--p-night: #0c1830;
+	--p-glow: #3f79d8;
+}
+.kx-stage[data-tone='cinta'] {
+	--p-ink: #c2185b;
+	--p-deep: #c8385f;
+	--p-pop: #ee6f8f;
+	--p-night: #240a1c;
+	--p-glow: #e0528f;
+}
+.kx-stage[data-tone='api'] {
+	--p-ink: #d8361c;
+	--p-deep: #c2361c;
+	--p-pop: #e8603a;
+	--p-night: #240c06;
+	--p-glow: #e8702a;
+}
+.kx-stage[data-tone='senang'] {
+	--p-ink: #0f7d6c;
+	--p-deep: #a86400;
+	--p-pop: #e99a1c;
+	--p-night: #1f1606;
+	--p-glow: #e0a42a;
+}
+.kx .kx-p-blok {
+	color: var(--p-ink);
+	background: radial-gradient(70cqw 75cqh at 38% 36%, #fff 30%, #eceef6 70%, #c9ccdc);
+}
+.kx .kx-p-blok[data-flip] {
+	color: #f7f8ff;
+	background: radial-gradient(70cqw 75cqh at 38% 36%, color-mix(in oklab, var(--p-ink), #fff 26%), var(--p-ink) 55%, color-mix(in oklab, var(--p-ink), #000 45%));
+}
+.kx .kx-p-row {
+	text-shadow: 0.04em 0.1em 0.22em rgb(10 12 50 / 0.24);
+}
+.kx .kx-p-cetak {
+	background: radial-gradient(64cqw 72cqh at 38% 34%, #fffdf6 25%, #f0e9da 62%, #c9bfae), url('/kertas/putih.webp') center / 60cqmax;
+	background-blend-mode: multiply;
+}
+.kx .kx-p-frame {
+	box-shadow: 1.5cqmin 3cqmin 7cqmin rgb(40 24 10 / 0.34), 0 0.4cqmin 1cqmin rgb(40 24 10 / 0.2);
+}
+.kx .kx-p-balon {
+	background: radial-gradient(70cqw 75cqh at 36% 32%, color-mix(in oklab, var(--p-pop), #fff 30%), var(--p-pop) 50%, color-mix(in oklab, var(--p-pop), var(--p-night) 45%));
+}
+.kx .kx-p-balon[data-flip] {
+	color: var(--p-deep);
+	background: radial-gradient(70cqw 75cqh at 36% 32%, #fffaf0 35%, #fbeedd 65%, #e3c9b4);
+}
+.kx .kx-p-balon span.kx-p-key {
+	text-shadow: 0.02em 0.07em 0.2em rgb(70 10 30 / 0.28);
+}
+.kx .kx-p-angkasa {
+	background: radial-gradient(46cqw 52cqh at 50% 50%, color-mix(in oklab, var(--p-night), var(--p-glow) 22%), var(--p-night) 55%, #020104);
+}
+.kx .kx-p-world span {
+	text-shadow: 0 0 0.08em #fff, 0 0 0.3em color-mix(in oklab, var(--p-glow), #fff 45%), 0 0 0.9em var(--p-glow);
+}
+.kx .kx-p-tile {
+	box-shadow: 0 0 2.4cqmin var(--p-glow), inset 0 0 2.4cqmin var(--p-glow);
+}
+
+/* Each look has more than one setting, changing with the lines (`data-v`). */
+.kx .kx-p-line[data-v='miring']:not([data-quiet]) {
+	rotate: -7deg;
+}
+.kx .kx-p-cetak [data-v='kiri']:not([data-mode='bingkai']) p {
+	text-align: left;
+	border-left: 1.4cqmin solid #d8231c;
+	padding-left: 3cqmin;
+}
+.kx .kx-p-cetak [data-v='stabilo'][data-mode='poster'] span.kx-p-key {
+	background: #d8231c;
+	color: #fffdf6;
+	padding: 0.04em 0.16em;
+}
+.kx .kx-p-balon [data-v='kiri'] p {
+	text-align: left;
+}
+.kx .kx-p-balon [data-v='kiri'] span.kx-p-key {
+	border-bottom: 0;
+	border-left: 0.07em solid;
+	padding-left: 0.14em;
+}
+.kx .kx-p-balon [data-v='gemuk'] span.kx-p-key {
+	font: 400 2.1em / 1.15 'Kx Fat', serif;
+	text-transform: lowercase;
+	border-bottom: 0;
+}
+.kx .kx-p-thread:not([data-on]),
+.kx .kx-p-tile:not([data-on]) {
+	visibility: hidden;
+}
+.kx .kx-p-tile-1 {
+	border-radius: 50%;
+}
+.kx .kx-p-tile-2 {
+	outline: 0.3cqmin solid #efeaff;
+	outline-offset: 2cqmin;
+}
+
+/* Centred even when one word is wider than the column. */
+.kx .kx-p-cetak p,
+.kx .kx-p-balon p {
+	min-width: min-content;
+}
+.kx .kx-p-balon p {
+	max-width: none;
+}
+.kx .kx-p-world {
+	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1), scale 0.9s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.kx .kx-p-world b {
+	font-weight: inherit;
+}
+.kx .kx-p-world span,
+.kx .kx-p-thread,
+.kx .kx-p-tile {
+	transition: opacity 0.3s;
+}
+.kx .kx-p-world [data-far],
+.kx .kx-p-world span.kx-hit[data-far] {
+	opacity: 0;
+}
+
+.kx .kx-p-world [data-font='tulis'] span {
+	font: 400 min(16cqw, 26cqh) / 1.1 'Kx Script', cursive;
+}
+.kx .kx-p-angkasa[data-spot] {
+	background: conic-gradient(from 152deg at 50% 24%, transparent, rgb(255 255 255 / 0.11) 28deg, transparent 56deg),
+		radial-gradient(46cqw 52cqh at 50% 56%, color-mix(in oklab, var(--p-night), var(--p-glow) 26%), var(--p-night) 55%, #020104);
+}
+.kx .kx-p-burst {
+	position: absolute;
+	width: 26cqmin;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	border: 0.7cqmin solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 0 3cqmin var(--p-glow), inset 0 0 3cqmin var(--p-glow);
+	pointer-events: none;
+}
+@keyframes kx-p-breathe {
+	to {
+		scale: 0.93;
+	}
+}
+
+
+/* Real things, lit from the upper left like the rest: they cast their own shadow. */
+.kx .kx-p-thing {
+	position: absolute;
+	width: 16cqmin;
+	height: auto;
+	filter: drop-shadow(1.6cqmin 2.6cqmin 2.2cqmin rgb(40 12 20 / 0.34));
+	pointer-events: none;
+}
+.kx .kx-p-float {
+	animation: kx-p-float 7s ease-in-out infinite alternate;
+}
+.kx .kx-p-float-0 {
+	left: 25%;
+	top: 26%;
+	width: 17cqmin;
+}
+.kx .kx-p-float-1 {
+	left: 66%;
+	top: 25%;
+	width: 15cqmin;
+	animation-delay: -2s;
+	/* Farther off: a little soft. */
+	filter: blur(0.2cqmin) drop-shadow(1cqmin 2cqmin 2cqmin rgb(40 12 20 / 0.3));
+}
+.kx .kx-p-float-2 {
+	left: 64%;
+	top: 60%;
+	width: 24cqmin;
+	animation-delay: -4s;
+}
+.kx .kx-p-float-3 {
+	left: 27%;
+	top: 64%;
+	width: 14cqmin;
+	animation-delay: -5s;
+	filter: blur(0.2cqmin) drop-shadow(1cqmin 2cqmin 2cqmin rgb(40 12 20 / 0.3));
+}
+.kx-stage[data-auto] .kx[data-sheet] .kx-p-float-0,
+.kx-stage[data-auto] .kx[data-sheet] .kx-p-float-3 {
+	left: 3%;
+}
+.kx-stage[data-auto] .kx[data-sheet] .kx-p-float-1,
+.kx-stage[data-auto] .kx[data-sheet] .kx-p-float-2 {
+	left: 80%;
+}
+.kx .kx-p-near {
+	animation: kx-p-sway 3.4s ease-in-out infinite alternate;
+}
+.kx .kx-p-near-a {
+	left: -17cqmin;
+	top: -6cqmin;
+}
+.kx .kx-p-near-b {
+	right: -18cqmin;
+	bottom: -7cqmin;
+	width: 19cqmin;
+}
+/* The line the print hangs from. */
+.kx .kx-p-hang {
+	left: 50%;
+	top: 0;
+	width: 13%;
+	translate: -50% -30%;
+	z-index: 1;
+}
+.kx .kx-p-frame {
+	position: relative;
+}
+.kx .kx-p-frame::before {
+	content: '';
+	position: absolute;
+	left: -22%;
+	right: -22%;
+	top: 0;
+	border-top: 0.3cqmin solid #43342f;
+}
+@keyframes kx-p-sway {
+	to {
+		rotate: 10deg;
+	}
+}
+/* Tall and narrow: the same width as the others would make it tower. */
+.kx .kx-p-thing[src*='jepitan']:not(.kx-p-hang) {
+	width: 6cqmin;
+	rotate: 14deg;
+}

@@ -54,7 +54,7 @@ fn route(method: &Method, host: Option<&str>, path: &str, query: Option<&str>, k
     if !host.is_some_and(|h| ours.iter().any(|o| o == h)) {
         return Route::Refused(403);
     }
-    const ASSETS: [&str; 9] = [
+    const ASSETS: [&str; 10] = [
         "/_app/",
         "/fonts/",
         "/kertas/",
@@ -62,6 +62,7 @@ fn route(method: &Method, host: Option<&str>, path: &str, query: Option<&str>, k
         "/bahan/",
         "/bunga/",
         "/retro/",
+        "/benda/",
         "/emoji3d/",
         "/rain/",
     ];

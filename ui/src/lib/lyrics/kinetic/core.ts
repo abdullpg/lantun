@@ -20,7 +20,7 @@ const TOGETHER = 120;
 /** A line still held this long after the next one took the stage stays in sight until it ends. */
 const TAIL = 400;
 
-export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat'] as const;
+export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
@@ -120,20 +120,20 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
 	// A line at a time: only the styles that set whole lines.
 	if (!timed) {
-		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik'];
+		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'blok', 'balon', 'angkasa', 'denyut'];
 		return chars > 60 ? whole : [...whole, 'senja', 'tipo', 'bentuk'];
 	}
 	// The time each line takes, not the gaps between them.
 	const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
 	const speed = secs ? words.length / secs : 0;
-	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman'];
-	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang', 'cd', 'sinema', 'retro', 'lensa'];
+	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman', 'angkasa', 'balon', 'denyut'];
+	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang', 'cd', 'sinema', 'retro', 'lensa', 'blok', 'cetak', 'denyut'];
 	const per = words.length / rows.length;
 	const huge = words.some((w) => w.text.length >= HUGE);
-	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan'] as const).filter(
+	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'] as const).filter(
 		(s) =>
 			!(huge && (s === 'putar' || s === 'kolase')) &&
-			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase')) &&
+			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase' || s === 'cetak' || s === 'balon')) &&
 			!(per <= SHORT && (s === 'cd' || s === 'kolase' || s === 'editorial' || s === 'paragraf' || s === 'halaman'))
 	);
 }
@@ -190,10 +190,12 @@ export function stressed(tl: Timeline): Set<Word> {
 /** Words that ask for a picture, in English and Indonesian, and the looks that show it. */
 const MOODS: readonly [RegExp, readonly Look[]][] = [
 	[/\b(phone|call(ing|ed)?|text(ing|ed)?|message|telepon|pesan|ponsel)\b/g, ['ketik', 'layar']],
-	[/\b(flowers?|roses?|bloom|garden|love|heart|bunga|mawar|taman|cinta|hati|sayang)\b/g, ['bunga']],
-	[/\b(sea|ocean|waves?|water|river|sky|moon|stars?|night|dream(ing|s)?|laut|ombak|langit|bulan|bintang|malam|mimpi)\b/g, ['gelombang', 'senja']],
-	[/\b(remember|memor(y|ies)|yesterday|old|photo|song|radio|ingat|kenangan|dulu|foto|lagu)\b/g, ['retro', 'kolase']],
+	[/\b(flowers?|roses?|bloom|garden|love|heart|bunga|mawar|taman|cinta|hati|sayang)\b/g, ['bunga', 'balon']],
+	[/\b(sea|ocean|waves?|water|river|sky|moon|stars?|night|dream(ing|s)?|laut|ombak|langit|bulan|bintang|malam|mimpi)\b/g, ['gelombang', 'senja', 'angkasa']],
+	[/\b(remember|memor(y|ies)|yesterday|old|photo|song|radio|ingat|kenangan|dulu|foto|lagu)\b/g, ['retro', 'cetak', 'kolase']],
 	[/\b(write|wrote|letter|paper|page|story|tulis|surat|kertas|cerita)\b/g, ['tulisan', 'halaman']],
+	[/\b(time|clock|forever|tonight|waktu|detik|selamanya)\b/g, ['denyut']],
+	[/\b(eyes?|see|dreams?|space|universe|mata|lihat|pandang|mimpi|semesta|angkasa)\b/g, ['angkasa']],
 	[/\b(lights?|shin(e|ing)|fire|sun|burn(ing)?|cahaya|terang|api|matahari)\b/g, ['sorot', 'sinema']]
 ];
 
@@ -204,6 +206,48 @@ export function moodOf(rows: Word[][]): readonly Look[] {
 		.filter(([n]) => n)
 		.sort((a, b) => b[0] - a[0])
 		.flatMap(([, looks]) => looks);
+}
+
+/** What the lines' own shape asks for: a word said over and over swarms a printed sheet, a few
+ *  words at a time are set tall. */
+export function shapeOf(rows: Word[][]): readonly Look[] {
+	const count = new Map<string, number>();
+	let words = 0;
+	for (const w of rows.flat())
+		// A line timed as a whole is one "word": its words are counted one by one.
+		for (const t of w.text.toLowerCase().split(/\s+/)) {
+			const bare = t.replace(/[^\p{L}\p{N}]/gu, '');
+			if (!bare) continue;
+			words++;
+			if (bare.length > 2) count.set(bare, (count.get(bare) ?? 0) + 1);
+		}
+	const most = Math.max(0, ...count.values());
+	if (most >= 3 && most * 3 >= words) return ['cetak', 'blok'];
+	return words <= rows.length * SHORT ? ['balon', 'angkasa'] : [];
+}
+
+/** Words that carry no weight: repeating one is no reason to shout it. */
+export const SMALL = /^(the|and|you|that|all|my|to|a|of|in|is|it|me|i|yang|dan|aku|kau|kamu|ini|itu|di|ke)$/;
+
+/** The shots of `denyut`: a clock face, a wave of type, type round the cover, one word, a word in
+ *  pieces, a long line the camera runs along, a circled word, a whisper. */
+export type Shot = 'jam' | 'ombak' | 'orbit' | 'satu' | 'sebar' | 'jalan' | 'lingkar' | 'bisik';
+const CLOCK = /^(time|clock|hour|minute|second|forever|tonight|today|tomorrow|yesterday|waktu|jam|detik|menit|selamanya|besok|kemarin)$/;
+const VOCAL = /^(o+h*|a+h+|u+h+|h?m+|(la)+|(na)+|yea+h*|wo+h*|ha+|hey|hei)$/;
+
+/** The shot these words ask for; never the one just shown. */
+export function shotOf(texts: string[], row: number, last?: Shot): Shot {
+	const words = texts.join(' ').toLowerCase().split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
+	const turns: Shot[] = ['lingkar', 'jalan', 'bisik'];
+	const rest = [...turns.slice(row % 3), ...turns.slice(0, row % 3)];
+	const asked: Shot[] =
+		words.filter((w) => VOCAL.test(w)).length * 2 > words.length ? ['orbit']
+		: words.some((w) => CLOCK.test(w)) ? ['jam']
+		: words.some((w, k) => w.length > 1 && !SMALL.test(w) && words.indexOf(w) !== k) ? ['ombak']
+		: words.length <= 2 ? (row % 2 ? ['sebar', 'satu'] : ['satu', 'sebar'])
+		: words.length >= 7 ? ['jalan']
+		: [];
+	return [...asked, ...rest].find((s) => s !== last)!;
 }
 
 const plans = new WeakMap<Timeline, Look[]>();
@@ -217,12 +261,12 @@ function mix(text: string): number {
 }
 
 /** Loud enough for a chorus. */
-const CHORUS: readonly Look[] = ['pop', 'brat', 'lensa', 'sorot', 'strip', 'tipo', 'bentuk'];
-const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'lensa', 'gelombang', 'ketik'];
+const CHORUS: readonly Look[] = ['pop', 'brat', 'denyut', 'stiker', 'blok', 'lensa', 'sorot', 'cetak', 'strip', 'tipo', 'bentuk'];
+const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'denyut', 'blok', 'lensa', 'gelombang', 'ketik'];
 
 /** The style each row gets when set to automatic, one to a section. A chorus section takes a loud
  *  look, the next in turn each time. Every other section takes, of the styles that fit it,
- *  the one its words ask for (the first time only), else the one gone unseen longest, the unseen
+ *  the one its words or their shape ask for (the first time only), else the one gone unseen longest, the unseen
  *  ones in the song's own order; never the one just left. The same song always gets the same plan. */
 function plan(tl: Timeline): Look[] {
 	let out = plans.get(tl);
@@ -247,7 +291,7 @@ function plan(tl: Timeline): Look[] {
 			const fits = fitting(rows, tl.timed);
 			const fresh = fits.filter((s) => s !== last).sort((a, b) => mix(a + song) - mix(b + song));
 			pick =
-				moodOf(rows).find((s) => fresh.includes(s) && !seen.has(s)) ??
+				[...shapeOf(rows), ...moodOf(rows)].find((s) => fresh.includes(s) && !seen.has(s)) ??
 				(fresh.length ? fresh : fits).reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
 		}
 		seen.set(pick, from);
@@ -261,7 +305,7 @@ function plan(tl: Timeline): Look[] {
 /** Which style draws a row. */
 export function lookFor(style: KineticStyle, row: number, tl: Timeline): Look {
 	// A line at a time: only the styles that set whole lines.
-	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'brat'];
+	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'];
 	if (style !== 'auto') return tl.timed || whole.includes(style) ? style : 'editorial';
 	return plan(tl)[row];
 }

@@ -26,19 +26,23 @@
 .kx .kx-brat span.kx-hit {
 	opacity: 1;
 }
-/* Picked by itself over the theater's own backdrop, it is the square cover and not the whole wall. */
-.kx-stage[data-auto] .kx[data-sheet] .kx-brat {
+/* `brat stiker`: the square cover die-cut with a white edge and stuck on a slant, the background
+   left in sight round it. Which of the two shapes shows is the look's own name, never a guess. */
+.kx[data-look='stiker'] .kx-brat {
 	inset: auto;
-	top: calc(50% - 38cqh);
-	left: calc(50% - min(38cqh, 44cqw));
-	width: min(76cqh, 88cqw);
-	height: 76cqh;
-	box-shadow: 0 4cqh 9cqh rgb(0 0 0 / 0.55);
+	top: calc(50% - 37cqh);
+	left: calc(50% - min(37cqh, 42cqw));
+	width: min(74cqh, 84cqw);
+	height: 74cqh;
+	border: 1.6cqmin solid #fff;
+	border-radius: 2.4cqmin;
+	rotate: -3deg;
+	box-shadow: 1cqmin 3cqmin 7cqmin rgb(0 0 0 / 0.5);
 }
-.kx-stage[data-auto] .kx[data-sheet] .kx-brat p {
-	max-width: min(66cqh, 76cqw);
+.kx[data-look='stiker'] .kx-brat p {
+	max-width: min(60cqh, 70cqw);
 }
-.kx-stage:not([data-follow][data-auto])[data-look='brat'] .kx-gloss {
+.kx-stage[data-look='brat'] .kx-gloss {
 	color: var(--kx-brat-ink);
 	text-shadow: none;
 }

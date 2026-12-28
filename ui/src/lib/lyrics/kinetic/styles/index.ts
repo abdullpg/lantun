@@ -21,6 +21,8 @@ import { gelombang } from './gelombang.ts';
 import { lensa } from './lensa.ts';
 import { ketik } from './ketik.ts';
 import { brat } from './brat.ts';
+import { blok, cetak, balon, angkasa } from './posters.ts';
+import { denyut } from './denyut.ts';
 
 export type { Room, Scene } from './common.ts';
 
@@ -37,6 +39,13 @@ export const SCENES = {
 	lensa,
 	ketik,
 	brat,
+	// The same, as a sticker: `brat.ts` reads which by the look's name.
+	stiker: brat,
+	blok,
+	cetak,
+	balon,
+	angkasa,
+	denyut,
 	layar: screens,
 	senja: dusk,
 	kolase: collage,

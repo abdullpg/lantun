@@ -16,6 +16,18 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2812.173200',
+		date: '2026-12-28',
+		body: `Build 2.2812.173200
+
+- **Five new lyric looks:** Block, Print, Trinkets (real photographs), Space and Pulse, which gives every line its own shot.
+- **Automatic is smarter:** it reads repeated words, short lines and the mood.
+- **Shapes is now Objects**, with photographs in place of drawn circles.
+- **brat comes in two shapes:** full screen, or a sticker.
+- **Smoother changes:** looks and lines pan like a camera; the shrinking brat look and the cut cassette text are fixed.
+- **Island:** dragging a tab keeps its size and follows the pointer.`
+	},
+	{
 		version: '2.2812.150602',
 		date: '2026-12-28',
 		body: `Build 2.2812.150602

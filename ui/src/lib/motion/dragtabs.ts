@@ -56,6 +56,8 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 	let over: HTMLElement | undefined;
 	let dragged = false;
 	let give = GIVE;
+	// Screen px to the group's own px: under a CSS zoom (the island) they are not the same.
+	let k = 1;
 	// The pill's shape when it was picked up.
 	let rest = { w: '', h: '', round: '' };
 	const shape = (s: typeof rest) => {
@@ -122,6 +124,7 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 		);
 		if (!rows.length) return;
 		home = spotOf(at);
+		k = home.w / at.offsetWidth || 1;
 		const [x = 0, y = 0] = mark.style.translate.split(' ').map(parseFloat);
 		base = { x, y };
 		start = { x: e.clientX, y: e.clientY };
@@ -154,10 +157,10 @@ export function dragPill(node: HTMLElement, mark: HTMLElement, active: string): 
 
 		mark.style.transition = 'none';
 		mark.style.scale = '1';
-		mark.style.width = `${spot.w}px`;
-		mark.style.height = `${spot.h}px`;
-		mark.style.translate = `${base.x + spot.x - spot.w / 2 - (home.x - home.w / 2)}px ${
-			base.y + spot.y - spot.h / 2 - (home.y - home.h / 2)
+		mark.style.width = `${spot.w / k}px`;
+		mark.style.height = `${spot.h / k}px`;
+		mark.style.translate = `${base.x + (spot.x - spot.w / 2 - (home.x - home.w / 2)) / k}px ${
+			base.y + (spot.y - spot.h / 2 - (home.y - home.h / 2)) / k
 		}px`;
 
 		// The item the pill is nearest to is the one a release picks.

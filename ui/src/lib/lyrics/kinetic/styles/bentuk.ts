@@ -1,18 +1,24 @@
-// Hand lettering thrown in among flat shapes, on white or on deep violet by the section, and a star
-// opening over the picture when it changes.
+// Hand lettering thrown in among real things, on white or on deep violet by the section, and a record
+// spinning open over the picture when it changes.
 import { sectionsOf } from '../core.ts';
 import { OUT, fit, lean, make, spring, type Room, type Scene, arrive, leaveAside } from './common.ts';
+import { THINGS, thing } from './posters.ts';
 
-/** Kind, left %, top %, size in cqh: two large ones cut by the frame on opposite corners and two
- *  small accents, so they compose the picture instead of scattering round the words. */
-const SHAPES = [['orb', 76, -30, 92], ['ring', -12, 54, 76], ['square', 10, 14, 12], ['star', 87, 75, 11]] as const;
+/** Left %, top %, width in cqh: two large ones on opposite corners and two small accents, so they
+ *  compose the picture instead of scattering round the words. */
+const PLACES = [[76, -18, 44], [-9, 64, 44], [3, 9, 13], [90, 77, 13]] as const;
 
 export function bentuk({ host, tl, light, calm }: Room): Scene {
 	const room = host.appendChild(make('div', '', 'kx-shapes'));
-	for (const [kind, x, y, size] of SHAPES) {
-		room.appendChild(make('i', '', `kx-shape kx-${kind}`)).style.cssText = `--x:${x}%;--y:${y}%;--s:${size}cqh`;
-	}
-	const star = room.appendChild(make('i', '', 'kx-iris'));
+	const things = PLACES.map(([x, y, size], k) => {
+		const img = thing(room, k, 'kx-shape');
+		img.style.cssText = `--x:${x}%;--y:${y}%;--s:${size}cqh`;
+		return img;
+	});
+	// Each section takes others off the shelf.
+	const lay = (at: number) => things.forEach((img, k) => (img.src = THINGS[(at * 4 + k + 1) % THINGS.length]));
+	lay(0);
+	const star = thing(room, 5, 'kx-iris');
 	let block: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];
 	let row = -1;
@@ -32,6 +38,7 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 					part = next;
 					// The other side of the picture for the next section, under the opening star.
 					room.toggleAttribute('data-flip', part % 2 === 1);
+					lay(part);
 				}
 				if (block) leaveAside(block, calm || light);
 				block?.remove();
@@ -43,7 +50,7 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 				const loud = texts.reduce((best, t, k) => (t.length > texts[best].length ? k : best), 0);
 				spans = texts.map((text, k) => make('span', text, k === loud ? 'kx-loud' : ''));
 				block.append(...spans.flatMap((el) => [el, ' ']));
-				fit(block, host, 0.76);
+				fit(block, host, 0.68);
 				const tall = block.offsetHeight / (host.clientHeight * 0.68);
 				if (tall > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / Math.sqrt(tall)}px`;
 			}
