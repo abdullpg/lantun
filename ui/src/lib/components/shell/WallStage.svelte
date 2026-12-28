@@ -79,4 +79,23 @@
 		<TheaterClock height="5rem" />
 	{/if}
 	<KineticStage lyrics={nowLyrics.lyrics} top="{covered.top * 100}vh" bottom="{covered.bottom * 100}vh" right="0px" full />
+	{#if appearance.wallDim}
+		<div class="pointer-events-none absolute inset-0 bg-black" style="opacity:{appearance.wallDim / 100}"></div>
+	{/if}
+	{#if appearance.wallCard !== 'off' && playback.now}
+		<div
+			class="absolute z-10 flex max-w-[26rem] items-center gap-3 rounded-2xl border border-white/10 bg-black/45 p-3 pr-5 text-white shadow-lg {appearance.wallCard.endsWith('l') ? 'left-8' : 'right-8'}"
+			style={appearance.wallCard.startsWith('t')
+				? `top:calc(${covered.top * 100}vh + 2rem)`
+				: `bottom:calc(${covered.bottom * 100}vh + 2rem)`}
+		>
+			{#if playback.now.thumbnail}
+				<img src={playback.now.thumbnail} alt="" class="size-16 shrink-0 rounded-xl object-cover" />
+			{/if}
+			<div class="min-w-0">
+				<p class="truncate text-base font-semibold">{playback.now.title}</p>
+				<p class="truncate text-sm text-white/75">{playback.now.artists}</p>
+			</div>
+		</div>
+	{/if}
 </div>

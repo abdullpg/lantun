@@ -184,6 +184,105 @@ pub fn start(app: tauri::AppHandle, key: String) -> Result<String, String> {
     Ok(url)
 }
 
+const PACK_PAGE: &str = include_str!("wallpaper_pack/index.html");
+
+/// The knobs, once for both programs: name, label, default, lowest, highest.
+const KNOBS: [(&str, &str, i32, i32, i32); 8] = [
+    ("zoom", "Zoom (%)", 100, 50, 150),
+    ("x", "Geser mendatar (%)", 0, -30, 30),
+    ("y", "Geser tegak (%)", 0, -30, 30),
+    ("bottom", "Jarak dari bawah (px)", 0, 0, 120),
+    ("dim", "Gelapkan (%)", 0, 0, 90),
+    ("brightness", "Kecerahan (%)", 100, 50, 150),
+    ("saturation", "Kepekatan warna (%)", 100, 0, 200),
+    ("hue", "Putar warna (derajat)", 0, 0, 360),
+];
+
+/// Write the wallpaper as a folder Wallpaper Engine opens, plus the same thing zipped for Lively.
+/// The address, key included, is inside: the folder is for this computer, not for publishing.
+pub fn export(dir: &std::path::Path, key: &str) -> Result<(), String> {
+    use serde_json::{json, Map, Value};
+    if key.len() < 32 || !key.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err("wallpaper: bad key".into());
+    }
+    let idle = "Buka Lantun untuk menampilkan lirik";
+    let (mut engine, mut lively) = (Map::new(), Map::new());
+    for (order, (name, text, value, min, max)) in KNOBS.into_iter().enumerate() {
+        let knob =
+            json!({ "type": "slider", "text": text, "value": value, "min": min, "max": max });
+        let mut ordered = knob.clone();
+        ordered["order"] = Value::from(order);
+        engine.insert(name.into(), ordered);
+        let mut stepped = knob;
+        stepped["step"] = Value::from(1);
+        lively.insert(name.into(), stepped);
+    }
+    let label = "Tulisan saat Lantun tertutup";
+    engine.insert(
+        "idletext".into(),
+        json!({ "type": "textinput", "text": label, "value": idle, "order": KNOBS.len() }),
+    );
+    lively.insert("idletext".into(), json!({ "type": "textbox", "text": label, "value": idle }));
+
+    let page = PACK_PAGE.replace("__ADDRESS__", &format!("http://127.0.0.1:{PORT}/wall?k={key}"));
+    let project = json!({
+        "file": "index.html",
+        "title": "Lantun",
+        "type": "web",
+        "visibility": "private",
+        "description": "Lirik Lantun. Berisi kunci pribadi: jangan diterbitkan ke Workshop.",
+        "general": { "properties": engine },
+    });
+    let info = json!({
+        "Title": "Lantun",
+        "Author": "abdullpg",
+        "Desc": "Lirik Lantun di wallpaper",
+        "FileName": "index.html",
+        "Type": 1,
+    });
+    let files = [
+        ("index.html", page),
+        ("project.json", format!("{project:#}")),
+        ("LivelyInfo.json", format!("{info:#}")),
+        ("LivelyProperties.json", format!("{:#}", Value::Object(lively))),
+    ];
+
+    let fail = |e: &dyn std::fmt::Display| format!("wallpaper: {e}");
+    std::fs::create_dir_all(dir).map_err(|e| fail(&e))?;
+    let zipped = std::fs::File::create(dir.join("lantun-lively.zip")).map_err(|e| fail(&e))?;
+    let mut zip = zip::ZipWriter::new(zipped);
+    for (name, body) in files {
+        std::fs::write(dir.join(name), &body).map_err(|e| fail(&e))?;
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).map_err(|e| fail(&e))?;
+        std::io::Write::write_all(&mut zip, body.as_bytes()).map_err(|e| fail(&e))?;
+    }
+    zip.finish().map_err(|e| fail(&e))?;
+    Ok(())
+}
+
+/// Where Wallpaper Engine keeps the user's own wallpapers, if Steam has it installed.
+pub fn engine_projects() -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let mut libraries: Vec<PathBuf> =
+        ('C'..='H').map(|d| PathBuf::from(format!("{d}:\\SteamLibrary"))).collect();
+    if let Some(programs) = std::env::var_os("ProgramFiles(x86)") {
+        let steam = PathBuf::from(programs).join("Steam");
+        // Steam lists the libraries it has on other drives here, one `"path"  "D:\\Games"` a line.
+        let list = std::fs::read_to_string(steam.join("steamapps/libraryfolders.vdf"));
+        for line in list.unwrap_or_default().lines() {
+            if let Some(rest) = line.trim().strip_prefix("\"path\"") {
+                libraries.push(rest.trim().trim_matches('"').replace("\\\\", "\\").into());
+            }
+        }
+        libraries.push(steam);
+    }
+    libraries
+        .into_iter()
+        .map(|l| l.join("steamapps/common/wallpaper_engine/projects"))
+        .find(|p| p.is_dir())
+        .map(|p| p.join("myprojects"))
+}
+
 /// How many wallpaper pages are connected right now.
 pub fn watchers() -> usize {
     FEED.receiver_count()
@@ -217,6 +316,20 @@ pub fn publish(kind: &str, data: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_pack_is_complete_and_carries_the_address() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = "0123456789abcdef0123456789abcdef";
+        super::export(dir.path(), key).unwrap();
+        let read = |n: &str| std::fs::read_to_string(dir.path().join(n)).unwrap();
+        assert!(read("index.html").contains(&format!("/wall?k={key}")));
+        for name in ["project.json", "LivelyInfo.json", "LivelyProperties.json"] {
+            serde_json::from_str::<serde_json::Value>(&read(name)).unwrap();
+        }
+        assert!(dir.path().join("lantun-lively.zip").metadata().unwrap().len() > 0);
+        assert!(super::export(dir.path(), "x'; alert(1)//").is_err());
+    }
+
     use super::*;
 
     #[test]

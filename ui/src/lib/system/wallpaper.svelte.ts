@@ -1,6 +1,6 @@
 // Wallpaper mode, the app's side: while it is on, serve the page and keep telling it what is playing,
 // its lyrics and how the kinetic stage is set. The page is `components/shell/WallStage.svelte`.
-import { wallPublish, wallStart, wallStop } from '$lib/api/system';
+import { wallDesktop, wallPublish, wallStart, wallStop } from '$lib/api/system';
 import { playback, toast } from '$lib/player/player.svelte';
 import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
 import { appearance } from '$lib/theme/theme.svelte';
@@ -38,6 +38,11 @@ export function serveWallpaper(): () => void {
 			if (!on) return;
 			wallStart(appearance.wallKey).catch((e) => toast.error(String(e)));
 			return () => void wallStop();
+		});
+		$effect(() => {
+			if (!on || !appearance.wallDesktop) return;
+			wallDesktop(appearance.wallKey).catch((e) => toast.error(String(e)));
+			return () => void wallDesktop(null);
 		});
 		// The lyrics are otherwise fetched only for a panel that is open.
 		$effect(() => {
@@ -115,6 +120,8 @@ export function serveWallpaper(): () => void {
 					sceneSize: appearance.sceneSize,
 					sceneIntensity: appearance.sceneIntensity,
 					artworkBackground: appearance.artworkBackground,
+					wallDim: appearance.wallDim,
+					wallCard: appearance.wallCard,
 					theaterClock: appearance.theaterClock,
 					theaterClockSide: appearance.theaterClockSide,
 					theaterClockFormat: appearance.theaterClockFormat

@@ -77,7 +77,6 @@
 			if (s.island_size === 'small' || s.island_size === 'line') islandSize = s.island_size;
 			islandOpen = s.island_open ?? 'hover';
 			islandPeek = s.island_peek !== 'false';
-			cornerRight = s.island_spot === 'right';
 		})
 		.catch(() => (islandPeek = true));
 
@@ -104,8 +103,8 @@
 	let sized = $state(false);
 	let tall = $state(false);
 	const pill = $derived(island && !opened && !tall);
-	// Left alone for ten seconds, or with something else full screen, the pill tucks into the
-	// corner as a thin glowing line.
+	// Left alone for ten seconds, or with something else full screen, the pill tucks into a
+	// thin glowing line where it stands.
 	let resting = $state(false);
 	let fullscreen = $state(false);
 	let touched = Date.now();
@@ -114,17 +113,6 @@
 		resting = false;
 	};
 	const tucked = $derived(pill && (resting || fullscreen));
-	/** Stays true while it is open from the corner, so the window doesn't leave the pointer. */
-	let cornered = $state(false);
-	let cornerRight = $state(false);
-	$effect(() => {
-		if (!island) return;
-		if (tucked) cornered = true;
-		else if (!opened && !tall) cornered = false;
-	});
-	$effect(() => {
-		if (island) api.setIslandTuck(cornered).catch(() => {});
-	});
 	/** The island that came by itself is sent back up before its window goes. */
 	let leaving = $state(false);
 	$effect(() => {
@@ -209,7 +197,6 @@
 		// Never over a video or a game.
 		if (!islandPeek || untrack(() => fullscreen)) return;
 		untrack(wake);
-		cornered = false;
 		peeking = true;
 		opened = true;
 		clearTimeout(peekTimer);
@@ -256,7 +243,7 @@
 				(opened
 					? x >= 0 && x <= wide && y <= height / ISLAND_ZOOM
 					: tucked
-						? y <= 12 && (cornerRight ? x >= wide - 64 && x <= wide : x >= 0 && x <= 64)
+						? y <= 12 && Math.abs(x - wide / 2) <= 32
 						: Math.abs(x - wide / 2) <= half && y <= high);
 			// The line itself only opens: waking on it would move the pill away from the pointer.
 			if ((inside && !tucked) || opened || tall) wake();
@@ -643,7 +630,7 @@
 	data-leaving={leaving ? '' : undefined}
 	data-size={island ? islandSize : undefined}
 	data-tall={tall ? '' : undefined}
-	data-tuck={tucked ? (cornerRight ? 'right' : 'left') : undefined}
+	data-tuck={tucked ? '' : undefined}
 	style={island ? `zoom:${ISLAND_ZOOM};width:${width / ISLAND_ZOOM}px;height:${height / ISLAND_ZOOM}px` : undefined}
 	class="group/island relative flex h-screen w-screen select-none flex-col overflow-hidden bg-card text-foreground {island
 		? 'island'
@@ -1056,11 +1043,8 @@
 		scale: none;
 		background: transparent;
 		transition: none;
-		/* A shape, not `none`: opening, the island grows out of this corner. */
-		clip-path: inset(0 calc(100% - 68px) calc(100% - 16px) 0 round 0 0 8px 8px);
-	}
-	.island[data-pill][data-tuck='right'] {
-		clip-path: inset(0 0 calc(100% - 16px) calc(100% - 68px) round 0 0 8px 8px);
+		/* A shape, not `none`: opening, the island grows out of the line. */
+		clip-path: inset(0 calc(50% - 34px) calc(100% - 16px) calc(50% - 34px) round 0 0 8px 8px);
 	}
 	.island[data-tuck] > :not(.island-tuck) {
 		display: none;
@@ -1068,7 +1052,7 @@
 	.island-tuck {
 		position: absolute;
 		top: 2px;
-		left: 10px;
+		left: calc(50% - 22px);
 		width: 44px;
 		height: 4px;
 		border-radius: 2px;
@@ -1084,10 +1068,6 @@
 		background: inherit;
 		filter: blur(4px);
 		pointer-events: none;
-	}
-	.island[data-tuck='right'] .island-tuck {
-		left: auto;
-		right: 10px;
 	}
 	@keyframes island-tuck {
 		from {

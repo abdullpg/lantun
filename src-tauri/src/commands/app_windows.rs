@@ -39,6 +39,30 @@ pub async fn wall_start(app: tauri::AppHandle, key: String) -> Result<String, St
     crate::services::wallpaper::start(app, key)
 }
 
+/// Write the wallpaper pack, into Wallpaper Engine when it is here, and show the folder.
+#[tauri::command]
+pub async fn wall_export(app: tauri::AppHandle, key: String) -> Result<String, String> {
+    use crate::services::wallpaper;
+    let dir = match wallpaper::engine_projects() {
+        Some(projects) => projects.join("lantun"),
+        None => app.path().app_data_dir().map_err(|e| e.to_string())?.join("wallpaper"),
+    };
+    wallpaper::export(&dir, &key)?;
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+    Ok(dir.display().to_string())
+}
+
+/// Lantun's own wallpaper behind the desktop icons (desktop/deskwall.rs). No key takes it away.
+#[tauri::command]
+pub async fn wall_desktop(app: tauri::AppHandle, key: Option<String>) -> Result<(), String> {
+    let url = match key {
+        Some(key) => Some(crate::services::wallpaper::start(app.clone(), key)?),
+        None => None,
+    };
+    crate::deskwall::set(&app, url)
+}
+
 #[tauri::command]
 pub async fn wall_stop() -> Result<(), String> {
     crate::services::wallpaper::stop();
@@ -83,11 +107,6 @@ pub async fn set_mini_island_panel(
     typing: bool,
 ) -> Result<(), String> {
     crate::mini::set_island_panel(&app, open, typing)
-}
-
-#[tauri::command]
-pub async fn set_island_tuck(app: tauri::AppHandle, on: bool) -> Result<(), String> {
-    crate::mini::set_island_tuck(&app, on)
 }
 
 #[tauri::command]

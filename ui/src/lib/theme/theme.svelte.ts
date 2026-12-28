@@ -218,6 +218,12 @@ export const appearance = $state({
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
 	wallpaper: false,
 	wallKey: '',
+	/** The wallpaper behind the desktop icons, by Lantun itself. */
+	wallDesktop: false,
+	/** Darkens the wallpaper, percent. */
+	wallDim: 0,
+	/** A now-playing card on the wallpaper, in this corner. */
+	wallCard: 'off' as 'off' | 'tl' | 'tr' | 'bl' | 'br',
 	/** Derive the whole palette from Matugen. Off by default. */
 	matugen: false,
 	/** Theater mode: a small clock in a top corner, for a screen that hides the system clock. */
@@ -807,7 +813,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
-			'wallRainOn', 'kineticLive', 'kineticOwnBackground', 'kineticReactions',
+			'wallRainOn', 'wallDesktop', 'kineticLive', 'kineticOwnBackground', 'kineticReactions',
 			'customCursor'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
@@ -820,6 +826,8 @@ function readStored(): void {
 		if (typeof saved?.kineticColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.kineticColor)) appearance.kineticColor = saved.kineticColor;
 		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
 		if (typeof saved?.kineticWide === 'number') appearance.kineticWide = Math.min(100, Math.max(0, saved.kineticWide));
+		if (typeof saved?.wallDim === 'number') appearance.wallDim = Math.min(90, Math.max(0, saved.wallDim));
+		if (['off', 'tl', 'tr', 'bl', 'br'].includes(saved?.wallCard)) appearance.wallCard = saved.wallCard;
 		if (typeof saved?.wallKey === 'string' && /^[0-9a-f]{32}$/.test(saved.wallKey)) appearance.wallKey = saved.wallKey;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
 		// The scenes that were replaced, to the one nearest each.

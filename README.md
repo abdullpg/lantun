@@ -133,7 +133,7 @@ Seret atau tempel link ke island: link YouTube dan Spotify langsung dibuka, link
 
 Di **Settings > Island** bisa dipilih ukuran saat tertutup (normal, kecil, atau hanya garis), posisinya (kiri, tengah, kanan), dibuka dengan diam di atasnya atau klik, dan apakah ia membuka sebentar saat ganti lagu.
 
-Kalau didiamkan 10 detik, atau (di Windows) saat program lain layar penuh, island menyusut jadi garis pelangi tipis di pojok atas. Sorot atau klik garisnya untuk membukanya lagi.
+Kalau didiamkan 10 detik, atau (di Windows) saat program lain layar penuh, island menyusut jadi garis pelangi tipis di tepi atas, di posisi island berada. Sorot atau klik garisnya untuk membukanya lagi.
 
 ![Island dengan panel cari dan pustaka](assets/docs/lantun-island.png)
 

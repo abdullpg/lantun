@@ -32,6 +32,8 @@ export const openMini = () => invoke<void>('open_mini');
 export const miniReady = () => invoke<void>('mini_ready');
 /** Wallpaper mode (`services/wallpaper.rs`): serve the page, stop, and tell it what is playing. */
 export const wallStart = (key: string) => invoke<string>('wall_start', { key });
+export const wallExport = (key: string) => invoke<string>('wall_export', { key });
+export const wallDesktop = (key: string | null) => invoke<void>('wall_desktop', { key });
 export const wallStop = () => invoke<void>('wall_stop');
 /** How many wallpaper pages are connected right now. */
 export const wallWatchers = () => invoke<number>('wall_watchers');
@@ -42,7 +44,6 @@ export const closeMini = () => invoke<void>('close_mini');
 export const setMiniIsland = (island: boolean) => invoke<void>('set_mini_island', { island });
 export const setMiniIslandPanel = (open: boolean, typing: boolean) =>
 	invoke<void>('set_mini_island_panel', { open, typing });
-export const setIslandTuck = (on: boolean) => invoke<void>('set_island_tuck', { on });
 export const islandFullscreen = () => invoke<boolean>('island_fullscreen');
 export const setMiniCompact = (compact: boolean) => invoke<void>('set_mini_compact', { compact });
 /** Keep an island that came by itself from leaving while it has a question open. */

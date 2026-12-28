@@ -3,7 +3,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { copyText } from '$lib/system/clipboard';
 	import { wallAddress } from '$lib/system/wallpaper.svelte';
-	import { wallWatchers } from '$lib/api/system';
+	import { wallExport, wallWatchers } from '$lib/api/system';
 	import { appearance, setAppearance } from '$lib/theme/theme.svelte';
 	import { toast } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
@@ -42,6 +42,34 @@
 		{t('kinetic.wallpaper_rain')}
 		<Switch checked={appearance.wallRainOn} onCheckedChange={(wallRainOn) => setAppearance({ wallRainOn })} />
 	</label>
+	<label class="mt-2 flex cursor-pointer items-center justify-between gap-3 text-sm">
+		{t('kinetic.wallpaper_desktop')}
+		<Switch checked={appearance.wallDesktop} onCheckedChange={(wallDesktop) => setAppearance({ wallDesktop })} />
+	</label>
+	<label class="mt-2 flex items-center justify-between gap-3 text-sm">
+		{t('kinetic.wallpaper_dim')}
+		<input
+			type="range"
+			min="0"
+			max="90"
+			step="5"
+			value={appearance.wallDim}
+			oninput={(e) => setAppearance({ wallDim: Number(e.currentTarget.value) })}
+			class="w-32 cursor-pointer accent-primary"
+		/>
+	</label>
+	<label class="mt-2 flex items-center justify-between gap-3 text-sm">
+		{t('kinetic.wallpaper_card')}
+		<select
+			value={appearance.wallCard}
+			onchange={(e) => setAppearance({ wallCard: e.currentTarget.value as typeof appearance.wallCard })}
+			class="cursor-pointer rounded-lg bg-popover px-2 py-1 text-xs text-popover-foreground"
+		>
+			{#each ['off', 'tl', 'tr', 'bl', 'br'] as at (at)}
+				<option value={at}>{t(`kinetic.wallpaper_card_${at}` as Parameters<typeof t>[0])}</option>
+			{/each}
+		</select>
+	</label>
 	<code class="mt-2 block rounded-lg bg-foreground/5 px-2 py-1.5 text-xs break-all select-all">{url}</code>
 	<button
 		type="button"
@@ -51,4 +79,15 @@
 		{t('kinetic.wallpaper_copy')}
 	</button>
 	<p class="mt-2 text-xs text-muted-foreground">{t('kinetic.wallpaper_how')}</p>
+	<button
+		type="button"
+		onclick={() =>
+			wallExport(appearance.wallKey).then(
+				(path) => toast(t('kinetic.wallpaper_installed', { path })),
+				(e) => toast.error(String(e))
+			)}
+		class="mt-2 cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
+	>
+		{t('kinetic.wallpaper_install')}
+	</button>
 {/if}

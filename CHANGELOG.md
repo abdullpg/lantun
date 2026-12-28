@@ -11,6 +11,12 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Deteksi layar penuh hanya di Windows. Video di jendela biasa tidak dihitung.
 - Sampul di island diberi pendar tipis, dan garisnya muncul dengan animasi.
 
+**Wallpaper** (build lokal)
+
+- Versi awal mesin wallpaper Lantun sendiri (layar utama): sakelar **Pasang langsung di desktop** menaruh panggung lirik di belakang ikon desktop. Windows, macOS, dan Linux X11; Wayland belum. Di Windows ia disembunyikan saat program lain layar penuh. Belum diuji di aplikasi asli.
+- Setelan wallpaper baru: gelapkan, dan kartu lagu di salah satu dari empat sudut.
+- Tombol **Pasang ke Wallpaper Engine / Lively** di setelan wallpaper: menulis paket siap pakai dengan setelan zoom, posisi, gelap, kecerahan, dan warna. Garis island sekarang diam di posisi island, bukan di pojok.
+
 ## 2.2812.85904 (2026-12-28)
 
 **Island**

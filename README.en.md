@@ -77,7 +77,7 @@ elsewhere. Drop or paste a link on it: YouTube and Spotify open straight away, a
 Settings > **Island** sets its size (normal, small or a thin line), position, how it opens and whether it
 peeks on a new song.
 
-Left alone for 10 seconds, or (on Windows) while another program is full screen, the island tucks into a thin rainbow line in the top corner. Hover or click the line to bring it back.
+Left alone for 10 seconds, or (on Windows) while another program is full screen, the island tucks into a thin rainbow line at the top edge, where the island stands. Hover or click the line to bring it back.
 
 ![The island's search and library panel](assets/docs/lantun-island.png)
 

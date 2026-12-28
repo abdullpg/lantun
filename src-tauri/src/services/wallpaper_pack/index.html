@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lantun</title>
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; color: #9aa3ad; font: 15px system-ui, sans-serif; }
+	#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; transform-origin: 50% 50%; }
+	#dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+	#idle { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+	[hidden] { display: none !important; }
+</style>
+<div id="idle"></div>
+<iframe id="stage" allow="autoplay" hidden></iframe>
+<div id="dim"></div>
+<script>
+// Lantun's wallpaper page in a frame, with the knobs a wallpaper program can set. It has no
+// animation of its own: what it costs is what the stage costs.
+const ADDRESS = '__ADDRESS__';
+const set = { zoom: 100, x: 0, y: 0, bottom: 0, dim: 0, brightness: 100, saturation: 100, hue: 0, idletext: 'Buka Lantun untuk menampilkan lirik' };
+const stage = document.getElementById('stage'), idle = document.getElementById('idle');
+
+function draw() {
+	stage.style.height = `calc(100% - ${set.bottom}px)`;
+	stage.style.transform = `translate(${set.x}%, ${set.y}%) scale(${set.zoom / 100})`;
+	// A filter costs the GPU every frame, so there is none until a knob is moved.
+	const plain = set.brightness == 100 && set.saturation == 100 && set.hue == 0;
+	stage.style.filter = plain ? '' : `brightness(${set.brightness}%) saturate(${set.saturation}%) hue-rotate(${set.hue}deg)`;
+	document.getElementById('dim').style.opacity = set.dim / 100;
+	idle.textContent = set.idletext;
+}
+
+let up = false;
+async function look() {
+	// The answer can't be read from here; that there is one says Lantun is serving.
+	const now = await fetch(ADDRESS, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false);
+	if (now !== up) {
+		up = now;
+		stage.hidden = !up;
+		idle.hidden = up;
+		stage.src = up ? ADDRESS : 'about:blank';
+	}
+	setTimeout(look, 5000);
+}
+
+window.wallpaperPropertyListener = {
+	applyUserProperties(p) {
+		for (const k in p) if (k in set) set[k] = p[k].value;
+		draw();
+	}
+};
+window.livelyPropertyListener = (name, value) => {
+	if (name in set) set[name] = value;
+	draw();
+};
+draw();
+look();
+</script>

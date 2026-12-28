@@ -1,6 +1,7 @@
 //! The operating system's side: tray, windows, hotkeys, media keys, notifications.
 
 pub(crate) mod appicon;
+pub(crate) mod deskwall;
 pub(crate) mod hotkeys;
 #[cfg(target_os = "linux")]
 pub(crate) mod inhibit;

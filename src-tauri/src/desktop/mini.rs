@@ -308,26 +308,6 @@ pub fn set_island_panel(app: &AppHandle, open: bool, typing: bool) -> Result<(),
     Ok(())
 }
 
-/// Move the island into the screen's corner, where it rests as a thin glowing line, or back.
-pub fn set_island_tuck(app: &AppHandle, on: bool) -> Result<(), String> {
-    let win = app.get_webview_window(LABEL).ok_or("the mini player isn't open")?;
-    if !is_island(app) {
-        return Ok(());
-    }
-    let Some(mut p) = placement(app, &win, ISLAND, true) else { return Ok(()) };
-    if on {
-        if let Ok(Some(m)) = win.current_monitor() {
-            let area = m.work_area();
-            let right = app
-                .try_state::<Arc<AppState>>()
-                .is_some_and(|s| s.db.get_setting(SPOT_KEY).as_deref() == Some("right"));
-            let free = area.size.width as i32 - win.outer_size().map_or(0, |s| s.width as i32);
-            p.x = area.position.x + if right { free } else { 0 };
-        }
-    }
-    win.set_position(p).map_err(|e| e.to_string())
-}
-
 /// Is another program covering its whole display (a video, a game, a slideshow)?
 #[cfg(windows)]
 pub fn other_fullscreen() -> bool {

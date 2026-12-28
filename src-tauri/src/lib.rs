@@ -22,7 +22,7 @@ use desktop::inhibit;
 use desktop::nativevideo;
 #[cfg(target_os = "windows")]
 use desktop::taskbar;
-use desktop::{appicon, hotkeys, matugen, media, mini, notify, tray, windowtitle};
+use desktop::{appicon, deskwall, hotkeys, matugen, media, mini, notify, tray, windowtitle};
 use library::{
     auto_backup, backup, blocked, db, download, import, local, offline, playcache, snapshot,
     spotify, stats, thumbcache,
