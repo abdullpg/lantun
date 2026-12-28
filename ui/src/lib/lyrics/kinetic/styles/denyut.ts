@@ -2,7 +2,7 @@
 // for (`shotOf` in `../core.ts`), never the same one twice running.
 import { shotOf, type Shot } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
-import { inside, key, sheet, sung, thing, turn } from './posters.ts';
+import { inside, key, lockup, sheet, sung, thing, turn } from './posters.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 const draw = <K extends keyof SVGElementTagNameMap>(tag: K, set: Record<string, string>, into?: Element) => {
@@ -95,7 +95,11 @@ export function denyut(room: Room): Scene {
 				spans = set();
 				spans[key(texts)].classList.add('kx-p-key');
 				next.appendChild(words);
-				if (shot === 'jalan') {
+				if (shot === 'puncak') {
+					lockup(words, spans as HTMLElement[], key(texts), wide * 0.86, high);
+					inside(words, [wide * 0.92, high * 0.9]);
+				}
+				else if (shot === 'jalan') {
 					inside(words, [wide * 0.82, high * 0.72]);
 					beside(next, row);
 				}

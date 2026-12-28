@@ -20,9 +20,13 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 		date: '2026-12-28',
 		body: `Build 2.2812.181500
 
-- **Alive text in every look:** letters move one by one, the camera hits and shakes, things react to each word.
-- **A repeated song looks different** each time round.
-- **Sung words stay** on screen, and a mark on the last word grows into the next scene.`
+- **Calmer:** no more drum hits, shakes, flashes or pulsing words.
+- **A camera that feels held:** it drifts and turns a little toward the word being sung, with a new angle for each line.
+- **Space is rebuilt:** words travel a curving thread and the camera turns to keep the sung one level.
+- **One word big, the rest small** in Space, Pulse and Cinema.
+- **Softer light,** and an emoji only appears when a word asks for it.
+- **Fixed:** words bunching up on the first open.
+- **A repeated song looks different,** and sung words stay on screen.`
 	},
 	{
 		version: '2.2812.173200',

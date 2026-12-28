@@ -27,11 +27,5 @@
 		{ "words": "dingin|salju|beku|cold|snow|winter|freeze", "emoji": "salju", "move": "drop", "id": ["brrr", "jaketnya mana"], "en": ["brrr", "so cold"] },
 		{ "words": "takut|gelap|hantu|dark|afraid|scared|ghost", "emoji": "hantu", "move": "float", "id": ["boo", "nyalain lampu"], "en": ["boo", "lights?"] },
 		{ "words": "ratu|raja|queen|king|menang|win", "emoji": "mahkota", "move": "drop", "id": ["hormat", "juara"], "en": ["bow down", "champion"] }
-	],
-	"idle": [
-		{ "emoji": "kilau", "move": "spin", "id": ["asik"], "en": ["nice"] },
-		{ "emoji": "nada", "move": "swing", "id": ["enak nih"], "en": ["good one"] },
-		{ "emoji": "pesta", "move": "pop", "id": ["mantap"], "en": ["yes!"] },
-		{ "emoji": "petir", "move": "shake", "id": ["gas terus"], "en": ["let's go"] }
 	]
 }

@@ -65,11 +65,13 @@
 	font-size: min(16cqw, 27cqh);
 	letter-spacing: 0.02em;
 }
-.kx .kx-p-denyut [data-shot='bisik'] p {
-	max-width: 52cqw;
-	font-size: min(5cqw, 9cqh);
-	letter-spacing: 0;
-	text-transform: lowercase;
+.kx .kx-p-denyut [data-shot='puncak'] p {
+	max-width: none;
+	font-size: 6cqmin;
+	text-transform: uppercase;
+}
+.kx .kx-p-denyut [data-shot='puncak'] span.kx-p-key {
+	font-size: 1em;
 }
 .kx .kx-p-denyut [data-shot='jalan'] p {
 	max-width: 70cqw;
@@ -116,7 +118,7 @@
 	overflow: visible;
 	fill: currentColor;
 	text-transform: uppercase;
-	animation: kx-p-turn 11s linear infinite;
+	animation: kx-p-turn 24s linear infinite;
 }
 .kx .kx-p-round tspan {
 	fill-opacity: 0.3;

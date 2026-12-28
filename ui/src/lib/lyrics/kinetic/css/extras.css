@@ -26,20 +26,6 @@
 	opacity: 0;
 }
 
-/* The sung word swells for a beat and settles: no hop, so lines keep their level. Running text
-   (pages, paragraphs) is left alone, where one word swelling would only jitter. */
-.kx:not([data-look='halaman'], [data-look='paragraf'], [data-look='editorial'], [data-look='tulisan']) [data-singing]:not(.kx-reel) {
-	animation: kx-beat var(--kx-lasts, 400ms) cubic-bezier(0.3, 0.7, 0.4, 1);
-}
-.kx-stage[data-still] .kx [data-singing] {
-	animation: none;
-}
-@keyframes kx-beat {
-	35% {
-		scale: 1.025;
-	}
-}
-
 /* Whatever else is being sung, pinned above the line on stage. */
 .kx-asides {
 	position: absolute;

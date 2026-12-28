@@ -163,39 +163,41 @@
 	text-transform: uppercase;
 	border-bottom: 0.05em solid;
 }
-/* Angkasa: white serif that glows, seen through a screen's fine lines. */
+/* Angkasa: white serif under a soft halo, seen through the fine grid of a screen. */
 .kx .kx-p-angkasa {
-	background: radial-gradient(ellipse at 50% 50%, #171027, #020104 62%);
 	color: #f6f2ff;
 }
 .kx .kx-p-angkasa::after {
 	content: '';
 	position: absolute;
 	inset: 0;
-	background: repeating-linear-gradient(rgb(0 0 0 / 0.34) 0 1px, transparent 1px 3px);
+	background:
+		radial-gradient(closest-side, transparent 45%, rgb(0 0 0 / 0.55) 140%),
+		repeating-linear-gradient(rgb(0 0 0 / 0.26) 0 1px, transparent 1px 3px),
+		repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px);
 	pointer-events: none;
 }
-.kx .kx-p-stars {
+.kx .kx-p-mote {
 	position: absolute;
-	left: 30%;
-	top: 30%;
-	width: 3px;
-	height: 3px;
+	aspect-ratio: 1;
+	translate: -50% -50%;
 	border-radius: 50%;
-	box-shadow: 8cqw 4cqh #cfc6ff, 22cqw 31cqh #fff, 39cqw -3cqh #9d8cff, 51cqw 18cqh #fff, 63cqw 40cqh #cfc6ff, 2cqw 44cqh #fff, 30cqw 52cqh #9d8cff, 58cqw -8cqh #fff, -6cqw 22cqh #cfc6ff, 44cqw 47cqh #fff, 70cqw 9cqh #9d8cff, 14cqw -9cqh #fff;
-	animation: kx-p-float 14s ease-in-out infinite alternate;
+	background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.5) 40%, transparent);
+	opacity: 0.55;
 }
+/* The world's own corner is the origin: the camera is one transform on it. */
 .kx .kx-p-world {
 	position: absolute;
-	inset: 0;
-	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1);
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+	transition: transform 0.85s cubic-bezier(0.45, 0, 0.2, 1);
 }
 .kx .kx-p-world span {
 	position: absolute;
-	translate: 0 -50%;
-	font: 400 min(13cqw, 21cqh) / 1.1 'Kx Quirk', 'Kx Display', serif;
+	translate: -50% -50%;
+	font: 400 calc(min(13cqw, 21cqh) * var(--s, 1)) / 1.1 'Kx Quirk', 'Kx Display', serif;
 	white-space: nowrap;
-	text-shadow: 0 0 0.08em #fff, 0 0 0.3em #b9a6ff, 0 0 0.8em #7b52e0;
 	opacity: 0;
 }
 .kx .kx-p-world span.kx-hit {
@@ -204,17 +206,16 @@
 .kx .kx-p-thread {
 	position: absolute;
 	left: 0;
-	top: 50%;
+	top: 0;
 	width: 1px;
 	height: 1px;
 	overflow: visible;
 	fill: #fff;
-	filter: drop-shadow(0 0 1cqmin var(--p-glow, #a58cff));
 }
 .kx .kx-p-thread path {
 	fill: none;
-	stroke: #efeaff;
-	stroke-width: 0.45cqmin;
+	stroke: rgb(238 234 255 / 0.75);
+	stroke-width: 0.4cqmin;
 	stroke-linecap: round;
 	stroke-dasharray: 2.2cqmin 1.5cqmin;
 	/* The dashes run towards the word being reached. */
@@ -231,7 +232,7 @@
 	translate: -50% -50%;
 	opacity: 0;
 	transition: opacity 0.35s;
-	filter: drop-shadow(0 0 1.6cqmin #9a7cff);
+	filter: drop-shadow(0 0 1.4cqmin rgb(232 226 255 / 0.4));
 }
 .kx .kx-p-art[data-on] {
 	opacity: 1;
@@ -244,7 +245,7 @@
 	fill: #f6f2ff;
 }
 .kx .kx-p-art .i {
-	fill: #8b2cf5;
+	fill: #b9b0d6;
 }
 .kx .kx-p-art .p {
 	fill: #12062a;
@@ -337,10 +338,16 @@
 	text-shadow: 0.02em 0.07em 0.2em rgb(70 10 30 / 0.28);
 }
 .kx .kx-p-angkasa {
-	background: radial-gradient(46cqw 52cqh at 50% 50%, color-mix(in oklab, var(--p-night), var(--p-glow) 22%), var(--p-night) 55%, #020104);
+	background: radial-gradient(70cqw 70cqh at 50% 50%, color-mix(in oklab, var(--p-night), var(--p-glow) 7%), #020104 72%);
 }
+/* Halation, as a lens gives it: wide, faint and barely tinted by the song, with a hair of colour
+   split at the edges of the letters. */
 .kx .kx-p-world span {
-	text-shadow: 0 0 0.08em #fff, 0 0 0.3em color-mix(in oklab, var(--p-glow), #fff 45%), 0 0 0.9em var(--p-glow);
+	text-shadow:
+		-0.012em 0 rgb(255 140 110 / 0.45),
+		0.012em 0 rgb(110 170 255 / 0.45),
+		0 0 0.28em color-mix(in oklab, var(--p-glow), rgb(255 255 255 / 0.55) 80%),
+		0 0 1.1em color-mix(in oklab, var(--p-glow), rgb(255 255 255 / 0.14) 60%);
 }
 
 /* Each look has more than one setting, changing with the lines (`data-v`). */
@@ -382,9 +389,6 @@
 .kx .kx-p-balon p {
 	max-width: none;
 }
-.kx .kx-p-world {
-	transition: translate 0.6s cubic-bezier(0.65, 0, 0.25, 1), scale 0.9s cubic-bezier(0.65, 0, 0.25, 1), rotate 0.9s cubic-bezier(0.65, 0, 0.25, 1);
-}
 .kx .kx-p-world b {
 	font-weight: inherit;
 }
@@ -392,23 +396,19 @@
 .kx .kx-p-thread {
 	transition: opacity 0.3s;
 }
-.kx .kx-p-world [data-far],
-.kx .kx-p-world span.kx-hit[data-far] {
-	opacity: 0;
+/* The lines gone by stay where they were, dimmer the longer ago. */
+.kx .kx-p-world > [data-age='1'] {
+	opacity: 0.55;
+}
+.kx .kx-p-world > [data-age='2'] {
+	opacity: 0.28;
+}
+.kx-stage[data-still] .kx .kx-p-world {
+	transition: none;
 }
 
 .kx .kx-p-world [data-font='tulis'] span {
-	font: 400 min(16cqw, 26cqh) / 1.1 'Kx Script', cursive;
-}
-.kx .kx-p-burst {
-	position: absolute;
-	width: 26cqmin;
-	aspect-ratio: 1;
-	translate: -50% -50%;
-	border: 0.7cqmin solid #fff;
-	border-radius: 50%;
-	box-shadow: 0 0 3cqmin var(--p-glow), inset 0 0 3cqmin var(--p-glow);
-	pointer-events: none;
+	font: 400 calc(min(16cqw, 26cqh) * var(--s, 1)) / 1.1 'Kx Script', cursive;
 }
 @keyframes kx-p-breathe {
 	to {
@@ -508,36 +508,7 @@
 .kx .kx-p-balon p {
 	text-transform: lowercase;
 }
-/* Things wander far enough to be seen moving, and the low one keeps clear of the translation. */
-.kx .kx-p-float {
-	animation: kx-p-wander 5s ease-in-out infinite alternate;
-}
-.kx .kx-p-float-2 {
-	left: 68%;
-	top: 54%;
-	width: 19cqmin;
-}
-@keyframes kx-p-wander {
-	from {
-		translate: -4cqmin 2cqmin;
-		rotate: -16deg;
-	}
-	to {
-		translate: 5cqmin -4cqmin;
-		rotate: 26deg;
-		scale: 1.14;
-	}
-}
 
-.kx .kx-p-fly {
-	position: absolute;
-	width: 1.1cqmin;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	background: #fff;
-	box-shadow: 0 0 2cqmin 0.4cqmin var(--p-glow, #a58cff);
-	pointer-events: none;
-}
 /* Flowers: the words stand clear of the spray, with air between their lines. */
 .kx .kx-garden .kx-verse {
 	max-width: 36cqw;
@@ -568,4 +539,22 @@
 /* The blurred daisy lay over the last line, whichever side the words took. */
 .kx .kx-garden .kx-near {
 	display: none;
+}
+
+/* One word huge, the rest small (`lockup` in `../styles/posters.ts`). */
+.kx .kx-lockup {
+	display: block;
+	width: max-content;
+	margin-inline: auto;
+	white-space: nowrap;
+	font-style: normal;
+	line-height: 1.04;
+}
+.kx .kx-caption .kx-lockup {
+	margin-inline: 0;
+	line-height: 1.1;
+}
+/* The whole shape is there from the start, faint: a word lights up, nothing jumps in. */
+.kx .kx-p .kx-lockup span:not(.kx-hit) {
+	opacity: 0.16;
 }

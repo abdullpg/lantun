@@ -10,10 +10,9 @@
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
 	import { frameAfter } from '$lib/motion/pace';
-	import { subscribeSpectrum } from '$lib/audio/spectrum.svelte';
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
-	import { hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
+	import { handheld, hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
 	import { feelOf, gradeOf, moodOfLines } from '$lib/lyrics/kinetic/feel';
 	import { pour } from '$lib/lyrics/kinetic/live';
 	import { lamp } from '$lib/lyrics/kinetic/light';
@@ -21,7 +20,6 @@
 	import { thumb } from '$lib/library/thumb';
 	import { prefs } from './LyricsView.svelte';
 	import { SCENES, type Scene } from '$lib/lyrics/kinetic/styles';
-	import { mover } from '$lib/lyrics/kinetic/motion';
 	import { reactor, show as reactWith } from '$lib/lyrics/kinetic/react';
 	import '$lib/lyrics/kinetic/faces.css';
 	// In this order: later files win.
@@ -224,29 +222,6 @@
 	let waiting = $state(false);
 	let dots: SVGElement | undefined = $state();
 	let wake = () => {};
-	/** The newest hit of the low end, 0 to 1, until a frame has taken it. */
-	let beat = 0;
-	// Full detail only: the camera swells on the drum. Listening turns mpv's analyzer filters on, so
-	// it stops with the music and with the window out of sight.
-	$effect(() => {
-		if (appearance.kineticMode !== 'max' || calm || playback.paused || !view.visible) return;
-		let floor = -60;
-		let before = -60;
-		let hit = 0;
-		return subscribeSpectrum((db) => {
-			const low = db.slice(0, Math.ceil(db.length / 5));
-			const level = low.reduce((a, b) => a + b, 0) / low.length;
-			// A beat is the low end jumping up, not merely being loud: a held bass note hits once.
-			const jump = level - before;
-			before = level;
-			floor += (level - floor) * 0.05;
-			const now = performance.now();
-			if (jump > 3 && level > floor + 2 && now - hit > 140) {
-				hit = now;
-				beat = Math.min(1, jump / 9);
-			}
-		});
-	});
 	/** The camera's own drift: [x in %, scale], in and back over 34 seconds. Sideways and in only: a
 	 *  turn or a rise moves every word on screen up or down. */
 	const DRIFT = [[-0.8, 1.01], [0.6, 1.025], [0.9, 1.012]];
@@ -298,13 +273,11 @@
 		let settling = false;
 		/** 0 while the lines are being sung, easing to 1 when nothing is: the camera wanders. */
 		let roam = 0;
-		const cam = { x: new Spring(0, 34, 12), s: new Spring(1, 26, 11) };
+		// Soft and just short of swinging past: a hand reframing, not a motor.
+		const cam = { x: new Spring(0, 14, 7.5), s: new Spring(1, 26, 11) };
 		/** The push in once a line is all read. Stiff and damped: it arrives fast and stays, never past. */
 		const punch = new Spring(0, 90, 19);
-		/** What is left of the last hit: a chorus arriving, and in full detail the drum. */
-		let thump = 0;
 		const react = reactor(document.documentElement.lang.startsWith('id') ? 'id' : 'en');
-		const move = mover();
 		let lap = 0;
 		let reacted = -1;
 		let closed = -1;
@@ -439,13 +412,21 @@
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
-			if (at >= 0 && !still && !light) move(el, next, word, row, !!tl.words[at].held, tl.chorus.has(row), lap);
+			// The camera turns a little toward the word being sung, wherever it stands.
+			if (word && !still && !light) {
+				const view = el.closest('.kx-stage')!.getBoundingClientRect();
+				const box = word.getBoundingClientRect();
+				if (box.width) {
+					const off = (box.x + box.width / 2 - view.x) / view.width - 0.5;
+					cam.x.aim(-shift * 0.14 - Math.max(-0.35, Math.min(0.35, off)) * 5);
+				}
+			}
 			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && (next === 'brat' || !FIELDS.has(next))) {
 				reacted = at;
 				const sung = tl.words[at];
 				// A line timed as a whole is one "word": each of its words is asked in turn.
 				for (const text of tl.timed ? [sung.text] : sung.text.split(/\s+/)) {
-					const answer = react(text, sung.start, sung.n === tl.rows[sung.row].length - 1);
+					const answer = react(text, sung.start);
 					if (answer) {
 						reactWith(reacts, answer);
 						break;
@@ -454,10 +435,6 @@
 			}
 			// Light detail draws no lamp: nothing to aim, nothing to measure.
 			if (word && !still && !light) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
-			if (changedPart && !settling && !still && !light) {
-				untrack(() => beam)?.burst(0.8);
-				if (tl.chorus.has(row)) thump = 1;
-			}
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
@@ -574,17 +551,14 @@
 			const t = age;
 			// Held by hand: a little float under everything, even while the words are coming.
 			const hold = still || light ? 0 : 1;
-			const floatX = (Math.sin(t * 0.73) * 0.32 + Math.sin(t * 1.31) * 0.14) * hold;
+			const [floatX, roll] = handheld(t);
 			// Out along the drift and back the same way, so it never jumps.
 			const way = 1 - Math.abs(((t / 17) % 2) - 1);
 			const leg = way < 0.5 ? 0 : 1;
 			const k = way * 2 - leg;
 			const [dx, grown] = DRIFT[leg].map((v, n) => v + (DRIFT[leg + 1][n] - v) * k * k * (3 - 2 * k));
-			thump = Math.max(beat, thump * Math.exp(-dt * 8));
-			beat = 0;
-			// A hit shakes the camera, sideways only: up and down reads as the words hopping.
-			const shake = thump * Math.sin(t * 52) * 0.4;
-			room.style.translate = `${cam.x.step(dt) + floatX + (dx + shake) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
+			room.style.rotate = `${roll * hold}deg`;
+			room.style.translate = `${cam.x.step(dt) + (floatX + dx) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
 			// A take that never stops: in through one line, out through the next, so it has no jump.
 			const line = tl.words[Math.max(0, i)].row;
 			const [from_, to] = [tl.rows[line][0].start, tl.rows[line][tl.rows[line].length - 1].end];
@@ -605,7 +579,7 @@
 				closed = -1;
 				punch.aim(0);
 			}
-			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (grown - 1 + thump * 0.025 - rest * 0.025) * hold + 0.03 * roam);
+			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (grown - 1 - rest * 0.025) * hold + 0.03 * roam);
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
 			if (idle < 2 && view.visible) cancel = frameAfter(gap, draw);
@@ -647,6 +621,7 @@
 		let gone = false;
 		const faces = [
 			'800 40px "Kx Grot"',
+			'900 40px "Kx Lebar"',
 			'400 40px "Kx Display"',
 			'400 40px "Kx Book"',
 			'italic 500 40px "Kx Book"',

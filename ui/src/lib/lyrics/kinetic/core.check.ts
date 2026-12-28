@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
+import { handheld, chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -152,3 +152,9 @@ late.aim(10, 0.1);
 late.step(0.05);
 eq(late.x, 0);
 console.log('kinetic/core.check: ok');
+
+// The hand holding the camera stays small and never jumps.
+for (let t = 0; t < 600; t += 1 / 30) {
+	const [x, roll] = handheld(t);
+	if (Math.abs(x) > 0.52 || Math.abs(roll) > 0.26 || Math.abs(handheld(t + 1 / 30)[0] - x) > 0.03) throw new Error(`handheld at ${t}`);
+}

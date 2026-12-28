@@ -38,15 +38,7 @@
 .kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
 	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'])
 	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
-	text-shadow: 0 0 0.18em color-mix(in oklab, var(--kx-feel, #fff4d6) 55%, transparent);
-}
-/* In a chorus, and only there, the light spills a little wider, in the colour of the section. */
-.kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
-	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'])
-	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
-	text-shadow:
-		0 0 0.16em color-mix(in oklab, var(--kx-feel, #fff4d6) 62%, transparent),
-		0 0 0.55em color-mix(in oklab, var(--kx-feel, var(--kx-tone, #ffe2b0)) 34%, transparent);
+	text-shadow: 0 0 0.12em color-mix(in oklab, var(--kx-feel, #fff4d6) 34%, transparent);
 }
 /* A lens falls off toward its corners: on the photographs and the one spotlit word only. Paper,
    flat colour and a phone's screen are lit evenly. Over theater's background there is a vignette
@@ -62,7 +54,7 @@
 .kx-stage[data-still] .kx-light > i {
 	animation-play-state: paused;
 }
-.kx-stage:is([data-intro], [data-mode='light']) .kx-light > :is(.kx-spot, .kx-shafts) {
+.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa']) .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }
 /* Shadows thrown across a room, another for each section: a window, a blind, leaves outside, a

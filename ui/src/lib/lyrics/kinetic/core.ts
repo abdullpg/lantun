@@ -229,16 +229,23 @@ export function shapeOf(rows: Word[][]): readonly Look[] {
 /** Words that carry no weight: repeating one is no reason to shout it. */
 export const SMALL = /^(the|and|you|that|all|my|to|a|of|in|is|it|me|i|yang|dan|aku|kau|kamu|ini|itu|di|ke)$/;
 
+/** A camera held by hand, `t` seconds in: [how far off true sideways in %, roll in degrees]. Sines
+ *  that never line up, so it does not read as a loop. No rise and fall: words keep their height. */
+export const handheld = (t: number): [number, number] => [
+	Math.sin(t * 0.73) * 0.3 + Math.sin(t * 1.31) * 0.16 + Math.sin(t * 2.9) * 0.05,
+	Math.sin(t * 0.47) * 0.17 + Math.sin(t * 1.13 + 2) * 0.08
+];
+
 /** The shots of `denyut`: a clock face, a wave of type, type round the cover, one word, a word in
- *  pieces, a long line the camera runs along, a circled word, a whisper. */
-export type Shot = 'jam' | 'ombak' | 'orbit' | 'satu' | 'sebar' | 'jalan' | 'lingkar' | 'bisik';
+ *  pieces, a long line the camera runs along, a circled word, one word over the others. */
+export type Shot = 'jam' | 'ombak' | 'orbit' | 'satu' | 'sebar' | 'jalan' | 'lingkar' | 'puncak';
 const CLOCK = /^(time|clock|hour|minute|second|forever|tonight|today|tomorrow|yesterday|waktu|jam|detik|menit|selamanya|besok|kemarin)$/;
 const VOCAL = /^(o+h*|a+h+|u+h+|h?m+|(la)+|(na)+|yea+h*|wo+h*|ha+|hey|hei)$/;
 
 /** The shot these words ask for; never the one just shown. */
 export function shotOf(texts: string[], row: number, last?: Shot): Shot {
 	const words = texts.join(' ').toLowerCase().split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
-	const turns: Shot[] = ['lingkar', 'jalan', 'bisik'];
+	const turns: Shot[] = ['lingkar', 'jalan', 'puncak'];
 	const rest = [...turns.slice(row % 3), ...turns.slice(0, row % 3)];
 	const asked: Shot[] =
 		words.filter((w) => VOCAL.test(w)).length * 2 > words.length ? ['orbit']

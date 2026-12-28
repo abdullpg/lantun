@@ -9,9 +9,8 @@ type Rule = { words?: string; emoji: string; move: string; id: string[]; en: str
 const RULES = (data.rules as Rule[]).map((r) => ({ r, re: new RegExp(`^(?:${r.words})(?:ku|mu|nya|lah|s)?$`) }));
 const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}-]/gu, '');
 
-/** Seldom: at least this long between two, and this long with nothing before a passing one. */
+/** Seldom: at least this long between two. */
 export const GAP = 7000;
-export const IDLE = 24000;
 
 export function reactor(lang: 'id' | 'en') {
 	let last = -Infinity;
@@ -23,14 +22,13 @@ export function reactor(lang: 'id' | 'en') {
 		const said = r[lang];
 		return { emoji: r.emoji, move: r.move, say: said[n++ % said.length] };
 	};
-	/** The reaction to `word` sung at `ms`, if it is time for one. `ends` marks a line's last word. */
-	return (word: string, ms: number, ends: boolean): Reaction | undefined => {
+	/** The reaction to `word` sung at `ms`, if the word asks for one and it is time. */
+	return (word: string, ms: number): Reaction | undefined => {
 		// A jump back in the song starts the counting over.
 		if (ms < last) last = -Infinity;
 		if (ms - last < GAP) return;
 		const rule = RULES.find((x) => x.r.emoji !== prev && x.re.test(bare(word)))?.r;
 		if (rule) return out(rule, ms);
-		if (ends && ms - Math.max(0, last) >= IDLE) return out((data.idle as Rule[])[n % data.idle.length], ms);
 	};
 }
 
@@ -38,8 +36,8 @@ export function reactor(lang: 'id' | 'en') {
 const MOVES: Record<string, { in: Keyframe[]; live: Keyframe[]; ms: number }> = {
 	pop: { in: [{ scale: 0, rotate: '-25deg' }, { scale: 1, rotate: '0deg' }], live: [{ scale: 1 }, { scale: 1.08 }], ms: 900 },
 	drop: { in: [{ translate: '0 -60vh', rotate: '-20deg' }, { translate: '0 0', rotate: '0deg' }], live: [{ translate: '0 0' }, { translate: '0 0.8vh' }], ms: 700 },
-	beat: { in: [{ scale: 0 }, { scale: 1.25, offset: 0.7 }, { scale: 1 }], live: [{ scale: 1 }, { scale: 1.18, offset: 0.2 }, { scale: 1, offset: 0.4 }, { scale: 1 }], ms: 800 },
-	shake: { in: [{ scale: 1.7, opacity: 0 }, { scale: 1, opacity: 1 }], live: [{ rotate: '-9deg' }, { rotate: '9deg' }], ms: 130 },
+	beat: { in: [{ scale: 0 }, { scale: 1.25, offset: 0.7 }, { scale: 1 }], live: [{ scale: 1 }, { scale: 1.05 }], ms: 1600 },
+	shake: { in: [{ scale: 1.7, opacity: 0 }, { scale: 1, opacity: 1 }], live: [{ rotate: '-4deg' }, { rotate: '4deg' }], ms: 900 },
 	float: { in: [{ translate: '0 8vh', opacity: 0 }, { translate: '0 0', opacity: 1 }], live: [{ translate: '0 -1.2vh', rotate: '-5deg' }, { translate: '0 1.2vh', rotate: '5deg' }], ms: 1400 },
 	spin: { in: [{ scale: 0, rotate: '-200deg' }, { scale: 1, rotate: '0deg' }], live: [{ rotate: '-10deg' }, { rotate: '10deg' }], ms: 1100 },
 	swing: { in: [{ rotate: '70deg', opacity: 0 }, { rotate: '0deg', opacity: 1 }], live: [{ rotate: '-14deg' }, { rotate: '14deg' }], ms: 620 },

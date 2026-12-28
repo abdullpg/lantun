@@ -38,7 +38,7 @@ const corners: Draw = (g, w, h, t) => {
 
 /** Contour lines over hills, blue light pooling in the hollows. */
 const hills: Draw = (g, w, h, t) => {
-	for (const [cx, cy, r, a] of [[0.62, 0.32, 0.34, 0.9], [0.82, 0.74, 0.28, 0.75], [0.2, 0.88, 0.3, 0.55]]) {
+	for (const [cx, cy, r, a] of [[0.62, 0.32, 0.34, 0.55], [0.82, 0.74, 0.28, 0.45], [0.2, 0.88, 0.3, 0.3]]) {
 		const x = w * (cx + Math.sin(t * 0.23 + cy * 9) * 0.05);
 		const light = g.createRadialGradient(x, h * cy, 0, x, h * cy, w * r);
 		light.addColorStop(0, `rgb(30 60 255 / ${a})`);
@@ -46,9 +46,10 @@ const hills: Draw = (g, w, h, t) => {
 		g.fillStyle = light;
 		g.fillRect(0, 0, w, h);
 	}
-	g.strokeStyle = 'rgb(214 224 255 / 0.42)';
-	g.lineWidth = h * 0.0017;
 	for (let i = 0; i < 46; i++) {
+		// As on a printed map: every fifth line is drawn heavier.
+		g.strokeStyle = `rgb(214 224 255 / ${i % 5 ? 0.22 : 0.62})`;
+		g.lineWidth = h * (i % 5 ? 0.0012 : 0.0028);
 		const base = h * (0.12 + i * 0.021);
 		trace(g, 0, w, 12, (x) => {
 			const hill = Math.exp(-(((x - w * (0.36 + Math.sin(t * 0.17) * 0.06)) / (w * 0.16)) ** 2)) + 0.7 * Math.exp(-(((x - w * 0.78) / (w * 0.12)) ** 2));

@@ -15,7 +15,6 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 	// Petals torn loose: pieces of the same photograph, carried across.
 	for (let k = 0; k < 6; k++) garden.appendChild(make('i', '', 'kx-petal')).style.cssText = `--n:${k};top:${8 + ((k * 37) % 70)}cqh`;
 	garden.appendChild(make('i', '', 'kx-bloomlight'));
-	const flash = garden.appendChild(make('i', '', 'kx-white'));
 	let block: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];
 	let row = -1;
@@ -29,8 +28,6 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				if (next !== part) {
 					part = next;
 					garden.dataset.take = String(part % 4);
-					// A new section opens burnt out white, and the picture comes through.
-					if (!calm && !light) flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: OUT });
 				}
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				const first = Math.ceil(texts.length * 0.62);
@@ -41,7 +38,7 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				lean(block, row);
 				block.appendChild(make('p', '', 'kx-serif')).append(...spans.slice(0, first).flatMap((el) => [el, ' ']));
 				if (first < spans.length) block.appendChild(make('p', '', 'kx-after')).append(...spans.slice(first).flatMap((el) => [el, ' ']));
-				garden.insertBefore(block, flash);
+				garden.appendChild(block);
 				arrive(block, calm || light);
 				fit(block, host, 0.38);
 				// Set low in some takes: a long line is made smaller rather than run off the bottom.
@@ -53,7 +50,7 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
 				if (!calm)
-					el.animate([{ opacity: 0, filter: 'blur(0.3em) brightness(2)' }, { opacity: 1, filter: 'blur(0) brightness(1)' }], {
+					el.animate([{ opacity: 0, filter: 'blur(0.3em) brightness(1.3)' }, { opacity: 1, filter: 'blur(0) brightness(1)' }], {
 						duration: 620,
 						delay: tl.timed ? 0 : k * 80,
 						easing: OUT,

@@ -135,12 +135,6 @@
 .kx-stage[data-still] .kx :is(.kx-spray, .kx-near, .kx-bloomlight, .kx-petal) {
 	animation-play-state: paused;
 }
-.kx .kx-white {
-	position: absolute;
-	inset: -20%;
-	opacity: 0;
-	background: #fffaf0;
-}
 .kx .kx-verse {
 	position: absolute;
 	top: 30cqh;
@@ -528,7 +522,7 @@
 .kx .kx-sun {
 	position: absolute;
 	inset: 0;
-	background: radial-gradient(70% 90% at 96% 34%, rgb(255 232 170 / 0.95), rgb(255 176 80 / 0.45) 32%, transparent 70%);
+	background: radial-gradient(70% 90% at 96% 34%, rgb(255 232 170 / 0.5), rgb(255 176 80 / 0.2) 32%, transparent 70%);
 	mix-blend-mode: screen;
 	animation: kx-sun 9s ease-in-out infinite alternate;
 }

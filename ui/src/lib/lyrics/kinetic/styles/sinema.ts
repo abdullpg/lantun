@@ -3,6 +3,7 @@
 // through black and changes sides.
 import { sectionsOf } from '../core.ts';
 import { OUT, fit, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
+import { key, lockup } from './posters.ts';
 
 export function sinema({ host, tl, light, calm }: Room): Scene {
 	const film = host.appendChild(make('div', '', 'kx-film'));
@@ -34,6 +35,10 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 				caption.replaceChildren(...spans.flatMap((el) => [el, ' ']));
 				const tall = caption.offsetHeight / (host.clientHeight * 0.6);
 				if (tall > 1) caption.style.fontSize = `${parseFloat(getComputedStyle(caption).fontSize) / Math.sqrt(tall)}px`;
+				if (row % 2 === 0 && texts.length > 2 && texts.length < 12) {
+					caption.style.fontSize = '';
+					lockup(caption, spans, key(texts), caption.clientWidth, host.clientHeight * 0.62);
+				}
 				fit(caption, host, 0.4);
 				arrive(caption, calm || light);
 			}
