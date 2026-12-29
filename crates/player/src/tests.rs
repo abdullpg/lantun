@@ -274,7 +274,12 @@ fn every_effect_builds_and_retunes() {
     }
     let commands = rack.live_diff(&next).expect("tunable");
     assert!(commands.len() >= 14, "{commands:?}");
-    super::send_rack_commands(p.mpv(), &commands).unwrap();
+    // mpv builds the graph on its own thread: a command sent before it stands is refused.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while let Err(e) = super::send_rack_commands(p.mpv(), &commands) {
+        assert!(std::time::Instant::now() < deadline, "af-command refused: {e:?}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Every single-filter module takes `af-command`: the level moves as predicted while `af`
