@@ -378,9 +378,37 @@
    split at the edges of the letters. */
 .kx .kx-p-world span {
 	text-shadow:
+		0 0.05em 0.12em rgb(0 0 0 / 0.55),
 		-0.012em 0 rgb(255 140 110 / 0.45),
 		0.012em 0 rgb(110 170 255 / 0.45),
 		0 0 0.12em color-mix(in oklab, var(--p-glow), rgb(255 255 255 / 0.55) 80%);
+}
+/* The WebGL night sits under the words; the CSS radial remains as the fallback beneath it. */
+.kx .kx-sky {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+/* A real 3D cut-out hung beside its word: soft contact shadow, a slow breathe, never nailed still. */
+.kx .kx-p-ico {
+	position: absolute;
+	background: center / contain no-repeat;
+	filter: drop-shadow(0 0.6cqh 1cqh rgb(0 0 0 / 0.5));
+	opacity: 0.95;
+	animation: kx-ico 6s ease-in-out infinite alternate;
+}
+@keyframes kx-ico {
+	from {
+		scale: 0.96;
+	}
+	to {
+		scale: 1.06;
+	}
+}
+.kx-stage[data-still] .kx .kx-p-ico {
+	animation-play-state: paused;
 }
 /* The wide halation is the chorus's bloom: only the word being sung, only while the chorus runs. */
 .kx[data-chorus] .kx-p-world span[data-singing] {

@@ -3687,7 +3687,7 @@ dependencies = [
 
 [[package]]
 name = "limusic-app"
-version = "2.2912.221146"
+version = "2.2912.225222"
 dependencies = [
  "any_ascii",
  "anyhow",

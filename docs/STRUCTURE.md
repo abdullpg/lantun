@@ -48,6 +48,8 @@ CSS global ada di `ui/src/routes/styles/`. `layout.css` hanya berisi impor, dan 
 
 Lirik kinetik di mode teater ada di `lyrics/kinetic/`: `core.ts` (waktu, pegas, pemilih gaya), `styles/` dan `css/` (satu file per gaya), `live.ts` (latar sampul), `light.ts` (sorot). Panggungnya `components/lyrics/KineticStage.svelte`. Foto, kertas, dan font ada di `ui/static/`.
 
+Gaya 3D terpisah di `lyrics/webgl/` (`index.ts` pintu masuk): `hall.ts`/`lorong.ts` (galeri malam) dan `sky.ts`/angkasa (langit bintang ber-parallax). Satu kanvas bersama per gaya, bukan per baris; tanpa WebGL ada cadangan CSS. Stack lensa sinematik (flare, vignette mengikuti arah cahaya `--kx-lx/ly`, chromatic aberration, depth-of-field, grain) memakai rig `.kx-light` yang sudah ada di `css/light.css`, bukan lapisan layar baru; motion blur (smear) ada di `styles/common.ts` dan transisi tiap gaya.
+
 ## Kebiasaan
 
 - Tes Rust yang panjang ditaruh di `tests.rs` di sebelah kodenya.

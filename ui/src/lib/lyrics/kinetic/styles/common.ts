@@ -66,7 +66,7 @@ export const stroke = (loop: boolean) => {
 const PASS: KeyframeAnimationOptions = { duration: 440, easing: 'cubic-bezier(.65,0,.25,1)', composite: 'add' };
 const aside = (far: string) => ({ transform: `translateX(${far})` });
 /** Motion blur: the smear peaks mid-move and resolves as the line lands, the way a shutter catches it. */
-const SMEAR: Keyframe[] = [{ filter: 'blur(0)' }, { filter: 'blur(0.1em)', offset: 0.4 }, { filter: 'blur(0)' }];
+const SMEAR: Keyframe[] = [{ filter: 'blur(0)' }, { filter: 'blur(0.16em)', offset: 0.4 }, { filter: 'blur(0)' }];
 const smear = (el: HTMLElement, ms = 440) => el.animate(SMEAR, { duration: ms, easing: 'cubic-bezier(.65,0,.25,1)' });
 /** Leave a copy of `el` behind to slide away: call it before `el` is emptied or removed. */
 export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
@@ -89,7 +89,7 @@ export const fadeAway = (el: HTMLElement, calm: boolean) => {
 	ghost.querySelector('[data-singing]')?.removeAttribute('data-singing');
 	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
 	el.before(ghost);
-	ghost.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(0.12em)' }], { duration: 220, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+	ghost.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(0.16em)' }], { duration: 220, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
 };
 export const focusIn = (el: HTMLElement, calm: boolean) => {
 	if (!calm) el.animate([{ opacity: 0, filter: 'blur(0.14em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, delay: 160, easing: OUT, fill: 'backwards' });

@@ -375,7 +375,7 @@
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0, filter: 'blur(0.12em)' } : { transform: `translateX(${way ? far : -far}cqw)`, filter: 'blur(0.12em)' };
+					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0, filter: 'blur(0.18em)' } : { transform: `translateX(${way ? far : -far}cqw)`, filter: 'blur(0.18em)' };
 					// Straight through, the two stand in the same place: the old one is gone before the
 					// new one shows, or both are read on top of each other. The swap carries motion blur.
 					out.animate([{ transform: 'none', filter: 'blur(0)' }, to], way === 2 ? { ...PAN, duration: 240 } : PAN).finished.then(() => out.remove(), () => out.remove());

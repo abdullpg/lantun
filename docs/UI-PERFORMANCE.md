@@ -329,6 +329,19 @@ None of these has been measured, on any webview.
   element; keep it off rows and large areas.
 - **Vinyl sheen** is a second animation on the record's `::after`, turning with the first.
 
+## 2026-12-29, the cinematic lens stack and the angkasa sky
+
+The per-scene lens stack (directional key light, anamorphic flare, vignette, chromatic rim, depth-of-field,
+grain) reuses the single existing `.kx-light` rig in `kinetic/css/light.css`; it adds **no** new full-screen
+layer. DoF is a static `filter` on the still cover/scope only, and it transitions solely when the chorus
+racks focus, so nothing is re-painted per frame. Motion blur is a short one-shot `filter` smear on word/line
+swaps (`styles/common.ts`), never a looping filter on moving objects.
+
+`angkasa` gains one shared WebGL canvas (`webgl/sky.ts`, analytic stars, no texture fetches) with the same
+adaptive render-scale governor as the hall; it is skipped in light/calm mode and falls back to the CSS night
+when WebGL is refused. The 3D word icons are static `background-image` cut-outs with a transform-only breathe.
+Not measured on real hardware beyond the existing UHD 630 passes; keep the one-canvas-per-style rule.
+
 ## 2026-12-24, the rain background (2.2.2)
 
 Off by default, and **not measured on real hardware** (only software GL in headless Edge, which says

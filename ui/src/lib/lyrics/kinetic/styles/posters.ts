@@ -2,6 +2,7 @@
 // night the camera travels across. A line is never swapped where it stands: the old one is carried
 // off as the new one comes, and nothing moves up or down.
 import { paced, peak, SMALL } from '../core.ts';
+import { sky } from '../../webgl/sky.ts';
 import { OUT, arrive, leaveAside, make, type Room, type Scene } from './common.ts';
 
 // Asked for early: a line measured in a fallback face would be set at the wrong size.
@@ -267,6 +268,54 @@ const DRAWINGS: readonly [RegExp, string, string][] = [
 ];
 const SHUT = /\b(close|shut|tutup|pejam(kan)?|terpejam)\b/i;
 
+/** More words carry a picture: a real 3D cut-out (`static/emoji3d`) hung beside the word on the way,
+ *  so the sky is populated, not just the few line-drawn signs. */
+const ICONS: readonly [RegExp, string][] = [
+	[/^(fire|flame|burn|api|membakar)$/, 'api'],
+	[/^(stars?|bintang)$/, 'bintang'],
+	[/^(clouds?|awan)$/, 'awan'],
+	[/^(rain|hujan)$/, 'hujan'],
+	[/^(sea|ocean|waves?|ombak|laut)$/, 'ombak'],
+	[/^(home|house|rumah)$/, 'rumah'],
+	[/^(car|mobil)$/, 'mobil'],
+	[/^(plane|pesawat|terbang|fly)$/, 'pesawat'],
+	[/^(coffee|kopi)$/, 'kopi'],
+	[/^(letter|surat)$/, 'surat'],
+	[/^(key|kunci)$/, 'kunci'],
+	[/^(crown|mahkota)$/, 'mahkota'],
+	[/^(music|nada|lagu|song)$/, 'nada'],
+	[/^(smile|senyum)$/, 'senyum'],
+	[/^(cry|tangis|tears?)$/, 'tangis'],
+	[/^(sleep|tidur)$/, 'tidur'],
+	[/^(think|pikir)$/, 'pikir'],
+	[/^(lightning|petir)$/, 'petir'],
+	[/^(snow|salju)$/, 'salju'],
+	[/^(sand|pasir)$/, 'pasir'],
+	[/^(leaf|daun)$/, 'daun'],
+	[/^(rose|mawar)$/, 'mawar'],
+	[/^(tulip|tulip)$/, 'tulip'],
+	[/^(flowers?|bunga)$/, 'mawar'],
+	[/^(sun|matahari)$/, 'matahari'],
+	[/^(ghost|hantu)$/, 'hantu'],
+	[/^(broken|patah)$/, 'patah'],
+	[/^(party|pesta)$/, 'pesta'],
+	[/^(kiss|cium)$/, 'cium'],
+	[/^(mic|mikrofon)$/, 'mikrofon'],
+	[/^(phone|ponsel|telepon)$/, 'ponsel'],
+	[/^(alarm)$/, 'alarm'],
+	[/^(spark|kilau|shine)$/, 'kilau'],
+	[/^(mind|pikiran)$/, 'pikir'],
+	[/^(time|waktu)$/, 'alarm'],
+	[/^(dream|mimpi)$/, 'tidur'],
+	[/^(light|cahaya)$/, 'kilau'],
+	[/^(sky|langit)$/, 'awan'],
+	[/^(day|hari)$/, 'matahari'],
+	[/^(dark|gelap)$/, 'bulan'],
+	[/^(world|dunia)$/, 'rumah'],
+	[/^(gone|pergi|leave)$/, 'pesawat'],
+	[/^(stay|tinggal|home)$/, 'rumah']
+];
+
 /** A dashed curve of light from where one word ends to where the next begins, a bright point at
  *  each end. Coordinates are px from the world's left edge and middle line. */
 function thread(into: HTMLElement, [x0, y0]: number[], [cx, cy]: number[], [x1, y1]: number[]) {
@@ -285,8 +334,14 @@ function thread(into: HTMLElement, [x0, y0]: number[], [cx, cy]: number[], [x1, 
 /** White serif on a black sky: the words stand along one long curving way, a dashed thread from
  *  each to the next, and the camera travels it, turning so the sung word is level. */
 export function angkasa(room: Room): Scene {
-	const { calm, tl } = room;
+	const { calm, tl, light } = room;
 	const on = sheet(room, 'angkasa');
+	// A touch of WebGL: the star field behind the words, parallaxed by the camera. One shared canvas;
+	// where it is refused (or light/calm) the CSS night stands and nothing else changes.
+	const skybox = !light && !calm ? sky() : null;
+	if (skybox) on.field.prepend(skybox.canvas);
+	let age = 0;
+	let camAt: [number, number, number] = [0, 0, 0];
 	const world = on.field.appendChild(make('div', '', 'kx-p-world'));
 	/** Where the next word starts, in px, and the way the path is heading there, in radians. */
 	let [x, y, heading] = [0, 0, 0];
@@ -304,6 +359,7 @@ export function angkasa(room: Room): Scene {
 		// Aimed a little behind the word, so the way it came stays in the picture.
 		const back = tl.timed ? Math.min((on.room()[0] * 0.13) / near, w * 0.5) : 0;
 		const [fx, fy] = [px - Math.cos(angle) * back, py - Math.sin(angle) * back];
+		camAt = [fx, fy, angle];
 		world.style.transform = `translate(${on.field.clientWidth / 2}px, ${on.field.clientHeight / 2}px) scale(${near}) rotate(${-angle}rad) translate(${-fx}px, ${-fy}px)`;
 		if (started) return;
 		// The first shot is simply there: nothing to travel from.
@@ -370,6 +426,16 @@ export function angkasa(room: Room): Scene {
 					art.style.rotate = `${heading}rad`;
 					art.dataset.of = String(k);
 				}
+				const ico = ICONS.find(([re]) => re.test(bare(t)));
+				if (ico) {
+					const pic = group.appendChild(make('i', '', 'kx-p-ico'));
+					pic.style.backgroundImage = `url('/emoji3d/${ico[1]}.webp')`;
+					pic.style.width = pic.style.height = `${high * 0.2}px`;
+					pic.style.left = `${cx - uy * high * 0.26}px`;
+					pic.style.top = `${cy + ux * high * 0.26}px`;
+					pic.style.rotate = `${heading}rad`;
+					pic.dataset.of = String(k);
+				}
 				x = cx + ux * (w / 2 + gap);
 				y = cy + uy * (w / 2 + gap);
 				heading += bend;
@@ -409,6 +475,12 @@ export function angkasa(room: Room): Scene {
 			// The stage marks this word so the chorus bloom and the camera know where to look.
 			return i < 0 ? undefined : now;
 		},
-		frame: inner.frame
+		frame(dt) {
+			inner.frame(dt);
+			age += dt;
+			// Handheld sideways only (the camera never bobs words up/down): a breath so the sky is alive.
+			if (!calm) on.field.style.transform = `translateX(${Math.sin(age * 0.7) * 0.4}cqw)`;
+			if (skybox && !skybox.lost()) skybox.draw(camAt[0] * 0.02 + age * 0.01, camAt[2], dt);
+		}
 	};
 }

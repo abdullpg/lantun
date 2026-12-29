@@ -34,22 +34,33 @@
 .kx-light > .kx-glare {
 	inset: 0;
 	opacity: 0;
+	/* A real lens ghost train: bright core, anamorphic streak with a hair of colour split, then a
+	   row of iris ghosts falling toward the centre, each a different tint like coated glass. */
 	background:
-		radial-gradient(16% 11% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 246 220 / 0.55), transparent 70%),
-		radial-gradient(58% 1.6% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 220 170 / 0.4), transparent 72%),
-		radial-gradient(5% 7% at calc(var(--kx-lx, 24%) + 18%) calc(var(--kx-ly, 8%) + 22%), rgb(255 214 160 / 0.22), transparent 70%),
-		radial-gradient(3.4% 4.6% at calc(var(--kx-lx, 24%) + 34%) calc(var(--kx-ly, 8%) + 40%), rgb(160 200 255 / 0.16), transparent 70%);
+		radial-gradient(15% 10% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 248 226 / 0.7), transparent 70%),
+		radial-gradient(60% 1.4% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 224 176 / 0.5), transparent 72%),
+		radial-gradient(60% 0.7% at var(--kx-lx, 24%) calc(var(--kx-ly, 8%) + 0.6%), rgb(140 190 255 / 0.3), transparent 72%),
+		radial-gradient(6% 8% at calc(var(--kx-lx, 24%) + 14%) calc(var(--kx-ly, 8%) + 16%), rgb(255 214 160 / 0.26), transparent 70%),
+		radial-gradient(3.6% 5% at calc(var(--kx-lx, 24%) + 26%) calc(var(--kx-ly, 8%) + 30%), rgb(160 200 255 / 0.2), transparent 70%),
+		radial-gradient(8% 11% at calc(var(--kx-lx, 24%) + 40%) calc(var(--kx-ly, 8%) + 46%), rgb(255 190 140 / 0.14), transparent 70%),
+		radial-gradient(2.6% 3.6% at calc(var(--kx-lx, 24%) + 52%) calc(var(--kx-ly, 8%) + 60%), rgb(150 220 200 / 0.14), transparent 70%);
 }
 .kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
-	opacity: 0.5;
+	opacity: 0.55;
 	animation: kx-flare 9s ease-in-out infinite alternate;
+}
+/* In the chorus the light opens up: the flare breathes brighter, as if the lens caught the lamp. */
+.kx-stage[data-chorus]:not([data-mode='light'], [data-follow]) .kx-light > .kx-glare {
+	opacity: 0.8;
 }
 @keyframes kx-flare {
 	from {
-		opacity: 0.34;
+		opacity: 0.4;
+		translate: -0.6% 0;
 	}
 	to {
-		opacity: 0.6;
+		opacity: 0.66;
+		translate: 0.6% 0.4%;
 	}
 }
 /* The word being sung has a tight rim of light, the colour of its feeling where it names one. Only
@@ -201,9 +212,13 @@
 	--kx-ly: 16%;
 }
 
-/* Depth of field: the photographed ground sits a touch out of focus behind the sharp lettering, the
-   way a lens holds the word and lets the room fall off. Only the static cover/scope, never the moving
-   petals or objects, so nothing is re-painted each frame. */
+/* Depth of field with autofocus: the photographed ground sits out of focus behind the sharp
+   lettering, and when the chorus arrives the lens racks further onto the word. The filter only
+   transitions on that change, so nothing is re-painted each frame. */
 .kx-stage:not([data-mode='light'], [data-follow]) .kx :is(.kx-film, .kx-scope) {
-	filter: blur(1.6px) saturate(1.06);
+	filter: blur(2px) saturate(1.06);
+	transition: filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kx-stage[data-chorus]:not([data-mode='light'], [data-follow]) .kx :is(.kx-film, .kx-scope) {
+	filter: blur(2.8px) saturate(1.1);
 }

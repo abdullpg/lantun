@@ -515,7 +515,9 @@
 		#141012;
 	will-change: scale;
 }
-/* The picture itself, whole, its edges let into the dark. */
+/* The picture itself, whole, its edges let into the dark. It breathes (a slow Ken Burns) so it is
+   never a nailed-down print, and it answers the key light: a sheen on the lit edge, a long soft
+   shadow falling away from it. */
 .kx .kx-still {
 	position: absolute;
 	top: 14cqh;
@@ -523,9 +525,43 @@
 	width: min(68cqh, 44cqw);
 	aspect-ratio: 1;
 	background: var(--kx-cover) center / cover;
-	box-shadow: 0 3cqh 8cqh rgb(0 0 0 / 0.65);
+	box-shadow:
+		-2cqw 3cqh 8cqh rgb(0 0 0 / 0.65),
+		0 1cqh 3cqh rgb(0 0 0 / 0.5);
 	filter: contrast(1.06) saturate(1.05) sepia(0.12);
 	will-change: scale;
+	animation: kx-kenburns 16s ease-in-out infinite alternate;
+	overflow: hidden;
+}
+/* The lamp raking across the print from whichever side the scene's key light sits. */
+.kx .kx-still::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		to left,
+		rgb(255 236 190 / 0.3),
+		transparent 42%,
+		rgb(0 0 0 / 0.24) 88%
+	);
+	mix-blend-mode: soft-light;
+}
+@keyframes kx-kenburns {
+	from {
+		scale: 1;
+		translate: 0 0;
+	}
+	to {
+		scale: 1.09;
+		translate: -1.4cqw 0;
+	}
+}
+.kx-stage[data-still] .kx .kx-still {
+	animation-play-state: paused;
+}
+/* In the chorus the print catches the lamp: a touch brighter, the lens holding it. */
+.kx-stage[data-chorus] .kx .kx-still {
+	filter: contrast(1.08) saturate(1.12) sepia(0.1) brightness(1.06);
 }
 .kx .kx-film[data-side='right'] .kx-still {
 	right: 6cqw;
@@ -541,7 +577,7 @@
 .kx .kx-sun {
 	position: absolute;
 	inset: 0;
-	background: radial-gradient(70% 90% at 96% 34%, rgb(255 232 170 / 0.5), rgb(255 176 80 / 0.2) 32%, transparent 70%);
+	background: radial-gradient(70% 90% at var(--kx-lx, 96%) var(--kx-ly, 34%), rgb(255 232 170 / 0.5), rgb(255 176 80 / 0.2) 32%, transparent 70%);
 	mix-blend-mode: screen;
 	animation: kx-sun 9s ease-in-out infinite alternate;
 }
