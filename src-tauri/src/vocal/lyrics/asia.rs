@@ -51,6 +51,21 @@ pub(super) fn title_fits(ours: &str, theirs: Option<&str>) -> bool {
         || strsim::normalized_levenshtein(&a, &b) >= 0.5
 }
 
+/// Whether a hit's artist is one of ours. Lenient on purpose: two catalogues credit a song
+/// differently, and names in another script cannot be compared at all.
+pub(super) fn artist_fits(ours: &str, theirs: Option<&str>) -> bool {
+    let bare =
+        |s: &str| -> String { s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect() };
+    let (a, b) = (bare(ours), bare(theirs.unwrap_or_default()));
+    a.is_empty()
+        || b.is_empty()
+        || a.is_ascii() != b.is_ascii()
+        || a.contains(&b)
+        || b.contains(&a)
+        || ours.split([',', '&', ';']).map(bare).any(|one| !one.is_empty() && b.contains(&one))
+        || strsim::normalized_levenshtein(&a, &b) >= 0.5
+}
+
 /// lrcmux.dev: a free aggregator, word-timed from Deezer and Kugou.
 pub(super) const LRCMUX_URL: &str = "https://api.lrcmux.dev/get";
 
@@ -67,6 +82,7 @@ pub(super) struct Mux {
 #[derive(Debug, Default, Deserialize)]
 struct MuxTrack {
     title: Option<String>,
+    artist: Option<String>,
     duration: Option<f64>,
 }
 
@@ -124,7 +140,10 @@ pub(super) fn mux_to_lyrics(m: Mux, req: &LyricsRequest) -> Option<Lyrics> {
         .filter(|d| *d > 0.0)
         .zip(m.track.duration)
         .is_some_and(|(a, b)| (a - b).abs() > MATCH_TOLERANCE_SECS);
-    if off || !title_fits(&req.title, m.track.title.as_deref()) {
+    if off
+        || !title_fits(&req.title, m.track.title.as_deref())
+        || !artist_fits(&req.artists, m.track.artist.as_deref())
+    {
         return None;
     }
     let source = match m.meta.source.name {
@@ -215,17 +234,30 @@ pub(super) async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, r
 
 /// Netease's translation is timed like its LRC, which sits a little off the word-timed lines.
 pub(super) fn translate_near(lines: &mut [LyricLine], translated: &[LyricLine]) {
-    for l in lines {
-        let Some(at) = l.time_ms else { continue };
-        let near = translated
+    let translated: Vec<_> = translated
+        .iter()
+        .filter(|t| !t.text.trim().is_empty())
+        .filter_map(|t| Some((t.time_ms?, &t.text)))
+        .collect();
+    // Each lyric line's nearest translation, as (gap, which).
+    let near: Vec<_> = lines
+        .iter()
+        .map(|l| {
+            let at = l.time_ms?;
+            let gaps = translated.iter().enumerate().map(|(i, t)| (t.0.abs_diff(at), i));
+            gaps.min().filter(|(gap, _)| *gap <= 600)
+        })
+        .collect();
+    for (i, l) in lines.iter_mut().enumerate() {
+        let Some((gap, which)) = near[i] else { continue };
+        // Two lines near one translation (an ad-lib): only the closer one takes it.
+        let closest = near
             .iter()
-            .filter(|t| !t.text.trim().is_empty())
-            .filter_map(|t| Some((t.time_ms?.abs_diff(at), t)))
-            .min_by_key(|(gap, _)| *gap);
-        if let Some((gap, t)) = near {
-            if gap <= 600 {
-                l.translation = Some(t.text.clone());
-            }
+            .enumerate()
+            .filter_map(|(k, n)| n.filter(|n| n.1 == which).map(|n| (n.0, k)))
+            .min();
+        if closest == Some((gap, i)) {
+            l.translation = Some(translated[which].1.clone());
         }
     }
 }
@@ -494,4 +526,27 @@ pub(super) fn parse_krc(krc: &str, title: &str) -> Vec<LyricLine> {
         lines.clear();
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_translation_goes_to_the_closest_line_only() {
+        let line = |ms, text: &str| LyricLine::simple(Some(ms), text.into());
+        let mut lines = [line(1000, "uh"), line(1300, "la")];
+        translate_near(&mut lines, &[line(1200, "arti")]);
+        assert_eq!(lines[0].translation, None);
+        assert_eq!(lines[1].translation.as_deref(), Some("arti"));
+    }
+
+    #[test]
+    fn another_artists_song_of_the_same_name_is_refused() {
+        assert!(artist_fits("Daughtry", Some("Daughtry")));
+        assert!(artist_fits("Post Malone, Swae Lee", Some("Swae Lee")));
+        assert!(artist_fits("米津玄師", Some("Kenshi Yonezu")));
+        assert!(artist_fits("Daughtry", None));
+        assert!(!artist_fits("Daughtry", Some("Phillip Phillips")));
+    }
 }

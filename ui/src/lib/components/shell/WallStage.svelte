@@ -18,6 +18,8 @@
 	const room = artRoom();
 	/** How much of the screen lies under the taskbar: the words stay out of it. */
 	let covered = $state({ top: 0, bottom: 0 });
+	/** The clock is 5rem tall in a top corner: a card in that corner starts under it. */
+	const underClock = $derived(appearance.theaterClock && appearance.wallCard === (appearance.theaterClockSide === 'left' ? 'tl' : 'tr'));
 
 	onMount(() => {
 		const key = new URLSearchParams(location.search).get('k') ?? '';
@@ -88,7 +90,7 @@
 		<div
 			class="absolute z-10 flex max-w-[26rem] items-center gap-3 rounded-2xl border border-white/10 bg-black/45 p-3 pr-5 text-white shadow-lg {appearance.wallCard.endsWith('l') ? 'left-8' : 'right-8'}"
 			style={appearance.wallCard.startsWith('t')
-				? `top:calc(${covered.top * 100}vh + 2rem)`
+				? `top:max(calc(${covered.top * 100}vh + 2rem), ${underClock ? '6rem' : '0rem'})`
 				: `bottom:calc(${covered.bottom * 100}vh + 2rem)`}
 		>
 			{#if playback.now.thumbnail}

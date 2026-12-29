@@ -100,12 +100,12 @@
 	left: 104cqw;
 	width: calc(3.4cqh + var(--n) * 0.5cqh);
 	height: calc(2.6cqh + var(--n) * 0.36cqh);
-	border-radius: 80% 10% 70% 20%;
-	/* A patch of white petal out of the spray. */
-	background: url('/bunga/anggrek.webp') 46% 22% / 900% auto;
+	/* A petal torn out of the spray itself (`bunga.ts` picks which): its own outline, no drawn shape. */
+	background: center / contain no-repeat;
 	filter: blur(calc(var(--n) * 0.12cqh)) brightness(1.05);
 	animation: kx-blown calc(7s + var(--n) * 1.3s) cubic-bezier(0.4, 0.1, 0.6, 0.9) calc(var(--n) * -2.7s) infinite;
 }
+/* A loose petal tumbles as it falls: it turns over, catches the air, turns back — not a spinning coin. */
 @keyframes kx-blown {
 	from {
 		translate: 0 0;
@@ -113,13 +113,15 @@
 	}
 	35% {
 		translate: -38cqw 9cqh;
+		rotate: 24deg;
 	}
 	62% {
 		translate: -66cqw 3cqh;
+		rotate: -38deg;
 	}
 	to {
 		translate: -120cqw 26cqh;
-		rotate: -900deg;
+		rotate: -150deg;
 	}
 }
 /* The light burning in at the corner, over flowers and ground alike. */

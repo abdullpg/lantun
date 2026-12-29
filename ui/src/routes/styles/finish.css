@@ -157,7 +157,7 @@ html:not(.theme-material) [data-slot='switch'][data-size='default'][data-draggin
 }
 /* The glass bends what is under it: the track's colour shows through, softened and richer. Only
    while held, so nothing is filtered at rest. */
-html:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb']::before {
+html.chromium:not(.theme-material):not([data-glass='off']) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb']::before {
 	backdrop-filter: blur(2px) saturate(1.9);
 }
 

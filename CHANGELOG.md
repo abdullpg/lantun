@@ -2,6 +2,19 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2912.221146 (2026-12-29)
+
+**Lorong: galeri malam sungguhan, bloom lensa, hujan tetap hujan**
+
+- Gaya kinetik baru **Lorong** (WebGL, satu kanvas bersama): koridor galeri dari foto plester dan aspal, sampul lagu digantung di bingkai kayu dengan lampu lukisan, lantai basah memantulkannya; langit-langit tertutup dengan lampu rel.
+- Tiga komposisi bergilir (kata hero, blok editorial, sisi kiri/kanan) dengan tiga transisi berbeda; kata yang dinyanyikan mendapat bloom hangat hanya saat reff.
+- Bloom lensa pada lampu lukisan dan vignette sudut yang sedikit off-axis; 60 fps di UHD 630 pada resolusi penuh.
+- Saat hujan atau scene dipilih, Lorong berdiri turun: hujan tinggal hujan dengan embunnya, teks menggantung di atasnya.
+- Tanpa WebGL, dinding plester dan bingkai kayu sungguhan menggantikan gradien; sampul yang ditolak jaringan tidak meninggalkan bingkai kosong.
+- **Barang** memakai enam foto benda asli; **Bunga** memakai kelopak anggrek guntingan yang jatuh berputar.
+- Gelombang mini-player memakai fisika air yang sama dengan pemutar; envelope energi "teriak lalu bisik" untuk reff.
+- Sumber lirik Asia, pencarian katalog, dan tugas island dirapikan.
+
 ## 2.2912.122751 (2026-12-29)
 
 **Gaya Gugus, lagu lambat lebih tenang, lirik per baris hidup**

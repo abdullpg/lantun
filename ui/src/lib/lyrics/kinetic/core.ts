@@ -21,7 +21,7 @@ const TOGETHER = 120;
 /** A line still held this long after the next one took the stage stays in sight until it ends. */
 const TAIL = 400;
 
-export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus'] as const;
+export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus', 'lorong'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
@@ -137,17 +137,17 @@ function suited(rows: Word[][], timed: boolean): readonly Look[] {
 	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
 	// A line at a time: only the styles that set whole lines.
 	if (!timed) {
-		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'blok', 'balon', 'angkasa', 'denyut', 'gugus'];
+		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'blok', 'balon', 'angkasa', 'denyut', 'gugus', 'lorong'];
 		return chars > 60 ? whole : [...whole, 'senja', 'tipo', 'bentuk'];
 	}
 	// The time each line takes, not the gaps between them.
 	const secs = rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
 	const speed = secs ? words.length / secs : 0;
-	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman', 'angkasa', 'balon', 'denyut'];
+	if (speed && speed < SLOW) return ['tulisan', 'senja', 'roda', 'bunga', 'sorot', 'sinema', 'gelombang', 'retro', 'lensa', 'ketik', 'halaman', 'angkasa', 'balon', 'denyut', 'lorong'];
 	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang', 'cd', 'sinema', 'retro', 'lensa', 'blok', 'cetak', 'denyut'];
 	const per = words.length / rows.length;
 	const huge = words.some((w) => w.text.length >= HUGE);
-	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus'] as const).filter(
+	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus', 'lorong'] as const).filter(
 		(s) =>
 			!(huge && (s === 'putar' || s === 'kolase')) &&
 			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase' || s === 'cetak' || s === 'balon')) &&
@@ -299,7 +299,7 @@ function mix(text: string): number {
 const CHORUS: readonly Look[] = ['pop', 'brat', 'denyut', 'stiker', 'blok', 'sorot', 'cetak', 'strip', 'tipo', 'bentuk', 'gugus'];
 const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'denyut', 'blok', 'gelombang'];
 /** The same for a slow song. */
-const SOFT_CHORUS: readonly Look[] = ['sorot', 'sinema', 'senja', 'kolase', 'strip', 'angkasa', 'gelombang'];
+const SOFT_CHORUS: readonly Look[] = ['sorot', 'sinema', 'senja', 'kolase', 'strip', 'angkasa', 'gelombang', 'lorong'];
 const SOFT_CHORUS_LINES: readonly Look[] = ['editorial', 'sinema', 'gelombang', 'senja'];
 /** Too loud or too playful for a slow song: neon, sticker, swarm, toys, stuck-on flowers, a phone. */
 const LOUD: ReadonlySet<Look> = new Set(['pop', 'brat', 'stiker', 'denyut', 'blok', 'cetak', 'balon', 'bentuk', 'tipo', 'lensa', 'ketik', 'bunga', 'layar']);
@@ -373,7 +373,7 @@ function plan(tl: Timeline, lap: number): Look[] {
 /** Which style draws a row. */
 export function lookFor(style: KineticStyle, row: number, tl: Timeline, lap = 0): Look {
 	// A line at a time: only the styles that set whole lines.
-	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'];
+	const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'senja', 'tulisan', 'bunga', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus', 'lorong'];
 	if (style !== 'auto') return tl.timed || whole.includes(style) ? style : 'editorial';
 	return plan(tl, lap)[row];
 }

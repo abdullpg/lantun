@@ -82,6 +82,11 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
 Photographs Bricks101, WoodFloor040 and Cork001 from [ambientCG](https://ambientcg.com), CC0 1.0,
 saved as WebP.
 
+The gallery's plaster and wet ground (`plester.webp`, `aspal.webp`) are
+[White Plaster 02](https://polyhaven.com/a/white_plaster_02) and
+[Asphalt 02](https://polyhaven.com/a/asphalt_02) from [Poly Haven](https://polyhaven.com), CC0 1.0,
+resized to 512px and saved as WebP.
+
 ## Collage prints (`ui/static/kolase/`)
 
 Plates from Wikimedia Commons, public domain by age. Cropped, and their paper lightened.
@@ -100,6 +105,7 @@ All CC0 1.0. Cropped, cut out from their grounds or darkened, and saved as WebP.
 - `televisi`: [old television set](https://www.rawpixel.com/image/3289583/free-photo-image-old-vintage-retro) (rawpixel).
 - `piringan`: [Danchhi gramophone record](https://commons.wikimedia.org/wiki/File:Danchhi_gramophone_record.jpg) (Wikimedia Commons).
 - `bunga/anggrek`: [White Orchid2](https://commons.wikimedia.org/wiki/File:White_Orchid2.jpg) (Wikimedia Commons).
+- `bunga/kelopak-1` to `kelopak-3`: single petals cut out of the same orchid photograph.
 - `bunga/aster`: [Fleabane With Black Background](https://commons.wikimedia.org/wiki/File:Fleabane_With_Black_Background.jpg) (Wikimedia Commons).
 
 ## Kinetic lyrics: small things (`ui/static/benda/`)

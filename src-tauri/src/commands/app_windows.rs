@@ -74,6 +74,15 @@ pub fn wall_watchers() -> usize {
     crate::services::wallpaper::watchers()
 }
 
+/// The 3D lyric looks ask for WebGL, which Linux keeps off until something wants it.
+#[tauri::command]
+pub fn webgl_on(app: tauri::AppHandle) {
+    #[cfg(target_os = "linux")]
+    crate::set_webgl(&app, true);
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+}
+
 /// What the wallpaper page shows, from the app that knows.
 #[tauri::command]
 pub async fn wall_publish(kind: String, data: String) -> Result<(), String> {

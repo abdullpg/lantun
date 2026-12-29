@@ -115,8 +115,8 @@
 		>
 	</div>
 {:else}
-<div class="flex w-[4.75rem] flex-col items-center gap-1" title={hint}>
-	<span class="w-full truncate text-center text-xs font-medium text-muted-foreground" title={label}>{label}</span>
+<div class="flex min-w-[4.75rem] flex-col items-center gap-1" title={hint}>
+	<span class="w-full text-center text-xs font-medium whitespace-nowrap text-muted-foreground">{label}</span>
 	<div
 		role="slider"
 		tabindex="0"

@@ -38,7 +38,7 @@
 }
 
 /* The second voice too: white, it could not be read on the printed paper. */
-.kx-stage:not([data-follow][data-auto]):is([data-look='brat'], [data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut']) .kx-asides p {
+.kx-stage:not([data-follow][data-auto]):is([data-look='brat'], [data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut'], [data-look='lorong']) .kx-asides p {
 	color: var(--kx-brat-ink);
 	text-shadow: none;
 }

@@ -170,8 +170,9 @@ export function blok(room: Room): Scene {
 	});
 }
 
-/** Photographs of small things (CC0, THIRD-PARTY-NOTICES.md) rather than drawn shapes. */
-export const THINGS = ['/retro/piringan.webp', '/retro/kaset.webp'];
+/** Photographs of small things (CC0, THIRD-PARTY-NOTICES.md) rather than drawn shapes. Six, so the
+ *  four places of `bentuk` never hold the same thing twice in one picture. */
+export const THINGS = ['/retro/piringan.webp', '/retro/kaset.webp', '/benda/bebek.webp', '/benda/dadu.webp', '/benda/jepitan.webp', '/benda/kelereng.webp'];
 export function thing(into: HTMLElement, n: number, cls: string) {
 	const img = into.appendChild(document.createElement('img'));
 	img.src = THINGS[n % THINGS.length];

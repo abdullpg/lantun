@@ -194,15 +194,17 @@
 	}
 
 	// --- library, lyrics, queue -------------------------------------------------------------------
+	// Asked again on every visit, the old list standing meanwhile: a failed try gets another, and a
+	// playlist made since shows up.
 	$effect(() => {
-		if (tab !== 'library' || library) return;
+		if (tab !== 'library') return;
 		Promise.all([
 			api.getLibrary().catch(() => api.getLocalPlaylists()),
 			api.getLibraryAlbums().catch(() => [])
 		])
 			.then(([lists, albums]) => (library = [...lists, ...albums].filter((i) => i.kind === 'playlist' || i.kind === 'album')))
 			.catch((e) => {
-				library = [];
+				library ??= [];
 				failed = String(e);
 			});
 	});
@@ -254,6 +256,18 @@
 			failed = t('toasts.could_not_play');
 		} finally {
 			busy = '';
+		}
+	}
+
+	// A second click while the first still fetches would line the list up twice.
+	let queueing = $state(false);
+	async function lineUp(item: BrowseItem) {
+		if (queueing) return;
+		queueing = true;
+		try {
+			await enqueueItem(item, false);
+		} finally {
+			queueing = false;
 		}
 	}
 
@@ -350,7 +364,7 @@
 				{/if}
 			</button>
 			{#if 'item' in r && r.item.kind !== 'artist'}
-				<button class={small} onclick={() => enqueueItem(r.item, false)} title={t('player.add_to_queue')} aria-label={t('player.add_to_queue')}>
+				<button class={small} disabled={queueing} onclick={() => lineUp(r.item)} title={t('player.add_to_queue')} aria-label={t('player.add_to_queue')}>
 					<HugeiconsIcon icon={Queue01Icon} class="size-3.5" />
 				</button>
 			{/if}
@@ -401,7 +415,7 @@
 				type="text"
 				autocomplete="off"
 				spellcheck="false"
-				class="h-8 w-full select-text rounded-full bg-foreground/8 pr-3.5 pl-9 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+				class="h-8 w-full select-text rounded-full bg-foreground/8 pr-3.5 pl-9 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/60"
 				placeholder={t('common.search_placeholder')}
 				aria-label={t('common.search')}
 				bind:value={query}
@@ -446,7 +460,7 @@
 							{@render lines(item.title, busy === item.id ? t('common.loading') : (item.subtitle ?? ''), playback.queue.sourceId === item.id)}
 						</button>
 						<!-- Behind what is playing: the next task in the line-up. -->
-						<button class={small} onclick={() => enqueueItem(item, false)} title={t('island_tasks.line_up')} aria-label="{t('island_tasks.line_up')}: {item.title}">
+						<button class={small} disabled={queueing} onclick={() => lineUp(item)} title={t('island_tasks.line_up')} aria-label="{t('island_tasks.line_up')}: {item.title}">
 							<HugeiconsIcon icon={Queue01Icon} class="size-3.5" />
 						</button>
 					</div>

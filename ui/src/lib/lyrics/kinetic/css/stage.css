@@ -206,7 +206,7 @@
 }
 /* `brat` is one flat colour wider than the screen: tilted, it cost a quarter of the GPU for nothing
    to see. */
-.kx-stage:is([data-calm], [data-intro], [data-mode='light'], [data-flat], [data-look='brat'], [data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut']) .kx-room {
+.kx-stage:is([data-calm], [data-intro], [data-mode='light'], [data-flat], [data-look='brat'], [data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut'], [data-look='lorong']) .kx-room {
 	transform: none;
 }
 

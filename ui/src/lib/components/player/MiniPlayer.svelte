@@ -30,7 +30,8 @@
 		Link01Icon,
 		RectangularIcon,
 		GoBackward15SecIcon,
-		GoForward15SecIcon
+		GoForward15SecIcon,
+		Search01Icon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
 	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
@@ -44,7 +45,7 @@
 	import { queueTasks } from '$lib/player/queue';
 	import { subscribeSpectrum } from '$lib/audio/spectrum.svelte';
 	import { lineLevels } from '$lib/audio/viz';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { thumb } from '$lib/library/thumb';
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import CoverLyric from '../lyrics/CoverLyric.svelte';
@@ -120,7 +121,7 @@
 	// The resting line plays along: bass to treble, flat on pause. Not over a full screen game.
 	let beat = $state<number[]>([]);
 	$effect(() => {
-		if (!tucked || fullscreen || document.documentElement.dataset.motion === 'off') return;
+		if (!tucked || fullscreen || appearance.motion === 'off') return;
 		const off = subscribeSpectrum((db) => (beat = lineLevels(db)));
 		return () => {
 			off();
@@ -146,11 +147,28 @@
 		sized = true;
 		tall = true;
 	}
+	let closeTimer: ReturnType<typeof setTimeout>;
+	// Esc folds the card too, and it stays folded until the pointer has left it.
+	let dismissed = false;
+	function onKeydown(e: KeyboardEvent) {
+		if (!island) {
+			if (e.key === 'Escape') closePanel();
+		} else if (e.key === 'Escape') {
+			if (tall) closePanel();
+			else if (opened) {
+				opened = peeking = false;
+				dismissed = true;
+			}
+		} else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+			e.preventDefault();
+			openPanel('search');
+		}
+	}
 	function closePanel() {
 		// An open question is closed by its own two buttons only.
 		if (!tall || askLink) return;
 		tall = false;
-		setTimeout(() => {
+		closeTimer = setTimeout(() => {
 			if (tall) return;
 			sized = false;
 			api.setMiniIslandPanel(false, false).catch(() => {});
@@ -161,7 +179,9 @@
 	let askLink = $state<string | null>(null);
 	let dragging = $state(false);
 	function takeLink(text: string): boolean {
-		const url = /(?:https?:\/\/|spotify:)[^\s"'<>]+/i.exec(text)?.[0];
+		const found = /(?:https?:\/\/|spotify:)[^\s"'<>]+/i.exec(text)?.[0];
+		// Punctuation closing the sentence around the link is not part of it.
+		const url = found?.replace(found.includes('(') ? /[.,;:!?]+$/ : /[.,;:!?)\]]+$/, '');
 		if (!url) return false;
 		const yt = parseYtLink(url);
 		if (yt || isSpotifyLink(url) || parseInviteLink(url)) {
@@ -224,66 +244,98 @@
 	// ignores the mouse hears no pointer events, hence asking where it is. Where the desktop will not
 	// say (Wayland) it keeps the mouse and opens on hover.
 	let tracked = false;
+	/** Set by the polling below: the DOM's own word on where the pointer is, which is instant. */
+	let pointerAt = (_e: PointerEvent) => {};
 	$effect(() => {
 		if (!island) return;
 		const win = getCurrentWindow();
-		let away = 0;
-		let near = 0;
+		// When the pointer came onto the shape and when it left it: 0 is "not".
+		let cameAt = 0;
+		let leftAt = 0;
 		let ignoring = false;
-		let ticks = 0;
 		const ignore = (on: boolean) => {
 			if (on === ignoring) return;
 			ignoring = on;
 			win.setIgnoreCursorEvents(on).catch(() => {});
 		};
-		// Tucked away there is only a line to watch: poll less.
-		const every = tucked ? 300 : 120;
-		const poll = setInterval(async () => {
-			if ((ticks += every) >= 900) {
-				ticks = 0;
-				fullscreen = await api.islandFullscreen().catch(() => false);
-			}
-			const asked = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()]).catch(() => null);
-			if (!asked?.[0]) return;
-			tracked = true;
-			const [p, at, k] = asked;
-			const x = (p.x - at.x) / k / ISLAND_ZOOM;
-			const y = (p.y - at.y) / k / ISLAND_ZOOM;
+		/** Is this point, in the page's own pixels, on what is drawn? */
+		const onShape = (x: number, y: number) => {
 			// The pill is in the middle of the window's top edge (`mini.rs`).
 			const [half, high] = PILL[islandSize];
 			const wide = width / ISLAND_ZOOM;
-			const inside =
+			return (
 				y >= 0 &&
 				(opened
 					? x >= 0 && x <= wide && y <= height / ISLAND_ZOOM
 					: tucked
 						? y <= 12 && Math.abs(x - wide / 2) <= 32
-						: Math.abs(x - wide / 2) <= half && y <= high);
+						: Math.abs(x - wide / 2) <= half && y <= high)
+			);
+		};
+		// Off the shape but still over the window: the next click is for what is under it.
+		pointerAt = (e) => {
+			if (!tracked || e.buttons || tall || (opened && !peeking) || onShape(e.clientX / ISLAND_ZOOM, e.clientY / ISLAND_ZOOM)) return;
+			ignore(true);
+		};
+		// Where the window stands changes rarely, so it is not asked on every look.
+		let frame: [{ x: number; y: number }, number] | null = null;
+		let checkedAt = 0;
+		let timer: ReturnType<typeof setTimeout>;
+		let done = false;
+		const look = async () => {
+			const t0 = Date.now();
+			if (t0 - checkedAt >= 900) {
+				checkedAt = t0;
+				fullscreen = await api.islandFullscreen().catch(() => false);
+				frame = await Promise.all([win.outerPosition(), win.scaleFactor()]).catch(() => null);
+			}
+			const p = await cursorPosition().catch(() => null);
+			if (done) return;
+			// Tucked away there is only a line to watch: look less often, unless the pointer is close.
+			let every = tucked ? 300 : 120;
+			if (p && frame) {
+				tracked = true;
+				const [at, k] = frame;
+				const x = (p.x - at.x) / k / ISLAND_ZOOM;
+				const y = (p.y - at.y) / k / ISLAND_ZOOM;
+				// Close by, a click can follow at once: look often enough to be ready for it.
+				if (x > -80 && x < width / ISLAND_ZOOM + 80 && y < height / ISLAND_ZOOM + 80) every = 40;
+				act(onShape(x, y));
+			}
+			timer = setTimeout(look, every);
+		};
+		const act = (inside: boolean) => {
+			const t = Date.now();
+			if (!inside) dismissed = false;
 			// The line itself only opens: waking on it would move the pill away from the pointer.
 			if ((inside && !tucked) || opened || tall) wake();
 			else if (Date.now() - touched > 5_000) resting = true;
 			if (inside) {
-				away = 0;
+				leftAt = 0;
+				cameAt ||= t;
 				// A pointer on its way to a tab under it passes; one that rests there opens it.
-				if (!opened && islandOpen === 'hover' && ++near >= 2) {
+				if (!opened && !dismissed && islandOpen === 'hover' && t - cameAt >= 200) {
 					opened = true;
 					wake();
 				}
 			} else {
-				near = 0;
+				cameAt = 0;
 				// With the panel open it stays: a click elsewhere, Esc or its own button closes it.
-				// Counted afresh each time, or a count left over folds the next opening at once.
-				if (!opened || tall || peeking) away = 0;
-				else if (++away >= 4) {
-					away = 0;
+				// Timed afresh each time, or a time left over folds the next opening at once.
+				if (!opened || tall || peeking) leftAt = 0;
+				else if (t - (leftAt ||= t) >= 450) {
+					leftAt = 0;
 					opened = false;
 				}
 			}
 			// A peek nobody is pointing at must not take clicks from what is under it.
 			ignore(!inside && !tall && (!opened || peeking));
-		}, every);
+		};
+		look();
 		return () => {
-			clearInterval(poll);
+			done = true;
+			clearTimeout(timer);
+			pointerAt = () => {};
 			ignore(false);
 		};
 	});
@@ -312,11 +364,12 @@
 	// This window draws no toasts, so its own are read out here.
 	let toasted = 0;
 	$effect(() => {
-		const last = ui.toasts[ui.toasts.length - 1];
-		if (!last || last.id <= toasted) return;
-		toasted = last.id;
-		untrack(() => announce(last.msg));
+		const fresh = ui.toasts.filter((toast) => toast.id > toasted);
+		if (!fresh.length) return;
+		toasted = fresh[fresh.length - 1].id;
+		untrack(() => announce(fresh.map((toast) => toast.msg).join(' · ')));
 	});
+	onDestroy(() => [closeTimer, peekTimer, noticeTimer, wheeledTimer].forEach(clearTimeout));
 	// The next task of the line-up starting.
 	const playingTask = $derived(queueTasks(playback.queue).find((task) => task.status === 'playing')?.name);
 	let lastTask: string | undefined;
@@ -350,6 +403,8 @@
 				if (fresh) announce(t('island_tasks.download_done', { title: fresh.title }));
 			})
 		];
+		// Now that it can hear: news from before this window opened.
+		offs[0].then(async () => { if (island) await getCurrentWindow().emitTo('main', 'island-ready', null); }).catch(() => {});
 		return () => offs.forEach((o) => o.then((stop) => stop()));
 	});
 
@@ -435,7 +490,8 @@
 	bind:innerWidth={width}
 	bind:innerHeight={height}
 	onblur={closePanel}
-	onkeydown={(e) => e.key === 'Escape' && closePanel()}
+	onkeydown={onKeydown}
+	onpointermove={(e) => pointerAt(e)}
 />
 
 <!-- The cover: a real rounded square now, not a bleed behind the text, so nothing here needs a mask.
@@ -750,10 +806,18 @@
 			</div>
 		{/if}
 		<!-- The sung line in its own darker tray, as wide as the island. -->
-		<div class="island-tray island-move absolute inset-x-1.5 top-[68px] h-[1.625rem] overflow-hidden rounded-full bg-foreground/8 px-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] group-hover/island:pl-8" inert={pill}>
+		<div class="island-tray island-move absolute inset-x-1.5 top-[68px] h-[1.625rem] overflow-hidden rounded-full px-4 group-hover/island:pl-14 group-hover/island:pr-8 {now ? "bg-foreground/8 shadow-[inset_0_1px_0_rgb(255_255_255/0.07)]" : ""}" inert={pill}>
 			<CoverLyric island />
 			<!-- What opens below, and the way back to the card: only under the pointer. -->
-			<div class="absolute inset-y-0 left-0.5 flex items-center">
+			<div class="absolute inset-y-0 left-0.5 flex items-center gap-0.5">
+				<button
+					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
+					onclick={() => openPanel('search')}
+					title={hint(t('common.search'), `${MOD}+K`)}
+					aria-label={t('common.search')}
+				>
+					<HugeiconsIcon icon={Search01Icon} class="h-3.5 w-3.5" />
+				</button>
 				<button
 					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
 					onclick={() => openPanel('library')}
@@ -763,14 +827,17 @@
 					<HugeiconsIcon icon={Playlist01Icon} class="h-3.5 w-3.5" />
 				</button>
 			</div>
-			<button
-				class="{iconBase} absolute inset-y-0 right-0.5 my-auto size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
-				onclick={() => setIsland(false)}
-				title={t('player.mini_expand')}
-				aria-label={t('player.mini_expand')}
-			>
-				<HugeiconsIcon icon={ArrowExpand01Icon} class="h-3.5 w-3.5" />
-			</button>
+			<!-- Placed by a box of its own: `iconBase` says `relative`, which wins over `absolute`. -->
+			<div class="absolute inset-y-0 right-0.5 flex items-center">
+				<button
+					class="{iconBase} size-6 bg-card opacity-0 group-hover/island:shown focus-visible:shown"
+					onclick={() => setIsland(false)}
+					title={t('player.mini_expand')}
+					aria-label={t('player.mini_expand')}
+				>
+					<HugeiconsIcon icon={ArrowExpand01Icon} class="h-3.5 w-3.5" />
+				</button>
+			</div>
 		</div>
 		{#if sized}
 			<div class="island-drop island-move absolute inset-x-0 top-[100px] bottom-0 flex flex-col">
@@ -1119,6 +1186,11 @@
 	}
 	.island[data-tuck] > :not(.island-tuck) {
 		display: none;
+	}
+	/* Leaving from there, it fades: the line is too thin to slide. */
+	.island[data-leaving][data-tuck] {
+		opacity: 0;
+		transition: opacity 0.2s ease;
 	}
 	.island-tuck {
 		position: absolute;

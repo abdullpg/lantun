@@ -1055,7 +1055,7 @@
 					{/if}
 				</div>
 				<nav
-					class="min-h-0 flex-1 overflow-y-auto [--mark-bg:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+					class="min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [--mark-bg:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
 					use:slideMark
 				>
 					{#each GROUPS as g (g.id)}
@@ -1744,12 +1744,14 @@
 									control: updateButton,
 									below: updateResult && !updateState.available ? updateAlert : undefined
 								})}
-								{@render row({
-									title: t('settings.general.update_banner'),
-									desc: t('settings.general.update_banner_hint'),
-									control: bannerSwitch,
-									tall: true
-								})}
+								{#if UPDATES_ENABLED}
+									{@render row({
+										title: t('settings.general.update_banner'),
+										desc: t('settings.general.update_banner_hint'),
+										control: bannerSwitch,
+										tall: true
+									})}
+								{/if}
 								{#if betaAvailable}
 									{@render row({
 										title: t('settings.about.beta'),

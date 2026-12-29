@@ -54,7 +54,7 @@
 .kx-stage[data-still] .kx-light > i {
 	animation-play-state: paused;
 }
-.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa']) .kx-light > :is(.kx-spot, .kx-shafts) {
+.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa'], [data-look='lorong']) .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }
 /* Shadows thrown across a room, another for each section: a window, a blind, leaves outside, a

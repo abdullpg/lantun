@@ -20,6 +20,7 @@
 	import { thumb } from '$lib/library/thumb';
 	import { prefs } from './LyricsView.svelte';
 	import { SCENES, type Scene } from '$lib/lyrics/kinetic/styles';
+	import { repaint } from '$lib/lyrics/webgl/hall';
 	import { reactor, show as reactWith } from '$lib/lyrics/kinetic/react';
 	import '$lib/lyrics/kinetic/faces.css';
 	// In this order: later files win.
@@ -44,6 +45,7 @@
 	import '$lib/lyrics/kinetic/css/posters.css';
 	import '$lib/lyrics/kinetic/css/denyut.css';
 	import '$lib/lyrics/kinetic/css/gugus.css';
+	import '$lib/lyrics/webgl/lorong.css';
 	import '$lib/lyrics/kinetic/css/fx.css';
 
 	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
@@ -72,9 +74,9 @@
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
 	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0, gugus: 0 };
+	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0, gugus: 0, lorong: 0 };
 	/** Looks that are one field wider than the screen. */
-	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
+	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong']);
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
@@ -104,8 +106,9 @@
 	const song = $derived(heardAs ? timeline(JSON.parse(heardAs)) : null);
 	const late = $derived(lyrics?.offset_ms ?? 0);
 	const calm = $derived(reduced.current || appearance.motion !== 'full');
-	/** The record on the opening card waits for its cover, so it never arrives blank. */
-	const art = $derived(thumb(playback.now?.thumbnail, 600) ?? '');
+	/** The record on the opening card waits for its cover, so it never arrives blank. 1000px: the
+	 *  gallery walls (`lorong`) hang it larger than the record ever shows it. */
+	const art = $derived(thumb(playback.now?.thumbnail, 1000) ?? '');
 	/** The song whose cover has been decoded. */
 	let ready = $state('');
 	$effect(() => {
@@ -183,7 +186,7 @@
 	const PAUSE = 10000;
 	/** Looks that are a picture or a surface of their own: over theater's plain backdrop they fill
 	 *  the screen. With a rain or a scene chosen they lie on it as a sheet, so it stays in sight. */
-	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
+	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong']);
 	/** The look on stage, and whether theater's background is what stands behind it. */
 	let staged = $state('');
 	const under = $derived(follow && (glass || intro || !FULL.has(staged)));
@@ -230,6 +233,8 @@
 	const DRIFT = [[-0.8, 1.01], [0.6, 1.025], [0.9, 1.012]];
 	/** A copy of the picture to leave behind. A canvas is cloned blank, so it is painted over. */
 	const copy = (el: HTMLElement) => {
+		// The WebGL hall's buffer is gone once compositing has taken it: draw it again this instant.
+		repaint();
 		const out = el.cloneNode(true) as HTMLElement;
 		out.removeAttribute('data-rain');
 		const drawn = el.querySelectorAll('canvas');
@@ -308,6 +313,11 @@
 		let age = 0;
 		/** 0 while playing, easing to 1 in a pause: the camera steps back. */
 		let rest = 0;
+		/** Shout, then whisper: the chorus drives the camera harder, and once it is over the stage
+		 *  breathes out over a few seconds — float, drift and push all settle. A ballad never shouts. */
+		const soft = gentle(tl);
+		let energy = 0.45;
+		let shouting = false;
 		let lastMs = NaN;
 		/** What a section is about, read from its own lines once. */
 		const moods = new Map<number, ReturnType<typeof moodOfLines>>();
@@ -320,6 +330,7 @@
 			const row = tl.words[Math.max(0, at)].row;
 			const next = lookFor(style, row, tl, lap);
 			const part = sectionsOf(tl)[row];
+			shouting = tl.chorus.has(row);
 			const changedPart = part !== shownPart;
 			// Each section is another take of the look (`../../lyrics/kinetic/css/takes.css`), set before
 			// the words are measured.
@@ -373,7 +384,7 @@
 				el.replaceChildren();
 				el.dataset.look = next;
 				el.toggleAttribute('data-sheet', sheeted && (scened || !FULL.has(next)));
-				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '', lap });
+				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '', art, lap });
 				if (turn)
 					el.animate(
 						[way === 2 ? { transform: 'scale(0.6)', opacity: 0 } : { transform: `translateX(${way ? -far : far}cqw)` }, { transform: 'none' }],
@@ -559,13 +570,17 @@
 			const t = age;
 			// Held by hand: a little float under everything, even while the words are coming.
 			const hold = still || light ? 0 : 1;
+			// The shout comes in quickly; the whisper it leaves behind takes its time.
+			const aim = shouting ? (soft ? 0.72 : 1) : soft ? 0.34 : 0.46;
+			energy += (aim - energy) * (1 - Math.exp(-dt / (aim > energy ? 0.7 : 2.4)));
+			const e = 0.35 + 0.65 * energy;
 			const [floatX, roll] = handheld(t);
 			// Out along the drift and back the same way, so it never jumps.
 			const way = 1 - Math.abs(((t / 17) % 2) - 1);
 			const leg = way < 0.5 ? 0 : 1;
 			const k = way * 2 - leg;
 			const [dx, grown] = DRIFT[leg].map((v, n) => v + (DRIFT[leg + 1][n] - v) * k * k * (3 - 2 * k));
-			room.style.rotate = `${roll * hold}deg`;
+			room.style.rotate = `${roll * hold * e}deg`;
 			// A take that never stops: in through one line, out through the next, so it has no jump.
 			// It lasts until the next line takes over, sung or not, so a held line keeps moving.
 			const line = tl.words[Math.max(0, i)].row;
@@ -579,9 +594,9 @@
 			// Without word times little else moves for seconds on end: the camera does more, and it
 			// also travels sideways, one way on a line and back on the next.
 			const lined = tl.timed ? 0 : 1;
-			const push = (0.025 * (1 + lined) * (line % 2 ? eased : 1 - eased) + 0.014 * lined) * hold;
-			const slide = (line % 2 ? 1.2 : -1.2) * (gone - 0.5) * lined;
-			room.style.translate = `${cam.x.step(dt) + (floatX + dx + slide) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
+			const push = (0.025 * (1 + lined) * (line % 2 ? eased : 1 - eased) + 0.014 * lined) * hold * e;
+			const slide = (line % 2 ? 1.2 : -1.2) * (gone - 0.5) * lined * e;
+			room.style.translate = `${cam.x.step(dt) + (floatX * e + dx * e + slide) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
 			// Read to the end (the last word mostly sung), the camera goes in on the line, and pulls back
 			// as the next one starts. Pages and columns go in less: there is already plenty on them.
 			const on = tl.words[Math.max(0, i)];
@@ -596,7 +611,7 @@
 				closed = -1;
 				punch.aim(0);
 			}
-			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + (grown - 1 - rest * 0.025) * hold + 0.03 * roam);
+			room.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + ((grown - 1) * e - rest * 0.025) * hold + 0.03 * roam);
 			// Paused and landed, or the window out of sight: nothing is left to draw.
 			idle = playback.paused ? idle + dt : 0;
 			if (idle < 2 && view.visible) cancel = frameAfter(gap, draw);

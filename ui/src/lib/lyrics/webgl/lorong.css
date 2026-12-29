@@ -1,0 +1,171 @@
+/* Lorong: a small night exhibition. The photograph and the type share one perspective; nothing is
+   stamped over the middle of the screen as a lyric-video caption. */
+.kx .kx-p-lorong {
+	inset: 0;
+	perspective: 90cqmin;
+	background: radial-gradient(closest-side, #171a2a, #06070c);
+	color: #eeeae1;
+	font-family: 'Kx Lebar', 'Kx Grot', sans-serif;
+	font-weight: 500;
+}
+.kx .kx-hall {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.kx .kx-p-lorong .kx-p-line {
+	position: absolute;
+	top: 52%;
+	left: 50%;
+	width: 40cqw;
+	max-width: none;
+	translate: -50% -50%;
+	transform-style: preserve-3d;
+}
+.kx .kx-p-lorong .kx-p-line[data-side='left'] {
+	text-align: left;
+}
+.kx .kx-p-lorong .kx-p-line[data-side='right'] {
+	text-align: right;
+}
+.kx .kx-p-lorong .kx-lorong-set {
+	width: max-content;
+	max-width: 100%;
+	transform-origin: center;
+	text-shadow: 0 0.025em 0.45em rgb(0 0 0 / 0.8);
+}
+.kx .kx-p-lorong .kx-p-line[data-side='left'] .kx-lorong-set {
+	margin-right: auto;
+}
+.kx .kx-p-lorong .kx-p-line[data-side='right'] .kx-lorong-set {
+	margin-left: auto;
+}
+.kx .kx-p-lorong .kx-lockup {
+	display: block;
+	font-style: normal;
+	line-height: 0.94;
+	white-space: nowrap;
+	letter-spacing: -0.035em;
+	font-stretch: 88%;
+}
+.kx .kx-p-lorong .kx-lockup:has([data-hero]) {
+	font-weight: 580;
+	font-stretch: 78%;
+	letter-spacing: -0.07em;
+	line-height: 0.9;
+}
+/* Ink, not a second light source: the lit cover remains the most colourful thing in the room. */
+.kx .kx-p-lorong span[data-hero] {
+	color: #f3f0e8;
+}
+/* In the chorus the word being sung carries the lamp's bloom: a warm halo off the picture light,
+   not a neon sign. Only that word, only while it is sung. */
+.kx .kx-p-lorong .kx-p-line[data-ref] span[data-singing] {
+	color: #fff7e6;
+	text-shadow:
+		0 0 0.05em rgb(255 216 150 / 0.85),
+		0 0 0.28em rgb(255 190 120 / 0.4),
+		0 0 0.62em rgb(255 170 90 / 0.2);
+}
+/* The answering bay is set as a block of editorial copy, not another giant hero word. */
+.kx .kx-p-lorong .kx-p-line[data-v='1'] .kx-lorong-set {
+	width: 100%;
+}
+.kx .kx-p-lorong .kx-p-line[data-v='1'] p {
+	margin: 0;
+	font-weight: 520;
+	font-stretch: 92%;
+	font-size: 5.5cqmin;
+	line-height: 1.02;
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+}
+.kx .kx-p-lorong .kx-p-line[data-v='1'] span[data-hero] {
+	font-weight: 680;
+	font-stretch: 82%;
+}
+.kx .kx-p-lorong .kx-p-line[data-v='2'] {
+	top: 54%;
+}
+
+/* Over rain or a scene the hall stands down: no wall of its own, the weather stays in sight and
+   the words hang in it, legible against the droplets. */
+.kx .kx-p-lorong[data-open] {
+	background: transparent;
+}
+.kx .kx-p-lorong[data-open] .kx-lorong-set {
+	text-shadow:
+		0 0.025em 0.45em rgb(0 0 0 / 0.85),
+		0 0 1.1em rgb(0 0 0 / 0.55);
+}
+/* The lens falloff when the shader is not the one drawing: flat fallback and open weather. */
+.kx .kx-p-lorong[data-flat]::after,
+.kx .kx-p-lorong[data-open]::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: radial-gradient(122% 112% at 52% 46%, transparent 50%, rgb(7 4 9 / 0.28) 76%, rgb(7 4 9 / 0.55));
+}
+
+/* Without WebGL the room is still built from real materials, with the cover hung beside the words. */
+.kx .kx-lorong-back {
+	position: absolute;
+	inset: 0;
+	background:
+		radial-gradient(52% 42% at 76% 6%, rgb(255 214 150 / 0.2), transparent 70%),
+		linear-gradient(rgb(6 7 12 / 0.42), rgb(6 7 12 / 0.86)),
+		url('/bahan/plester.webp') 0 0 / 46cqh repeat;
+}
+.kx .kx-p-lorong[data-flat] .kx-p-line {
+	right: auto;
+	left: 6cqw;
+	width: 50cqw;
+	translate: 0 -50%;
+	text-align: left;
+}
+.kx .kx-p-lorong[data-flat] .kx-lorong-set {
+	margin-right: auto;
+	margin-left: 0;
+}
+.kx .kx-lorong-hang {
+	position: absolute;
+	top: 16cqh;
+	left: 62cqw;
+	width: 30cqw;
+	padding: 1.5cqh;
+	background: #ddd6c4;
+	border: 1.4cqh solid transparent;
+	border-image: url('/bahan/kayu.webp') 40 round;
+	box-shadow: 0 2.4cqh 5cqh rgb(0 0 0 / 0.6);
+}
+.kx .kx-lorong-hang img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1;
+	object-fit: cover;
+}
+
+/* In portrait the exhibition stacks: the far end of the hall stays visible above the words. */
+@media (max-aspect-ratio: 4/5) {
+	.kx .kx-p-lorong .kx-p-line,
+	.kx .kx-p-lorong[data-flat] .kx-p-line {
+		top: 64%;
+		right: auto;
+		left: 7cqw;
+		width: 86cqw;
+		translate: 0 -50%;
+		text-align: left;
+	}
+	.kx .kx-p-lorong .kx-lorong-set,
+	.kx .kx-p-lorong[data-flat] .kx-lorong-set {
+		margin-right: auto;
+		margin-left: 0;
+	}
+	.kx .kx-p-lorong[data-flat] .kx-lorong-hang {
+		top: 8cqh;
+		left: 48cqw;
+		width: 42cqw;
+	}
+}

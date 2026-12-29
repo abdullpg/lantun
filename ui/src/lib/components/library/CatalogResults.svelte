@@ -21,13 +21,16 @@
 
 	let hits = $state.raw<CatalogHit[]>([]);
 	let busy = $state('');
+	let loading = $state(false);
 	$effect(() => {
 		const q = query;
 		hits = [];
+		loading = !!q;
 		if (!q) return;
 		api.searchCatalogs(q)
 			.then((found) => q === query && (hits = found))
-			.catch(() => {}); // the section just doesn't show
+			.catch(() => {}) // the section just doesn't show
+			.finally(() => q === query && (loading = false));
 	});
 
 	async function play(hit: CatalogHit) {
@@ -35,7 +38,7 @@
 		busy = hit.url;
 		try {
 			const found: SongItem[] = await api.search(`${hit.title} ${hit.artists}`, false);
-			const song = closest(found, hit.duration_secs ?? undefined);
+			const song = closest(found, hit.title, hit.duration_secs ?? undefined);
 			if (song) playSong(song);
 			else toast.error(t('catalog.no_match'));
 		} catch (e) {
@@ -55,6 +58,7 @@
 
 <section>
 	<SectionHeading title={t('catalog.title')} />
+	{#if loading}<p class="p-2 text-sm text-muted-foreground" role="status">{t('common.searching')}</p>{/if}
 	{#each hits as hit (hit.source + hit.url)}
 		{@const from = SOURCE[hit.source]}
 		<div class="flex items-center gap-2 rounded-lg pr-2 hover:bg-foreground/5">
@@ -80,9 +84,11 @@
 	<div class="mt-2 flex flex-wrap gap-2">
 		<button class={chip} onclick={() => open(`https://open.spotify.com/search/${q}`)}>
 			<HugeiconsIcon icon={SpotifyIcon} class="size-4 text-[#1db954]" />{t('catalog.search_on', { name: 'Spotify' })}
+			<HugeiconsIcon icon={ArrowUpRight01Icon} class="size-3.5 text-muted-foreground" />
 		</button>
 		<button class={chip} onclick={() => open(`https://soundcloud.com/search?q=${q}`)}>
 			<HugeiconsIcon icon={SoundcloudIcon} class="size-4 text-[#ff5500]" />{t('catalog.search_on', { name: 'SoundCloud' })}
+			<HugeiconsIcon icon={ArrowUpRight01Icon} class="size-3.5 text-muted-foreground" />
 		</button>
 	</div>
 </section>

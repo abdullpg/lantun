@@ -15,8 +15,9 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 		img.style.cssText = `--x:${x}%;--y:${y}%;--s:${size}cqh`;
 		return img;
 	});
-	// Each section takes others off the shelf.
-	const lay = (at: number) => things.forEach((img, k) => (img.src = THINGS[(at * 4 + k + 1) % THINGS.length]));
+	// Each section takes others off the shelf: five steps round six things, so every section composes
+	// a different four before any comes back.
+	const lay = (at: number) => things.forEach((img, k) => (img.src = THINGS[(at * 5 + k + 1) % THINGS.length]));
 	lay(0);
 	const star = thing(room, 5, 'kx-iris');
 	let block: HTMLElement | undefined;

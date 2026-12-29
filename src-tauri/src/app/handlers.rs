@@ -33,6 +33,7 @@ pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         commands::wall_publish,
         commands::wall_listen,
         commands::wall_watchers,
+        commands::webgl_on,
         commands::search_offline,
         commands::search_lyrics,
         commands::search_catalogs,

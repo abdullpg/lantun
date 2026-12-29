@@ -1,7 +1,7 @@
 // Auto-update via Tauri's updater plugin. Checks a signed latest.json on GitHub Releases; the
 // startup check is silent unless an update exists, the Settings check always reports a result.
-// Only self-updates the AppImage build on Linux (Tauri limitation) — .deb, .rpm and distro packages
-// update through their package manager, so they get a download link instead. See `canInstall`.
+// Only Windows checks: `latest.json` carries only its installer, so elsewhere a check would just
+// fail. Settings' button opens the releases page there.
 import { check, Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { toast } from '../player/player.svelte';
@@ -16,7 +16,7 @@ const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases';
  * (`scripts/release-windows.sh` writes and signs both). Turned off, every check stops at `look()`
  * and Settings' button opens the releases page instead.
  */
-export const UPDATES_ENABLED: boolean = true;
+export const UPDATES_ENABLED: boolean = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows');
 
 /** How often the quiet check repeats while the app stays open. */
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;

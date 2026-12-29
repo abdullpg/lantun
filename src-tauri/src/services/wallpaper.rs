@@ -95,13 +95,15 @@ fn events() -> Response<Body> {
     let rx = FEED.subscribe();
     let first = LAST.lock().map(|l| l.concat()).unwrap_or_default();
     let rest = futures_util::stream::unfold(rx, |mut rx| async move {
-        loop {
-            match rx.recv().await {
-                Ok(frame) => return Some((frame, rx)),
-                // A page that fell behind takes up from the newest.
-                Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(broadcast::error::RecvError::Closed) => return None,
+        match rx.recv().await {
+            Ok(frame) => Some((frame, rx)),
+            // A page that fell behind takes up from the newest, told the song again: the frame
+            // that changed it may be among the ones dropped.
+            Err(broadcast::error::RecvError::Lagged(_)) => {
+                rx = rx.resubscribe();
+                Some((LAST.lock().map(|l| l.concat()).unwrap_or_default(), rx))
             }
+            Err(broadcast::error::RecvError::Closed) => None,
         }
     });
     let stream = futures_util::stream::iter([first])
@@ -299,6 +301,9 @@ pub fn stop() {
 
 /// The music's levels, for a page that moves with it. Not kept: the next ones follow at once.
 pub fn bands(levels: &[u8]) {
+    if FEED.receiver_count() == 0 {
+        return;
+    }
     // A list of numbers prints as JSON.
     let _ = FEED.send(format!("event: bands\ndata: {levels:?}\n\n"));
 }

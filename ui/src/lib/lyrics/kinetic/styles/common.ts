@@ -6,7 +6,7 @@ import { Spring, drawOut, poseOf, springFor, type Timeline } from '../core.ts';
 /** `show` answers with the word now being sung, where the style has one of its own to point at. */
 export type Scene = { show(i: number): HTMLElement | void; frame(dt: number): void };
 /** `title` is the song's, for the screens that name who is writing. */
-export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean; title: string; artist: string; lap?: number };
+export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean; title: string; artist: string; art?: string; lap?: number };
 
 export const SPRING = 'linear(0, .36 12%, .73 23%, .94 34%, 1.012 46%, 1.016 58%, 1.004 72%, 1)';
 export const OUT = 'cubic-bezier(.23,1,.32,1)';

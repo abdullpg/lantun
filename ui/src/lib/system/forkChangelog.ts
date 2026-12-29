@@ -16,6 +16,20 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2912.221146',
+		date: '2026-12-29',
+		body: `Build 2.2912.221146
+
+**Lorong: galeri malam, bloom lensa**
+
+- Gaya baru **Lorong**: koridor galeri WebGL, sampul di bingkai kayu, lantai basah, lampu lukisan.
+- Tiga komposisi dan tiga transisi bergilir; bloom hangat pada kata yang dinyanyikan saat reff.
+- Hujan/scene tidak lagi ditimpa Lorong: hujan tinggal hujan, teks menggantung di atasnya.
+- Tanpa WebGL: plester dan bingkai kayu sungguhan, bukan gradien.
+- Barang: foto benda asli; Bunga: kelopak anggrek asli yang jatuh berputar.
+- 60 fps di UHD 630 pada resolusi penuh.`
+	},
+	{
 		version: '2.2912.122751',
 		date: '2026-12-29',
 		body: `Build 2.2912.122751

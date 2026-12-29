@@ -157,6 +157,8 @@
 					{@const big = i === 0 && picks.length > 2}
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}
+					<!-- The suggested tile was stored with English words: said in the reader's language here. -->
+					{@const subtitle = item.subtitle === 'Your most played' ? t('library.on_repeat_blurb') : item.subtitle}
 					<!-- group/pick, not `group`: nested unnamed groups would fire each other's hovers. -->
 					<div class="group/pick relative {big ? 'xl:row-span-2' : ''}" data-ctx data-pick={item.id} animate:flip={{ duration: motionMs(200) }}>
 						<!-- Where the drop lands: a bar down the leading edge of the tile it goes in front of. -->
@@ -178,7 +180,7 @@
 									openItem(item);
 								}
 							}}
-							title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
+							title={subtitle ? `${item.title} — ${subtitle}` : item.title}
 						>
 							<!-- Art bleeds into the tile's leading edge (a circle can't, so an artist's is
 							     inset). Play lives *on* the cover (below, outside the tile) rather than as a
@@ -215,8 +217,8 @@
 							<!-- pr-14 keeps the title clear of the ⋯ and remove buttons in the corner. -->
 							<div class="min-w-0 flex-1 pr-14">
 								<div class="line-clamp-2 leading-tight font-medium text-sm {big ? 'xl:font-heading xl:text-lg' : ''}">{item.title}</div>
-								{#if item.subtitle}
-									<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
+								{#if subtitle}
+									<div class="truncate text-xs text-muted-foreground">{subtitle}</div>
 								{/if}
 							</div>
 						</div>

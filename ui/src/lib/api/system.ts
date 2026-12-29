@@ -7,6 +7,8 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 /** False on Linux builds that aren't the AppImage (.rpm, the AUR package): they update through the
  *  package manager, so the UI offers a download link instead of an install button. */
 export const canSelfUpdate = () => invoke<boolean>('can_self_update');
+/** Turn WebGL on where the app keeps it off (Linux). */
+export const webglOn = () => invoke<void>('webgl_on');
 /** The updater plugin's `check()` against the beta channel's manifest, as the metadata the
  *  plugin's `Update` class is built from. `null` when this build is what the channel offers. */
 export const checkBetaUpdate = () =>

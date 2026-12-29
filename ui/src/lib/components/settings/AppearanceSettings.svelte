@@ -590,7 +590,7 @@
 			</div>
 		</section>
 		<section class={GROUP}>
-			<h3 class={LABEL}>{t('kinetic.toggle')}</h3>
+			<h3 class={LABEL}>{t('kinetic.group_title')}</h3>
 			<div data-settings-card class={CARD}>
 				{@render row({ title: t('kinetic.toggle'), desc: t('kinetic.toggle_hint'), control: kineticSwitch })}
 				<!-- The wallpaper shows kinetic lyrics too, so either one brings out the choices. -->

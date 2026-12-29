@@ -8,7 +8,15 @@ import { availableMessage, updateState } from './updater.svelte';
 export function serveIsland(): () => void {
 	const win = getCurrentWindow();
 	const tell = () => win.emitTo('mini', 'sleep-state', { option: sleepTimer.option }).catch(() => {});
+	// The version a newly opened island has already been told about.
+	let told = '';
 	const offs = [
+		win.listen('island-ready', () => {
+			const update = updateState.available;
+			if (!update || told === update.version) return;
+			told = update.version;
+			win.emitTo('mini', 'island-notice', availableMessage(update)).catch(() => {});
+		}),
 		win.listen<SleepOption | 'off' | 'ask'>('island-sleep', (e) => {
 			if (e.payload === 'off') cancelSleepTimer();
 			else if (e.payload !== 'ask') startSleepTimer(e.payload);

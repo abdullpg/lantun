@@ -63,7 +63,7 @@ fn catalog_hits(source: &'static str, answer: &serde_json::Value) -> Vec<Catalog
                 title: text(row, title)?,
                 artists: text(row, artist)?,
                 duration_secs: row.pointer(length).and_then(|v| v.as_u64()).map(|d| d / per_sec),
-                cover: text(row, cover),
+                cover: text(row, cover).filter(|u| u.starts_with("https://")),
                 // Only a web page: this is handed to the browser.
                 url: text(row, url).filter(|u| u.starts_with("https://"))?,
             })
@@ -104,7 +104,13 @@ pub async fn search_catalogs(state: St<'_>, query: String) -> Result<Vec<Catalog
             vec![("term", query.clone()), ("entity", "song".into()), ("limit", "8".into())]
         ),
     );
-    Ok(deezer.into_iter().chain(apple).collect())
+    // The same song listed twice plays the same match: the first listing stays.
+    let mut seen = std::collections::HashSet::new();
+    Ok(deezer
+        .into_iter()
+        .chain(apple)
+        .filter(|h| seen.insert((h.title.to_lowercase(), h.artists.to_lowercase())))
+        .collect())
 }
 
 #[cfg(test)]

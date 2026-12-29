@@ -12,8 +12,10 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 		img.src = `/bunga/${name}.webp`;
 		img.className = cls;
 	}
-	// Petals torn loose: pieces of the same photograph, carried across.
-	for (let k = 0; k < 6; k++) garden.appendChild(make('i', '', 'kx-petal')).style.cssText = `--n:${k};top:${8 + ((k * 37) % 70)}cqh`;
+	// Petals torn loose: cut out of the same photograph, each with its own torn outline.
+	for (let k = 0; k < 6; k++)
+		garden.appendChild(make('i', '', 'kx-petal')).style.cssText =
+			`--n:${k};top:${8 + ((k * 37) % 70)}cqh;background-image:url('/bunga/kelopak-${(k % 3) + 1}.webp')`;
 	garden.appendChild(make('i', '', 'kx-bloomlight'));
 	let block: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];

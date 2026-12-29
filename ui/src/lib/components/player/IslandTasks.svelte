@@ -1,3 +1,15 @@
+<script lang="ts" module>
+	import type { DownloadRow, ImportSnapshot } from '$lib/api';
+	import type { SleepOption } from '$lib/player/sleepTimer.svelte';
+
+	// What was last seen: coming back to the tab shows it at once while it asks again.
+	let kept: { job: ImportSnapshot | null; downloads: DownloadRow[]; sleep: { option: SleepOption | null } } = {
+		job: null,
+		downloads: [],
+		sleep: { option: null }
+	};
+</script>
+
 <script lang="ts">
 	// The island's "Tasks" tab: the playlists lined up in the queue, a running import, downloads,
 	// the sleep timer and what can be done with the song playing. Everything here is the app's own
@@ -7,19 +19,19 @@
 	import { PlayIcon, Cancel01Icon, Tick02Icon, Download04Icon, Link01Icon, Radio02Icon } from '@hugeicons/core-free-icons';
 	import { onMount } from 'svelte';
 	import * as api from '$lib/api';
-	import type { DownloadRow, ImportSnapshot, SongItem } from '$lib/api';
-	import { playback, startRadio } from '$lib/player/player.svelte';
+	import type { SongItem } from '$lib/api';
+	import { playback, startRadio, toast } from '$lib/player/player.svelte';
 	import { queueTasks, type QueueTask } from '$lib/player/queue';
-	import { SLEEP_OPTIONS, type SleepOption } from '$lib/player/sleepTimer.svelte';
+	import { SLEEP_OPTIONS } from '$lib/player/sleepTimer.svelte';
 	import { enqueueItem } from '$lib/library/browse';
 	import { copyText } from '$lib/system/clipboard';
 	import { t } from '$lib/i18n.svelte';
 
 	const tasks = $derived(queueTasks(playback.queue));
 
-	let job = $state<ImportSnapshot | null>(null);
-	let downloads = $state<DownloadRow[]>([]);
-	let sleep = $state<{ option: SleepOption | null }>({ option: null });
+	let job = $state(kept.job);
+	let downloads = $state(kept.downloads);
+	let sleep = $state(kept.sleep);
 	let copied = $state(false);
 
 	const active = $derived(downloads.filter((d) => d.state === 'downloading' || d.state === 'queued'));
@@ -43,13 +55,31 @@
 			getCurrentWindow().listen<{ option: SleepOption | null }>('sleep-state', (e) => (sleep = e.payload))
 		];
 		offs[3].then(() => askSleep('ask'));
-		return () => offs.forEach((o) => o.then((stop) => stop()));
+		return () => {
+			kept = { job, downloads, sleep };
+			offs.forEach((o) => o.then((stop) => stop()));
+		};
 	});
 
-	/** Highest first, so the indices still to go stay true. */
-	async function remove(task: QueueTask) {
-		for (let i = task.last; i >= task.first; i--) await api.removeFromQueue(i);
+	// One change to the queue at a time: a second click would work from stale indices.
+	let busy = $state(false);
+	async function once(change: () => Promise<unknown>) {
+		if (busy) return;
+		busy = true;
+		try {
+			await change();
+		} catch (e) {
+			toast.error(String(e));
+		} finally {
+			busy = false;
+		}
 	}
+
+	/** Highest first, so the indices still to go stay true. */
+	const remove = (task: QueueTask) =>
+		once(async () => {
+			for (let i = task.last; i >= task.first; i--) await api.removeFromQueue(i);
+		});
 
 	/** Back to the window, where the import is reviewed. */
 	async function review() {
@@ -71,9 +101,9 @@
 	}
 
 	const small =
-		'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+		'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-50';
 	const chip =
-		'h-7 shrink-0 cursor-pointer rounded-full bg-foreground/8 px-2.5 text-[0.6875rem] font-medium hover:bg-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground';
+		'h-7 shrink-0 cursor-pointer rounded-full bg-foreground/8 px-2.5 text-[0.6875rem] font-medium hover:bg-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:cursor-wait disabled:opacity-50';
 	const head = 'px-2 pt-2 pb-0.5 text-[0.6875rem] font-semibold text-muted-foreground';
 	const bar = 'h-1 overflow-hidden rounded-full bg-foreground/10';
 </script>
@@ -96,7 +126,7 @@
 			{#each job.results as r (r.id)}
 				<div class="flex items-center gap-2">
 					<span class="min-w-0 flex-1 truncate text-xs">{r.name}</span>
-					<button class={chip} onclick={() => enqueueItem({ kind: 'playlist', id: r.id, title: r.name }, false)}>{t('island_tasks.line_up')}</button>
+					<button class={chip} disabled={busy} onclick={() => once(() => enqueueItem({ kind: 'playlist', id: r.id, title: r.name }, false))}>{t('island_tasks.line_up')}</button>
 				</div>
 			{/each}
 		{/if}
@@ -123,7 +153,7 @@
 			</button>
 		{/if}
 		{#if task.status === 'waiting'}
-			<button class={small} onclick={() => remove(task)} aria-label={t('island_tasks.remove')}>
+			<button class={small} disabled={busy} onclick={() => remove(task)} aria-label={t('island_tasks.remove')}>
 				<HugeiconsIcon icon={Cancel01Icon} class="size-3.5" />
 			</button>
 		{/if}
@@ -155,7 +185,7 @@
 		<button class="{chip} flex items-center gap-1" onclick={() => startRadio('song', playing.video_id)}>
 			<HugeiconsIcon icon={Radio02Icon} class="size-3.5" />{t('island_tasks.radio')}
 		</button>
-		<button class="{chip} flex items-center gap-1" onclick={() => api.downloadTrack(playing)}>
+		<button class="{chip} flex items-center gap-1" onclick={() => api.downloadTrack(playing).catch((e) => toast.error(String(e)))}>
 			<HugeiconsIcon icon={Download04Icon} class="size-3.5" />{t('island_tasks.download')}
 		</button>
 		<button class="{chip} flex items-center gap-1" onclick={copyLink}>

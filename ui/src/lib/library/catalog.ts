@@ -2,7 +2,15 @@
 import type { SongItem } from '../api';
 import { clockSecs } from '../player/queue.ts';
 
-/** The first result within 4 seconds of `secs`, else the first one: same name, closest cut. */
-export function closest(found: SongItem[], secs: number | undefined): SongItem | undefined {
-	return (secs && found.find((s) => Math.abs(clockSecs(s.duration) - secs) <= 4)) || found[0];
+const bare = (title: string) => title.toLowerCase().replace(/[([].*?[)\]]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Among the results named like `title`, the first within 4 seconds of `secs`, else the first. One
+ *  with another name is another song. */
+export function closest(found: SongItem[], title: string, secs: number | undefined): SongItem | undefined {
+	const want = bare(title);
+	const same = found.filter((s) => {
+		const got = bare(s.title);
+		return got.includes(want) || want.includes(got);
+	});
+	return (secs && same.find((s) => Math.abs(clockSecs(s.duration) - secs) <= 4)) || same[0];
 }

@@ -84,18 +84,26 @@ pub(crate) async fn find_lyrics(
     let mut found = Vec::new();
     let mut unreachable = false;
     for (id, package, manifest) in lyric_sources(state) {
-        let Some(wasm) = package.module() else { continue };
+        if package.module().is_none() {
+            continue;
+        }
+        let package = std::sync::Arc::new(package);
         let mut kept = state.db.get_setting(&kept_key(&id)).unwrap_or_default();
         let mut queue = VecDeque::from([(event.clone(), 0usize)]);
         let mut fetches = 0;
         while let Some((now, depth)) = queue.pop_front() {
-            let reply = {
+            // Off the async runtime, as `Running::plugin` does: a slow plugin must not hold a worker.
+            let (module, rules, asked, held) =
+                (package.clone(), manifest.clone(), event.clone(), kept.clone());
+            let reply = blocking(move || {
                 let _one = RUN.lock().unwrap_or_else(|e| e.into_inner());
-                host::call(wasm, &manifest, &now, &event, &kept)
-            };
+                module.module().map(|wasm| host::call(wasm, &rules, &now, &asked, &held))
+            })
+            .await?;
             let reply = match reply {
-                Ok(reply) => reply,
-                Err(e) => {
+                Some(Ok(reply)) => reply,
+                None => break,
+                Some(Err(e)) => {
                     tracing::warn!(plugin = %id, "lyrics plugin failed: {e}");
                     break;
                 }

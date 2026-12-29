@@ -22,7 +22,9 @@ import { lensa } from './lensa.ts';
 import { ketik } from './ketik.ts';
 import { brat } from './brat.ts';
 import { blok, cetak, balon, angkasa } from './posters.ts';
-import { denyut } from './denyut.ts';import { gugus } from './gugus.ts';
+import { denyut } from './denyut.ts';
+import { gugus } from './gugus.ts';
+import { SCENES_WEBGL } from '../../webgl/index.ts';
 
 export type { Room, Scene } from './common.ts';
 
@@ -45,7 +47,10 @@ export const SCENES = {
 	cetak,
 	balon,
 	angkasa,
-denyut, gugus, 	layar: screens,
+	denyut,
+	gugus,
+	...SCENES_WEBGL,
+	layar: screens,
 	senja: dusk,
 	kolase: collage,
 	putar: rotor,
