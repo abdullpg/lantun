@@ -73,7 +73,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			for (let k = 0; k < RING; k++) {
 				const token = sheet.appendChild(picture(thing!, 'kx-token'));
 				token.style.animationDelay = `${-(k / RING) * 11}s`;
-				if (!calm) token.animate([{ scale: 0 }, { scale: 1 }], { duration: 480, delay: k * 45, easing: spring(), fill: 'backwards' });
+				if (!calm) token.animate([{ scale: 0, filter: 'blur(0.12em)' }, { scale: 1, filter: 'blur(0)' }], { duration: 480, delay: k * 45, easing: spring(), fill: 'backwards' });
 			}
 		line = sheet.appendChild(make('p', ''));
 		spans = texts.map((text) => {

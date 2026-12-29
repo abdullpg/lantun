@@ -54,7 +54,7 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
 				if (!calm)
-					el.animate([{ opacity: 0, scale: 1.7 }, { opacity: 1 }], { duration: 340, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: spring(), fill: 'backwards' });
+					el.animate([{ opacity: 0, scale: 1.7, filter: 'blur(0.12em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 340, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: spring(), fill: 'backwards' });
 			});
 			return i >= 0 ? spans[Math.min(upto, spans.length) - 1] : undefined;
 		},

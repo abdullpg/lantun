@@ -35,8 +35,8 @@ export function retro({ host, tl, calm }: Room): Scene {
 		else {
 			host.append(box);
 			const move = { duration: 560, easing: 'cubic-bezier(.65,0,.25,1)' };
-			old.animate([{ translate: '0 0' }, { translate: '-105cqw 0' }], { ...move, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove());
-			box.animate([{ translate: '105cqw 0' }, { translate: '0 0' }], move);
+			old.animate([{ translate: '0 0', filter: 'blur(0)' }, { translate: '-105cqw 0', filter: 'blur(0.12em)' }], { ...move, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove());
+			box.animate([{ translate: '105cqw 0', filter: 'blur(0.12em)' }, { translate: '0 0', filter: 'blur(0)' }], move);
 		}
 		line = undefined;
 	};

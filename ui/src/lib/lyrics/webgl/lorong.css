@@ -59,6 +59,13 @@
 .kx .kx-p-lorong span[data-hero] {
 	color: #f3f0e8;
 }
+/* The type answers the voice: the sung word gains a little weight, settled by the variable axis. */
+.kx .kx-p-lorong .kx-lorong-set span {
+	transition: font-weight 0.24s cubic-bezier(.23, 1, .32, 1);
+}
+.kx .kx-p-lorong span[data-singing] {
+	font-weight: 620;
+}
 /* In the chorus the word being sung carries the lamp's bloom: a warm halo off the picture light,
    not a neon sign. Only that word, only while it is sung. */
 .kx .kx-p-lorong .kx-p-line[data-ref] span[data-singing] {

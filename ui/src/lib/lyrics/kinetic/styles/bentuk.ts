@@ -62,7 +62,7 @@ export function bentuk({ host, tl, light, calm }: Room): Scene {
 				const side = k % 2 ? 1 : -1;
 				if (!calm)
 					el.animate(
-						[{ opacity: 0, translate: `${side * 22}cqw ${(k % 3) * 8 - 8}cqh`, rotate: `${side * 40}deg`, filter: 'blur(0.16em)' }, { opacity: 1, filter: 'blur(0)' }],
+						[{ opacity: 0, translate: `${side * 22}cqw 0`, rotate: `${side * 40}deg`, filter: 'blur(0.16em)' }, { opacity: 1, filter: 'blur(0)' }],
 						{ duration: 520, delay: tl.timed ? 0 : k * 80, easing: k % 2 ? spring() : OUT, fill: 'backwards' }
 					);
 			});

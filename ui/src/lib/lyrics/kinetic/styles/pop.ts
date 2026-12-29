@@ -11,14 +11,14 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 	let drawn: { el: HTMLElement; text: string; secs: number } | undefined;
 	// A quick word lands without a bounce; a longer one takes its time.
 	const enter = (el: Element, from: Keyframe, delay: number, lasts: number) =>
-		el.animate(calm ? [{ opacity: 0 }, {}] : [from, { opacity: 1, transform: 'none' }], {
+		el.animate(calm ? [{ opacity: 0 }, {}] : [{ ...from, filter: 'blur(0.12em)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], {
 			duration: Math.max(220, Math.min(720, lasts * 1.2)),
 			delay,
 			easing: calm || lasts < 260 ? OUT : spring(),
 			fill: 'both'
 		});
 	const leave = (el: Element, to: Keyframe) =>
-		el.animate([{}, calm ? { opacity: 0 } : to], { duration: 260, easing: OUT, fill: 'forwards' })
+		el.animate([{ filter: 'blur(0)' }, calm ? { opacity: 0, filter: 'blur(0.1em)' } : { ...to, filter: 'blur(0.1em)' }], { duration: 260, easing: OUT, fill: 'forwards' })
 			.finished.then(() => el.remove(), () => {});
 	return {
 		show(i) {
@@ -64,8 +64,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 				const a = el.getBoundingClientRect();
 				const c = host.getBoundingClientRect();
 				const dx = c.left + c.width / 2 - (a.left + a.width / 2);
-				const dy = c.top + c.height * 0.66 - (a.top + a.height / 2);
-				enter(el, { opacity: 0, transform: light ? 'translateY(.4em)' : `translate(${dx}px,${dy}px) scale(2.1)` }, n ? 40 : 0, w.end - w.start);
+				enter(el, { opacity: 0, transform: light ? 'translateX(.4em)' : `translate(${dx}px,0) scale(2.1)` }, n ? 40 : 0, w.end - w.start);
 				if (light || calm || kind === 'strip') return el;
 				// The words already down give way to the one landing, the nearest the most.
 				for (const other of pile.slice(0, n)) {
@@ -98,7 +97,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 					const u = chars.length > 1 ? k / (chars.length - 1) - 0.5 : 0;
 					c.style.translate = `0 ${u * u * 0.6}em`;
 					c.style.rotate = `${u * 16}deg`;
-					enter(c, { opacity: 0, transform: `translate(${u * -1.6}em,${k % 2 ? 0.9 : -1.2}em) rotate(${u * -110}deg) scale(1.7)` }, k * step, w.end - w.start);
+					enter(c, { opacity: 0, transform: `translate(${u * -1.6}em,0) rotate(${u * -110}deg) scale(1.7)` }, k * step, w.end - w.start);
 				});
 				drawn = undefined;
 				return el;
@@ -111,7 +110,7 @@ export function pop({ host, tl, light, calm }: Room): Scene {
 			tall.textContent = w.text;
 			drawn = w.held && !calm ? { el: tall, text: w.text, secs: 0 } : undefined;
 			enter(el, kind === 'solid'
-				? { opacity: 0, transform: `translateY(22cqh) scale(.55) rotate(${w.n % 2 ? 7 : -7}deg)` }
+				? { opacity: 0, transform: `translateX(${w.n % 2 ? 22 : -22}cqw) scale(.55) rotate(${w.n % 2 ? 7 : -7}deg)` }
 				: { opacity: 0, transform: 'translateX(-40cqw) skewX(-20deg)' }, 90, w.end - w.start);
 			return el;
 		},

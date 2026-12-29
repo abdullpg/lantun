@@ -85,7 +85,7 @@ export function rotor({ host, tl, light, calm }: Room): Scene {
 			for (const [spring, to] of [[cam.x, now.x], [cam.y, now.y], [cam.a, now.turn], [cam.s, zoom]] as const)
 				next ? spring.aim(to) : spring.set(to);
 			if (next && !calm && !light)
-				now.el.firstElementChild!.animate([{ opacity: 0, scale: 1.6 }, { opacity: 1, scale: 1 }], {
+				now.el.firstElementChild!.animate([{ opacity: 0, scale: 1.6, filter: 'blur(0.12em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], {
 					duration: Math.max(110, Math.min(340, (tl.words[i].end - tl.words[i].start) * 0.7)),
 					easing: spring()
 				});

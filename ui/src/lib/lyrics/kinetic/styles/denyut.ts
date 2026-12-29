@@ -42,7 +42,7 @@ export function denyut(room: Room): Scene {
 			const { next, come } = turn(room, on.field, line, row, repaint || !!line?.querySelector('[data-mark]'));
 			line = next;
 			// The new words wait for the colour under them.
-			if (repaint && !room.calm) next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: RED.includes(shot) ? 180 : 60, fill: 'backwards' });
+			if (repaint && !room.calm) next.animate([{ opacity: 0, filter: 'blur(0.08em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 120, delay: RED.includes(shot) ? 180 : 60, fill: 'backwards' });
 			next.dataset.shot = shot;
 			// A loud shot grows out of the mark left on the last word; a quiet one takes the mark back.
 			on.field.toggleAttribute('data-red', RED.includes(shot));

@@ -30,9 +30,10 @@
 .kx-stage[data-still] .kx .kx-scope > i {
 	animation-play-state: paused;
 }
-/* The third theme is the purple room of video 20: no cover, a lit wall. */
+/* The third theme is a lit wall, no cover: warm plaster falling into shadow, the way a room reads at
+   dusk, so the cream type sits on it without neon. */
 .kx .kx-scope[data-theme='2'] {
-	background: linear-gradient(#c3a4ff, #9a1ee6 46%, #3206b4);
+	background: linear-gradient(#e8c9a0, #b06a2e 46%, #4a2410);
 }
 .kx .kx-scope[data-theme='2'] > i {
 	display: none;

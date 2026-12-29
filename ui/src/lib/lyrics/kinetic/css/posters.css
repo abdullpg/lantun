@@ -278,8 +278,8 @@
 	--p-ink: #3a46f0;
 	--p-deep: #c8385f;
 	--p-pop: #ee6f8f;
-	--p-night: #171027;
-	--p-glow: #7b52e0;
+	--p-night: #0e1322;
+	--p-glow: #7d94c9;
 }
 .kx-stage:is([data-tone='sedih'], [data-tone='pergi']) {
 	--p-ink: #1f3f8f;
@@ -337,12 +337,53 @@
 .kx .kx-p-balon span.kx-p-key {
 	text-shadow: 0.02em 0.07em 0.2em rgb(70 10 30 / 0.28);
 }
+/* Petals blown sideways across the field: they turn as they go, never rise or fall. */
+.kx .kx-p-drift {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+.kx .kx-p-confetti {
+	position: absolute;
+	left: 104cqw;
+	width: calc(2.6cqh + var(--n) * 0.4cqh);
+	height: calc(2cqh + var(--n) * 0.3cqh);
+	background: center / contain no-repeat;
+	opacity: 0.5;
+	filter: blur(calc(var(--n) * 0.1cqh));
+	animation: kx-driftx calc(9s + var(--n) * 2s) linear calc(var(--n) * -3s) infinite;
+}
+@keyframes kx-driftx {
+	from {
+		translate: 0 0;
+		rotate: 0deg;
+	}
+	50% {
+		translate: -60cqw 0;
+		rotate: 40deg;
+	}
+	to {
+		translate: -120cqw 0;
+		rotate: 90deg;
+	}
+}
+.kx-stage[data-still] .kx .kx-p-confetti {
+	animation-play-state: paused;
+}
 .kx .kx-p-angkasa {
 	background: radial-gradient(70cqw 70cqh at 50% 50%, color-mix(in oklab, var(--p-night), var(--p-glow) 7%), #020104 72%);
 }
 /* Halation, as a lens gives it: wide, faint and barely tinted by the song, with a hair of colour
    split at the edges of the letters. */
 .kx .kx-p-world span {
+	text-shadow:
+		-0.012em 0 rgb(255 140 110 / 0.45),
+		0.012em 0 rgb(110 170 255 / 0.45),
+		0 0 0.12em color-mix(in oklab, var(--p-glow), rgb(255 255 255 / 0.55) 80%);
+}
+/* The wide halation is the chorus's bloom: only the word being sung, only while the chorus runs. */
+.kx[data-chorus] .kx-p-world span[data-singing] {
 	text-shadow:
 		-0.012em 0 rgb(255 140 110 / 0.45),
 		0.012em 0 rgb(110 170 255 / 0.45),

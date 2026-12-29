@@ -339,7 +339,10 @@ function plan(tl: Timeline, lap: number): Look[] {
 	const song = tl.words.slice(0, 80).map((w) => w.text).join(' ') + (lap ? ` ${lap}` : '');
 	const slow = gentle(tl);
 	const loud = slow ? (tl.timed ? SOFT_CHORUS : SOFT_CHORUS_LINES) : tl.timed ? CHORUS : CHORUS_LINES;
-	const suits = (rows: Word[][]) => fitting(rows, tl.timed).filter((s) => !slow || !LOUD.has(s));
+	// The hall is a whole room of its own: in automatic it is visited once a song, not rotated back
+	// in every few lines. Picked by hand it still stays as long as asked.
+	let hall = false;
+	const suits = (rows: Word[][]) => fitting(rows, tl.timed).filter((s) => (!slow || !LOUD.has(s)) && (!hall || s !== 'lorong'));
 	let back = mix(song) % loud.length;
 	const seen = new Map<Look, number>();
 	let last: Look | undefined;
@@ -350,7 +353,7 @@ function plan(tl: Timeline, lap: number): Look[] {
 		if (tl.chorus.has(from)) {
 			pick = loud[back++ % loud.length];
 			// Only one loud look fits and it was just on: any other that fits.
-			if (pick === last) pick = suits(tl.rows.slice(from, to)).find((s) => s !== last) ?? pick;
+			if (pick === last || (pick === 'lorong' && hall)) pick = suits(tl.rows.slice(from, to)).find((s) => s !== last) ?? pick;
 		}
 		else {
 			const rows = tl.rows.slice(from, to);
@@ -360,6 +363,7 @@ function plan(tl: Timeline, lap: number): Look[] {
 				[...shapeOf(rows), ...moodOf(rows)].find((s) => fresh.includes(s) && !seen.has(s)) ??
 				(fresh.length ? fresh : fits).reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
 		}
+		if (pick === 'lorong') hall = true;
 		seen.set(pick, from);
 		const twin = TWINS[pick];
 		if (twin) seen.set(twin, from);

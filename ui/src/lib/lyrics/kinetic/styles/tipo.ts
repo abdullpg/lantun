@@ -44,7 +44,7 @@ export function tipo({ host, tl, calm }: Room): Scene {
 				if (!calm)
 					el.animate(
 						k % 2
-							? [{ opacity: 0, translate: '0 -0.9em', rotate: '14deg' }, { opacity: 1 }]
+							? [{ opacity: 0, translate: '-0.9em 0', rotate: '14deg', filter: 'blur(0.1em)' }, { opacity: 1, filter: 'blur(0)' }]
 							: [{ opacity: 0, scale: 2.2, filter: 'blur(0.12em)' }, { opacity: 1, filter: 'blur(0)' }],
 						{ duration: 420, delay: tl.timed ? 0 : k * 90, easing: k % 2 ? spring() : OUT, fill: 'backwards' }
 					);

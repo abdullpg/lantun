@@ -186,7 +186,7 @@
 	const PAUSE = 10000;
 	/** Looks that are a picture or a surface of their own: over theater's plain backdrop they fill
 	 *  the screen. With a rain or a scene chosen they lie on it as a sheet, so it stays in sight. */
-	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong']);
+	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong', 'bunga', 'sinema', 'gelombang', 'lensa', 'ketik']);
 	/** The look on stage, and whether theater's background is what stands behind it. */
 	let staged = $state('');
 	const under = $derived(follow && (glass || intro || !FULL.has(staged)));
@@ -375,10 +375,10 @@
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0 } : { transform: `translateX(${way ? far : -far}cqw)` };
+					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0, filter: 'blur(0.12em)' } : { transform: `translateX(${way ? far : -far}cqw)`, filter: 'blur(0.12em)' };
 					// Straight through, the two stand in the same place: the old one is gone before the
-					// new one shows, or both are read on top of each other.
-					out.animate([{ transform: 'none' }, to], way === 2 ? { ...PAN, duration: 240 } : PAN).finished.then(() => out.remove(), () => out.remove());
+					// new one shows, or both are read on top of each other. The swap carries motion blur.
+					out.animate([{ transform: 'none', filter: 'blur(0)' }, to], way === 2 ? { ...PAN, duration: 240 } : PAN).finished.then(() => out.remove(), () => out.remove());
 				}
 				look = next;
 				el.replaceChildren();
@@ -387,7 +387,7 @@
 				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '', art, lap });
 				if (turn)
 					el.animate(
-						[way === 2 ? { transform: 'scale(0.6)', opacity: 0 } : { transform: `translateX(${way ? -far : far}cqw)` }, { transform: 'none' }],
+						[way === 2 ? { transform: 'scale(0.6)', opacity: 0, filter: 'blur(0.12em)' } : { transform: `translateX(${way ? -far : far}cqw)`, filter: 'blur(0.12em)' }, { transform: 'none', filter: 'blur(0)' }],
 						way === 2 ? { ...PAN, delay: 180, fill: 'backwards' } : PAN
 					);
 			}
@@ -471,7 +471,7 @@
 			for (const [a, p] of others) {
 				if (on.includes(a)) continue;
 				others.delete(a);
-				p.animate([{}, { opacity: 0, translate: '0 -0.6em' }], { duration: still ? 0 : 260, easing: 'ease-in', fill: 'forwards' })
+				p.animate([{}, { opacity: 0, translate: '-0.6em 0' }], { duration: still ? 0 : 260, easing: 'ease-in', fill: 'forwards' })
 					.finished.then(() => p.remove(), () => p.remove());
 			}
 			for (const a of on) {
@@ -694,6 +694,14 @@
 		if (playback.paused) void playback.position;
 		untrack(() => wake());
 	});
+
+	// The translation at the foot does not just appear: it is carried in from the side with a
+	// shutter smear that resolves as it lands, like every other line on the stage.
+	const glossIn = (_: Element, { calm }: { calm: boolean }) => ({
+		duration: calm ? 0 : 340,
+		easing: (t: number) => 1 - Math.pow(1 - t, 3),
+		css: (t: number) => `opacity:${t};translate:${(1 - t) * -3}em 0;filter:blur(${(1 - t) * 0.12}em)`
+	});
 </script>
 
 <div
@@ -764,7 +772,7 @@
 	{#if gloss && !intro}
 		<div class="kx-foot">
 			{#key gloss}
-				<p class="kx-gloss" in:fade={{ duration: calm ? 0 : 250 }}>{gloss}</p>
+				<p class="kx-gloss" in:glossIn={{ calm }} out:fade={{ duration: calm ? 0 : 160 }}>{gloss}</p>
 			{/key}
 		</div>
 	{/if}

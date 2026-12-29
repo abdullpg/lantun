@@ -36,7 +36,7 @@ export function sorot({ host, tl, light, calm }: Room): Scene {
 			age = 0;
 			lasts = Math.max(400, w.end - w.start);
 			if (!calm)
-				lit.animate([{ opacity: 0, scale: 0.3, translate: `${w.n % 2 ? 12 : -12}cqw 0` }, { opacity: 1 }], {
+				lit.animate([{ opacity: 0, scale: 0.3, translate: `${w.n % 2 ? 12 : -12}cqw 0`, filter: 'blur(0.14em)' }, { opacity: 1, filter: 'blur(0)' }], {
 					duration: Math.max(260, Math.min(620, lasts)),
 					easing: lasts < 260 ? OUT : spring()
 				});

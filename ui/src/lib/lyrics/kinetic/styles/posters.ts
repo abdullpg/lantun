@@ -220,7 +220,7 @@ export function cetak(room: Room): Scene {
 						copy.style.top = `${50 + Math.sin(a) * 40 * far}%`;
 						copy.style.fontSize = `${2 + ((k * 7) % 5)}cqmin`;
 						copy.style.rotate = `${((k * 37) % 60) - 30}deg`;
-						if (!room.calm) copy.animate([{ opacity: 0, scale: 0 }, { opacity: 1, scale: 1 }], { duration: 240, delay: k * 55, easing: OUT, fill: 'backwards' });
+						if (!room.calm) copy.animate([{ opacity: 0, scale: 0, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], { duration: 240, delay: k * 55, easing: OUT, fill: 'backwards' });
 					}
 				}
 				inside(words, [mode === 'kerumun' ? wide * 0.62 : wide, high * 0.75]);
@@ -234,6 +234,12 @@ export function cetak(room: Room): Scene {
 /** A pink or cream field by turns, small things drifting over it, one word of the line set tall. */
 export function balon(room: Room): Scene {
 	const on = sheet(room, 'balon');
+	// Loose petals blown across the pastel field: real cut-outs, drifting, never nailed down.
+	const drift = on.field.appendChild(make('div', '', 'kx-p-drift'));
+	for (let k = 0; k < 4; k++) {
+		const p = drift.appendChild(make('i', '', 'kx-p-confetti'));
+		p.style.cssText = `--n:${k};top:${12 + ((k * 23) % 64)}cqh;background-image:url('/bunga/kelopak-${(k % 3) + 1}.webp')`;
+	}
 	let line: HTMLElement | undefined;
 	return sung(room, {
 		build(texts, row) {
@@ -306,7 +312,8 @@ export function angkasa(room: Room): Scene {
 		void world.offsetWidth;
 		world.style.transition = '';
 	};
-	return sung(room, {
+	let now: HTMLElement | undefined;
+	const inner = sung(room, {
 		build(texts, row) {
 			on.ink('#f1eaff');
 			const v = row + (room.lap ?? 0);
@@ -389,10 +396,19 @@ export function angkasa(room: Room): Scene {
 			return spans;
 		},
 		lit(el, k) {
+			now = el;
 			look(el);
 			el.parentElement?.querySelectorAll(`[data-of="${k}"]`).forEach((n) => n.setAttribute('data-on', ''));
 			if (calm) return;
-			[...el.children].forEach((c, j) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: j * 45, fill: 'backwards' }));
+			[...el.children].forEach((c, j) => c.animate([{ opacity: 0, filter: 'blur(0.08em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, delay: j * 45, fill: 'backwards' }));
 		}
 	});
+	return {
+		show(i) {
+			inner.show(i);
+			// The stage marks this word so the chorus bloom and the camera know where to look.
+			return i < 0 ? undefined : now;
+		},
+		frame: inner.frame
+	};
 }

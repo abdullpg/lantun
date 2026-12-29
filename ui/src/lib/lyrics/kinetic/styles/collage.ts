@@ -42,7 +42,7 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 					const src = `/kolase/${PRINTS[(Math.floor(row / 4) + n) % PRINTS.length]}.webp`;
 					if (img.getAttribute('src') === src) return;
 					img.src = src;
-					if (!calm) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: OUT });
+					if (!calm) img.animate([{ opacity: 0, scale: 1.06, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], { duration: 420, easing: OUT });
 				});
 				spans = tl.rows[row].map((x, k) => make('span', x.text, `kx-cut kx-cut-${CUTS[(k + row) % CUTS.length]}`));
 				tl.rows[row].forEach((x, k) => marked.has(x) && spans[k].append(stroke(tl.chorus.has(row))));

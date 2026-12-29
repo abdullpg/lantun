@@ -5,8 +5,9 @@
 .kx-stage:not([data-mode='light']) .kx-room {
 	will-change: transform;
 }
-/* Film grain: one small noise tile, jumped about a few times a second. */
-.kx-stage[data-field]:not([data-mode='light'], [data-fill])::after {
+/* Film grain: one small noise tile, jumped about a few times a second. The full-bleed posters and
+   the night sky carry the same stock; paper and the hall keep the grain they are printed with. */
+.kx-stage:is([data-field], [data-look='angkasa'], [data-look='brat'], [data-look='blok'], [data-look='balon']):not([data-mode='light'], [data-fill], [data-look='cetak'], [data-look='denyut'])::after {
 	position: absolute;
 	inset: -12%;
 	z-index: 2;

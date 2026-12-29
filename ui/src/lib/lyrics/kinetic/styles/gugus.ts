@@ -23,7 +23,13 @@ export function gugus({ host, tl, calm }: Room): Scene {
 				for (const p of tl.words.slice(Math.max(0, i - 3), i)) if (p.end > w.start - 2000) trail.append(make('i', clean(p.text)));
 				hero = set.appendChild(make('b', clean(w.text)));
 				fit(hero, host, 0.8);
-				if (!calm) hero.animate([{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }], { duration: 220, easing: OUT });
+				// Three ways in, so the hero is not stamped the same way every word.
+				if (!calm) {
+					const v = i % 3;
+					if (v === 1) hero.animate([{ opacity: 0, filter: 'blur(0.16em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 260, easing: OUT });
+					else if (v === 2) hero.animate([{ opacity: 0, translate: `${i % 2 ? -6 : 6}cqw 0`, scale: 0.94 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: 300, easing: OUT });
+					else hero.animate([{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }], { duration: 220, easing: OUT });
+				}
 			} else {
 				// A line timed as a whole: its heaviest word large, the rest set round it.
 				const texts = w.text.trim().split(/\s+/).map(clean);
@@ -32,7 +38,7 @@ export function gugus({ host, tl, calm }: Room): Scene {
 				hero = set;
 				if (!calm)
 					spans.forEach((el, k) =>
-						el.animate([{ opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1 }], { duration: 260, delay: k * paced(spans.length, ms), easing: OUT, fill: 'backwards' })
+						el.animate([{ opacity: 0, scale: 1.12, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], { duration: 260, delay: k * paced(spans.length, ms), easing: OUT, fill: 'backwards' })
 					);
 			}
 			// Held over a long note, the shot still comes closer.

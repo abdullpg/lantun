@@ -33,11 +33,12 @@
 		radial-gradient(circle, rgb(0 0 0 / 0.09) 0.28cqh, transparent 0.32cqh) 0 0 / 4.4vmin 4.4vmin,
 		var(--kx-bg);
 }
+/* The dark room field: deep viridian lit from the key light, not a flat neon purple. */
 .kx-stage[data-field='ungu'] {
-	--kx-bg: #2c1157;
+	--kx-bg: #0f3a33;
 	--kx-ink: #fff;
-	--kx-alt: #e0487a;
-	background: var(--kx-bg);
+	--kx-alt: #e8b04b;
+	background: radial-gradient(90% 90% at var(--kx-lx, 24%) var(--kx-ly, 16%), #17584c, var(--kx-bg) 72%);
 }
 .kx-stage[data-field='abu'] {
 	--kx-bg: #e9e7e3;

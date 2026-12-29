@@ -85,7 +85,7 @@
 .kx .kx-dusk span {
 	display: inline-block;
 	opacity: 0;
-	translate: 0 0.35em;
+	translate: 0.3em 0;
 	scale: 1.12;
 	filter: blur(0.12em);
 	transition-property: opacity, translate, scale, filter;

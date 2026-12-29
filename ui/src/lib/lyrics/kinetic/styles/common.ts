@@ -65,6 +65,9 @@ export const stroke = (loop: boolean) => {
  *  The moves are added to whatever already places the element. */
 const PASS: KeyframeAnimationOptions = { duration: 440, easing: 'cubic-bezier(.65,0,.25,1)', composite: 'add' };
 const aside = (far: string) => ({ transform: `translateX(${far})` });
+/** Motion blur: the smear peaks mid-move and resolves as the line lands, the way a shutter catches it. */
+const SMEAR: Keyframe[] = [{ filter: 'blur(0)' }, { filter: 'blur(0.1em)', offset: 0.4 }, { filter: 'blur(0)' }];
+const smear = (el: HTMLElement, ms = 440) => el.animate(SMEAR, { duration: ms, easing: 'cubic-bezier(.65,0,.25,1)' });
 /** Leave a copy of `el` behind to slide away: call it before `el` is emptied or removed. */
 export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	if (calm || !el.childElementCount) return;
@@ -73,6 +76,7 @@ export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
 	el.before(ghost);
 	ghost.animate([aside('0px'), aside(`-${far}`)], { ...PASS, fill: 'forwards' });
+	smear(ghost);
 	// Gone before the next one is in: side by side mid-slide, two wide lines were read over each other.
 	ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
 };
@@ -93,5 +97,6 @@ export const focusIn = (el: HTMLElement, calm: boolean) => {
 export const arrive = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	if (calm) return;
 	el.animate([aside(far), aside('0px')], PASS);
+	smear(el);
 	el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, fill: 'backwards' });
 };

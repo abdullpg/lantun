@@ -5,11 +5,13 @@ import { sectionsOf, writing } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
 
 /** `turn` is how far the block is seen from one side, `roll` how it sits, in degrees. */
+// Print inks, not neon: the same muted rust/sea/ink the rest of the stage uses, so the cover stays
+// the picture and the type reads as laid on it.
 const THEMES = [
-	{ cls: 'kx-serif-t', inks: ['#8a12ff', '#7fe000', '#00d6dc'], turn: -12, roll: -7 },
-	{ cls: 'kx-sans-t', inks: ['#0b0b0b', '#1f66ff', '#1414d8'], turn: 10, roll: -4 },
-	{ cls: 'kx-deep-t', inks: ['#7dff6a', '#f7c62f', '#ff2fe0', '#f7c62f'], turn: -22, roll: -5 },
-	{ cls: 'kx-serif-t kx-lean-t', inks: ['#8a12ff', '#7fe000', '#00d6dc'], turn: 14, roll: -8 }
+	{ cls: 'kx-serif-t', inks: ['#274060', '#b3542e', '#1f6f5c'], turn: -12, roll: -7 },
+	{ cls: 'kx-sans-t', inks: ['#101418', '#274060', '#8a3033'], turn: 10, roll: -4 },
+	{ cls: 'kx-deep-t', inks: ['#f4e9d8', '#e8b04b', '#f4e9d8', '#d97b4f'], turn: -22, roll: -5 },
+	{ cls: 'kx-serif-t kx-lean-t', inks: ['#274060', '#b3542e', '#1f6f5c'], turn: 14, roll: -8 }
 ];
 
 /** Short words travel together; a long one has a tier to itself. */
@@ -104,7 +106,7 @@ export function lensa({ host, tl, calm }: Room): Scene {
 				const letters = [...el.children] as HTMLElement[];
 				const at = writing(spans.map((s) => s.textContent!), k, w.end - w.start, tl.timed);
 				letters.forEach((letter, n) =>
-					letter.animate([{ opacity: 0, translate: '-0.12em 0' }, { opacity: 1, translate: '0 0' }], {
+					letter.animate([{ opacity: 0, translate: '-0.12em 0', filter: 'blur(0.08em)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], {
 						duration: 90,
 						delay: at.delay + (n * at.lasts) / letters.length,
 						fill: 'backwards'

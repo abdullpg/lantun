@@ -141,12 +141,19 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 			now.style.fontSize = '';
 			if (tl.timed) fit(now, host, 0.82);
 			if (!calm) {
-				// The word just sung shrinks up into its place; the new one swells in under it.
-				before.animate([{ translate: '0 1.6em', scale: 2.2, opacity: 1 }, { translate: '0 0', scale: 1, opacity: 0.72 }], { duration: 340, easing: OUT });
-				now.animate([{ translate: '0 0.55em', scale: 0.45, opacity: 0, filter: 'blur(0.18em)' }, { translate: '0 0', scale: 1, opacity: 1, filter: 'blur(0)' }], {
-					duration: 460,
-					easing: spring()
-				});
+				// The pair changes sideways, never up and down; every third line it is a focus pull
+				// where the words stand instead of a carry.
+				if (row % 3 === 1) {
+					before.animate([{ scale: 2.2, opacity: 1, filter: 'blur(0)' }, { scale: 1, opacity: 0.72, filter: 'blur(0.1em)' }], { duration: 340, easing: OUT });
+					now.animate([{ scale: 0.45, opacity: 0, filter: 'blur(0.18em)' }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 460, easing: spring() });
+				} else {
+					const dir = row % 2 ? -1 : 1;
+					before.animate([{ translate: `${dir * -0.6}em 0`, scale: 2.2, opacity: 1 }, { translate: '0 0', scale: 1, opacity: 0.72 }], { duration: 340, easing: OUT });
+					now.animate([{ translate: `${dir * 0.5}em 0`, scale: 0.45, opacity: 0, filter: 'blur(0.18em)' }, { translate: '0 0', scale: 1, opacity: 1, filter: 'blur(0)' }], {
+						duration: 460,
+						easing: spring()
+					});
+				}
 			}
 			return now;
 		},

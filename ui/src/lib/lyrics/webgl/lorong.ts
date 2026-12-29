@@ -1,7 +1,7 @@
 // Lorong (`lorong.css`): a gallery hung with the song's own cover (`hall.ts`), walked down one bay a
 // line. Each line comes out of the depth and, once sung, goes on past the viewer.
 import { peak } from '../kinetic/core.ts';
-import { OUT, fadeAway, focusIn, make, type Room, type Scene } from '../kinetic/styles/common.ts';
+import { fadeAway, focusIn, make, spring, type Room, type Scene } from '../kinetic/styles/common.ts';
 import { inside, lockup, sheet, sung } from '../kinetic/styles/posters.ts';
 import { BAY, hall } from './hall.ts';
 
@@ -9,7 +9,8 @@ export function lorong(room: Room): Scene {
 	const { host, calm, light } = room;
 	const still = calm || light;
 	const on = sheet(room, 'lorong');
-	let world = hall();
+	// Light detail asks for less work: the plaster room stands in for the hall there.
+	let world = light ? null : hall();
 	on.ink('#e9edf6');
 	let line: HTMLElement | undefined;
 	// Where the camera is, where it is going, and which way it faces.
@@ -60,14 +61,15 @@ export function lorong(room: Room): Scene {
 					fadeAway(old, calm);
 					old.remove();
 				} else {
+					// Passing the viewer it goes out of focus, like a picture walked past.
 					const gone = ov === 2
-						? old.animate([{ transform: 'translateZ(0)', opacity: 1 }, { transform: `translateZ(14cqmin) translateX(${-side * 26}cqw)`, opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.55,0,.85,.4)', fill: 'forwards' })
-						: old.animate([{ transform: 'translateZ(0)', opacity: 1 }, { transform: 'translateZ(55cqmin)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' });
+						? old.animate([{ transform: 'translateZ(0)', opacity: 1, filter: 'blur(0)' }, { transform: `translateZ(14cqmin) translateX(${-side * 26}cqw)`, opacity: 0, filter: 'blur(0.07em)' }], { duration: 460, easing: 'cubic-bezier(.55,0,.85,.4)', fill: 'forwards' })
+						: old.animate([{ transform: 'translateZ(0)', opacity: 1, filter: 'blur(0)' }, { transform: 'translateZ(55cqmin)', opacity: 0, filter: 'blur(0.09em)' }], { duration: 420, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' });
 					gone.finished.then(() => old.remove(), () => old.remove());
 				}
 			}
 			// Asked again every line: on Linux WebGL may only just have been allowed.
-			world = hall();
+			world = light ? null : hall();
 			open = !!on.field.closest('.kx-stage')?.hasAttribute('data-glass');
 			if (open) {
 				world?.canvas.remove();
@@ -80,7 +82,11 @@ export function lorong(room: Room): Scene {
 				back = undefined;
 				on.field.removeAttribute('data-flat');
 				on.field.removeAttribute('data-open');
-				if (world.canvas.parentElement !== on.field) on.field.prepend(world.canvas);
+				if (world.canvas.parentElement !== on.field) {
+					on.field.prepend(world.canvas);
+					// The hall lights up rather than appearing: the first frame also compiles the shaders.
+					if (!calm) world.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+				}
 			} else {
 				on.field.removeAttribute('data-open');
 				fallback();
@@ -110,9 +116,9 @@ export function lorong(room: Room): Scene {
 			if (!calm) {
 				if (v === 1) focusIn(set, calm);
 				else if (v === 2)
-					line.animate([{ transform: `translateX(${side * 22}cqw) translateZ(-24cqmin)`, opacity: 0 }, { transform: 'translateX(0) translateZ(-6cqmin)', opacity: 1 }], { duration: 560, easing: OUT, fill: 'forwards' });
+					line.animate([{ transform: `translateX(${side * 22}cqw) translateZ(-24cqmin)`, opacity: 0 }, { transform: 'translateX(0) translateZ(-6cqmin)', opacity: 1 }], { duration: 620, easing: spring(), fill: 'forwards' });
 				else
-					line.animate([{ transform: `translateZ(-90cqmin) translateX(${side * 8}cqw)`, opacity: 0 }, { transform: 'translateZ(-8cqmin) translateX(0)', opacity: 1 }], { duration: 680, easing: OUT, fill: 'forwards' });
+					line.animate([{ transform: `translateZ(-90cqmin) translateX(${side * 8}cqw)`, opacity: 0 }, { transform: 'translateZ(-8cqmin) translateX(0)', opacity: 1 }], { duration: 720, easing: spring(), fill: 'forwards' });
 			}
 			goal += BAY;
 			face = side * 0.07;

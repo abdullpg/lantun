@@ -91,7 +91,7 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 		world.replaceChildren(phone);
 		// What was already sung on this screen is there when it opens.
 		if (kind !== 'cari') for (let k = Math.max(0, r - 2); k < r; k++) add(k).el.textContent = text(k);
-		if (!calm) phone.animate([{ opacity: 0, translate: '0 14cqh', scale: 0.9 }, { opacity: 1 }], { duration: 620, easing: spring() });
+		if (!calm) phone.animate([{ opacity: 0, translate: '0 14cqh', scale: 0.9, filter: 'blur(0.12em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 620, easing: spring() });
 	};
 
 	/** Where the camera looks: in on what is being written. */
@@ -131,7 +131,7 @@ export function screens({ host, tl, calm, title }: Room): Scene {
 		if (calm) return span;
 		if (l.item.offsetHeight !== tall && tall)
 			l.item.animate([{ height: `${tall}px` }, { height: `${l.item.offsetHeight}px` }], { duration: 300, easing: OUT });
-		span.animate([{ opacity: 0, translate: '0 0.45em', scale: 0.7 }, { opacity: 1 }], { duration: 340, delay: wait, easing: spring(), fill: 'backwards' });
+		span.animate([{ opacity: 0, translate: '-0.45em 0', scale: 0.7, filter: 'blur(0.1em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 340, delay: wait, easing: spring(), fill: 'backwards' });
 		return span;
 	};
 
