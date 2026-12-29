@@ -3,6 +3,7 @@
 // lands, a double pen loop, dashes thrown off it, the named thing flying in, and the ground turning
 // over halfway through a long line. Some lines ring the thing round the words instead, string the
 // words across with it, or stack them beside it.
+import { writing } from '../core.ts';
 import { OUT, lean, make, spring, stroke, type Room, type Scene } from './common.ts';
 
 /** Grounds in `../css/ketik.css`, every one turned from the cover's own hue. */
@@ -98,18 +99,17 @@ export function ketik({ host, tl, calm }: Room): Scene {
 	/** The word as it is typed, and everything that goes off around it. */
 	const land = (el: HTMLElement, k: number, ms: number) => {
 		const letters = [...el.children] as HTMLElement[];
-		// A line timed as a whole is typed straight through, one pace for all of it.
-		const each = tl.timed ? Math.max(36, Math.min(110, ms / letters.length)) : 40;
-		// Words that arrive together are still typed one after the other.
-		const from = tl.timed ? 0 : spans.slice(0, k).reduce((n, s) => n + s.childElementCount, 0) * each;
+		// A timed word is typed as long as it is sung; a line timed as a whole, straight through.
+		const at = writing(spans.map((s) => s.textContent!), k, ms, tl.timed);
+		const each = at.lasts / letters.length;
 		letters.forEach((c, n) => {
-			const delay = from + n * each;
+			const delay = at.delay + n * each;
 			c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'backwards' });
 			// The block cursor stands right after the newest letter, and lingers on the last.
 			c.animate([{ opacity: 1 }, { opacity: 1 }], { pseudoElement: '::after', duration: each, delay });
 		});
 		// The thin caret waits for the block to be done. Told to CSS: the caret does not exist yet.
-		el.style.setProperty('--kx-typed', `${from + letters.length * each}ms`);
+		el.style.setProperty('--kx-typed', `${at.delay + at.lasts}ms`);
 		// Such a line lands all at once: only its last word is made a fuss of.
 		if (wear === 'ring' || wear === 'spread' || (!tl.timed && k < spans.length - 1)) return;
 		if (thing && wear === 'line' && NAMED.some(([re, name]) => name === thing && re.test(el.textContent!))) {
@@ -117,6 +117,8 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			prize.style.left = `${Math.min(84, (el.offsetLeft / page.clientWidth) * 100 + 7)}cqw`;
 			prize.animate([{ opacity: 0, translate: '6cqw -18cqh', rotate: '50deg', filter: 'blur(1cqh)' }, { opacity: 1, translate: '0 0', rotate: '-8deg', filter: 'blur(0)' }], {
 				duration: 520,
+				delay: at.delay,
+				fill: 'backwards',
 				easing: spring()
 			});
 		}
@@ -129,8 +131,10 @@ export function ketik({ host, tl, calm }: Room): Scene {
 				const echo = sheet!.appendChild(make('b', el.textContent!, cls));
 				echo.style.left = `${x}px`;
 				echo.style.top = `${y + dy * el.offsetHeight}px`;
+				echo.style.opacity = '0';
 				echo.animate([{ opacity: 0, translate: `-50% ${dy * 0.3}em` }, { opacity: 0.85, translate: '-50% 0', offset: 0.3 }, { opacity: 0, translate: '-50% 0' }], {
 					duration: 900,
+					delay: at.delay,
 					easing: OUT,
 					fill: 'forwards'
 				}).finished.then(() => echo.remove(), () => {});
@@ -139,6 +143,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			const tick = sheet!.appendChild(make('i', '', 'kx-tick'));
 			tick.style.left = `${x}px`;
 			tick.style.top = `${y}px`;
+			tick.style.opacity = '0';
 			const a = n * 51 + k * 23;
 			const from = el.offsetWidth * 0.6;
 			tick.animate(
@@ -146,7 +151,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 					{ transform: `rotate(${a}deg) translateX(${from}px) scaleX(1)`, opacity: 0.8 },
 					{ transform: `rotate(${a}deg) translateX(${from + page.clientWidth * 0.13}px) scaleX(0.2)`, opacity: 0 }
 				],
-				{ duration: 620, easing: OUT, fill: 'forwards' }
+				{ duration: 620, delay: at.delay, easing: OUT, fill: 'forwards' }
 			).finished.then(() => tick.remove(), () => {});
 		}
 		// One loop at a time, on the word that earns it.
@@ -157,7 +162,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 				loop.style.rotate = `${tilt}deg`;
 				loop.querySelector('path')!.animate([{ strokeDasharray: '700', strokeDashoffset: '700' }, { strokeDasharray: '700', strokeDashoffset: '0' }], {
 					duration: 520,
-					delay: tilt > 0 ? 130 : 0,
+					delay: at.delay + (tilt > 0 ? 130 : 0),
 					easing: OUT,
 					fill: 'backwards'
 				});
@@ -181,7 +186,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			spans.slice(0, upto).forEach((el, k) => {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
-				if (!calm) land(el, k, tl.timed ? w.end - w.start : 300);
+				if (!calm) land(el, k, w.end - w.start);
 			});
 			const now = spans[Math.min(upto, spans.length) - 1];
 			spans.forEach((el) => el.classList.toggle('kx-now', el === now));

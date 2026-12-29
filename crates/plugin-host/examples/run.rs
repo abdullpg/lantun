@@ -1,7 +1,8 @@
 //! Checks a plugin zip or folder exactly as the app would, then sends it some events.
 //! `cargo run -p lantun-plugin-host --example run -- <zip or folder> [song title] [--dump folder]`
+//! `... -- <zip> <title> --lyrics <artist> <seconds>` runs a lyrics lookup for real, over `curl`.
 
-use lantun_plugin_api::{Event, Track};
+use lantun_plugin_api::{Action, Event, Track};
 use lantun_plugin_host::{call, Package};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -40,6 +41,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(wasm) = package.module() else { return Ok(()) };
     let title =
         args.get(1).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| "A song".into());
+    if let Some(at) = args.iter().position(|a| a == "--lyrics") {
+        let track = Track { title, artist: args[at + 1].clone(), ..Track::default() };
+        return lyrics(wasm, &checked.manifest, track, args[at + 2].parse().ok());
+    }
     let track = Track { title, artist: "Someone".into(), ..Track::default() };
     let mut state = String::new();
     for event in [
@@ -61,5 +66,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             state = kept;
         }
     }
+    Ok(())
+}
+
+/// The app's lyrics loop (`plugins/events.rs`), with `curl` for the app's own requests.
+fn lyrics(
+    wasm: &[u8],
+    manifest: &lantun_plugin_host::Manifest,
+    track: Track,
+    duration: Option<f64>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let event = Event::FindLyrics { track, duration };
+    let mut state = String::new();
+    let mut queue = std::collections::VecDeque::from([event.clone()]);
+    while let Some(now) = queue.pop_front() {
+        let reply = call(wasm, manifest, &now, &event, &state)?;
+        state = reply.state.unwrap_or(state);
+        if let Some(l) = reply.lyrics {
+            println!("lyrics from {} ({}, {} bytes)", l.source, l.format, l.text.len());
+            return Ok(());
+        }
+        for action in reply.actions {
+            let Action::Fetch { id, url, method, body, content_type } = action else { continue };
+            let mut curl = std::process::Command::new("curl");
+            curl.args(["-s", "-m", "20", "-A", "Lantun", "-w", "\n%{http_code}", &url]);
+            if method == "POST" {
+                curl.args(["--data-raw", body.as_deref().unwrap_or_default()]);
+                if let Some(kind) = content_type {
+                    curl.args(["-H", &format!("Content-Type: {kind}")]);
+                }
+            }
+            let out = String::from_utf8_lossy(&curl.output()?.stdout).into_owned();
+            let (text, code) = out.rsplit_once('\n').unwrap_or(("", "0"));
+            let status = code.parse().unwrap_or(0);
+            println!("{id} {status} {url}");
+            queue.push_back(Event::Fetched { id, status, body: text.to_owned() });
+        }
+    }
+    println!("no lyrics");
     Ok(())
 }

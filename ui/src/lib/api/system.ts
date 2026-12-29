@@ -37,6 +37,7 @@ export const wallDesktop = (key: string | null) => invoke<void>('wall_desktop', 
 export const wallStop = () => invoke<void>('wall_stop');
 /** How many wallpaper pages are connected right now. */
 export const wallWatchers = () => invoke<number>('wall_watchers');
+export const wallListen = (on: boolean) => invoke<void>('wall_listen', { on });
 export const wallPublish = (kind: 'state' | 'clock', data: string) => invoke<void>('wall_publish', { kind, data });
 /** Close the widget and bring the app back. */
 export const closeMini = () => invoke<void>('close_mini');

@@ -4,6 +4,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// What the updater compares a release's publish date with.
+	define: { __BUILD_TIME__: Date.now() },
 	server: {
 		port: 5183,
 		strictPort: true,

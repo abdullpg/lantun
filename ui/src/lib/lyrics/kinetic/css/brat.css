@@ -42,7 +42,3 @@
 .kx[data-look='stiker'] .kx-brat p {
 	max-width: min(60cqh, 70cqw);
 }
-.kx-stage[data-look='brat'] .kx-gloss {
-	color: var(--kx-brat-ink);
-	text-shadow: none;
-}

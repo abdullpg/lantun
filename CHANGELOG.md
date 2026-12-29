@@ -2,6 +2,17 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 2.2912.122751 (2026-12-29)
+
+**Gaya Gugus, lagu lambat lebih tenang, lirik per baris hidup**
+
+- Gaya kinetik baru **Gugus**: kata yang dinyanyikan besar di tengah, kata sebelumnya kecil di atasnya.
+- Lagu lambat tidak lagi mendapat gaya ramai, bunga anggrek, atau stiker reaksi di mode Otomatis.
+- Lirik yang hanya punya waktu per baris: kamera terus bergerak sampai baris berikutnya, kata masuk bertahap.
+- Terjemahan jadi satu bilah di bawah, sama di semua gaya.
+- Kontras, tumpang tindih, teks terpotong, dan sisa lirik lagu sebelumnya saat ganti lagu diperbaiki di banyak gaya.
+- Pencarian katalog, tugas di island, dan sumber lirik ikut dirapikan.
+
 ## 2.2812.181500 (2026-12-28)
 
 **Lebih tenang, kamera lebih hidup**

@@ -1,6 +1,6 @@
 // Self-check for `viz.ts`: `node --experimental-strip-types ui/src/lib/audio/viz.check.ts`
 import { ISO_31 } from './eq-curve.ts';
-import { bandLevel, follower, VIZ_DEFAULT, VIZ_STYLES, bandFreqs, drawViz, ease, meanBetween, posOf, readViz, resample } from './viz.ts';
+import { bandLevel, follower, lineLevels, VIZ_DEFAULT, VIZ_STYLES, bandFreqs, drawViz, ease, meanBetween, posOf, readViz, resample } from './viz.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -56,5 +56,10 @@ const up = follow([0], 33)[0];
 const down = up - follow([-60], 66)[0];
 ok(up > down && down > 0, 'rises faster than it falls');
 ok(follow([-90], 99)[0] === 0, 'silence at once');
+
+// The island's line: flat in silence, and the bass end stands up for a bass note.
+ok(lineLevels(ISO_31.map(() => -90)).every((v) => v === 0), 'silent line is flat');
+const bass = lineLevels(ISO_31.map((f) => (f === 63 ? -15 : -90)));
+ok(bass.length === 11 && bass[0] > 0.8 && bass[10] === 0, 'bass stands at the left');
 
 console.log('ok');

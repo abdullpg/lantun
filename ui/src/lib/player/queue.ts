@@ -50,6 +50,34 @@ export function queueView(q: QueueState): QueueView {
 	return { rows, autoplay, queued };
 }
 
+/** One task of the island's line-up: a playlist or album sitting in the queue as one run. */
+export interface QueueTask {
+	/** Where its tracks came from; `''` for tracks queued from no list. */
+	name: string;
+	/** First and last backend queue index. */
+	first: number;
+	last: number;
+	status: 'done' | 'playing' | 'waiting';
+}
+
+/** The queue as tasks: consecutive tracks from one list are one. Autoplay is filler, not a task. */
+export function queueTasks(q: QueueState): QueueTask[] {
+	const tasks: QueueTask[] = [];
+	for (let i = 0; i < q.items.length; i++) {
+		const item = q.items[i];
+		if (item.autoplay) continue;
+		const name = item.queued_from ?? (item.queued || item.queued_end ? '' : (q.sourceName ?? ''));
+		const open = tasks[tasks.length - 1];
+		if (open && open.name === name && open.last === i - 1) open.last = i;
+		else tasks.push({ name, first: i, last: i, status: 'waiting' });
+	}
+	for (const t of tasks) {
+		if (t.last < q.currentIndex) t.status = 'done';
+		else if (t.first <= q.currentIndex) t.status = 'playing';
+	}
+	return tasks;
+}
+
 /** What is left to play before autoplay takes over: tracks after the playing one, and their total
  *  length in seconds (rows with no readable duration count as zero). */
 export function queueLeft(view: QueueView, currentIndex: number): { count: number; secs: number } {

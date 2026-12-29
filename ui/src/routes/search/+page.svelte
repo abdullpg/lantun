@@ -27,6 +27,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import Deferred from '$lib/components/shell/Deferred.svelte';
 	import ErrorState from '$lib/components/shell/ErrorState.svelte';
+	import CatalogResults from '$lib/components/library/CatalogResults.svelte';
 	import MediaCard from '$lib/components/library/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
 	import SearchSuggest from '$lib/components/shell/SearchSuggest.svelte';
@@ -642,6 +643,7 @@ import { slideMark } from '$lib/motion/slidemark';
 				{#if showLyrics}
 					{@render inLyrics()}
 				{/if}
+				<CatalogResults query={searched} />
 				</div>
 			</div>
 		{:else if res && cat === 'songs'}

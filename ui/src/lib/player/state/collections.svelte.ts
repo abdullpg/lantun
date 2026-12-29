@@ -2,6 +2,7 @@
 
 import * as api from '../../api';
 import * as pl from '../../library/personal';
+import { isCountOnly } from '../../library/trackcount';
 import type { BrowseItem } from '../../api';
 import { t } from '../../i18n.svelte';
 import { personal, savePersonal } from './home.svelte';
@@ -107,9 +108,11 @@ export function ownedByUser(item: BrowseItem): boolean {
 	if (item.kind !== 'playlist') return false;
 	const me = auth.account?.name?.trim();
 	if (!me) return false;
-	// The library's own row wins: a card from a home shelf carries a different subtitle.
-	const row = library.items.find((i) => i.id === item.id) ?? item;
-	return (row.subtitle ?? '').split('\u2022')[0].trim() === me;
+	// The library's own row wins: a card from a home shelf carries a different subtitle. It names
+	// no owner on some playlists of your own, and removing one of those is refused (403).
+	const row = library.items.find((i) => i.id === item.id);
+	if (row && isCountOnly(row.subtitle)) return true;
+	return ((row ?? item).subtitle ?? '').split('\u2022')[0].trim() === me;
 }
 
 /**

@@ -80,6 +80,7 @@
 		availableMessage,
 		checkForUpdatesInteractive,
 		UPDATES_ENABLED,
+		installLabel,
 		installUpdate,
 		openDownloadPage,
 		recheckForUpdates
@@ -212,8 +213,8 @@
 	getVersion().then((v) => (version = v));
 	// Release candidates ship only what the updater installs, so an .rpm, .deb or AUR install has
 	// nothing to take from the beta channel. Shown in dev, which is never the AppImage either.
-	let betaAvailable = $state(import.meta.env.DEV);
-	api.canSelfUpdate().then((v) => (betaAvailable ||= v)).catch(() => {});
+	// This fork publishes no beta feed, so the channel switch stays out of sight.
+	const betaAvailable = false as boolean;
 	// Result of the last "Check for updates" click — shown inline (a toast renders behind the modal).
 	let updateResult = $state<{ message: string; error: boolean } | null>(null);
 
@@ -578,7 +579,7 @@
 		return Number.isFinite(secs) ? Math.min(10, Math.max(1, secs)) : 5;
 	});
 	const hideVideosOn = $derived(settings.hide_videos === 'true');
-	const preferWordsOn = $derived(settings.lyrics_prefer_words === 'true');
+	const preferWordsOn = $derived(settings.lyrics_prefer_words !== 'false');
 	const translateOn = $derived(settings.lyrics_translate === 'true');
 	// Off until the setting is turned on: still experimental, so nobody gets video they didn't ask
 	// for. Same test in `player.svelte.ts`, which hydrates `prefs` at launch.
@@ -2168,7 +2169,7 @@
 		<Button size="sm" onclick={openDownloadPage}>{t('settings.about.download_page')}</Button>
 	{:else if updateState.available}
 		<Button size="sm" onclick={installUpdate} disabled={updateState.installing}>
-			{updateState.installing ? t('common.loading') : t('settings.about.install_update')}
+			{installLabel()}
 		</Button>
 	{:else}
 		<Button variant="outline" size="sm" onclick={checkUpdates} disabled={updateState.checking}>

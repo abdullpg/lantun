@@ -1,8 +1,8 @@
 // The cover as a film: the whole picture as a still to one side, its own blur filling the frame
 // behind, black bars above and below, and the line set in a fine italic beside it. Each section dips
 // through black and changes sides.
-import { sectionsOf } from '../core.ts';
-import { OUT, fit, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
+import { paced, sectionsOf } from '../core.ts';
+import { OUT, fit, make, type Room, type Scene, fadeAway, focusIn } from './common.ts';
 import { key, lockup } from './posters.ts';
 
 export function sinema({ host, tl, light, calm }: Room): Scene {
@@ -34,7 +34,7 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 				}
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((text) => make('span', text));
-				leaveAside(caption, calm || light);
+				fadeAway(caption, calm || light);
 				caption.style.fontSize = '';
 				caption.replaceChildren(...spans.flatMap((el) => [el, ' ']));
 				const tall = caption.offsetHeight / (host.clientHeight * 0.6);
@@ -44,11 +44,11 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 					lockup(caption, spans, key(texts, tl.timed ? tl.rows[row] : undefined), caption.clientWidth, host.clientHeight * 0.62);
 				}
 				fit(caption, host, 0.4);
-				arrive(caption, calm || light);
+				focusIn(caption, calm || light);
 			}
 			spans.forEach((el, k) => {
 				const sung = i >= 0 && (!tl.timed || k <= w.n);
-				if (sung && !el.classList.contains('kx-hit') && !tl.timed) el.style.transitionDelay = `${k * 140}ms`;
+				if (sung && !el.classList.contains('kx-hit') && !tl.timed) el.style.transitionDelay = `${k * paced(spans.length, w.end - w.start)}ms`;
 				el.classList.toggle('kx-hit', sung);
 			});
 			return i >= 0 ? spans[tl.timed ? w.n : 0] : undefined;
@@ -57,8 +57,9 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 			age += dt;
 			// A slow push in, as on a long take: the still a little, what is behind it more.
 			if (calm) return;
-			still.style.scale = String(1 + Math.min(0.09, age * 0.006));
-			shot.style.scale = String(1.14 + Math.min(0.2, age * 0.012));
+			// In and back out: stopped at its furthest, the picture stood dead for the rest of a part.
+			still.style.scale = String(1 + 0.045 * (1 - Math.cos(age * 0.22)));
+			shot.style.scale = String(1.14 + 0.1 * (1 - Math.cos(age * 0.16)));
 		}
 	};
 }

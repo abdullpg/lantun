@@ -12,6 +12,7 @@
 	import { prefs } from '../lyrics/LyricsView.svelte';
 	import { playback } from '$lib/player/player.svelte';
 	import { nowLyrics } from '$lib/lyrics/nowlyrics.svelte';
+	import { feedSpectrum } from '$lib/audio/spectrum.svelte';
 	import { appearance } from '$lib/theme/theme.svelte';
 
 	const room = artRoom();
@@ -45,6 +46,7 @@
 				document.documentElement.style.setProperty(name, value);
 		});
 		feed.addEventListener('clock', (e) => Object.assign(playback, JSON.parse(e.data)));
+		feed.addEventListener('bands', (e) => feedSpectrum(JSON.parse(e.data)));
 		// The app has closed: hold still until it is back (the browser retries on its own).
 		feed.onerror = () => (playback.paused = true);
 		return () => feed.close();

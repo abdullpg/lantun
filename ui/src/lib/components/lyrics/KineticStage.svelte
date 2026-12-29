@@ -12,7 +12,7 @@
 	import { frameAfter } from '$lib/motion/pace';
 	import { clockAt, reanchor, type Anchor } from '$lib/lyrics/lyricmotion';
 	import { appearance } from '$lib/theme/theme.svelte';
-	import { handheld, hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
+	import { gentle, handheld, hueOf, indexAt, lookFor, poseOf, sectionsOf, Spring, timeline, STYLES } from '$lib/lyrics/kinetic/core';
 	import { feelOf, gradeOf, moodOfLines } from '$lib/lyrics/kinetic/feel';
 	import { pour } from '$lib/lyrics/kinetic/live';
 	import { lamp } from '$lib/lyrics/kinetic/light';
@@ -43,6 +43,7 @@
 	import '$lib/lyrics/kinetic/css/brat.css';
 	import '$lib/lyrics/kinetic/css/posters.css';
 	import '$lib/lyrics/kinetic/css/denyut.css';
+	import '$lib/lyrics/kinetic/css/gugus.css';
 	import '$lib/lyrics/kinetic/css/fx.css';
 
 	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
@@ -71,7 +72,7 @@
 	/** How far a style leans with its line: single words all the way, columns and sheets a little. */
 	/** How far a look with room to spare moves aside, in % of the stage, take by take. */
 	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0 };
+	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0, gugus: 0 };
 	/** Looks that are one field wider than the screen. */
 	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
 	let host: HTMLElement | undefined = $state();
@@ -168,6 +169,8 @@
 		old.querySelectorAll('[data-rain]').forEach((n) => n.removeAttribute('data-rain'));
 		old.setAttribute('aria-hidden', 'true');
 		stage.after(old);
+		// The last song's words leave ahead of its picture: fading with it, they sat on the new title.
+		old.querySelectorAll('.kx, .kx-asides, .kx-foot').forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }));
 		old.animate([{ opacity: 1, scale: 1, filter: 'blur(0)' }, { opacity: 0, scale: 1.08, filter: 'blur(12px)' }], {
 			duration: fadeMs,
 			easing: 'cubic-bezier(.45,0,.4,1)',
@@ -177,7 +180,7 @@
 	/** The line's translation, under the words, when the lyrics panel shows translations. */
 	let gloss = $state('');
 	/** A silence this long puts the record up. */
-	const PAUSE = 6000;
+	const PAUSE = 10000;
 	/** Looks that are a picture or a surface of their own: over theater's plain backdrop they fill
 	 *  the screen. With a rain or a scene chosen they lie on it as a sheet, so it stays in sight. */
 	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut']);
@@ -362,7 +365,9 @@
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
 					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0 } : { transform: `translateX(${way ? far : -far}cqw)` };
-					out.animate([{ transform: 'none' }, to], PAN).finished.then(() => out.remove(), () => out.remove());
+					// Straight through, the two stand in the same place: the old one is gone before the
+					// new one shows, or both are read on top of each other.
+					out.animate([{ transform: 'none' }, to], way === 2 ? { ...PAN, duration: 240 } : PAN).finished.then(() => out.remove(), () => out.remove());
 				}
 				look = next;
 				el.replaceChildren();
@@ -372,7 +377,7 @@
 				if (turn)
 					el.animate(
 						[way === 2 ? { transform: 'scale(0.6)', opacity: 0 } : { transform: `translateX(${way ? -far : far}cqw)` }, { transform: 'none' }],
-						PAN
+						way === 2 ? { ...PAN, delay: 180, fill: 'backwards' } : PAN
 					);
 			}
 			el.toggleAttribute('data-chorus', !light && tl.chorus.has(row));
@@ -421,7 +426,7 @@
 					cam.x.aim(-shift * 0.14 - Math.max(-0.35, Math.min(0.35, off)) * 5);
 				}
 			}
-			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && (next === 'brat' || !FIELDS.has(next))) {
+			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && !gentle(tl) && (next === 'brat' || !FIELDS.has(next))) {
 				reacted = at;
 				const sung = tl.words[at];
 				// A line timed as a whole is one "word": each of its words is asked in turn.
@@ -533,6 +538,9 @@
 			// Written on the dots themselves: on the stage it restyled every word of it, every frame.
 			if (waiting) dots?.style.setProperty('--kx-wait', Math.min(1, Math.max(0, (ms - from) / (next.start - from))).toFixed(2));
 			if (card !== intro) {
+				// The record covers a scene that is over: built again after it, or its last line slid
+				// out from behind the record as the next one came.
+				if (card) look = '';
 				dissolve();
 				el.parentElement!.style.transition = 'none';
 				intro = card;
@@ -558,13 +566,22 @@
 			const k = way * 2 - leg;
 			const [dx, grown] = DRIFT[leg].map((v, n) => v + (DRIFT[leg + 1][n] - v) * k * k * (3 - 2 * k));
 			room.style.rotate = `${roll * hold}deg`;
-			room.style.translate = `${cam.x.step(dt) + (floatX + dx) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
 			// A take that never stops: in through one line, out through the next, so it has no jump.
+			// It lasts until the next line takes over, sung or not, so a held line keeps moving.
 			const line = tl.words[Math.max(0, i)].row;
-			const [from_, to] = [tl.rows[line][0].start, tl.rows[line][tl.rows[line].length - 1].end];
+			const from_ = tl.rows[line][0].start;
+			// Before a break long enough for the record, only until this one is done.
+			const done = tl.rows[line][tl.rows[line].length - 1].end;
+			const after = tl.rows[line + 1]?.[0].start ?? done;
+			const to = after - done > PAUSE ? done : after;
 			const gone = Math.max(0, Math.min(1, (ms - from_) / Math.max(2500, to - from_)));
 			const eased = gone * gone * (3 - 2 * gone);
-			const push = 0.025 * (line % 2 ? eased : 1 - eased) * hold;
+			// Without word times little else moves for seconds on end: the camera does more, and it
+			// also travels sideways, one way on a line and back on the next.
+			const lined = tl.timed ? 0 : 1;
+			const push = (0.025 * (1 + lined) * (line % 2 ? eased : 1 - eased) + 0.014 * lined) * hold;
+			const slide = (line % 2 ? 1.2 : -1.2) * (gone - 0.5) * lined;
+			room.style.translate = `${cam.x.step(dt) + (floatX + dx + slide) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
 			// Read to the end (the last word mostly sung), the camera goes in on the line, and pulls back
 			// as the next one starts. Pages and columns go in less: there is already plenty on them.
 			const on = tl.words[Math.max(0, i)];

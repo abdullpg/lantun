@@ -18,6 +18,7 @@
 	import { slideMark } from '$lib/motion/slidemark';
 	import { thumb } from '$lib/library/thumb';
 	import ExplicitIcon from '../shell/ExplicitIcon.svelte';
+	import IslandTasks from './IslandTasks.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { t } from '$lib/i18n.svelte';
 
@@ -25,7 +26,8 @@
 		['search', 'common.search'],
 		['library', 'nav.library'],
 		['queue', 'player.queue'],
-		['lyrics', 'player.lyrics']
+		['lyrics', 'player.lyrics'],
+		['tasks', 'island_tasks.tab']
 	] as const;
 	type Tab = (typeof TABS)[number][0];
 
@@ -438,10 +440,16 @@
 				<p class={note}>{t('common.loading')}</p>
 			{:else}
 				{#each library as item (item.id)}
-					<button class={row} onclick={() => playList(item)} disabled={!!busy} aria-busy={busy === item.id}>
-						{@render art(item.thumbnail)}
-						{@render lines(item.title, busy === item.id ? t('common.loading') : (item.subtitle ?? ''), playback.queue.sourceId === item.id)}
-					</button>
+					<div class="flex shrink-0 items-center">
+						<button class="{row} min-w-0 flex-1" onclick={() => playList(item)} disabled={!!busy} aria-busy={busy === item.id}>
+							{@render art(item.thumbnail)}
+							{@render lines(item.title, busy === item.id ? t('common.loading') : (item.subtitle ?? ''), playback.queue.sourceId === item.id)}
+						</button>
+						<!-- Behind what is playing: the next task in the line-up. -->
+						<button class={small} onclick={() => enqueueItem(item, false)} title={t('island_tasks.line_up')} aria-label="{t('island_tasks.line_up')}: {item.title}">
+							<HugeiconsIcon icon={Queue01Icon} class="size-3.5" />
+						</button>
+					</div>
 				{:else}
 					<p class={note}>{t('library.no_playlists_hint')}</p>
 				{/each}
@@ -455,6 +463,8 @@
 			{:else}
 				<p class={note}>{t('player.empty_queue')}</p>
 			{/each}
+		{:else if tab === 'tasks'}
+			<IslandTasks />
 		{:else if !providers}
 			<p class={note}>{t('common.loading')}</p>
 		{:else}

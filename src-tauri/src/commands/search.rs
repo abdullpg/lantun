@@ -22,6 +22,109 @@ pub async fn search_offline(state: St<'_>, query: String) -> Result<Vec<SongItem
     Ok(crate::offline::search(&state.db, &query))
 }
 
+/// A song as another catalogue lists it. Nothing is streamed from there: the app plays its own
+/// match, and `url` opens the service's page.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct CatalogHit {
+    /// `deezer` or `apple`.
+    source: &'static str,
+    title: String,
+    artists: String,
+    duration_secs: Option<u64>,
+    cover: Option<String>,
+    url: String,
+}
+
+fn catalog_hits(source: &'static str, answer: &serde_json::Value) -> Vec<CatalogHit> {
+    let (list, title, artist, cover, url, length, per_sec) = match source {
+        "deezer" => {
+            ("data", "/title", "/artist/name", "/album/cover_small", "/link", "/duration", 1)
+        }
+        _ => (
+            "results",
+            "/trackName",
+            "/artistName",
+            "/artworkUrl100",
+            "/trackViewUrl",
+            "/trackTimeMillis",
+            1000,
+        ),
+    };
+    let text = |row: &serde_json::Value, at: &str| {
+        row.pointer(at).and_then(|v| v.as_str()).map(str::to_owned)
+    };
+    answer[list]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            Some(CatalogHit {
+                source,
+                title: text(row, title)?,
+                artists: text(row, artist)?,
+                duration_secs: row.pointer(length).and_then(|v| v.as_u64()).map(|d| d / per_sec),
+                cover: text(row, cover),
+                // Only a web page: this is handed to the browser.
+                url: text(row, url).filter(|u| u.starts_with("https://"))?,
+            })
+        })
+        .collect()
+}
+
+/// Deezer's and Apple's public search, both free and without a key. One that fails is left out.
+#[tauri::command]
+pub async fn search_catalogs(state: St<'_>, query: String) -> Result<Vec<CatalogHit>, String> {
+    if state.db.get_setting("offline_mode").as_deref() == Some("true") {
+        return Ok(Vec::new());
+    }
+    let ask = |source: &'static str, url: &'static str, query: Vec<(&'static str, String)>| async move {
+        let answer: Result<serde_json::Value, reqwest::Error> = async {
+            crate::http::client()
+                .get(url)
+                .query(&query)
+                .timeout(std::time::Duration::from_secs(6))
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await
+        }
+        .await;
+        answer.map(|a| catalog_hits(source, &a)).unwrap_or_default()
+    };
+    let (deezer, apple) = tokio::join!(
+        ask(
+            "deezer",
+            "https://api.deezer.com/search",
+            vec![("q", query.clone()), ("limit", "8".into())]
+        ),
+        ask(
+            "apple",
+            "https://itunes.apple.com/search",
+            vec![("term", query.clone()), ("entity", "song".into()), ("limit", "8".into())]
+        ),
+    );
+    Ok(deezer.into_iter().chain(apple).collect())
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+
+    #[test]
+    fn both_catalogues_read_into_one_shape() {
+        let deezer = serde_json::json!({"data":[{"title":"A","artist":{"name":"B"},"duration":200,
+            "link":"https://www.deezer.com/track/1","album":{"cover_small":"https://x/c.jpg"}}]});
+        let apple = serde_json::json!({"results":[{"trackName":"A","artistName":"B",
+            "trackTimeMillis":200900,"trackViewUrl":"https://music.apple.com/1"},
+            {"trackName":"no link","artistName":"B"}]});
+        let d = catalog_hits("deezer", &deezer);
+        let a = catalog_hits("apple", &apple);
+        assert_eq!((d[0].duration_secs, a[0].duration_secs, a.len()), (Some(200), Some(200), 1));
+        assert_eq!(d[0].cover.as_deref(), Some("https://x/c.jpg"));
+    }
+}
+
 /// Songs whose cached lyrics hold the query. `playable_only` for when there is no network.
 #[tauri::command]
 pub async fn search_lyrics(

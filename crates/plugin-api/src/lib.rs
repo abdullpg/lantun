@@ -59,6 +59,10 @@ pub enum Event {
     Input { id: String, value: String, track: Option<Track> },
     /// Lyrics are about to be shown: answer with `notes`. Only sent with permission `lyrics`.
     Lyrics { track: Track, lines: Vec<String> },
+    /// The app is looking for this song's lyrics: ask your sites with [`Action::Fetch`], then
+    /// answer with `lyrics`. `duration` is in seconds. Only sent with permissions `lyrics` and
+    /// `network`.
+    FindLyrics { track: Track, duration: Option<f64> },
     /// The answer to [`Action::Fetch`]. `status` is 0 when nothing came back, and `body` then says
     /// why.
     Fetched { id: String, status: u16, body: String },
@@ -180,8 +184,21 @@ pub struct Reply {
     /// A second line for each lyric line, in order; an empty one leaves that line as it is.
     /// Permission `lyrics`.
     pub notes: Option<Vec<String>>,
+    /// The answer to [`Event::FindLyrics`], once found. Permission `lyrics`.
+    pub lyrics: Option<FoundLyrics>,
     /// What to hand back with the next event. `None` keeps what is already kept.
     pub state: Option<String>,
+}
+
+/// Lyrics a plugin found. The app parses `text` itself.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FoundLyrics {
+    /// `"ttml"`, `"lrc"` (word tags allowed), `"yrc"` (Netease) or `"plain"`.
+    pub format: String,
+    pub text: String,
+    /// Shown under the lyrics as their source.
+    pub source: String,
 }
 
 pub trait Plugin {

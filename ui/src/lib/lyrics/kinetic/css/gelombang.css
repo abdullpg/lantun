@@ -27,6 +27,9 @@
 .kx .kx-pair .kx-prev {
 	min-height: 1em;
 	font-size: 0.45em;
+	/* The tight setting of the large word ran the small ones together. */
+	letter-spacing: 0;
+	word-spacing: 0.08em;
 	opacity: 0.72;
 }
 .kx .kx-pair[data-side='mid'] {

@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use lantun_plugin_api::{Action, Event, Reply, Widget};
+use lantun_plugin_api::{Action, Event, FoundLyrics, Reply, Track, Widget};
 use lantun_plugin_host::{self as host, Manifest, Package};
 use serde::Serialize;
 use tauri::AppHandle;
@@ -52,6 +52,78 @@ pub(crate) fn send(
         state.db.set_setting(&kept_key(id), new);
     }
     Ok(reply)
+}
+
+/// The plugins that are on and may look lyrics up, loaded and unchanged since they were approved.
+fn lyric_sources(state: &AppState) -> Vec<(String, Package, Manifest)> {
+    let Ok(dir) = root(&state.app) else { return Vec::new() };
+    trust(state)
+        .into_iter()
+        .filter(|(id, _)| host::valid_id(id))
+        .filter_map(|(id, digest)| {
+            let package = Package::from_dir(&dir.join(&id)).ok()?;
+            let manifest = package.manifest().ok()?;
+            let may = manifest.may("lyrics") && manifest.may("network");
+            (may && package.digest() == digest).then_some((id, package, manifest))
+        })
+        .collect()
+}
+
+pub(crate) fn has_lyric_source(state: &AppState) -> bool {
+    !lyric_sources(state).is_empty()
+}
+
+/// Ask every lyric plugin for this song, running the fetches each asks for. Its kept text rides
+/// along in memory: two songs looked up at once must not read each other's.
+pub(crate) async fn find_lyrics(
+    state: &AppState,
+    track: Track,
+    duration: Option<f64>,
+) -> Result<Vec<FoundLyrics>, String> {
+    let event = Event::FindLyrics { track, duration };
+    let mut found = Vec::new();
+    let mut unreachable = false;
+    for (id, package, manifest) in lyric_sources(state) {
+        let Some(wasm) = package.module() else { continue };
+        let mut kept = state.db.get_setting(&kept_key(&id)).unwrap_or_default();
+        let mut queue = VecDeque::from([(event.clone(), 0usize)]);
+        let mut fetches = 0;
+        while let Some((now, depth)) = queue.pop_front() {
+            let reply = {
+                let _one = RUN.lock().unwrap_or_else(|e| e.into_inner());
+                host::call(wasm, &manifest, &now, &event, &kept)
+            };
+            let reply = match reply {
+                Ok(reply) => reply,
+                Err(e) => {
+                    tracing::warn!(plugin = %id, "lyrics plugin failed: {e}");
+                    break;
+                }
+            };
+            kept = reply.state.unwrap_or(kept);
+            if let Some(lyrics) = reply.lyrics {
+                found.push(lyrics);
+                break;
+            }
+            for action in reply.actions {
+                let Action::Fetch { id: ask, url, method, body, content_type } = action else {
+                    continue;
+                };
+                if depth < DEEPEST && fetches < MOST_FETCHES {
+                    fetches += 1;
+                    let request = access::Request { url, method, body, content_type };
+                    let (status, body) = access::ask(state, &id, &manifest, request).await;
+                    unreachable |= status == 0;
+                    queue.push_back((Event::Fetched { id: ask, status, body }, depth + 1));
+                }
+            }
+        }
+    }
+    // Not reaching a site is no answer: it must not cache as "no lyrics".
+    if found.is_empty() && unreachable {
+        return Err("plugin could not reach its source".into());
+    }
+    Ok(found)
 }
 
 /// A plugin's sound, set by the app's own engine: numbers clamped, the safety limiter kept, and
@@ -188,7 +260,7 @@ pub async fn plugin_event(
     words: Option<access::Words>,
 ) -> Result<Vec<Done>, String> {
     // These two are the app's own answers to a plugin; the UI has no business sending them.
-    if matches!(event, Event::Fetched { .. } | Event::File { .. }) {
+    if matches!(event, Event::Fetched { .. } | Event::File { .. } | Event::FindLyrics { .. }) {
         return Err("not an event of the UI's".into());
     }
     let dir = root(&app)?;

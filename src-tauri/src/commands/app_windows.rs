@@ -80,6 +80,21 @@ pub async fn wall_publish(kind: String, data: String) -> Result<(), String> {
     crate::services::wallpaper::publish(&kind, &data)
 }
 
+/// Send the music's levels along to the wallpaper page, or stop. The page can't hear it itself.
+#[tauri::command]
+pub async fn wall_listen(state: St<'_>, on: bool) -> Result<(), String> {
+    let feed = on.then(|| {
+        let channel = tauri::ipc::Channel::new(|body| {
+            if let tauri::ipc::InvokeResponseBody::Raw(levels) = body {
+                crate::services::wallpaper::bands(&levels);
+            }
+            Ok(())
+        });
+        (channel, false)
+    });
+    crate::spectrum::set(state.inner().clone(), "wall", feed)
+}
+
 /// Open or close the floating lyrics window (lyricswindow.rs). The main window stays as it is.
 #[tauri::command]
 pub async fn toggle_lyrics_window(app: tauri::AppHandle) -> Result<(), String> {

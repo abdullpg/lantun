@@ -33,7 +33,7 @@ window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener(){}};</script>";
 
 /// The newest of each kind of frame, for a page that opens in the middle of a song.
 static LAST: Mutex<[String; 2]> = Mutex::new([String::new(), String::new()]);
-static FEED: LazyLock<broadcast::Sender<String>> = LazyLock::new(|| broadcast::channel(16).0);
+static FEED: LazyLock<broadcast::Sender<String>> = LazyLock::new(|| broadcast::channel(128).0);
 static RUNNING: Mutex<Option<(String, tauri::async_runtime::JoinHandle<()>)>> = Mutex::new(None);
 
 #[derive(Debug, PartialEq)]
@@ -295,6 +295,12 @@ pub fn stop() {
             task.abort();
         }
     }
+}
+
+/// The music's levels, for a page that moves with it. Not kept: the next ones follow at once.
+pub fn bands(levels: &[u8]) {
+    // A list of numbers prints as JSON.
+    let _ = FEED.send(format!("event: bands\ndata: {levels:?}\n\n"));
 }
 
 /// Keep and pass on what the app says is playing: `state` (song, lyrics, look) or `clock`.

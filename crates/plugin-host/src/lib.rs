@@ -20,7 +20,8 @@ use wasmi::{Config, Engine, Linker, Module, Store, StoreLimits, StoreLimitsBuild
 /// Roughly instructions: far above what answering one event takes, well under a second to run out.
 const FUEL: u64 = 50_000_000;
 const MEMORY: usize = 16 << 20;
-const REPLY: usize = 64 << 10;
+/// Room for a whole word-timed lyric file.
+const REPLY: usize = 320 << 10;
 const STATE: usize = 8 << 10;
 const ACTIONS: usize = 8;
 const COMMANDS: usize = 16;
@@ -29,6 +30,7 @@ const CHOICES: usize = 16;
 const FETCHES: usize = 3;
 const VARS: usize = 64;
 pub const LINES: usize = 400;
+const LYRICS: usize = 256 << 10;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -195,6 +197,12 @@ fn allowed(mut reply: Reply, manifest: &Manifest, event: &Event) -> Reply {
         notes.truncate(lines);
         notes.iter_mut().for_each(|n| clip(n, 200));
         notes
+    });
+    let finding = matches!(event, Event::FindLyrics { .. }) && manifest.may("lyrics");
+    reply.lyrics = reply.lyrics.filter(|l| finding && l.text.len() <= LYRICS).map(|mut l| {
+        clip(&mut l.source, 60);
+        clip(&mut l.format, 10);
+        l
     });
     reply.state = reply.state.filter(|s| s.len() <= STATE);
     reply

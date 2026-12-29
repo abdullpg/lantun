@@ -592,18 +592,24 @@
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('kinetic.toggle')}</h3>
 			<div data-settings-card class={CARD}>
-				{@render row({ title: t('kinetic.toggle'), control: kineticSwitch })}
-				{@render row({ title: t('kinetic.style_label'), control: kineticStyleSelect })}
-				{@render row({ title: t('kinetic.mode_label'), control: kineticModeSelect })}
-				{@render row({ title: t('kinetic.live'), control: kineticLiveSwitch })}
-				{@render row({ title: t('kinetic.own_background'), control: kineticOwnSwitch })}
-				{@render row({ title: t('kinetic.reactions'), control: kineticReactSwitch })}
-				{@render row({ title: t('kinetic.wide_label'), below: kineticWideSlider })}
-				{@render row({
-					title: t('kinetic.color_label'),
-					control: kineticColorSelect,
-					below: appearance.kineticColor ? kineticColorPick : undefined
-				})}
+				{@render row({ title: t('kinetic.toggle'), desc: t('kinetic.toggle_hint'), control: kineticSwitch })}
+				<!-- The wallpaper shows kinetic lyrics too, so either one brings out the choices. -->
+				{#if appearance.theaterKinetic || appearance.wallpaper}
+					{@render row({ title: t('kinetic.style_label'), desc: t('kinetic.style_hint'), control: kineticStyleSelect })}
+					{@render row({ title: t('kinetic.mode_label'), desc: t('kinetic.mode_hint'), control: kineticModeSelect })}
+					{@render row({ title: t('kinetic.own_background'), desc: t('kinetic.own_background_hint'), control: kineticOwnSwitch })}
+					{#if appearance.kineticOwnBackground}
+						{@render row({ title: t('kinetic.live'), desc: t('kinetic.live_hint'), control: kineticLiveSwitch })}
+					{/if}
+					{@render row({ title: t('kinetic.reactions'), desc: t('kinetic.reactions_hint'), control: kineticReactSwitch })}
+					{@render row({ title: t('kinetic.wide_label'), desc: t('kinetic.wide_hint'), below: kineticWideSlider })}
+					{@render row({
+						title: t('kinetic.color_label'),
+						desc: t('kinetic.color_hint'),
+						control: kineticColorSelect,
+						below: appearance.kineticColor ? kineticColorPick : undefined
+					})}
+				{/if}
 			</div>
 		</section>
 		<section class={GROUP}>
@@ -952,7 +958,6 @@
 	/>{/snippet}
 {#snippet kineticLiveSwitch()}<Switch
 		checked={appearance.kineticLive}
-		disabled={!appearance.kineticOwnBackground}
 		onCheckedChange={(kineticLive) => setAppearance({ kineticLive })}
 	/>{/snippet}
 {#snippet kineticReactSwitch()}<Switch

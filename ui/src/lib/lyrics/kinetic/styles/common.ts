@@ -73,8 +73,25 @@ export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
 	el.before(ghost);
 	ghost.animate([aside('0px'), aside(`-${far}`)], { ...PASS, fill: 'forwards' });
-	ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 440, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+	// Gone before the next one is in: side by side mid-slide, two wide lines were read over each other.
+	ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+};
+/** A line gives its place to the next where it stands, a copy going out of focus: for a line written
+ *  on a thing or set beside a picture, which a slide would carry across it. Call it before `el` is
+ *  emptied, then `focusIn` on the new line. */
+export const fadeAway = (el: HTMLElement, calm: boolean) => {
+	if (calm || !el.childElementCount) return;
+	const ghost = el.cloneNode(true) as HTMLElement;
+	ghost.querySelector('[data-singing]')?.removeAttribute('data-singing');
+	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
+	el.before(ghost);
+	ghost.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(0.12em)' }], { duration: 220, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+};
+export const focusIn = (el: HTMLElement, calm: boolean) => {
+	if (!calm) el.animate([{ opacity: 0, filter: 'blur(0.14em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, delay: 160, easing: OUT, fill: 'backwards' });
 };
 export const arrive = (el: HTMLElement, calm: boolean, far = '70cqw') => {
-	if (!calm) el.animate([aside(far), aside('0px')], PASS);
+	if (calm) return;
+	el.animate([aside(far), aside('0px')], PASS);
+	el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, fill: 'backwards' });
 };

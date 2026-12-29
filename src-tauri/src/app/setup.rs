@@ -221,13 +221,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
                         // turns it on again if it shows the bars. Off its own thread:
                         // that rewrites both decks' filter chains.
                         let state = state.inner().clone();
+                        let label = w.label().to_string();
                         std::thread::spawn(move || {
                             if state.player.meter_levels().is_some() {
                                 let _ = meters::set(state.clone(), false);
                             }
-                            if state.player.band_levels().is_some() {
-                                let _ = spectrum::set(state, None);
-                            }
+                            let _ = spectrum::set(state, &label, None);
                         });
                     }
                 }

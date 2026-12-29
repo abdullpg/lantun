@@ -92,11 +92,13 @@
 	import {
 		updateState,
 		availableMessage,
+		installLabel,
 		installUpdate,
 		openDownloadPage,
 		checkForUpdatesQuiet,
 		QUIET_INTERVAL_MS
 	} from '$lib/system/updater.svelte';
+	import { serveIsland } from '$lib/system/islandlink.svelte';
 
 	// SvelteKit's `snapshot` keys a saved scroll to the *history entry*: two visits to the same URL
 	// each restore the position they left at, where a URL→scroll Map would collapse both onto the
@@ -276,6 +278,7 @@
 		const teardownZoom = initZoom();
 		const teardownShortcuts = initShortcuts();
 		initImport();
+		const teardownIsland = serveIsland();
 		let syncing = false;
 		let changed = false;
 		let mounted = true;
@@ -326,6 +329,7 @@
 			teardownWin();
 			teardownZoom();
 			teardownShortcuts();
+			teardownIsland();
 		};
 	});
 
@@ -540,10 +544,17 @@
 			<div
 				class="pointer-events-auto flex items-center gap-3 rounded-lg border bg-card px-4 py-2 text-sm shadow-lg"
 			>
-				<span>{availableMessage(updateState.available)}</span>
+				<span class="min-w-0">
+					<span class="block">{availableMessage(updateState.available)}</span>
+					{#if updateState.available.notes}
+						<span class="block max-w-80 truncate text-xs text-muted-foreground" title={updateState.available.notes}>
+							{updateState.available.notes.split('\n').find((l) => l.trim() && !l.startsWith('#'))?.replace(/^[-*]\s*/, '') ?? ''}
+						</span>
+					{/if}
+				</span>
 				{#if updateState.canInstall}
 					<Button size="sm" onclick={installUpdate} disabled={updateState.installing}>
-						{updateState.installing ? t('common.loading') : t('settings.about.install_update')}
+						{installLabel()}
 					</Button>
 				{:else}
 					<!-- Packaged build (.rpm, AUR): the updater can only rewrite an AppImage, so send them

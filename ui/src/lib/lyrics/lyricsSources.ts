@@ -10,12 +10,14 @@ export const SOURCE_KIND: Record<string, LyricsKind> = {
 	limusic: 'words',
 	unison: 'words',
 	lyricsplus: 'words',
+	plugins: 'words',
+	lrcmux: 'words',
 	lrcred: 'words',
 	lrclib: 'synced',
 	youtube: 'synced',
-	netease: 'synced',
+	netease: 'words',
 	qq: 'synced',
-	kugou: 'synced',
+	kugou: 'words',
 	genius: 'plain',
 	lyricsovh: 'plain'
 };

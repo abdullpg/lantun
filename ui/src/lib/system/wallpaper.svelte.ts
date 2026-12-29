@@ -1,6 +1,6 @@
 // Wallpaper mode, the app's side: while it is on, serve the page and keep telling it what is playing,
 // its lyrics and how the kinetic stage is set. The page is `components/shell/WallStage.svelte`.
-import { wallDesktop, wallPublish, wallStart, wallStop } from '$lib/api/system';
+import { wallDesktop, wallListen, wallPublish, wallStart, wallStop, wallWatchers } from '$lib/api/system';
 import { playback, toast } from '$lib/player/player.svelte';
 import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
 import { appearance } from '$lib/theme/theme.svelte';
@@ -43,6 +43,24 @@ export function serveWallpaper(): () => void {
 			if (!on || !appearance.wallDesktop) return;
 			wallDesktop(appearance.wallKey).catch((e) => toast.error(String(e)));
 			return () => void wallDesktop(null);
+		});
+		// The page can't hear the music: its levels are sent while a page is open and something
+		// on it moves to them.
+		const audible = $derived(on && (appearance.kineticMode === 'max' || appearance.wallRainOn || appearance.backdrop !== 'auto'));
+		$effect(() => {
+			if (!audible) return;
+			let [alive, sending] = [true, false];
+			const ask = () =>
+				wallWatchers().then((n) => {
+					if (alive && n > 0 !== sending) void wallListen((sending = n > 0));
+				}, () => {});
+			ask();
+			const timer = setInterval(ask, 3000);
+			return () => {
+				alive = false;
+				clearInterval(timer);
+				if (sending) void wallListen(false);
+			};
 		});
 		// The lyrics are otherwise fetched only for a panel that is open.
 		$effect(() => {
@@ -94,8 +112,7 @@ export function serveWallpaper(): () => void {
 				lyrics: now && nowLyrics.id === now.videoId ? nowLyrics.lyrics : null,
 				look: {
 					kineticStyle: appearance.kineticStyle,
-					// Full detail listens to the player's spectrum, which only the app itself can read.
-					kineticMode: appearance.kineticMode === 'max' ? 'std' : appearance.kineticMode,
+					kineticMode: appearance.kineticMode,
 					kineticColor: appearance.kineticColor,
 					kineticWide: appearance.kineticWide,
 					kineticLive: appearance.kineticLive,

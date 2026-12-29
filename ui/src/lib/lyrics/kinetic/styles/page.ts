@@ -1,4 +1,4 @@
-import { Spring, type Word } from '../core.ts';
+import { Spring, paced, type Word } from '../core.ts';
 import { OUT, make, step, type Room, type Scene } from './common.ts';
 
 /** The line set into a page of the song's other lines, the camera moving to it. */
@@ -17,8 +17,13 @@ export function page({ host, tl, light, calm }: Room): Scene {
 		const next = make('div', '', 'kx-page');
 		for (let n = 0; n < 5 + (at % 4); n++) next.append(make('p', prose(n * 2 + 1, 4), n % 3 === 1 ? 'kx-lean' : ''));
 		const p = make('p', prose(1, 1 + (at % 2)) + ' ');
-		const words = line.map((w) => make('span', `${w.text} `));
-		p.append(...words, prose(2, 3));
+		// A line timed as a whole is marked a word after a word.
+		const texts = tl.timed ? line.map((w) => w.text) : line[0].text.split(/\s+/);
+		const words = texts.map((t) => make('span', `${t} `));
+		// The marked line is a sentence of its own, not run into the next.
+		const last = texts[texts.length - 1];
+		if (!/[.,!?…;:]$/.test(last)) words[words.length - 1].textContent = last;
+		p.append(...words, /[.,!?…;:]$/.test(last) ? '' : '. ', prose(2, 3));
 		next.append(p);
 		for (let n = 0; n < 7; n++) next.append(make('p', prose(n * 2 + 4, 4), n % 4 === 2 ? 'kx-lean' : ''));
 		return [next, words] as const;
@@ -38,10 +43,17 @@ export function page({ host, tl, light, calm }: Room): Scene {
 					sheet.animate([{ opacity: 0, filter: light || calm ? 'none' : 'blur(9px)' }, { opacity: 1 }],
 						{ duration: 320, delay: 90, easing: OUT, fill: 'backwards' });
 			}
-			spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && k <= w.n));
-			const el = spans[w.n];
+			// A page just put down is styled once unmarked, or the mark is there at once, not drawn.
+			if (fresh) void sheet!.offsetWidth;
+			spans.forEach((el, k) => {
+				if (!tl.timed && !calm) el.style.transitionDelay = `${k * paced(spans.length, w.end - w.start)}ms`;
+				el.classList.toggle('kx-hit', i >= 0 && (!tl.timed || k <= w.n));
+			});
+			const el = spans[tl.timed ? w.n : 0];
+			// The middle of what is being sung: a whole line may run over several rows.
+			const end = tl.timed ? el : spans[spans.length - 1];
 			const x = sheet!.offsetWidth <= host.clientWidth ? 0 : host.clientWidth / 2 - el.offsetLeft - el.offsetWidth / 2;
-			const y = host.clientHeight / 2 - el.offsetTop - el.offsetHeight / 2;
+			const y = host.clientHeight / 2 - (el.offsetTop + end.offsetTop + end.offsetHeight) / 2;
 			if (fresh) [cam.x.x, cam.y.x, cam.s.x] = [x && x + host.clientWidth * 0.22, y + host.clientHeight * 0.35, 0.9];
 			cam.x.aim(x);
 			cam.y.aim(y);

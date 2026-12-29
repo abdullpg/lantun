@@ -2,8 +2,9 @@ name: Lantun release
 
 # Builds Lantun for Linux, Windows and macOS (Apple Silicon) and publishes one GitHub release, on a
 # pushed `lantun-v*` tag (plain v* tags are upstream's). The build steps are copied from
-# linux-release.yml, windows-release.yml and macos-release.yml minus signing and the updater: this
-# build has in-app updates off (ui/src/lib/system/updater.svelte.ts). The installers are not code signed.
+# linux-release.yml, windows-release.yml and macos-release.yml minus signing: the updater's
+# latest.json comes from the owner's own build (scripts/release-windows.sh), whose signing key is
+# not here. The installers are not code signed.
 
 on:
   push:

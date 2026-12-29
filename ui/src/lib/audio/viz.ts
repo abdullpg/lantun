@@ -123,6 +123,13 @@ export function bandLevel(db: number[], lo: number, hi: number): number {
 	return Math.min(0, Math.max(-90, 10 * Math.log10(power)));
 }
 
+/** The island's resting line: `bars` heights 0..1, bass to treble. Treble is quieter in any mix, so
+ *  it is lifted. Silence and pause are all zero. */
+export function lineLevels(db: number[], bars = 11): number[] {
+	const edge = (k: number) => 40 * (12500 / 40) ** (k / bars);
+	return Array.from({ length: bars }, (_, k) => Math.max(0, Math.min(1, (bandLevel(db, edge(k), edge(k + 1)) + 1.5 * k + 50) / 38)));
+}
+
 /** One ballistics for every set of level bars, so they move as one: `follow(db)` returns heights
  *  0..1 that rise fast and fall at the analyzer's smoothing. Silence is shown at once, since no
  *  further frames follow it. */

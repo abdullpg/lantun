@@ -1,5 +1,5 @@
 // node src/lib/lyrics/kinetic/core.check.ts
-import { peak, handheld, chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf } from './core.ts';
+import { gentle, peak, handheld, chorusOf, indexAt, lookFor, sectionsOf, stressed, Spring, timeline, poseOf, drawOut, hueOf, screenOf, fitting, moodOf, shapeOf, shotOf, writing } from './core.ts';
 
 const eq = (got: unknown, want: unknown) => {
 	if (JSON.stringify(got) !== JSON.stringify(want))
@@ -25,6 +25,12 @@ eq(syl.words.map((w) => [w.text, w.start, w.end]), [['pulang', 0, 300]]);
 eq(indexAt(tl.words, 999), -1);
 eq(indexAt(tl.words, 1000), 0);
 eq(indexAt(tl.words, 99999), 4);
+
+// The pen keeps the singer's time: a timed word inside its own, an untimed line through in order.
+eq(writing(['pulang'], 0, 400, true), { delay: 0, lasts: 340 });
+eq(writing(['lama'], 0, 9000, true), { delay: 0, lasts: 1600 });
+eq(writing(['aku', 'pulang'], 1, 3000, false), { delay: 390, lasts: 780 });
+eq(writing(['ab', 'cd'], 1, 200, false), { delay: 70, lasts: 70 });
 
 eq([...chorusOf(['verseone', 'comehome', 'staywithme', 'versetwo', 'comehome', 'staywithme'])], [1, 2, 4, 5]);
 eq([...chorusOf(['yeahyeah', 'verseone', 'yeahyeah'])], []);
@@ -105,7 +111,7 @@ eq(shapeOf(about('satu dua tiga empat lima').rows), []);
 eq(['out of time', 'around around', 'oh ohhh', 'head', 'satu dua tiga empat lima enam tujuh'].map((t) => shotOf(t.split(' '), 0)), ['jam', 'ombak', 'orbit', 'satu', 'jalan']);
 eq([shotOf(['waktu'], 0, 'jam') === 'jam', shotOf(['satu', 'dua', 'tiga'], 0, 'lingkar')], [false, 'jalan']);
 eq(moodOf(about('satu dua tiga').rows), []);
-eq([lookFor('auto', 0, about('baca pesan dari telepon')), lookFor('auto', 0, about('ombak di laut'))], ['ketik', 'gelombang']);
+eq([lookFor('auto', 0, about('baca pesan dari telepon')), lookFor('auto', 0, about('ombak di laut'))], ['layar', 'gelombang']);
 
 eq([0, 1, 2, 3].map(screenOf), ['cari', 'obrolan', 'kunci', 'cari']);
 
@@ -152,6 +158,15 @@ late.aim(10, 0.1);
 late.step(0.05);
 eq(late.x, 0);
 console.log('kinetic/core.check: ok');
+
+// A slow song gets no loud look, a quick one or a happy one still does.
+const ballad = sung(6000);
+eq([gentle(ballad), gentle(sung(2000))], [true, false]);
+const looks = (t: typeof ballad) => new Set(t.rows.map((_, r) => lookFor('auto', r, { ...t, chorus: new Set([3, 4, 5]) })));
+const loud = ['pop', 'brat', 'stiker', 'denyut', 'blok', 'cetak', 'balon', 'bentuk', 'tipo', 'lensa', 'ketik', 'bunga'] as const;
+eq(loud.filter((s) => looks(ballad).has(s)), []);
+const cheer = { ...ballad, rows: ballad.rows.map((r) => r.map((x) => ({ ...x, text: 'party' }))) };
+eq(gentle(cheer), false);
 
 // The hand holding the camera stays small and never jumps.
 for (let t = 0; t < 600; t += 1 / 30) {

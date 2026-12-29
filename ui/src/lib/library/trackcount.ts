@@ -14,6 +14,11 @@ function countPart(parts: string[]): number {
 	return parts.length > 1 ? parts.length - 2 : 0;
 }
 
+/** Nothing but a count ("131 tracks"): how YouTube's library names a playlist of your own. */
+export function isCountOnly(subtitle: string | undefined): boolean {
+	return !!subtitle && !subtitle.includes('•') && subtitleCount(subtitle) !== undefined;
+}
+
 /** The count YouTube put in the subtitle, or undefined when that part holds no number. */
 export function subtitleCount(subtitle: string | undefined): number | undefined {
 	if (!subtitle) return undefined;

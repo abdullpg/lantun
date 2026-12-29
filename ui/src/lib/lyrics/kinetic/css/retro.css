@@ -90,6 +90,13 @@
 	font: 400 3.3cqw / 1.35 var(--kx-lyric, 'Kx Type', monospace);
 	color: #14100c;
 }
+/* A window taller than wide shows only the middle of the photograph: the sheet is typed narrower. */
+@media (max-aspect-ratio: 1/1) {
+	.kx .kx-set-ketik .kx-area {
+		left: 35cqw;
+		width: 30cqw;
+	}
+}
 .kx .kx-set-ketik .kx-area p:not(:last-child) {
 	opacity: 0.38;
 }

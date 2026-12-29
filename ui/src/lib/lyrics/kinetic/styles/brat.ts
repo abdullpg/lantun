@@ -20,8 +20,9 @@ const PAIRS = [
 	WHITE,
 	['#ffe11f', '#161300']
 ] as const;
-/** How the next colour comes over the last: a sweep, a rise, an iris, a shutter. */
-const WIPES = ['inset(0 100% 0 0)', 'inset(100% 0 0 0)', 'circle(0% at 50% 50%)', 'inset(50% 0 50% 0)'] as const;
+/** How the next colour comes over the last: a sweep or a rise. An iris and a shutter cut a band
+ *  across the words of both cards. */
+const WIPES = ['inset(0 100% 0 0)', 'inset(100% 0 0 0)'] as const;
 
 /** One flat colour and the line in small squeezed lower case, both changing with every line. */
 export function brat({ host, tl, calm }: Room): Scene {
@@ -40,8 +41,6 @@ export function brat({ host, tl, calm }: Room): Scene {
 				field = host.appendChild(make('div', '', 'kx-brat'));
 				field.style.background = back;
 				field.style.color = ink;
-				// The translation under it is written in the same ink.
-				stage?.style.setProperty('--kx-brat-ink', ink);
 				const line = field.appendChild(make('p', ''));
 				spans = texts.map((text) => make('span', text));
 				line.append(...spans.flatMap((el) => [el, ' ']));
@@ -54,9 +53,16 @@ export function brat({ host, tl, calm }: Room): Scene {
 					if (over <= 1) break;
 					line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.max(1.05, Math.sqrt(over))}px`;
 				}
-				const ms = calm || !old ? 0 : 420;
-				field.animate([{ clipPath: WIPES[row % WIPES.length] }, { clipPath: row % 4 === 2 ? 'circle(100% at 50% 50%)' : 'inset(0 0 0 0)' }],
-					{ duration: ms, easing: 'cubic-bezier(.75,0,.15,1)' }).finished.then(() => old?.remove(), () => old?.remove());
+				const ms = calm || !old ? 0 : 260;
+				// The translation under it is written in the same ink, once the colour has reached it: set
+				// at once, green ink stood on the green field still there.
+				const done = () => {
+					old?.remove();
+					if (row === field_row) stage?.style.setProperty('--kx-brat-ink', ink);
+				};
+				const field_row = row;
+				field.animate([{ clipPath: WIPES[row % WIPES.length] }, { clipPath: 'inset(0 0 0 0)' }],
+					{ duration: ms, easing: 'cubic-bezier(.75,0,.15,1)' }).finished.then(done, done);
 				line.animate([{ scale: '1.3 1.3', filter: 'blur(0.3em)' }, { scale: '1 1', filter: 'blur(0.028em)' }], { duration: ms, easing: OUT });
 			}
 			spans.forEach((el, k) => {

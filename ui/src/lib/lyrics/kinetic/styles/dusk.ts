@@ -1,3 +1,4 @@
+import { paced } from '../core.ts';
 import { OUT, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 /** A page at dusk: each line set tight as one piece, its longest word large, the small words tucked
@@ -15,7 +16,7 @@ export function dusk({ host, tl, light, calm }: Room): Scene {
 			// A whole line arrives in one sweep; timed words each take their own time.
 			const lasts = tl.timed ? words[k].end - words[k].start : 500;
 			el.style.transitionDuration = `${calm ? 0 : Math.max(120, Math.min(700, lasts))}ms`;
-			el.style.transitionDelay = tl.timed || calm ? '0ms' : `${k * 70}ms`;
+			el.style.transitionDelay = tl.timed || calm ? '0ms' : `${k * paced(texts.length, words[0].end - words[0].start)}ms`;
 			return el;
 		});
 		const next = make('div', '', texts.length > 8 ? 'kx-dusk kx-wordy' : 'kx-dusk');

@@ -114,6 +114,9 @@ const GRACE: Duration = Duration::from_millis(220);
 /// before the best one is picked (`pick_best`).
 const COMPARE: Duration = Duration::from_millis(1500);
 
+/// With word timing preferred, how long after a line-synced answer the rest get to bring it.
+const WORDS_WAIT: Duration = Duration::from_secs(4);
+
 /// The most one provider may take in `fetch`, all of its requests together. Reading in order means
 /// a stalled provider holds back every answer below it; LRCLIB alone could sit for 2 × 15s.
 const PROVIDER_BUDGET: Duration = Duration::from_secs(10);
@@ -122,10 +125,12 @@ const LRCLIB_ROOT: &str = "https://lrclib.net/api";
 
 /// Every provider, in the order a fresh install asks them. The user's order lives in the
 /// `lyrics_providers` setting; this is the default and the list of what exists.
-pub const PROVIDERS: [&str; 11] = [
+pub const PROVIDERS: [&str; 13] = [
     "limusic",
     "unison",
     "lyricsplus",
+    "plugins",
+    "lrcmux",
     "lrcred",
     "lrclib",
     "youtube",
@@ -152,6 +157,8 @@ pub fn provider_name(id: &str) -> &'static str {
         "kugou" => "Kugou",
         "genius" => "Genius",
         "lyricsovh" => "lyrics.ovh",
+        "plugins" => "Plugin",
+        "lrcmux" => "lrcmux",
         _ => "",
     }
 }

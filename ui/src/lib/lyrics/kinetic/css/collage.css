@@ -185,18 +185,3 @@
 .kx .kx-cut.kx-hit svg {
 	animation: kx-draw 0.5s 0.25s cubic-bezier(0.35, 0.1, 0.45, 1) both;
 }
-
-/* On the sheet the translation is a slip of its own, clear of the prints. */
-.kx-stage[data-field='kertas'] .kx-foot {
-	right: 7%;
-	left: 7%;
-	align-items: center;
-	text-align: center;
-}
-.kx-stage[data-field='kertas'] .kx-gloss {
-	padding: 0.25em 0.8em;
-	color: var(--kx-ink);
-	background: #fbf8f0;
-	box-shadow: 0.4cqh 0.7cqh 1.4cqh rgb(40 25 10 / 0.22);
-	rotate: -1deg;
-}

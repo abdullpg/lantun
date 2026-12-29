@@ -60,6 +60,9 @@ pub enum Error {
     VisitorDataNotFound,
     #[error("Your YouTube Music session expired — open the account menu and sign in again.")]
     SessionExpired,
+    /// A 403 that a freshly minted session got too: YouTube refuses this action, sign-in is fine.
+    #[error("YouTube Music refused this change. Your sign-in is fine, this account just can't do that here.")]
+    Refused,
     #[error("This track is already in the playlist.")]
     AlreadyInPlaylist,
     /// YouTube refused an add to a playlist this account doesn't own. See
@@ -597,15 +600,23 @@ impl InnerTube {
                         && e.status().is_some_and(|s| s == 401 || s == 403) =>
                 {
                     tracing::warn!(status = ?e.status(), "InnerTube {path} rejected the session");
+                    // 401 is "who are you", 403 after a new session is "not you, not this".
+                    let verdict = || {
+                        if e.status().is_some_and(|s| s == 403) {
+                            Error::Refused
+                        } else {
+                            Error::SessionExpired
+                        }
+                    };
                     if self.unhealable.read().unwrap().contains(endpoint) {
-                        return Err(Error::SessionExpired);
+                        return Err(verdict());
                     }
                     if healed && self.reminted.load(Ordering::SeqCst) != reminted {
                         tracing::warn!(
                             "a new session did not help {endpoint}; not healing it again"
                         );
                         self.unhealable.write().unwrap().insert(endpoint.to_owned());
-                        return Err(Error::SessionExpired);
+                        return Err(verdict());
                     }
                     return Err(self.reject_session());
                 }
@@ -1434,7 +1445,7 @@ mod tests {
             let (it, web) = (it.clone(), web.clone());
             async move {
                 let got = it.post(path, &web, &serde_json::json!({}), true).await;
-                assert!(matches!(got, Err(Error::SessionExpired)), "{got:?}");
+                assert!(matches!(got, Err(Error::Refused)), "{got:?}");
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         };

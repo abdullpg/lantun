@@ -16,6 +16,19 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '2.2912.122751',
+		date: '2026-12-29',
+		body: `Build 2.2912.122751
+
+**Gaya Gugus, lagu lambat lebih tenang**
+
+- Gaya kinetik baru **Gugus**: kata yang dinyanyikan besar di tengah, kata sebelumnya kecil di atasnya.
+- Lagu lambat tidak lagi mendapat gaya ramai atau stiker di mode Otomatis.
+- Lirik per baris: kamera terus bergerak, kata masuk bertahap.
+- Terjemahan jadi satu bilah di bawah.
+- Kontras, tumpang tindih, dan sisa lirik saat ganti lagu diperbaiki.`
+	},
+	{
 		version: '2.2812.181500',
 		date: '2026-12-28',
 		body: `Build 2.2812.181500

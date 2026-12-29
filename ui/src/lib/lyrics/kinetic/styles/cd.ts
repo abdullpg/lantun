@@ -1,10 +1,10 @@
 // A burnt disc on a desk: the cover in its middle, the line being sung written across it in marker,
 // and the song's lyrics set in a column beside it. The camera moves between the two.
-import { Spring, sectionsOf } from '../core.ts';
-import { make, spring, step, type Room, type Scene, arrive, leaveAside } from './common.ts';
+import { Spring, paced, sectionsOf } from '../core.ts';
+import { make, spring, step, type Room, type Scene, fadeAway, focusIn } from './common.ts';
 
 /** How many lines of the song stand in the column at once. */
-const SHOWN = 11;
+const SHOWN = 9;
 
 export function cd({ host, tl, calm, title, artist }: Room): Scene {
 	const table = host.appendChild(make('div', '', 'kx-table'));
@@ -27,7 +27,7 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				row = w.row;
 				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
 				spans = texts.map((t) => make('span', t));
-				leaveAside(hand, calm, '16cqw');
+				fadeAway(hand, calm);
 				hand.replaceChildren(...spans.flatMap((el) => [el, ' ']));
 				hand.style.fontSize = '';
 				const over = hand.offsetHeight / (disc.offsetHeight * 0.26);
@@ -35,7 +35,7 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				// One long word must not leave the disc either.
 				const wide = Math.max(...spans.map((el) => el.offsetWidth)) / hand.clientWidth;
 				if (wide > 1) hand.style.fontSize = `${parseFloat(getComputedStyle(hand).fontSize) / wide}px`;
-				arrive(hand, calm, '16cqw');
+				focusIn(hand, calm);
 				const from = Math.max(0, Math.min(row - 4, tl.rows.length - SHOWN));
 				column.replaceChildren(
 					...tl.rows.slice(from, from + SHOWN).map((_, k) => make('p', text(from + k), from + k === row ? 'kx-now' : ''))
@@ -54,7 +54,7 @@ export function cd({ host, tl, calm, title, artist }: Room): Scene {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
 				if (!calm)
-					el.animate([{ opacity: 0, scale: 1.7 }, { opacity: 1 }], { duration: 340, delay: tl.timed ? 0 : k * 90, easing: spring(), fill: 'backwards' });
+					el.animate([{ opacity: 0, scale: 1.7 }, { opacity: 1 }], { duration: 340, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: spring(), fill: 'backwards' });
 			});
 			return i >= 0 ? spans[Math.min(upto, spans.length) - 1] : undefined;
 		},

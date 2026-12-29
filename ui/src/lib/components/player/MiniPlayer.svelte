@@ -40,7 +40,11 @@
 	import { slideMark } from '$lib/motion/slidemark';
 	import { appearance, motionMs } from '$lib/theme/theme.svelte';
 	import * as api from '$lib/api';
-	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, trackLoading, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs } from '$lib/player/player.svelte';
+	import { playback, commitVolume, cycleRepeat, dragVolume, pendingPlay, trackLoading, SKIP_SECS, skipBy, toggleMute, toggleNowPlayingRating, wheelVolume, prefs, ui } from '$lib/player/player.svelte';
+	import { queueTasks } from '$lib/player/queue';
+	import { subscribeSpectrum } from '$lib/audio/spectrum.svelte';
+	import { lineLevels } from '$lib/audio/viz';
+	import { onMount } from 'svelte';
 	import { thumb } from '$lib/library/thumb';
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import CoverLyric from '../lyrics/CoverLyric.svelte';
@@ -103,7 +107,7 @@
 	let sized = $state(false);
 	let tall = $state(false);
 	const pill = $derived(island && !opened && !tall);
-	// Left alone for ten seconds, or with something else full screen, the pill tucks into a
+	// Left alone for five seconds, or with something else full screen, the pill tucks into a
 	// thin glowing line where it stands.
 	let resting = $state(false);
 	let fullscreen = $state(false);
@@ -113,6 +117,16 @@
 		resting = false;
 	};
 	const tucked = $derived(pill && (resting || fullscreen));
+	// The resting line plays along: bass to treble, flat on pause. Not over a full screen game.
+	let beat = $state<number[]>([]);
+	$effect(() => {
+		if (!tucked || fullscreen || document.documentElement.dataset.motion === 'off') return;
+		const off = subscribeSpectrum((db) => (beat = lineLevels(db)));
+		return () => {
+			off();
+			beat = [];
+		};
+	});
 	/** The island that came by itself is sent back up before its window goes. */
 	let leaving = $state(false);
 	$effect(() => {
@@ -123,7 +137,7 @@
 
 	// The island's panel. `sized` is the taller window with the panel in it, `tall` the card drawn down
 	// over it: the window grows first and shrinks last, so the card slides instead of popping.
-	let panelTab = $state<'search' | 'library' | 'queue' | 'lyrics'>('search');
+	let panelTab = $state<'search' | 'library' | 'queue' | 'lyrics' | 'tasks'>('search');
 	async function openPanel(tab: typeof panelTab) {
 		panelTab = tab;
 		opened = true;
@@ -247,7 +261,7 @@
 						: Math.abs(x - wide / 2) <= half && y <= high);
 			// The line itself only opens: waking on it would move the pill away from the pointer.
 			if ((inside && !tucked) || opened || tall) wake();
-			else if (Date.now() - touched > 10_000) resting = true;
+			else if (Date.now() - touched > 5_000) resting = true;
 			if (inside) {
 				away = 0;
 				// A pointer on its way to a tab under it passes; one that rests there opens it.
@@ -284,8 +298,63 @@
 		clearTimeout(wheeledTimer);
 		wheeledTimer = setTimeout(() => (wheeled = false), 1200);
 	}
+	// News the island brings up: a finished task, the next playlist, a message from the app. The line
+	// opens back into the pill and the words stand where the title is for a few seconds.
+	let notice = $state('');
+	let noticeTimer: ReturnType<typeof setTimeout>;
+	function announce(message: string) {
+		if (!island || !message) return;
+		notice = message;
+		wake();
+		clearTimeout(noticeTimer);
+		noticeTimer = setTimeout(() => (notice = ''), 4000);
+	}
+	// This window draws no toasts, so its own are read out here.
+	let toasted = 0;
+	$effect(() => {
+		const last = ui.toasts[ui.toasts.length - 1];
+		if (!last || last.id <= toasted) return;
+		toasted = last.id;
+		untrack(() => announce(last.msg));
+	});
+	// The next task of the line-up starting.
+	const playingTask = $derived(queueTasks(playback.queue).find((task) => task.status === 'playing')?.name);
+	let lastTask: string | undefined;
+	$effect(() => {
+		const name = playingTask;
+		if (name === undefined) return;
+		if (lastTask !== undefined && name && name !== lastTask) untrack(() => announce(t('island_tasks.now_playing_list', { name })));
+		lastTask = name;
+	});
+	onMount(() => {
+		let phase: string | undefined;
+		let done: Set<string> | undefined;
+		const finished = () => api.listDownloads().then((rows) => rows.filter((r) => r.state === 'done'));
+		finished()
+			.then((rows) => (done = new Set(rows.map((r) => r.videoId))))
+			.catch(() => {});
+		const offs = [
+			getCurrentWindow().listen<string>('island-notice', (e) => announce(e.payload)),
+			api.onImportProgress((s) => {
+				if (s.phase === phase || s.update) return;
+				phase = s.phase;
+				if (s.phase === 'done') announce(t('island_tasks.import_done'));
+				else if (s.phase === 'review') announce(t('island_tasks.import_review'));
+				else if (s.phase === 'failed') announce(t('island_tasks.import_failed'));
+			}),
+			api.onDownloadsChanged(async () => {
+				const rows = await finished().catch(() => null);
+				if (!rows) return;
+				const fresh = done && rows.find((r) => !done!.has(r.videoId));
+				done = new Set(rows.map((r) => r.videoId));
+				if (fresh) announce(t('island_tasks.download_done', { title: fresh.title }));
+			})
+		];
+		return () => offs.forEach((o) => o.then((stop) => stop()));
+	});
+
 	const heading = $derived(
-		wheeled ? `${t('player.volume')} ${Math.round(playback.volume)}%` : (now?.title ?? t('player.not_playing'))
+		wheeled ? `${t('player.volume')} ${Math.round(playback.volume)}%` : notice || (now?.title ?? t('player.not_playing'))
 	);
 
 	// A failed resize leaves the window, and so the layout, as it was: nothing to roll back.
@@ -638,7 +707,9 @@
 >
 	{#if island}
 		{#if tucked}
-			<button class="island-tuck" onclick={() => ((opened = true), wake())} aria-label={t('player.mini_island')}></button>
+			<button class="island-tuck" onclick={() => ((opened = true), wake())} aria-label={t('player.mini_island')}>
+				{#each beat as level, i (i)}<i style="--i:{i};scale:1 {level}"></i>{/each}
+			</button>
 		{/if}
 		<!-- One cover and one title, which travel between the pill and the open island; the rest slides
 		     in from outside the pill. Nothing is drawn twice and faded over itself. -->
@@ -1059,6 +1130,19 @@
 		cursor: pointer;
 		animation: island-tuck 0.45s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff);
+	}
+	/* Eleven slices of the same colours hanging from the line. Only their scale moves. */
+	.island-tuck i {
+		position: absolute;
+		top: 0;
+		left: calc(var(--i) * 4px);
+		width: 3px;
+		height: 14px;
+		border-radius: 0 0 1.5px 1.5px;
+		transform-origin: top;
+		transition: scale 90ms linear;
+		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff) calc(var(--i) * -4px) 0 / 44px 100%;
+		pointer-events: none;
 	}
 	/* The glow is the same colours blurred once: it never moves, so it costs one paint. */
 	.island-tuck::after {

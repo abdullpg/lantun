@@ -39,6 +39,30 @@ pub(super) fn save_source(db: &Db, video_id: &str, provider: &str, lyrics: Optio
     db.put_lyrics_source(video_id, provider, json.as_deref(), now_secs());
 }
 
+/// Whatever an installed plugin found, read by the app's own parsers.
+pub(super) async fn plugins_get(
+    state: &AppState,
+    req: &LyricsRequest,
+) -> Result<Option<Lyrics>, String> {
+    let track = lantun_plugin_api::Track {
+        id: req.video_id.clone(),
+        title: req.title.clone(),
+        artist: req.artists.clone(),
+        album: req.album.clone(),
+    };
+    let found = crate::plugins::events::find_lyrics(state, track, req.duration).await?;
+    Ok(found.into_iter().filter_map(plugin_lyrics).max_by_key(word_timed))
+}
+
+pub(super) fn plugin_lyrics(found: lantun_plugin_api::FoundLyrics) -> Option<Lyrics> {
+    let source = if found.source.trim().is_empty() { "Plugin" } else { found.source.trim() };
+    match found.format.as_str() {
+        "plain" => plain_from_text(Some(&found.text), source),
+        "yrc" => from_parsed(source, parse_yrc(&found.text)),
+        _ => from_parsed(source, parse_lrc_or_ttml(&found.text)),
+    }
+}
+
 /// `next()` only when that provider needs it (YouTube's browseId) or the length is unknown: the
 /// picker previews every provider at once, and they'd all ask.
 pub(super) async fn preview_live(
@@ -122,6 +146,8 @@ pub(super) async fn ask(
         "kugou" => kugou_get(req).await.map_err(e),
         "genius" => genius_get(req).await.map_err(e),
         "lyricsovh" => lyricsovh_get(req).await.map_err(e),
+        "plugins" => plugins_get(state, req).await,
+        "lrcmux" => lrcmux_get(req).await.map_err(e),
         _ => Ok(None),
     }?;
     Ok(hit.map(|l| Lyrics { provider: id.to_owned(), ..unsync_flat(l) }))

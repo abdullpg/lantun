@@ -4,6 +4,7 @@ import type { LyricLine } from '../../api';
 import { estimateWords } from '../lyricmotion.ts';
 import { groups, voices } from '../lyricvoices.ts';
 import { isGap } from '../lyricgap.ts';
+import { moodOfLines } from './feel.ts';
 
 /** `held` is a word the singer stays on, known only where the lyrics time their words. */
 export type Word = { text: string; row: number; n: number; start: number; end: number; held: boolean };
@@ -20,7 +21,7 @@ const TOGETHER = 120;
 /** A line still held this long after the next one took the stage stays in sight until it ends. */
 const TAIL = 400;
 
-export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'] as const;
+export const STYLES = ['auto', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'bentuk', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'roda', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'brat', 'stiker', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus'] as const;
 export type KineticStyle = (typeof STYLES)[number];
 export const MODES = ['light', 'std', 'max'] as const;
 export type KineticMode = (typeof MODES)[number];
@@ -112,15 +113,31 @@ const LONG = 8;
 /** A word this long breaks the styles that turn or paste words side by side. */
 const HUGE = 13;
 
+/** When a writing scene sets down word `k` of what it was just handed: `delay` ms after the call,
+ *  taking `lasts` ms. A timed word is written inside its own time (`ms`). An untimed line, `ms` long
+ *  and handed over whole, is written through in order over most of it. */
+export function writing(texts: string[], k: number, ms: number, timed: boolean): { delay: number; lasts: number } {
+	const within = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+	if (timed) return { delay: 0, lasts: within(ms * 0.85, 80, 1600) };
+	const letters = (list: string[]) => list.reduce((n, t) => n + [...t].length, 0);
+	const each = within((ms * 0.7) / Math.max(1, letters(texts)), 30, 130);
+	return { delay: letters(texts.slice(0, k)) * each, lasts: letters(texts.slice(k, k + 1)) * each };
+}
+
 type Look = Exclude<KineticStyle, 'auto'>;
 
 /** The styles that set these lines well, going by how fast they are sung and how they are shaped. */
 export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
+	return suited(rows, timed).filter((s) => !RETIRED.has(s));
+}
+/** Still there to be picked by hand, no longer picked by itself: they read as templates. */
+const RETIRED: ReadonlySet<Look> = new Set(['lensa', 'ketik', 'bunga']);
+function suited(rows: Word[][], timed: boolean): readonly Look[] {
 	const words = rows.flat();
 	const chars = words.reduce((n, w) => n + w.text.length, 0) / rows.length;
 	// A line at a time: only the styles that set whole lines.
 	if (!timed) {
-		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'blok', 'balon', 'angkasa', 'denyut'];
+		const whole: readonly Look[] = ['editorial', 'layar', 'halaman', 'tulisan', 'cd', 'bunga', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'blok', 'balon', 'angkasa', 'denyut', 'gugus'];
 		return chars > 60 ? whole : [...whole, 'senja', 'tipo', 'bentuk'];
 	}
 	// The time each line takes, not the gaps between them.
@@ -130,7 +147,7 @@ export function fitting(rows: Word[][], timed: boolean): readonly Look[] {
 	if (speed > FAST) return ['paragraf', 'layar', 'editorial', 'halaman', 'strip', 'tipo', 'gelombang', 'cd', 'sinema', 'retro', 'lensa', 'blok', 'cetak', 'denyut'];
 	const per = words.length / rows.length;
 	const huge = words.some((w) => w.text.length >= HUGE);
-	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'blok', 'cetak', 'balon', 'angkasa', 'denyut'] as const).filter(
+	return (['roda', 'sorot', 'bunga', 'strip', 'cd', 'tipo', 'sinema', 'retro', 'gelombang', 'lensa', 'ketik', 'bentuk', 'layar', 'putar', 'senja', 'kolase', 'pop', 'editorial', 'paragraf', 'halaman', 'tulisan', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'gugus'] as const).filter(
 		(s) =>
 			!(huge && (s === 'putar' || s === 'kolase')) &&
 			!(per > LONG && (s === 'sorot' || s === 'strip' || s === 'tipo' || s === 'putar' || s === 'senja' || s === 'kolase' || s === 'cetak' || s === 'balon')) &&
@@ -279,8 +296,35 @@ function mix(text: string): number {
 }
 
 /** Loud enough for a chorus. */
-const CHORUS: readonly Look[] = ['pop', 'brat', 'denyut', 'stiker', 'blok', 'lensa', 'sorot', 'cetak', 'strip', 'tipo', 'bentuk'];
-const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'denyut', 'blok', 'lensa', 'gelombang', 'ketik'];
+const CHORUS: readonly Look[] = ['pop', 'brat', 'denyut', 'stiker', 'blok', 'sorot', 'cetak', 'strip', 'tipo', 'bentuk', 'gugus'];
+const CHORUS_LINES: readonly Look[] = ['editorial', 'brat', 'denyut', 'blok', 'gelombang'];
+/** The same for a slow song. */
+const SOFT_CHORUS: readonly Look[] = ['sorot', 'sinema', 'senja', 'kolase', 'strip', 'angkasa', 'gelombang'];
+const SOFT_CHORUS_LINES: readonly Look[] = ['editorial', 'sinema', 'gelombang', 'senja'];
+/** Too loud or too playful for a slow song: neon, sticker, swarm, toys, stuck-on flowers, a phone. */
+const LOUD: ReadonlySet<Look> = new Set(['pop', 'brat', 'stiker', 'denyut', 'blok', 'cetak', 'balon', 'bentuk', 'tipo', 'lensa', 'ketik', 'bunga', 'layar']);
+/** Two looks that read as one picture, a column of the lyrics: showing either counts for both. */
+const TWINS: Partial<Record<Look, Look>> = { editorial: 'paragraf', paragraf: 'editorial' };
+
+/** A line with no word times is drawn over a little more than half of its time, so it is not all
+ *  there at once and then still. Milliseconds from one of its `count` words to the next. */
+export const paced = (count: number, ms: number) => Math.round(Math.min(500, (ms * 0.55) / Math.max(1, count)));
+
+const soft = new WeakMap<Timeline, boolean>();
+
+/** A slow song that is neither happy nor angry: a ballad. */
+export function gentle(tl: Timeline): boolean {
+	let out = soft.get(tl);
+	if (out === undefined) {
+		const words = tl.rows.flat().reduce((n, w) => n + w.text.split(/\s+/).filter(Boolean).length, 0);
+		const secs = tl.rows.reduce((n, r) => n + (r[r.length - 1].end - r[0].start) / 1000, 0);
+		const mood = moodOfLines(tl.rows);
+		// shortcut: speed and words only. A line timed as a whole counts its silences too, hence the
+		// lower bar; use the audio analysis if a fast song is still taken for a slow one.
+		soft.set(tl, (out = secs > 0 && words / secs < (tl.timed ? 2 : 1.2) && mood !== 'senang' && mood !== 'api'));
+	}
+	return out;
+}
 
 /** The style each row gets when set to automatic, one to a section. A chorus section takes a loud
  *  look, the next in turn each time. Every other section takes, of the styles that fit it,
@@ -293,7 +337,9 @@ function plan(tl: Timeline, lap: number): Look[] {
 	if (out) return out;
 	const at = sectionsOf(tl);
 	const song = tl.words.slice(0, 80).map((w) => w.text).join(' ') + (lap ? ` ${lap}` : '');
-	const loud = tl.timed ? CHORUS : CHORUS_LINES;
+	const slow = gentle(tl);
+	const loud = slow ? (tl.timed ? SOFT_CHORUS : SOFT_CHORUS_LINES) : tl.timed ? CHORUS : CHORUS_LINES;
+	const suits = (rows: Word[][]) => fitting(rows, tl.timed).filter((s) => !slow || !LOUD.has(s));
 	let back = mix(song) % loud.length;
 	const seen = new Map<Look, number>();
 	let last: Look | undefined;
@@ -304,17 +350,19 @@ function plan(tl: Timeline, lap: number): Look[] {
 		if (tl.chorus.has(from)) {
 			pick = loud[back++ % loud.length];
 			// Only one loud look fits and it was just on: any other that fits.
-			if (pick === last) pick = fitting(tl.rows.slice(from, to), tl.timed).find((s) => s !== last) ?? pick;
+			if (pick === last) pick = suits(tl.rows.slice(from, to)).find((s) => s !== last) ?? pick;
 		}
 		else {
 			const rows = tl.rows.slice(from, to);
-			const fits = fitting(rows, tl.timed);
+			const fits = suits(rows);
 			const fresh = fits.filter((s) => s !== last).sort((a, b) => mix(a + song) - mix(b + song));
 			pick =
 				[...shapeOf(rows), ...moodOf(rows)].find((s) => fresh.includes(s) && !seen.has(s)) ??
 				(fresh.length ? fresh : fits).reduce((a, b) => ((seen.get(b) ?? -1) < (seen.get(a) ?? -1) ? b : a));
 		}
 		seen.set(pick, from);
+		const twin = TWINS[pick];
+		if (twin) seen.set(twin, from);
 		last = pick;
 		while (out.length < to) out.push(pick);
 	}
@@ -341,7 +389,9 @@ export const poseOf = (row: number) => POSES[row % POSES.length];
 
 /** A held note drawn out in the word itself, the way it is sung: its last vowel repeated. */
 export function drawOut(text: string, extra: number): string {
-	const at = text.search(/[aeiou](?=[^aeiou]*$)/i);
+	// A closing "e", "es" or "ed" is not sung in English ("dates"): the vowel before it is.
+	const mute = /[aeiou][^aeiou]+e[sd]?[^a-z]*$/i.test(text) ? text.search(/e[sd]?[^a-z]*$/i) : text.length;
+	const at = text.slice(0, mute).search(/[aeiou](?=[^aeiou]*$)/i);
 	return at < 0 ? text : text.slice(0, at) + text[at].repeat(extra) + text.slice(at);
 }
 

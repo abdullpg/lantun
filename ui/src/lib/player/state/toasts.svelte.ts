@@ -1,5 +1,6 @@
 // Notices.
 
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../../i18n.svelte';
 import { toastStack } from '../../motion/toaststack';
 import { friendlyNetError } from '../../system/neterr';
@@ -21,7 +22,19 @@ function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	// that isn't a network failure (including every `t()` string passing through) is untouched.
 	// One with a button stays long enough to reach it, and an error long enough to read.
 	const ms = action ? 8000 : kind === 'error' ? 5000 : 2500;
-	stack.push({ id, ms, msg: friendlyNetError(msg, t('errors.unreachable')), kind, action });
+	const said = friendlyNetError(msg, t('errors.unreachable'));
+	stack.push({ id, ms, msg: said, kind, action });
+	tellIsland(said);
+}
+
+/** A notice the window shows while it is not in front is one only the island can deliver. */
+function tellIsland(msg: string) {
+	try {
+		const win = getCurrentWindow();
+		if (win.label === 'main' && !document.hasFocus()) win.emitTo('mini', 'island-notice', msg).catch(() => {});
+	} catch {
+		// No Tauri here (the wallpaper page in a browser): there is no island either.
+	}
 }
 
 /** Sonner-shaped. Bare `toast(msg)` is a neutral notice; .success/.error pick the icon. */

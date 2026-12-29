@@ -51,8 +51,11 @@ export function paragraph({ host, tl, calm }: Room): Scene {
 		},
 		frame(dt) {
 			p.style.transform = `translateY(${step(scroll, dt, calm)}px)`;
-			for (const m of marks)
+			for (const m of marks) {
 				m.el.style.transform = `translate(${step(m.x, dt, calm)}px,${step(m.y, dt, calm)}px) scaleX(${Math.max(0, step(m.w, dt, calm)) / 100})`;
+				// Shrunk to nothing it still showed as a thin line beside the text.
+				m.el.style.opacity = m.w.x < 3 ? '0' : '';
+			}
 		}
 	};
 }

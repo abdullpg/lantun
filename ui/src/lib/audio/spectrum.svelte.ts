@@ -43,6 +43,9 @@ function receive(bytes: ArrayBuffer) {
 	listeners.forEach((l) => l(db));
 }
 
+/** Levels that came some other way than the feed: the wallpaper page's, from the app's server. */
+export const feedSpectrum = (levels: number[]) => receive(new Uint8Array(levels).buffer);
+
 function send() {
 	const [want, fine] = [on && anim.rate > 0, detail.fine];
 	switching = switching.then(() =>

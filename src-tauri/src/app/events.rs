@@ -73,6 +73,12 @@ pub(crate) fn on_run_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
     {
         if label == "main" {
             handle.exit(0);
+        } else if label == mini::LABEL {
+            // The island is destroyed, not closed: its page never gets to unsubscribe.
+            if let Some(state) = handle.try_state::<Arc<AppState>>() {
+                let state = state.inner().clone();
+                std::thread::spawn(move || spectrum::set(state, mini::LABEL, None));
+            }
         }
     }
 

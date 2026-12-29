@@ -78,8 +78,8 @@
 .kx .kx-just .kx-even {
 	font-size: 1.25em;
 	line-height: 1.12;
-	text-align: justify;
-	text-align-last: justify;
+	/* Not justified: a short line was pulled apart into holes between its words. */
+	text-align: center;
 	text-wrap: wrap;
 }
 .kx .kx-dusk span {

@@ -85,12 +85,6 @@
 .kx-stage .kx[data-sheet] .kx-bars {
 	display: none;
 }
-/* The desk is crowded with white paper: the translation needs a ground of its own on it. */
-.kx-stage[data-follow][data-look='kolase'] .kx-gloss {
-	padding: 0.1em 0.7em 0.2em;
-	border-radius: 0.3em;
-	background: color-mix(in oklab, var(--background) 78%, transparent);
-}
 /* Writing that runs past its sheet fades into the paper instead of being sliced through a letter. */
 .kx-stage .kx[data-sheet]:is([data-look='halaman'], [data-look='tulisan'])::after {
 	position: absolute;

@@ -36,7 +36,9 @@
 	margin: 0;
 	text-wrap: balance;
 }
-.kx-stage:not([data-follow][data-auto]):is([data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut']) .kx-gloss {
+
+/* The second voice too: white, it could not be read on the printed paper. */
+.kx-stage:not([data-follow][data-auto]):is([data-look='brat'], [data-look='blok'], [data-look='cetak'], [data-look='balon'], [data-look='angkasa'], [data-look='denyut']) .kx-asides p {
 	color: var(--kx-brat-ink);
 	text-shadow: none;
 }
@@ -49,7 +51,6 @@
 	font-weight: 900;
 	font-stretch: 125%;
 	text-transform: uppercase;
-	transition: background-color 0.25s, color 0.25s;
 }
 .kx .kx-p-blok[data-flip] {
 	background: #3a46f0;
@@ -145,7 +146,6 @@
 .kx .kx-p-balon {
 	background: #ee6f8f;
 	color: #fff6ee;
-	transition: background-color 0.3s, color 0.3s;
 }
 .kx .kx-p-balon[data-flip] {
 	background: #fdf5ea;
@@ -401,7 +401,7 @@
 	opacity: 0.55;
 }
 .kx .kx-p-world > [data-age='2'] {
-	opacity: 0.28;
+	opacity: 0;
 }
 .kx-stage[data-still] .kx .kx-p-world {
 	transition: none;
@@ -465,13 +465,14 @@
 .kx .kx-p-near {
 	animation: kx-p-sway 3.4s ease-in-out infinite alternate;
 }
+/* Clear of the words above and below: a long word can be wider than the box these hang from. */
 .kx .kx-p-near-a {
 	left: -17cqmin;
-	top: -6cqmin;
+	top: -17cqmin;
 }
 .kx .kx-p-near-b {
 	right: -18cqmin;
-	bottom: -7cqmin;
+	bottom: -18cqmin;
 	width: 19cqmin;
 }
 /* The line the print hangs from. */

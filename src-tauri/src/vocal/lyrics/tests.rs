@@ -296,21 +296,21 @@ fn provider_order_keeps_the_users_order_and_adds_new_ones() {
     // Unknown and repeated ids are dropped; the ones it doesn't name follow, switched on.
     assert_eq!(
         ids(provider_order(Some("lrclib, -unison,boidu,gone,lrclib"))),
-        "limusic,lrclib,-unison,lyricsplus,lrcred,youtube,netease,qq,kugou,genius,lyricsovh"
+        "limusic,lrclib,-unison,lyricsplus,plugins,lrcmux,lrcred,youtube,netease,qq,kugou,genius,lyricsovh"
     );
     // Named, Limusic stays where the user put it, on or off.
     assert_eq!(
         ids(provider_order(Some("lrclib,limusic,unison"))),
-        "lrclib,limusic,unison,lyricsplus,lrcred,youtube,netease,qq,kugou,genius,lyricsovh"
+        "lrclib,limusic,unison,lyricsplus,plugins,lrcmux,lrcred,youtube,netease,qq,kugou,genius,lyricsovh"
     );
     assert_eq!(
         ids(provider_order(Some("unison,-limusic"))),
-        "unison,-limusic,lyricsplus,lrcred,lrclib,youtube,netease,qq,kugou,genius,lyricsovh"
+        "unison,-limusic,lyricsplus,plugins,lrcmux,lrcred,lrclib,youtube,netease,qq,kugou,genius,lyricsovh"
     );
     // Every source off stays every source off when a release adds one, Limusic included.
     assert_eq!(
         ids(provider_order(Some("-unison,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou"))),
-        "-limusic,-unison,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou,-lrcred,-genius,-lyricsovh"
+        "-limusic,-unison,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou,-plugins,-lrcmux,-lrcred,-genius,-lyricsovh"
     );
 }
 
@@ -974,4 +974,23 @@ fn lyrics_of_a_longer_cut_are_not_highlighted() {
     // Lined up by hand, or a track that long: left alone.
     assert!(!picking::off_cut(&mut long(-60_000), Some(62.0)));
     assert!(!picking::off_cut(&mut long(0), Some(175.0)));
+}
+
+#[test]
+fn netease_word_lyrics_keep_absolute_times_and_brackets() {
+    let yrc = "{\"t\":0,\"c\":[]}\n\
+        [1000,900](1000,400,0)I've (1400,500,0)been\n\
+        [2000,500](2000,500,0)tryna (call)\n\
+        [3000,500](3000,500,0)on\n\
+        [4000,500](4000,500,0)my\n";
+    let mut lines = parse_yrc(yrc);
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[0].text, "I've been");
+    let w = &lines[0].words.as_ref().unwrap()[1];
+    assert_eq!((w.start_ms, w.end_ms), (1400, 1900));
+    assert_eq!(lines[1].text, "tryna (call)");
+    let near = |ms| LyricLine::simple(Some(ms), "arti".into());
+    translate_near(&mut lines, &[near(1200)]);
+    assert_eq!(lines[0].translation.as_deref(), Some("arti"));
+    assert_eq!(lines[1].translation, None);
 }

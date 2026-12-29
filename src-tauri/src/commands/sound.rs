@@ -205,10 +205,11 @@ pub async fn duplicate_eq_preset(state: St<'_>, name: String, to: String) -> Res
 /// go to `feed` as raw bytes.
 #[tauri::command]
 pub async fn set_spectrum(
+    window: tauri::WebviewWindow,
     state: St<'_>,
     on: bool,
     fine: bool,
     feed: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
 ) -> Result<(), String> {
-    crate::spectrum::set(state.inner().clone(), on.then_some((feed, fine)))
+    crate::spectrum::set(state.inner().clone(), window.label(), on.then_some((feed, fine)))
 }

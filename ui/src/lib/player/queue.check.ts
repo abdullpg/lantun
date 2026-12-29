@@ -11,6 +11,7 @@ import {
 	formatLeft,
 	moveTarget,
 	queueLeft,
+	queueTasks,
 	queueView,
 	removableFromPlaylist
 } from './queue.ts';
@@ -27,6 +28,21 @@ const song = (id: string, extra: Partial<SongItem> = {}): SongItem => ({
 });
 const q = (items: SongItem[], currentIndex: number): QueueState => ({ items, currentIndex });
 const ids = (rows: { item: SongItem }[]) => rows.map((r) => r.item.video_id).join();
+
+// --- the island's tasks -------------------------------------------------------------------------
+const lined = queueTasks({
+	sourceName: 'First',
+	currentIndex: 2,
+	items: [
+		{ video_id: 'a', title: 'a', artists: '' },
+		{ video_id: 'b', title: 'b', artists: '' },
+		{ video_id: 'c', title: 'c', artists: '', queued_end: true, queued_from: 'Second' },
+		{ video_id: 'd', title: 'd', artists: '', queued_end: true, queued_from: 'Third' },
+		{ video_id: 'e', title: 'e', artists: '', autoplay: true }
+	]
+});
+if (lined.map((t) => `${t.name}:${t.first}-${t.last}:${t.status}`).join() !== 'First:0-1:done,Second:2-2:playing,Third:3-3:waiting')
+	throw new Error(`FAIL: queue tasks ${JSON.stringify(lined)}`);
 
 // --- one list, in play order -------------------------------------------------------------------
 // What came before, the playing track, what is queued, the rest of the playlist: one run, numbered

@@ -11,7 +11,7 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -34,28 +34,41 @@ fn pack(bands: &[f32]) -> Vec<u8> {
     bands.iter().map(|db| ((db - floor) / -floor * 255.0).round() as u8).collect()
 }
 
-/// Turn the analyzer on (with where to send it, and whether at the fine resolution) or off
-/// (`None`): the player's filter, and the thread that feeds the channel.
+/// Who is looking: window label, its channel, and whether it wants the fine resolution. The main
+/// window's bars and the island's line each come and go on their own.
+static FEEDS: Mutex<Vec<(String, Channel<InvokeResponseBody>, bool)>> = Mutex::new(Vec::new());
+
+/// Turn the analyzer on for `window` (with where to send it, and whether at the fine resolution) or
+/// off (`None`): the player's filter, and the one thread that feeds every channel.
 pub fn set(
     state: Arc<AppState>,
+    window: &str,
     feed: Option<(Channel<InvokeResponseBody>, bool)>,
 ) -> Result<(), String> {
+    // Held throughout: two windows switching at once must reach the player in order.
+    let mut all = FEEDS.lock().unwrap_or_else(|e| e.into_inner());
+    if feed.is_none() && !all.iter().any(|f| f.0 == window) {
+        return Ok(());
+    }
+    all.retain(|f| f.0 != window);
+    all.extend(feed.map(|(feed, fine)| (window.to_string(), feed, fine)));
+    let feeds: Vec<_> = all.iter().map(|f| f.1.clone()).collect();
+    let fine = all.iter().any(|f| f.2);
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let fine = feed.as_ref().is_some_and(|f| f.1);
     #[cfg(target_os = "linux")]
-    let tap = feed.is_some() && crate::pwtap::available();
+    let tap = !feeds.is_empty() && crate::pwtap::available();
     #[cfg(not(target_os = "linux"))]
     let tap = false;
-    state.player.set_spectrum_bands(feed.is_some() && !tap, fine).map_err(|e| e.to_string())?;
-    let Some((feed, _)) = feed else {
+    state.player.set_spectrum_bands(!feeds.is_empty() && !tap, fine).map_err(|e| e.to_string())?;
+    if feeds.is_empty() {
         return Ok(());
-    };
+    }
     std::thread::Builder::new()
         .name("spectrum".into())
         .spawn(move || {
             #[cfg(target_os = "linux")]
             if tap {
-                if listen(&state, &feed, gen, fine) {
+                if listen(&state, &feeds, gen, fine) {
                     return;
                 }
                 // `pw-record` would not run: measure inside mpv after all.
@@ -73,7 +86,9 @@ pub fn set(
                     let bytes = pack(&bands);
                     if bytes != sent {
                         sent.clone_from(&bytes);
-                        let _ = feed.send(InvokeResponseBody::Raw(bytes));
+                        for feed in &feeds {
+                            let _ = feed.send(InvokeResponseBody::Raw(bytes.clone()));
+                        }
                     }
                 }
                 std::thread::sleep(TICK);
@@ -86,7 +101,7 @@ pub fn set(
 /// Feed from the PipeWire stream until switched off (`true`), or give up on it (`false`). What it
 /// hears is already on its way to the speakers, so no [`LEAD`].
 #[cfg(target_os = "linux")]
-fn listen(state: &AppState, feed: &Channel<InvokeResponseBody>, gen: u64, fine: bool) -> bool {
+fn listen(state: &AppState, feeds: &[Channel<InvokeResponseBody>], gen: u64, fine: bool) -> bool {
     use crate::pwtap::{own_streams, Analyzer, Capture};
     /// How often to look for the stream again: the other deck takes over at a track change. Looking
     /// runs `pw-dump` and stalls the feed for a moment, so seldom while samples are arriving.
@@ -127,7 +142,9 @@ fn listen(state: &AppState, feed: &Channel<InvokeResponseBody>, gen: u64, fine: 
         };
         if bytes != sent {
             sent.clone_from(&bytes);
-            let _ = feed.send(InvokeResponseBody::Raw(bytes));
+            for feed in feeds {
+                let _ = feed.send(InvokeResponseBody::Raw(bytes.clone()));
+            }
         }
         std::thread::sleep(TICK);
     }

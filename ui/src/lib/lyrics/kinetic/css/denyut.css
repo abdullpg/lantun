@@ -32,8 +32,11 @@
 	scale: 0;
 	transition: scale 0.55s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.2s;
 }
-.kx .kx-p-denyut p span[data-mark] {
+/* Stronger than the red of a key word, or that word stayed red on its own red disc. */
+.kx .kx-p-denyut [data-shot] p span[data-mark] {
 	color: #fff6f3;
+	/* White only once the red has grown under it. */
+	transition: color 0.15s 0.25s;
 }
 .kx .kx-p-denyut [data-shot] {
 	color: #242022;

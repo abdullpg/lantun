@@ -76,6 +76,13 @@
 }
 .kx .kx-note p {
 	margin: 0;
+	transition: opacity 0.5s ease-out;
+}
+.kx .kx-note p.kx-past {
+	opacity: 0.35;
+}
+.kx .kx-note p.kx-gone {
+	opacity: 0;
 }
 .kx .kx-ink {
 	display: inline-block;
@@ -86,6 +93,9 @@
 }
 .kx .kx-ink {
 	position: relative;
+}
+.kx .kx-ink bdi {
+	display: inline-block;
 }
 .kx .kx-ink svg {
 	position: absolute;

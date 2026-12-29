@@ -7,30 +7,25 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { toast } from '../player/player.svelte';
 import { t } from '../i18n.svelte';
 import { friendlyNetError } from './neterr';
-import { canSelfUpdate, checkBetaUpdate, getSettings, openExternal } from '../api';
-import { isNewer, isPrerelease } from './version';
-import { getVersion } from '@tauri-apps/api/app';
+import { canSelfUpdate, getSettings, openExternal } from '../api';
 
 const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases';
 
 /**
- * This checkout is a fork: the endpoint and pubkey in `tauri.conf.json` are still upstream's
- * (`SimoHypers/limusic`), so a real check would compare this build against *their* releases and,
- * worse, "Update now" would download and install a signed build of upstream's app over this one —
- * genuinely theirs, correctly signed, and not this fork. Off until this fork has its own release
- * feed and signing key. Every check (quiet or Settings' "Check for updates") funnels through
- * `look()`, so this one flag is the single place that turns both off. With it off, Settings'
- * button opens the releases page instead: nothing was checked, so nothing is claimed.
+ * The feed is this fork's `latest.json` and the pubkey in `tauri.conf.json` is this fork's own
+ * (`scripts/release-windows.sh` writes and signs both). Turned off, every check stops at `look()`
+ * and Settings' button opens the releases page instead.
  */
-export const UPDATES_ENABLED: boolean = false;
+export const UPDATES_ENABLED: boolean = true;
 
 /** How often the quiet check repeats while the app stays open. */
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export const updateState = $state({
-	// Set when Latest differs from this build. `rollback` is true when Latest is OLDER than this
-	// build, which is what a pulled release looks like from the inside (see `look()`).
-	available: null as { version: string; rollback: boolean } | null,
+	// Set when a release published after this build was made is out. `notes` are its first lines.
+	available: null as { version: string; notes: string } | null,
+	/** Percent downloaded while installing, `null` while the size is unknown. */
+	progress: null as number | null,
 	canInstall: true, // false on packaged Linux builds; always resolved before `available` is set
 	checking: false, // Settings "Check for updates" is in flight
 	installing: false // downloading/installing the update
@@ -41,67 +36,32 @@ let pending: Update | null = null;
 
 async function look(): Promise<boolean> {
 	if (!UPDATES_ENABLED) return false;
-	let u: Update | null;
-	const beta = (await getSettings()).update_channel === 'beta';
-	const current = await getVersion();
-	try {
-		if (beta) {
-			// The beta pointer, through the same plugin: see `check_beta_update` in commands.rs.
-			const meta = await checkBetaUpdate();
-			u = meta && new Update(meta);
-		} else {
-			// `allowDowngrades` is the rollback lever. Without it the plugin compares
-			// `remote > current`, so once a broken release installs itself there is no way back:
-			// marking an older release Latest moves nobody, and the only fix is shipping another
-			// release on top of the broken one. With it the plugin's own comparator becomes
-			// `remote != current` (tauri-plugin-updater 2.10.1, `commands.rs`), so whatever release is
-			// marked Latest is what every client converges on, newer or older. A rollback is
-			// `gh release edit <good-tag> --latest`, plus demoting the pulled release to a prerelease
-			// for the fallback below.
-			//
-			// It has to be armed in the release that might need rescuing, not the rescue: a build
-			// without it never takes a downgrade, so this only protects releases from 1.0.0 on.
-			//
-			// What makes it safe is that nothing moves until the owner moves Latest, and the release
-			// workflows only flip Latest once all three platforms are in its latest.json, so Latest is
-			// always a complete, signed release. Once a client is on it, `remote != current` is false
-			// and it stays put: no loop.
-			//
-			// Not on a prerelease build. That is someone who left the beta channel while on an RC, and
-			// they stay on it until stable passes it (1.1.0 > 1.1.0-rc.2 in the plugin's semver)
-			// instead of being offered a downgrade to the last release. A dev build after the version
-			// bump is the other build ahead of Latest; it gets the rollback banner, which only costs a
-			// banner in dev.
-			u = await check({ allowDowngrades: !isPrerelease(current) });
-		}
-	} catch (e) {
-		// The plugin resolves this platform's entry in latest.json BEFORE it compares versions, so a
-		// release whose manifest is missing the entry (a CI leg failed, or is still running) makes
-		// every check throw. v0.6.6 shipped without `darwin-aarch64` and silently left every Mac with
-		// no update prompt until a later release fixed the manifest — upstream's releases API was the
-		// fallback for that, back when this build still pointed at upstream's feed at all
-		// (`UPDATES_ENABLED` above). Unreachable while it's off; nothing to fall back to otherwise.
-		console.error('update check failed', e);
-		return false;
-	}
-	if (u) {
+	// The version is day-month-time, so it does not only go up (1 January sorts below 27 December):
+	// any different version counts, then the publish date decides. That also keeps a local build
+	// that is ahead of the last release from being offered the older one.
+	const u: Update | null = await check({ allowDowngrades: true });
+	const published = Date.parse(String(u?.rawJson.pub_date ?? ''));
+	if (u && published > __BUILD_TIME__) {
 		pending = u;
 		// Before `available`, so the banner never renders with the wrong button for a frame. On the
 		// (unlikely) IPC failure, fall back to the download link: it works everywhere, while
 		// "Update now" on a packaged build does not.
 		updateState.canInstall = await canSelfUpdate().catch(() => false);
-		updateState.available = { version: u.version, rollback: isNewer(u.currentVersion, u.version) };
+		updateState.available = { version: u.version, notes: (u.body ?? '').trim() };
 		return true;
 	}
 	return false;
 }
 
-/** The line announcing an available version. A rollback worded as "Version 0.8.2 is available!"
- *  to someone on 1.0.0 reads as a bug, so it says what is actually happening. */
-export function availableMessage(a: { version: string; rollback: boolean }): string {
-	return t(a.rollback ? 'settings.about.rollback_available' : 'settings.about.update_available', {
-		version: a.version
-	});
+export function availableMessage(a: { version: string }): string {
+	return t('settings.about.update_available', { version: a.version });
+}
+
+/** The install button's words: the percent once the download says how big it is. */
+export function installLabel(): string {
+	if (!updateState.installing) return t('settings.about.install_update');
+	const p = updateState.progress;
+	return p === null ? t('common.loading') : `${p}%`;
 }
 
 /** On app open, and every `QUIET_INTERVAL_MS` after: show the update banner if one exists, stay
@@ -179,7 +139,15 @@ export async function installUpdate() {
 			updateState.installing = false;
 			return;
 		}
-		await pending.downloadAndInstall();
+		let total = 0;
+		let got = 0;
+		updateState.progress = null;
+		await pending.downloadAndInstall((e) => {
+			if (e.event === 'Started') total = e.data.contentLength ?? 0;
+			else if (e.event === 'Progress') got += e.data.chunkLength;
+			if (total) updateState.progress = Math.min(100, Math.round((got / total) * 100));
+		});
+		// Windows closes the app for the installer and reopens it itself; this is for the rest.
 		await relaunch();
 	} catch (e) {
 		toast.error(t('toasts.update_failed', { error: String(e) }));

@@ -160,7 +160,7 @@ pub(super) async fn best_saved(state: &AppState, req: &LyricsRequest, order: &[&
         .filter_map(|(_, json)| from_saved(&json?))
         .filter(|l| (l.synced || l.instrumental) && !overruns(l, req.duration))
         .collect();
-    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() == Some("true");
+    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() != Some("false");
     let Some(best) = pick_best(&answers, req.duration, prefer_words) else { return };
     let best = &answers[best];
     if current.as_ref().is_some_and(|c| c.provider == best.provider) {

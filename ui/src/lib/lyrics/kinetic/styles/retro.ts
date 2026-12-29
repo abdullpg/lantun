@@ -1,7 +1,7 @@
 // Real things from an attic (CC0 photographs, `static/retro`), a new one each section, and the words
 // put on each the way it takes words: typed on the sheet, written on the cassette's label or the
 // record sleeve, lit on the tube.
-import { sectionsOf } from '../core.ts';
+import { sectionsOf, writing } from '../core.ts';
 import { OUT, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 const SETS = ['ketik', 'kaset', 'sampul', 'tv'] as const;
@@ -42,14 +42,17 @@ export function retro({ host, tl, calm }: Room): Scene {
 	};
 
 	/** Each word lands as this thing would put it there. */
-	const land = (el: HTMLElement, ms: number) => {
+	const land = (el: HTMLElement, k: number, ms: number) => {
 		if (calm) return;
-		const lasts = Math.max(160, Math.min(620, ms));
+		const at = writing(spans.map((s) => s.textContent!), k, ms, tl.timed);
 		if (set === 'ketik') {
 			const keys = [...el.children] as HTMLElement[];
-			keys.forEach((key, k) => key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: (k * lasts * 0.8) / keys.length, fill: 'backwards' }));
-			// The type bar strikes: the whole sheet gives a little.
-			area.animate([{ translate: '0.14cqw 0' }, { translate: '0 0' }], { duration: 110, easing: OUT });
+			keys.forEach((key, n) => {
+				const delay = at.delay + (n * at.lasts) / keys.length;
+				key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'backwards' });
+				// The type bar strikes: the whole sheet gives a little, every few letters.
+				if (n % 3 === 0) area.animate([{ translate: '0.14cqw 0' }, { translate: '0 0' }], { duration: 110, delay, easing: OUT });
+			});
 		} else if (set === 'tv') {
 			el.animate([{ opacity: 0, translate: '-0.3em 0', filter: 'blur(0.16em)' }, { opacity: 0.7, translate: '0.08em 0' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], {
 				duration: 240,
@@ -57,7 +60,7 @@ export function retro({ host, tl, calm }: Room): Scene {
 			});
 		} else
 			// A marker crossing the label, left to right: quick, or a half-drawn word reads as a cut one.
-			el.animate([{ clipPath: 'inset(-20% 100% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% -5%)' }], { duration: Math.min(lasts, 220), easing: 'linear' });
+			el.animate([{ clipPath: 'inset(-20% 100% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% -5%)' }], { duration: Math.min(at.lasts, 220), delay: at.delay, fill: 'backwards', easing: 'linear' });
 	};
 
 	return {
@@ -100,7 +103,7 @@ export function retro({ host, tl, calm }: Room): Scene {
 			spans.slice(0, upto).forEach((el, k) => {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
-				land(el, tl.timed ? w.end - w.start : 300 + k * 90);
+				land(el, k, w.end - w.start);
 			});
 			return i >= 0 ? spans[Math.min(upto, spans.length) - 1] : undefined;
 		},

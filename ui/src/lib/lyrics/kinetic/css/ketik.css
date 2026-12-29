@@ -209,6 +209,11 @@
 	transition: scale 0.5s cubic-bezier(0.34, 1.6, 0.64, 1);
 	animation: kx-turnabout 9s cubic-bezier(0.5, 0, 0.3, 1) infinite alternate;
 }
+/* The typed line starts at the left edge: the gem stays further off it, and fainter. */
+.kx .kx-lay-line .kx-gem {
+	left: -62cqh;
+	opacity: 0.55;
+}
 .kx .kx-lay-column .kx-gem {
 	left: calc(14cqw - 30cqh);
 	background: linear-gradient(160deg, oklch(0.9 0.08 var(--kx-h)), oklch(0.66 0.16 var(--kx-h)));

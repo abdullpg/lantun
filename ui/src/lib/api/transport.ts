@@ -10,6 +10,16 @@ export const search = (query: string, recordHistory = false) =>
 	invoke<SongItem[]>('search', { query, recordHistory });
 /** Songs on this machine matching the query, for when YouTube can't be reached. */
 export const searchOffline = (query: string) => invoke<SongItem[]>('search_offline', { query });
+/** A song as Deezer or Apple lists it (`search_catalogs`). */
+export interface CatalogHit {
+	source: 'deezer' | 'apple';
+	title: string;
+	artists: string;
+	duration_secs: number | null;
+	cover: string | null;
+	url: string;
+}
+export const searchCatalogs = (query: string) => invoke<CatalogHit[]>('search_catalogs', { query });
 export interface LyricHit {
 	song: SongItem;
 	line: string;

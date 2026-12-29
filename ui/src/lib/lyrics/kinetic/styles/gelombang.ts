@@ -3,7 +3,8 @@
 import { sectionsOf } from '../core.ts';
 import { OUT, fit, lean, make, spring, type Room, type Scene } from './common.ts';
 
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
+/** `hue` is the cover's: the sea is lit in the song's own colours. */
+type Draw = (g: CanvasRenderingContext2D, w: number, h: number, t: number, hue: number) => void;
 
 const trace = (g: CanvasRenderingContext2D, from: number, to: number, step: number, point: (s: number) => [number, number]) => {
 	g.beginPath();
@@ -12,13 +13,13 @@ const trace = (g: CanvasRenderingContext2D, from: number, to: number, step: numb
 };
 
 /** Lines that run across and turn down at a corner, one inside the other, shivering. */
-const corners: Draw = (g, w, h, t) => {
-	// A warm pool under the words and a cool one over the corner, both wandering.
-	for (const [cx, cy, rgb] of [[0.16, 0.7, '255 132 60'], [0.84, 0.18, '96 72 255']] as const) {
+const corners: Draw = (g, w, h, t, hue) => {
+	// A light pool under the words and a deep one over the corner, both wandering.
+	for (const [cx, cy, lc] of [[0.16, 0.7, `0.7 0.09 ${hue + 40}`], [0.84, 0.18, `0.48 0.11 ${hue}`]] as const) {
 		const x = w * (cx + Math.sin(t * 0.19 + cy * 7) * 0.08);
 		const light = g.createRadialGradient(x, h * cy, 0, x, h * cy, w * 0.52);
-		light.addColorStop(0, `rgb(${rgb} / 0.46)`);
-		light.addColorStop(1, `rgb(${rgb} / 0)`);
+		light.addColorStop(0, `oklch(${lc} / 0.42)`);
+		light.addColorStop(1, `oklch(${lc} / 0)`);
 		g.fillStyle = light;
 		g.fillRect(0, 0, w, h);
 	}
@@ -37,12 +38,12 @@ const corners: Draw = (g, w, h, t) => {
 };
 
 /** Contour lines over hills, blue light pooling in the hollows. */
-const hills: Draw = (g, w, h, t) => {
+const hills: Draw = (g, w, h, t, hue) => {
 	for (const [cx, cy, r, a] of [[0.62, 0.32, 0.34, 0.55], [0.82, 0.74, 0.28, 0.45], [0.2, 0.88, 0.3, 0.3]]) {
 		const x = w * (cx + Math.sin(t * 0.23 + cy * 9) * 0.05);
 		const light = g.createRadialGradient(x, h * cy, 0, x, h * cy, w * r);
-		light.addColorStop(0, `rgb(30 60 255 / ${a})`);
-		light.addColorStop(1, 'rgb(30 60 255 / 0)');
+		light.addColorStop(0, `oklch(0.48 0.12 ${hue} / ${a})`);
+		light.addColorStop(1, `oklch(0.48 0.12 ${hue} / 0)`);
 		g.fillStyle = light;
 		g.fillRect(0, 0, w, h);
 	}
@@ -58,20 +59,20 @@ const hills: Draw = (g, w, h, t) => {
 	}
 };
 
-/** Northern lights over a sea of wire. */
-const aurora: Draw = (g, w, h, t) => {
+/** Northern lights over a sea of wire, in sea colours: neon green and magenta read as a template. */
+const aurora: Draw = (g, w, h, t, hue) => {
 	const horizon = h * 0.46;
 	for (let k = 0; k < 22; k++) {
 		const x = ((k + 0.5) / 22) * w + Math.sin(t * 0.31 + k * 2.1) * w * 0.03;
 		const tall = horizon * (0.55 + 0.4 * Math.sin(t * 0.5 + k * 1.7));
 		// A soft curtain, not a bar: a round glow stretched tall, fading on every side.
-		const tint = k % 5 ? '60 230 160' : '215 50 200';
+		const tint = `0.7 0.09 ${k % 5 ? hue : hue + 50}`;
 		g.save();
 		g.translate(x, horizon - tall * 0.38);
 		g.scale(w * 0.075, tall * 0.7);
 		const sky = g.createRadialGradient(0, 0.3, 0, 0, 0, 1);
-		sky.addColorStop(0, `rgb(${tint} / 0.34)`);
-		sky.addColorStop(1, `rgb(${tint} / 0)`);
+		sky.addColorStop(0, `oklch(${tint} / 0.34)`);
+		sky.addColorStop(1, `oklch(${tint} / 0)`);
 		g.fillStyle = sky;
 		g.fillRect(-1, -1, 2, 2);
 		g.restore();
@@ -79,7 +80,7 @@ const aurora: Draw = (g, w, h, t) => {
 	g.lineWidth = h * 0.0018;
 	for (let i = 1; i <= 34; i++) {
 		const near = (i / 34) ** 2;
-		g.strokeStyle = `rgb(${190 + 50 * near} ${170 + 40 * near} 255 / ${0.2 + 0.6 * near})`;
+		g.strokeStyle = `rgb(${170 + 60 * near} ${190 + 50 * near} ${225 + 25 * near} / ${0.2 + 0.6 * near})`;
 		trace(g, 0, w, 10, (x) => {
 			const u = (x - w / 2) / (0.25 + near);
 			return [x, horizon + near * (h - horizon) + (Math.sin(u * 0.02 + t * 1.1 + i) + Math.sin(u * 0.047 - t * 0.7 + i * 2.3)) * h * 0.022 * near];
@@ -90,7 +91,7 @@ const aurora: Draw = (g, w, h, t) => {
 const SCAPES: [Draw, string][] = [
 	[corners, '#ece6d4'],
 	[hills, '#d8f4ff'],
-	[aurora, '#8dff86']
+	[aurora, '#e6f4f0']
 ];
 
 // Every line frames the sea anew and takes its own place on it: [where the words stand, zoom, turn].
@@ -114,7 +115,7 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 	let due = 0;
 	const paint = () => {
 		g.clearRect(0, 0, canvas.width, canvas.height);
-		scape[0](g, canvas.width, canvas.height, t);
+		scape[0](g, canvas.width, canvas.height, t, Number(getComputedStyle(host).getPropertyValue('--kx-h')) || 230);
 	};
 	return {
 		show(i) {
@@ -134,7 +135,8 @@ export function gelombang({ host, tl, light, calm }: Room): Scene {
 			const old = tl.words[at];
 			at = i;
 			const text = (x: { text: string }) => x.text;
-			before.textContent = old ? text(old) : '';
+			// The same words again, as a refrain has them, would stand twice on top of each other.
+			before.textContent = old && text(old) !== text(w) ? text(old) : '';
 			now.textContent = text(w);
 			now.style.fontSize = '';
 			if (tl.timed) fit(now, host, 0.82);

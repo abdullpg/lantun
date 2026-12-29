@@ -205,7 +205,7 @@ pub(super) fn refresh_stale(state: &AppState, req: &LyricsRequest, cached: &Lyri
         return;
     }
     let order = provider_order(state.db.get_setting("lyrics_providers").as_deref());
-    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() == Some("true");
+    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() != Some("false");
     let Some(kind) = recheck_due(cached, age_secs, &order, prefer_words) else { return };
     // Stamped before the request leaves, not when it answers: every lyrics view asks for the song
     // on its own, and the second one must find nothing due. It also makes this one request per

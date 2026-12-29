@@ -1,7 +1,7 @@
 // Tiers of heavy type over the song's cover (sharp in one spot, soft round it), after the reference
 // videos 20 and 22: each tier its own size and colour, typed letter by letter, the whole block
 // smeared away sideways when the next one comes. Face and palette change with the section.
-import { sectionsOf } from '../core.ts';
+import { sectionsOf, writing } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
 
 /** `turn` is how far the block is seen from one side, `roll` how it sits, in degrees. */
@@ -102,11 +102,11 @@ export function lensa({ host, tl, calm }: Room): Scene {
 				el.parentElement!.classList.add('kx-hit');
 				if (calm) return;
 				const letters = [...el.children] as HTMLElement[];
-				const lasts = Math.max(90, Math.min(420, tl.timed ? w.end - w.start : 300));
+				const at = writing(spans.map((s) => s.textContent!), k, w.end - w.start, tl.timed);
 				letters.forEach((letter, n) =>
 					letter.animate([{ opacity: 0, translate: '-0.12em 0' }, { opacity: 1, translate: '0 0' }], {
 						duration: 90,
-						delay: (tl.timed ? 0 : k * 90) + (n * lasts) / letters.length,
+						delay: at.delay + (n * at.lasts) / letters.length,
 						fill: 'backwards'
 					})
 				);

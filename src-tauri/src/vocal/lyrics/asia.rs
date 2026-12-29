@@ -51,6 +51,110 @@ pub(super) fn title_fits(ours: &str, theirs: Option<&str>) -> bool {
         || strsim::normalized_levenshtein(&a, &b) >= 0.5
 }
 
+/// lrcmux.dev: a free aggregator, word-timed from Deezer and Kugou.
+pub(super) const LRCMUX_URL: &str = "https://api.lrcmux.dev/get";
+
+#[derive(Debug, Deserialize)]
+pub(super) struct Mux {
+    #[serde(default)]
+    track: MuxTrack,
+    #[serde(default)]
+    meta: MuxMeta,
+    #[serde(default)]
+    lines: Vec<MuxLine>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MuxTrack {
+    title: Option<String>,
+    duration: Option<f64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MuxMeta {
+    #[serde(default)]
+    source: MuxSource,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MuxSource {
+    name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MuxLine {
+    #[serde(default)]
+    text: String,
+    start: u64,
+    end: Option<u64>,
+    #[serde(default)]
+    words: Vec<MuxWord>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MuxWord {
+    text: String,
+    start: u64,
+    end: u64,
+}
+
+pub(super) async fn lrcmux_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
+    let resp = crate::http::client()
+        .get(LRCMUX_URL)
+        .query(&[
+            ("title", req.title.as_str()),
+            ("artist", req.artists.as_str()),
+            ("level", "word"),
+            ("format", "json"),
+        ])
+        .header("User-Agent", LRCLIB_UA)
+        .timeout(Duration::from_secs(9))
+        .send()
+        .await?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    Ok(mux_to_lyrics(resp.error_for_status()?.json().await?, req))
+}
+
+/// `None` when the answer is another song: it has to agree on name and length.
+pub(super) fn mux_to_lyrics(m: Mux, req: &LyricsRequest) -> Option<Lyrics> {
+    let off = req
+        .duration
+        .filter(|d| *d > 0.0)
+        .zip(m.track.duration)
+        .is_some_and(|(a, b)| (a - b).abs() > MATCH_TOLERANCE_SECS);
+    if off || !title_fits(&req.title, m.track.title.as_deref()) {
+        return None;
+    }
+    let source = match m.meta.source.name {
+        Some(name) => format!("lrcmux ({name})"),
+        None => "lrcmux".into(),
+    };
+    let lines = m
+        .lines
+        .into_iter()
+        .map(|l| LyricLine {
+            time_ms: Some(l.start),
+            end_time_ms: l.end,
+            words: (!l.words.is_empty()).then(|| {
+                l.words
+                    .into_iter()
+                    .map(|w| LyricWord {
+                        text: w.text,
+                        start_ms: w.start,
+                        end_ms: w.end,
+                        bg: false,
+                    })
+                    .collect()
+            }),
+            text: l.text,
+            ..Default::default()
+        })
+        .collect();
+    from_parsed(&source, lines)
+}
+
 /// Netease Cloud Music provider (supports LRC, word timestamps, & translations)
 pub(super) async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
     let query = format!("{} {}", req.title, req.artists);
@@ -83,7 +187,8 @@ pub(super) async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, r
 
     let l_resp = get_json(
         crate::http::client()
-            .get(format!("https://music.163.com/api/song/lyric?id={id}&lv=1&kv=1&tv=-1"))
+            // `/v1` also answers `yrc`, Netease's word-timed lyric.
+            .get(format!("https://music.163.com/api/song/lyric/v1?id={id}&lv=0&kv=0&tv=0&yv=0"))
             .header("User-Agent", LRCLIB_UA)
             .header("Referer", "https://music.163.com/"),
     )
@@ -93,27 +198,87 @@ pub(super) async fn netease_get(req: &LyricsRequest) -> Result<Option<Lyrics>, r
     let klyric_str = l_resp.pointer("/klyric/lyric").and_then(|v| v.as_str());
     let tlyric_str = l_resp.pointer("/tlyric/lyric").and_then(|v| v.as_str());
 
-    if let Some(lrc) = lrc_str {
-        let mut lines = parse_lrc_or_ttml(lrc);
+    let yrc = l_resp.pointer("/yrc/lyric").and_then(|v| v.as_str());
+    let mut lines = yrc.map(parse_yrc).unwrap_or_default();
+    if lines.is_empty() {
+        let Some(lrc) = lrc_str else { return Ok(None) };
+        lines = parse_lrc_or_ttml(lrc);
         if let Some(klrc) = klyric_str {
-            let klines = parse_lrc_or_ttml(klrc);
-            lines = lrc_mux(lines, klines);
+            lines = lrc_mux(lines, parse_lrc_or_ttml(klrc));
         }
-        if let Some(tlrc) = tlyric_str {
-            let tlines = parse_lrc(tlrc);
-            for l in &mut lines {
-                if let Some(t_time) = l.time_ms {
-                    if let Some(tl) = tlines.iter().find(|t| t.time_ms == Some(t_time)) {
-                        if !tl.text.trim().is_empty() {
-                            l.translation = Some(tl.text.clone());
-                        }
-                    }
-                }
+    }
+    if let Some(tlrc) = tlyric_str {
+        translate_near(&mut lines, &parse_lrc(tlrc));
+    }
+    Ok(from_parsed("Netease Cloud Music", lines))
+}
+
+/// Netease's translation is timed like its LRC, which sits a little off the word-timed lines.
+pub(super) fn translate_near(lines: &mut [LyricLine], translated: &[LyricLine]) {
+    for l in lines {
+        let Some(at) = l.time_ms else { continue };
+        let near = translated
+            .iter()
+            .filter(|t| !t.text.trim().is_empty())
+            .filter_map(|t| Some((t.time_ms?.abs_diff(at), t)))
+            .min_by_key(|(gap, _)| *gap);
+        if let Some((gap, t)) = near {
+            if gap <= 600 {
+                l.translation = Some(t.text.clone());
             }
         }
-        return Ok(from_parsed("Netease Cloud Music", lines));
     }
-    Ok(None)
+}
+
+/// `[start,length](start,length,0)word...`, times absolute. The credit lines on top are JSON and
+/// fail the `[` test.
+pub(super) fn parse_yrc(yrc: &str) -> Vec<LyricLine> {
+    let mut lines = Vec::new();
+    for raw in yrc.lines() {
+        let Some((head, body)) = raw.trim().strip_prefix('[').and_then(|r| r.split_once(']'))
+        else {
+            continue;
+        };
+        let Some(start) = head.split_once(',').and_then(|(s, _)| s.parse::<u64>().ok()) else {
+            continue;
+        };
+        let mut words: Vec<LyricWord> = Vec::new();
+        // A `(` in the lyric itself is not a time tag: its text goes back onto the word before.
+        for part in body.split('(') {
+            let tag = part.split_once(')').and_then(|(times, text)| {
+                let mut times = times.split(',').map(str::parse::<u64>);
+                let (at, length) = (times.next()?.ok()?, times.next()?.ok()?);
+                times.next()?.ok()?;
+                Some((at, length, text))
+            });
+            match (tag, words.last_mut()) {
+                (Some((at, length, text)), _) => words.push(LyricWord {
+                    text: text.to_owned(),
+                    start_ms: at,
+                    end_ms: at.saturating_add(length),
+                    bg: false,
+                }),
+                (None, Some(w)) if !part.is_empty() => {
+                    w.text.push('(');
+                    w.text.push_str(part);
+                }
+                (None, _) => {}
+            }
+        }
+        let Some(end) = words.last().map(|w| w.end_ms) else { continue };
+        let text = words.iter().map(|w| w.text.as_str()).collect::<String>().trim().to_owned();
+        lines.push(LyricLine {
+            time_ms: Some(start),
+            end_time_ms: Some(end),
+            words: Some(words),
+            text,
+            ..Default::default()
+        });
+    }
+    if lines.len() < 4 {
+        lines.clear();
+    }
+    lines
 }
 
 /// QQ Music provider. `client_search_cp`, the search this used to call, answers 500 to everything

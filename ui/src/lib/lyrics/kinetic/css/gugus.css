@@ -1,0 +1,55 @@
+/* Gugus: one word large, the words just sung small above it. */
+.kx .kx-gugus {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	text-align: center;
+	font-family: 'Kx Grot', sans-serif;
+	font-weight: 800;
+	color: var(--kx-ink, var(--foreground));
+	text-shadow: 0 0.04em 0.3em var(--kx-bg, var(--background));
+}
+.kx .kx-gugus-set {
+	position: relative;
+}
+.kx .kx-gugus b {
+	display: inline-block;
+	font-size: min(20cqw, 34cqh);
+	line-height: 0.95;
+	letter-spacing: -0.04em;
+	white-space: nowrap;
+}
+.kx .kx-gugus .kx-lockup {
+	display: block;
+	font-style: normal;
+	line-height: 0.98;
+	white-space: nowrap;
+}
+/* Hung from the top of the big word, so the big word never shifts as they come and go. */
+.kx .kx-gugus-trail {
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	font-size: min(5.5cqw, 9cqh);
+	line-height: 1.05;
+	white-space: nowrap;
+	color: oklch(0.78 0.15 var(--kx-h, 250));
+}
+.kx .kx-gugus-trail i {
+	font-style: normal;
+	font-size: 0.5em;
+	opacity: 0.65;
+}
+.kx .kx-gugus-trail i:nth-last-child(2) {
+	font-size: 0.7em;
+	opacity: 0.85;
+}
+.kx .kx-gugus-trail i:last-child {
+	font-size: 1em;
+	opacity: 1;
+}

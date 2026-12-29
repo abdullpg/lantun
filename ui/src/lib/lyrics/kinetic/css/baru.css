@@ -13,9 +13,13 @@
 	white-space: nowrap;
 	font: 400 min(22cqw, 46cqh) / 1.05 var(--kx-lyric, 'Kx Poster', sans-serif);
 	text-transform: uppercase;
-	/* The bloom of a lamp through a lens. */
-	filter: drop-shadow(0 0 0.8cqh rgb(255 255 255 / 0.3)) drop-shadow(0 0 2.4cqh var(--kx-tint));
+	/* A tight rim; the bloom is kept for the chorus. */
+	filter: drop-shadow(0 0 0.5cqh rgb(255 255 255 / 0.22));
 	will-change: transform, opacity;
+}
+/* The bloom of a lamp through a lens. */
+.kx[data-chorus] .kx-lit {
+	filter: drop-shadow(0 0 0.8cqh rgb(255 255 255 / 0.3)) drop-shadow(0 0 2.4cqh var(--kx-tint));
 }
 .kx .kx-lit i {
 	font-style: normal;
@@ -267,6 +271,19 @@
 	inset: 0;
 	border-radius: 50%;
 	background: conic-gradient(from 300deg, transparent, rgb(190 214 255 / 0.4) 25deg, rgb(255 214 232 / 0.35) 45deg, transparent 80deg 185deg, rgb(255 255 255 / 0.45) 205deg, transparent 240deg);
+	/* The disc turns under the lamp: the glint goes round, what is written on it stays readable. */
+	animation: kx-glint 12s linear infinite;
+}
+.kx-stage[data-calm] .kx .kx-cd-shine {
+	animation: none;
+}
+.kx-stage[data-still] .kx .kx-cd-shine {
+	animation-play-state: paused;
+}
+@keyframes kx-glint {
+	to {
+		rotate: 1turn;
+	}
 }
 .kx .kx-cd-art {
 	position: absolute;

@@ -534,7 +534,7 @@ pub(super) const PLAYLIST_IMAGE_UPLOAD: &str = "playlist_image_upload/playlist_c
 /// Timeouts and connect failures are left alone: those really are try-again.
 pub(super) fn cover_refusal(e: Error) -> Error {
     match &e {
-        Error::SessionExpired | Error::Other(_) => Error::CoverRefused,
+        Error::SessionExpired | Error::Refused | Error::Other(_) => Error::CoverRefused,
         Error::Http(h) if h.status().is_some() => Error::CoverRefused,
         _ => e,
     }

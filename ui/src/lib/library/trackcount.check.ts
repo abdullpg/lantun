@@ -3,7 +3,7 @@
 //     node --experimental-strip-types ui/src/lib/library/trackcount.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
-import { subtitleCount, withSubtitleCount } from './trackcount.ts';
+import { isCountOnly, subtitleCount, withSubtitleCount } from './trackcount.ts';
 
 function eq<T>(got: T, want: T, what: string): void {
 	if (got !== want) throw new Error(`FAIL: ${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
@@ -15,6 +15,9 @@ eq(subtitleCount('601 views • 305 tracks • 18+ hours'), 305, 'public playlis
 eq(subtitleCount('214K views • 1,682 tracks • 102+ hours'), 1682, 'abbreviated views');
 eq(subtitleCount('18 songs • 1 hour, 8 minutes'), 18, 'album');
 eq(subtitleCount('1 song'), 1, 'no duration');
+eq(isCountOnly('131 tracks'), true, 'your own playlist');
+eq(isCountOnly('Someone • 31 tracks'), false, 'someone else’s');
+eq(isCountOnly('Auto playlist'), false, 'no count');
 eq(subtitleCount('12 views • 트랙 305개 • 18시간 이상'), 305, 'number after the word');
 eq(subtitleCount('1 682 titres • 102+ heures'), 1682, 'space grouping');
 eq(subtitleCount('Playlist • Someone • 2024'), undefined, 'no count');

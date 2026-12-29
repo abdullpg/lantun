@@ -2,7 +2,7 @@
 // for (`shotOf` in `../core.ts`), never the same one twice running.
 import { shotOf, type Shot } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
-import { inside, key, lockup, sheet, sung, thing, turn } from './posters.ts';
+import { inside, key, lockup, sheet, sung, turn } from './posters.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 const draw = <K extends keyof SVGElementTagNameMap>(tag: K, set: Record<string, string>, into?: Element) => {
@@ -25,7 +25,6 @@ function along(svg: SVGElement, d: string, texts: string[], length: number, size
 		return word;
 	});
 }
-const beside = (into: HTMLElement, row: number) => ['a', 'b'].forEach((side, k) => thing(into, row + k, `kx-p-near kx-p-near-${side}`));
 const RED: readonly Shot[] = ['jalan', 'jam'];
 
 export function denyut(room: Room): Scene {
@@ -37,9 +36,13 @@ export function denyut(room: Room): Scene {
 	let spans: Element[] = [];
 	return sung(room, {
 		build(texts, row) {
-			const { next, come } = turn(room, on.field, line, row);
-			line = next;
 			shot = shotOf(texts, row + (room.lap ?? 0), shot);
+			// The paper turns red or back, or a marked word would lose its disc: the old line goes at once.
+			const repaint = on.field.hasAttribute('data-red') !== RED.includes(shot);
+			const { next, come } = turn(room, on.field, line, row, repaint || !!line?.querySelector('[data-mark]'));
+			line = next;
+			// The new words wait for the colour under them.
+			if (repaint && !room.calm) next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: RED.includes(shot) ? 180 : 60, fill: 'backwards' });
 			next.dataset.shot = shot;
 			// A loud shot grows out of the mark left on the last word; a quiet one takes the mark back.
 			on.field.toggleAttribute('data-red', RED.includes(shot));
@@ -82,14 +85,14 @@ export function denyut(room: Room): Scene {
 					const word = words.appendChild(make('span', ''));
 					word.append(...[...t].map((c, j) => {
 						const letter = make('b', c);
-						letter.style.rotate = `${((k + j) * 47) % 29 - 14}deg`;
-						letter.style.translate = `0 ${(((k + j) * 31) % 7 - 3) * 0.05}em`;
+						// Scattered, still a word: more than this and the letters rode over each other.
+						letter.style.rotate = `${((k + j) * 47) % 13 - 6}deg`;
+						letter.style.translate = `0 ${(((k + j) * 31) % 7 - 3) * 0.02}em`;
 						return letter;
 					}));
 					return word;
 				});
 				next.appendChild(words);
-				beside(next, row);
 				inside(words, [wide * 0.8, high * 0.8]);
 			} else {
 				spans = set();
@@ -101,15 +104,15 @@ export function denyut(room: Room): Scene {
 				}
 				else if (shot === 'jalan') {
 					inside(words, [wide * 0.82, high * 0.72]);
-					beside(next, row);
 				}
 				else {
 					inside(words, [wide * (shot === 'satu' ? 0.9 : 0.66), high * (shot === 'satu' ? 0.8 : 0.6)]);
 					if (shot === 'lingkar') {
 						const loop = draw('svg', { viewBox: '0 0 200 100', class: 'kx-p-loop' }, next);
-						draw('path', { d: 'M22 30C60-4 170 2 190 42C204 80 130 98 78 94C26 90-2 70 8 48C18 24 70 6 132 12', pathLength: '1' }, loop);
+						// Drawn once the last word is there: round words not yet shown it stood empty.
+						const sungBy = room.tl.rows[row];
+						draw('path', { d: 'M22 30C60-4 170 2 190 42C204 80 130 98 78 94C26 90-2 70 8 48C18 24 70 6 132 12', pathLength: '1', style: `animation-delay:${sungBy[sungBy.length - 1].start - sungBy[0].start + 150}ms` }, loop);
 						draw('circle', { cx: '168', cy: '18', r: '3.4' }, loop);
-						beside(next, row);
 					}
 				}
 			}
@@ -119,7 +122,13 @@ export function denyut(room: Room): Scene {
 		lit(el, k) {
 			// The last word of a line is marked, and that mark is where the next colour grows from.
 			if (k !== spans.length - 1 || !(el instanceof HTMLElement) || !line || RED.includes(shot!)) return;
-			const [to, from] = [el.getBoundingClientRect(), on.field.getBoundingClientRect()];
+			// Where the word that carries the line is red and is not this one, the disc would swallow it.
+			const red = shot === 'lingkar' || shot === 'satu' ? line.querySelector('.kx-p-key') : null;
+			if (red && red !== el) return;
+			// The letters, not the box: a word set on its own row is as wide as the whole line.
+			const letters = document.createRange();
+			letters.selectNodeContents(el);
+			const [to, from] = [letters.getBoundingClientRect(), on.field.getBoundingClientRect()];
 			// The field may be shot at an angle: only its own width says how big a screen px is.
 			const k2 = on.field.offsetWidth / Math.max(1, from.width);
 			// Put in place unseen, then grown: it does not travel there.
@@ -129,7 +138,9 @@ export function denyut(room: Room): Scene {
 			void disc.offsetWidth;
 			disc.style.transition = '';
 			disc.style.opacity = '1';
-			disc.style.scale = String((to.width * k2 * 1.3) / Math.max(1, disc.offsetWidth));
+			// An oval the size of the word: a circle as wide as a long one took in the lines round it.
+			const across = Math.max(1, disc.offsetWidth);
+			disc.style.scale = `${(to.width * k2 * 1.2) / across} ${(to.height * k2 * 1.2) / across}`;
 			el.setAttribute('data-mark', '');
 		}
 	});

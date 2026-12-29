@@ -61,7 +61,7 @@ export function strip({ host, tl, light, calm }: Room): Scene {
 				if (calm) return;
 				const side = [...band.parentElement!.children].indexOf(band) % 2 ? 1 : -1;
 				if (first) band.animate([{ opacity: 0, translate: `${side * 60}cqw 0` }, { opacity: 1 }], { duration: 560, easing: spring() });
-				else el.animate([{ opacity: 0, scale: 1.8 }, { opacity: 1 }], { duration: 300, delay: tl.timed ? 0 : k * 60, easing: OUT, fill: 'backwards' });
+				else el.animate([{ opacity: 0, scale: 1.25 }, { opacity: 1 }], { duration: 300, delay: tl.timed ? 0 : k * 60, easing: OUT, fill: 'backwards' });
 			});
 			return i >= 0 ? spans[w.n] : undefined;
 		},

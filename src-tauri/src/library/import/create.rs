@@ -186,7 +186,7 @@ pub(super) async fn add_all(
 /// lost connection. Halving the batch on one would only spend writes on it.
 pub(super) fn stops_adding(e: &innertube::Error) -> bool {
     match e {
-        innertube::Error::SessionExpired => true,
+        innertube::Error::SessionExpired | innertube::Error::Refused => true,
         innertube::Error::Http(h) => {
             pushed_back(e) || h.status().map_or(true, |s| s.is_server_error())
         }

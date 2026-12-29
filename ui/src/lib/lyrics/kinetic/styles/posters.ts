@@ -1,7 +1,7 @@
 // Four poster looks (`../css/posters.css`): a stacked block, a printed sheet, pastel balloons and a
 // night the camera travels across. A line is never swapped where it stands: the old one is carried
 // off as the new one comes, and nothing moves up or down.
-import { peak, SMALL } from '../core.ts';
+import { paced, peak, SMALL } from '../core.ts';
 import { OUT, arrive, leaveAside, make, type Room, type Scene } from './common.ts';
 
 // Asked for early: a line measured in a fallback face would be set at the wrong size.
@@ -31,7 +31,7 @@ export function sung({ tl, calm }: Room, line: Line): Scene {
 				// A line timed as a whole still arrives word by word.
 				if (!calm)
 					el.animate([{ opacity: 0, scale: 1.12, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }],
-						{ duration: 260, delay: tl.timed ? 0 : k * 90, easing: OUT, fill: 'backwards' });
+						{ duration: 260, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: OUT, fill: 'backwards' });
 				line.lit?.(el, k);
 			});
 			return undefined;
@@ -64,19 +64,21 @@ const CAMERA = [
 	['perspective(1100px) rotateX(11deg)', 'perspective(1100px) rotateX(6deg)']
 ].map((pair) => pair.map((transform) => ({ transform })));
 const moves = new WeakMap<HTMLElement, Animation>();
-/** The old line slides off as the new one slides in. */
-export function turn({ tl, calm, lap = 0 }: Room, field: HTMLElement, old: HTMLElement | undefined, row: number) {
+/** The old line slides off as the new one slides in. Where the field changes colour with the new
+ *  line (`cut`), the old one is dropped instead: sliding over it, it would vanish into it. */
+export function turn({ tl, calm, lap = 0 }: Room, field: HTMLElement, old: HTMLElement | undefined, row: number, cut = false) {
 	if (old) {
 		// The copy left behind starts where the camera had got to.
 		moves.get(old)?.commitStyles();
-		leaveAside(old, calm, '100cqw');
+		if (!cut) leaveAside(old, calm, '100cqw');
 		old.remove();
 	}
 	const next = field.appendChild(make('div', '', 'kx-p-line'));
 	const words = tl.rows[row];
 	const ms = Math.max(1400, Math.min(8000, words[words.length - 1].end - words[0].start + 400));
-	if (!calm) moves.set(next, next.animate(CAMERA[(row + lap) % CAMERA.length], { duration: ms, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'forwards' }));
-	return { next, come: () => old && arrive(next, calm, '100cqw') };
+	// Out, back and out again: held over a long note or a silence, the shot does not freeze.
+	if (!calm) moves.set(next, next.animate(CAMERA[(row + lap) % CAMERA.length], { duration: ms, easing: 'cubic-bezier(.37,0,.63,1)', iterations: 3, direction: 'alternate', fill: 'forwards' }));
+	return { next, come: () => old && !cut && arrive(next, calm, '100cqw') };
 }
 /** Shrink a line set in `em` until it is inside its room. */
 export function inside(el: HTMLElement, [wide, high]: [number, number]) {
@@ -100,7 +102,12 @@ export function lockup(into: HTMLElement, spans: HTMLElement[], k: number, wide:
 		el.style.fontSize = `${size}px`;
 		return { el, size, width: el.offsetWidth };
 	};
-	const chunks = (some: HTMLElement[]) => Array.from({ length: Math.ceil(some.length / 4) }, (_, n) => some.slice(n * 4, n * 4 + 4));
+	// Four to a row, and never one word left over on a row of its own under them.
+	const chunks = (some: HTMLElement[]) => {
+		const out: HTMLElement[][] = [];
+		for (let n = 0; n < some.length; ) out.push(some.slice(n, (n += some.length - n === 5 ? 3 : 4)));
+		return out;
+	};
 	into.replaceChildren();
 	// The big one first, to know how wide the small ones may be; the rest go round it.
 	const big = row([spans[k]], wide, high * 0.5);
@@ -114,9 +121,9 @@ export function blok(room: Room): Scene {
 	let line: HTMLElement | undefined;
 	return sung(room, {
 		build(texts, row) {
-			const { next, come } = turn(room, on.field, line, row);
-			line = next;
 			const flip = Math.floor(row / 4) % 2 === 1;
+			const { next, come } = turn(room, on.field, line, row, on.field.hasAttribute('data-flip') !== flip);
+			line = next;
 			on.field.toggleAttribute('data-flip', flip);
 			on.ink(flip ? '#f7f8ff' : '#3a46f0');
 			const [wide, high] = on.room();
@@ -149,7 +156,8 @@ export function blok(room: Room): Scene {
 				for (const [n, r] of rows.entries()) {
 					r.style.fontSize = '100px';
 					r.style.fontSize = `${Math.min((100 * block) / Math.max(1, r.offsetWidth), (high * (shape === 'besar' ? 1.3 : 1)) / Math.max(1.6, rows.length))}px`;
-					r.style.rotate = `${(n % 2 ? 1 : -1) * (2 + (row % 3))}deg`;
+					// Every row of a line at the same angle: tipped against each other they ran together.
+					r.style.rotate = `${(row % 2 ? 1 : -1) * (2 + (row % 3))}deg`;
 				}
 				const over = next.offsetHeight / high;
 				if (over > 1) for (const r of rows) r.style.fontSize = `${parseFloat(r.style.fontSize) / over}px`;
@@ -163,7 +171,7 @@ export function blok(room: Room): Scene {
 }
 
 /** Photographs of small things (CC0, THIRD-PARTY-NOTICES.md) rather than drawn shapes. */
-export const THINGS = ['/benda/bebek.webp', '/benda/kelereng.webp', '/benda/dadu.webp', '/retro/kaset.webp', '/benda/jepitan.webp', '/retro/piringan.webp'];
+export const THINGS = ['/retro/piringan.webp', '/retro/kaset.webp'];
 export function thing(into: HTMLElement, n: number, cls: string) {
 	const img = into.appendChild(document.createElement('img'));
 	img.src = THINGS[n % THINGS.length];
@@ -197,14 +205,12 @@ export function cetak(room: Room): Scene {
 				frame.appendChild(make('div', '', 'kx-p-photo'));
 				frame.appendChild(words);
 				// Hung up on a line, with whatever was lying about beside it.
-				thing(frame, 4, 'kx-p-hang');
-				thing(next, row, 'kx-p-near kx-p-near-a');
-				thing(next, row + 1, 'kx-p-near kx-p-near-b');
+				thing(frame, 0, 'kx-p-hang').src = '/benda/jepitan.webp';
 			} else {
 				next.appendChild(words);
 				if (mode === 'kerumun') {
 					const ring = next.appendChild(make('div', '', 'kx-p-swarm'));
-					const word = texts[again ? said.indexOf(again) : big];
+					const word = texts[again ? said.indexOf(again) : big].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 					for (let k = 0; k < 14; k++) {
 						const copy = ring.appendChild(make('i', word));
 						const a = (k / 14) * Math.PI * 2;
@@ -227,20 +233,12 @@ export function cetak(room: Room): Scene {
 /** A pink or cream field by turns, small things drifting over it, one word of the line set tall. */
 export function balon(room: Room): Scene {
 	const on = sheet(room, 'balon');
-	const things = [0, 1, 2, 3].map((k) => thing(on.field, k, `kx-p-float kx-p-float-${k}`));
 	let line: HTMLElement | undefined;
 	return sung(room, {
 		build(texts, row) {
-			const { next, come } = turn(room, on.field, line, row);
+			const { next, come } = turn(room, on.field, line, row, true);
 			line = next;
 			on.field.toggleAttribute('data-flip', row % 2 === 1);
-			// Other things every few lines, so it is not the same shelf all song.
-			things.forEach((img, k) => {
-				const src = THINGS[(Math.floor(row / 3) * 2 + k) % THINGS.length];
-				if (img.getAttribute('src') === src) return;
-				img.src = src;
-				if (!room.calm) img.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1 }], { duration: 420, easing: OUT });
-			});
 			on.ink(row % 2 ? '#c8385f' : '#fff6ee');
 			const big = key(texts);
 			const spans = texts.map((t, k) => make('span', t, k === big ? 'kx-p-key' : ''));

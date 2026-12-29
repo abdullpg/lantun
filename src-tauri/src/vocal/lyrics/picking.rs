@@ -63,24 +63,23 @@ pub(super) async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Ly
     let (req, next) = (&req, &next);
     let cacheable =
         |id: &str| req.duration.is_some() || matches!(id, "youtube" | "unison" | "limusic");
-    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() == Some("true");
+    let prefer_words = state.db.get_setting("lyrics_prefer_words").as_deref() != Some("false");
 
     // Provider i starts at i × STAGGER instead of after provider i-1 answers (#482): a song with no
     // synced lyrics anywhere used to wait on every provider in turn, ~10s. Answers are read as they
     // land, and dropping `answers` once the wait is over cancels whatever is in flight or unsent.
     let started = std::time::Instant::now();
-    let mut answers: FuturesUnordered<_> =
-        start_slots(provider_order(state.db.get_setting("lyrics_providers").as_deref()))
-            .into_iter()
-            .enumerate()
-            .map(|(rank, (id, slot))| async move {
-                tokio::time::sleep(STAGGER * slot).await;
-                let answer = tokio::time::timeout(PROVIDER_BUDGET, ask(id, state, req, next))
-                    .await
-                    .unwrap_or_else(|_| Err("timed out".into()));
-                (rank, id, answer)
-            })
-            .collect();
+    let mut answers: FuturesUnordered<_> = start_slots(asked_order(state))
+        .into_iter()
+        .enumerate()
+        .map(|(rank, (id, slot))| async move {
+            tokio::time::sleep(STAGGER * slot).await;
+            let answer = tokio::time::timeout(PROVIDER_BUDGET, ask(id, state, req, next))
+                .await
+                .unwrap_or_else(|_| Err("timed out".into()));
+            (rank, id, answer)
+        })
+        .collect();
 
     let mut definitive = false;
     let mut errored = false;
@@ -111,6 +110,10 @@ pub(super) async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Ly
                 if settles(&l, prefer_words) && !overruns(&l, req.duration) {
                     let wait = if sure(&l) { GRACE } else { COMPARE };
                     let by = tokio::time::Instant::now() + wait;
+                    until = Some(until.map_or(by, |u| u.min(by)));
+                } else if prefer_words && l.synced && !overruns(&l, req.duration) {
+                    // A line-synced answer is in hand: word timing gets this long to show up.
+                    let by = tokio::time::Instant::now() + WORDS_WAIT;
                     until = Some(until.map_or(by, |u| u.min(by)));
                 }
                 hits.push((rank, l));
@@ -145,6 +148,16 @@ pub(super) async fn walk(state: &AppState, mut req: LyricsRequest) -> (Option<Ly
         None if definitive && errored => (None, Cache::Briefly),
         None => (None, keep(definitive)),
     }
+}
+
+/// The user's order, minus the plugin slot when no plugin can fill it: its empty answer would
+/// read as "asked, nothing there" and get a miss cached while offline.
+fn asked_order(state: &AppState) -> Vec<(&'static str, bool)> {
+    let mut order = provider_order(state.db.get_setting("lyrics_providers").as_deref());
+    if !crate::plugins::events::has_lyric_source(state) {
+        order.retain(|(id, _)| *id != "plugins");
+    }
+    order
 }
 
 /// The best of several synced answers, as an index. They come in the user's order, which only
@@ -268,7 +281,19 @@ pub(super) fn word_share(l: &Lyrics) -> f64 {
     if sung.is_empty() || (long.len() >= 3 && even * 5 >= long.len() * 4) {
         return 0.0;
     }
-    timed.len() as f64 / sung.len() as f64
+    sung.iter().filter(|x| sound(x)).count() as f64 / sung.len() as f64
+}
+
+/// Whether a line's word timings can be followed by eye: they run forward, start with the line,
+/// and are not mostly instants.
+fn sound(line: &LyricLine) -> bool {
+    let Some(words) = line.words.as_deref().filter(|w| !w.is_empty()) else { return false };
+    // Background vocals overlap the lead, so they are left out of the order check.
+    let lead: Vec<&LyricWord> = words.iter().filter(|w| !w.bg).collect();
+    let forward = lead.windows(2).all(|p| p[0].start_ms <= p[1].start_ms);
+    let on_time = lead.first().zip(line.time_ms).is_none_or(|(w, at)| w.start_ms + 1500 >= at);
+    let instants = lead.iter().filter(|w| w.end_ms <= w.start_ms).count();
+    forward && on_time && instants * 2 <= lead.len()
 }
 
 /// The typical distance in seconds between where two answers start the same lines. `None` with
