@@ -16,15 +16,15 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
-		version: '2.2912.225222',
+		version: '2.2912.230122',
 		date: '2026-12-29',
-		body: `Build 2.2912.225222
+		body: `Build 2.2912.230122
 
 **Motion blur, lensa sinematik per scene, Angkasa WebGL**
 
 - Motion blur pada setiap pergantian baris/kata dan terjemahan; terasa saat transisi.
 - Lens flare anamorfik, vignette mengikuti arah cahaya, chromatic aberration di bloom reff, depth-of-field dengan autofocus, film grain; arah cahaya beda tiap scene.
-- **Angkasa**: langit bintang WebGL dengan parallax kamera, banyak kata membawa ikon 3D asli, kamera handheld, bayangan lembut pada kata.
+- **Angkasa**: langit bintang WebGL dengan parallax kamera, banyak kata membawa tanda SVG bertinta sama seperti mata/bulan/hati, kamera handheld, bayangan lembut pada kata.
 - **Sinema**: foto Ken Burns perlahan, sheen dan bayangan mengikuti arah cahaya, sedikit terang saat reff.
 - Neon/ungu diganti tinta cetak; gerak naik-turun kata dihapus; kelopak asli melayang di **Balon**.
 - Bloom hanya kata yang dinyanyikan saat reff; rim hanya huruf polos.`

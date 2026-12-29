@@ -391,25 +391,7 @@
 	height: 100%;
 	display: block;
 }
-/* A real 3D cut-out hung beside its word: soft contact shadow, a slow breathe, never nailed still. */
-.kx .kx-p-ico {
-	position: absolute;
-	background: center / contain no-repeat;
-	filter: drop-shadow(0 0.6cqh 1cqh rgb(0 0 0 / 0.5));
-	opacity: 0.95;
-	animation: kx-ico 6s ease-in-out infinite alternate;
-}
-@keyframes kx-ico {
-	from {
-		scale: 0.96;
-	}
-	to {
-		scale: 1.06;
-	}
-}
-.kx-stage[data-still] .kx .kx-p-ico {
-	animation-play-state: paused;
-}
+
 /* The wide halation is the chorus's bloom: only the word being sung, only while the chorus runs. */
 .kx[data-chorus] .kx-p-world span[data-singing] {
 	text-shadow:

@@ -268,52 +268,41 @@ const DRAWINGS: readonly [RegExp, string, string][] = [
 ];
 const SHUT = /\b(close|shut|tutup|pejam(kan)?|terpejam)\b/i;
 
-/** More words carry a picture: a real 3D cut-out (`static/emoji3d`) hung beside the word on the way,
- *  so the sky is populated, not just the few line-drawn signs. */
-const ICONS: readonly [RegExp, string][] = [
-	[/^(fire|flame|burn|api|membakar)$/, 'api'],
-	[/^(stars?|bintang)$/, 'bintang'],
-	[/^(clouds?|awan)$/, 'awan'],
-	[/^(rain|hujan)$/, 'hujan'],
-	[/^(sea|ocean|waves?|ombak|laut)$/, 'ombak'],
-	[/^(home|house|rumah)$/, 'rumah'],
-	[/^(car|mobil)$/, 'mobil'],
-	[/^(plane|pesawat|terbang|fly)$/, 'pesawat'],
-	[/^(coffee|kopi)$/, 'kopi'],
-	[/^(letter|surat)$/, 'surat'],
-	[/^(key|kunci)$/, 'kunci'],
-	[/^(crown|mahkota)$/, 'mahkota'],
-	[/^(music|nada|lagu|song)$/, 'nada'],
-	[/^(smile|senyum)$/, 'senyum'],
-	[/^(cry|tangis|tears?)$/, 'tangis'],
-	[/^(sleep|tidur)$/, 'tidur'],
-	[/^(think|pikir)$/, 'pikir'],
-	[/^(lightning|petir)$/, 'petir'],
-	[/^(snow|salju)$/, 'salju'],
-	[/^(sand|pasir)$/, 'pasir'],
-	[/^(leaf|daun)$/, 'daun'],
-	[/^(rose|mawar)$/, 'mawar'],
-	[/^(tulip|tulip)$/, 'tulip'],
-	[/^(flowers?|bunga)$/, 'mawar'],
-	[/^(sun|matahari)$/, 'matahari'],
-	[/^(ghost|hantu)$/, 'hantu'],
-	[/^(broken|patah)$/, 'patah'],
-	[/^(party|pesta)$/, 'pesta'],
-	[/^(kiss|cium)$/, 'cium'],
-	[/^(mic|mikrofon)$/, 'mikrofon'],
-	[/^(phone|ponsel|telepon)$/, 'ponsel'],
-	[/^(alarm)$/, 'alarm'],
-	[/^(spark|kilau|shine)$/, 'kilau'],
-	[/^(mind|pikiran)$/, 'pikir'],
-	[/^(time|waktu)$/, 'alarm'],
-	[/^(dream|mimpi)$/, 'tidur'],
-	[/^(light|cahaya)$/, 'kilau'],
-	[/^(sky|langit)$/, 'awan'],
-	[/^(day|hari)$/, 'matahari'],
-	[/^(dark|gelap)$/, 'bulan'],
-	[/^(world|dunia)$/, 'rumah'],
-	[/^(gone|pergi|leave)$/, 'pesawat'],
-	[/^(stay|tinggal|home)$/, 'rumah']
+/** More words carry a sign, drawn in the same ink as the eye/moon/heart above (silhouette `f`,
+ *  inner accent `i`, dark detail `p`) so they read as laid on the sky with the lettering, not as
+ *  pasted-on colour emoji. Same 100x60 box, hung beside the word on the way. */
+const SIGNS: readonly [RegExp, string, string][] = [
+	[/^(fire|flame|burn|api|membakar)$/, 'api', '<path class="f" d="M50 4C62 16 74 26 74 40a24 24 0 0 1-48 0C26 26 38 16 50 4Z"/><path class="i" d="M50 24c7 8 12 12 12 19a12 12 0 0 1-24 0c0-7 5-11 12-19Z"/><circle class="p" cx="50" cy="44" r="5"/>'],
+	[/^(stars?|bintang)$/, 'bintang', '<path class="f" d="M50 2l9 20h21L63 35l6 21-19-12-19 12 6-21L20 22h21Z"/><circle class="i" cx="50" cy="30" r="8"/><circle class="p" cx="50" cy="30" r="3"/>'],
+	[/^(clouds?|awan|sky|langit)$/, 'awan', '<path class="f" d="M26 46a12 12 0 0 1 0-24 16 16 0 0 1 31-5 12 12 0 0 1 17 11 9 9 0 0 1-1 18Z"/><path class="i" d="M34 40a8 8 0 0 1 14-5 8 8 0 0 1 13 5Z"/>'],
+	[/^(rain|hujan)$/, 'hujan', '<path class="f" d="M26 34a11 11 0 0 1 0-22 15 15 0 0 1 29-5 11 11 0 0 1 16 10 8 8 0 0 1-1 17Z"/><path class="i" d="M30 42h4l-3 12h-4ZM48 42h4l-3 12h-4ZM66 42h4l-3 12h-4Z"/>'],
+	[/^(sea|ocean|waves?|ombak|laut)$/, 'ombak', '<path class="f" d="M8 44c10-18 26-26 40-22 12 4 16 14 12 22 8-2 14-8 16-16 6 10 4 22-6 28H14Z"/><circle class="i" cx="46" cy="34" r="7"/>'],
+	[/^(home|house|rumah|world|dunia|stay|tinggal)$/, 'rumah', '<path class="f" d="M50 6L88 34H76v20H24V34H12Z"/><rect class="i" x="42" y="36" width="16" height="18"/><circle class="p" cx="50" cy="26" r="4"/>'],
+	[/^(car|mobil)$/, 'mobil', '<path class="f" d="M14 38l8-14h44l12 14h8v10h-8a8 8 0 0 1-16 0H38a8 8 0 0 1-16 0h-8Z"/><circle class="p" cx="30" cy="46" r="6"/><circle class="p" cx="70" cy="46" r="6"/><rect class="i" x="30" y="26" width="16" height="8"/><rect class="i" x="52" y="26" width="16" height="8"/>'],
+	[/^(plane|pesawat|terbang|fly|gone|pergi|leave)$/, 'pesawat', '<path class="f" d="M10 34l70-16 12 6-40 12-8 16-8-2 4-14-24 6Z"/><circle class="i" cx="60" cy="26" r="3"/>'],
+	[/^(coffee|kopi)$/, 'kopi', '<path class="f" d="M24 26h44v14a20 20 0 0 1-40 0Z"/><path class="f" d="M68 28h8a8 8 0 0 1 0 16h-8v-6h6a3 3 0 0 0 0-6h-6Z"/><path class="i" d="M36 6c4 4-4 8 0 14h-4c-4-6 4-10 0-14ZM50 6c4 4-4 8 0 14h-4c-4-6 4-10 0-14Z"/>'],
+	[/^(letter|surat)$/, 'surat', '<rect class="f" x="14" y="14" width="72" height="36" rx="4"/><path class="i" d="M14 16l36 22 36-22v6L50 44 14 22Z"/><circle class="p" cx="50" cy="34" r="4"/>'],
+	[/^(key|kunci)$/, 'kunci', '<circle class="f" cx="32" cy="30" r="16"/><circle class="p" cx="32" cy="30" r="7"/><path class="f" d="M46 26h40v8h-8v8h-8v-8H46Z"/>'],
+	[/^(crown|mahkota)$/, 'mahkota', '<path class="f" d="M18 44L14 18l18 12L50 12l18 18 18-12-4 26Z"/><circle class="i" cx="32" cy="38" r="4"/><circle class="i" cx="50" cy="38" r="4"/><circle class="i" cx="68" cy="38" r="4"/>'],
+	[/^(music|nada|lagu|song)$/, 'nada', '<path class="f" d="M36 46V14l40-8v32h-6V16l-28 6v24Z"/><circle class="f" cx="30" cy="46" r="8"/><circle class="f" cx="70" cy="38" r="8"/><circle class="i" cx="30" cy="46" r="3"/><circle class="i" cx="70" cy="38" r="3"/>'],
+	[/^(smile|senyum)$/, 'senyum', '<circle class="f" cx="50" cy="30" r="26"/><circle class="p" cx="40" cy="24" r="4"/><circle class="p" cx="60" cy="24" r="4"/><path class="p" d="M36 36q14 12 28 0-6 10-14 10t-14-10Z"/>'],
+	[/^(cry|tangis|tears?)$/, 'tangis', '<circle class="f" cx="50" cy="30" r="26"/><circle class="p" cx="40" cy="24" r="4"/><circle class="p" cx="60" cy="24" r="4"/><path class="p" d="M38 44q12-10 24 0-6-6-12-6t-12 6Z"/><path class="i" d="M40 30c4 6 4 10 0 14-4-4-4-8 0-14Z"/>'],
+	[/^(sleep|tidur|dream|mimpi)$/, 'tidur', '<path class="f" d="M18 30q14 12 28 0-6 12-14 12t-14-12Z"/><path class="i" d="M60 12h16l-16 14h16v6H56l16-14H56Z"/>'],
+	[/^(think|pikir|mind|pikiran)$/, 'pikir', '<path class="f" d="M30 34a10 10 0 0 1 0-20 13 13 0 0 1 25-4 10 10 0 0 1 14 9 8 8 0 0 1-1 15Z"/><circle class="f" cx="40" cy="44" r="5"/><circle class="f" cx="30" cy="52" r="3"/>'],
+	[/^(lightning|petir)$/, 'petir', '<path class="f" d="M56 2L28 34h16L38 58 72 26H54Z"/><path class="i" d="M52 10L38 28h10Z"/>'],
+	[/^(snow|salju)$/, 'salju', '<path class="f" d="M48 2h4v20l17-10 2 4-17 10 17 10-2 4-17-10v20h-4V44L31 54l-2-4 17-10-17-10 2-4 17 10Z"/><circle class="i" cx="50" cy="30" r="5"/>'],
+	[/^(leaf|daun)$/, 'daun', '<path class="f" d="M78 8C40 10 18 30 20 52c22 2 44-16 58-44Z"/><path class="i" d="M24 48C40 34 56 24 70 16c-12 16-28 28-46 32Z"/>'],
+	[/^(rose|mawar|flowers?|bunga|tulip)$/, 'mawar', '<path class="f" d="M50 8a20 20 0 0 1 20 20c0 14-10 24-20 24S30 42 30 28A20 20 0 0 1 50 8Z"/><path class="i" d="M50 18a10 10 0 0 1 10 10c0 8-5 14-10 14s-10-6-10-14a10 10 0 0 1 10-10Z"/><circle class="p" cx="50" cy="30" r="4"/>'],
+	[/^(sun|matahari|day|hari)$/, 'matahari', '<circle class="f" cx="50" cy="30" r="14"/><path class="f" d="M50 2l4 10h-8ZM50 58l4-10h-8ZM2 30l10-4v8ZM98 30l-10-4v8ZM16 10l10 4-6 6ZM84 10l-4 10-6-6ZM16 50l10-4-6-6ZM84 50l-4-10-6 6Z"/><circle class="i" cx="50" cy="30" r="7"/>'],
+	[/^(ghost|hantu)$/, 'hantu', '<path class="f" d="M50 6a24 24 0 0 1 24 24v24l-8-6-8 6-8-6-8 6-8-6-8 6V30A24 24 0 0 1 50 6Z"/><circle class="p" cx="42" cy="28" r="4"/><circle class="p" cx="58" cy="28" r="4"/>'],
+	[/^(broken|patah)$/, 'patah', '<path class="f" d="M50 55C10 32 14 6 32 6c10 0 16 6 18 12 2-6 8-12 18-12 18 0 22 26-18 49z"/><path class="p" d="M50 18l-6 10 8 8-6 10 4 9h-2l-6-9 6-10-8-8 6-10Z"/>'],
+	[/^(party|pesta)$/, 'pesta', '<path class="f" d="M20 54L34 18l22 22Z"/><circle class="i" cx="66" cy="16" r="4"/><circle class="i" cx="78" cy="30" r="3"/><circle class="i" cx="60" cy="8" r="3"/><path class="i" d="M70 44l8-4 2 4-8 4Z"/>'],
+	[/^(kiss|cium)$/, 'cium', '<path class="f" d="M50 22c6-8 18-8 22 0 4 8-4 16-22 26-18-10-26-18-22-26 4-8 16-8 22 0Z"/><path class="i" d="M50 30c4-4 10-4 12 0-4 6-8 8-12 10-4-2-8-4-12-10 2-4 8-4 12 0Z"/>'],
+	[/^(mic|mikrofon)$/, 'mikrofon', '<rect class="f" x="40" y="6" width="20" height="30" rx="10"/><path class="f" d="M32 28a18 18 0 0 0 36 0h6a24 24 0 0 1-21 24v6h-6v-6a24 24 0 0 1-21-24Z"/><path class="i" d="M44 12h12v3H44ZM44 19h12v3H44ZM44 26h12v3H44Z"/>'],
+	[/^(phone|ponsel|telepon)$/, 'ponsel', '<rect class="f" x="34" y="4" width="32" height="52" rx="6"/><rect class="i" x="39" y="10" width="22" height="34"/><circle class="p" cx="50" cy="50" r="3"/>'],
+	[/^(alarm|time|waktu)$/, 'alarm', '<circle class="f" cx="50" cy="32" r="22"/><circle class="i" cx="50" cy="32" r="16"/><path class="p" d="M48 20h4v12l8 6-3 3-9-7Z"/><path class="f" d="M28 8l-8 8 4 4 8-8ZM72 8l8 8-4 4-8-8Z"/>'],
+	[/^(spark|kilau|shine|light|cahaya)$/, 'kilau', '<path class="f" d="M50 2l6 22 22 6-22 6-6 22-6-22-22-6 22-6Z"/><circle class="i" cx="50" cy="30" r="5"/>'],
+	[/^(dark|gelap)$/, 'bulan', '<path class="f" d="M62 4A27 27 0 1 0 62 56A34 34 0 0 1 62 4Z"/>']
 ];
 
 /** A dashed curve of light from where one word ends to where the next begins, a bright point at
@@ -416,7 +405,7 @@ export function angkasa(room: Room): Scene {
 				}
 				const [ex, ey] = at(w / 2 + gap * 0.14);
 				end = [ex, ey, heading];
-				const drawn = DRAWINGS.find(([re]) => re.test(bare(t)));
+				const drawn = DRAWINGS.find(([re]) => re.test(bare(t))) ?? SIGNS.find(([re]) => re.test(bare(t)));
 				if (drawn) {
 					const art = group.appendChild(make('i', '', `kx-p-art kx-p-${drawn[1]}`));
 					art.innerHTML = `<svg viewBox="0 0 100 60">${drawn[2]}</svg>`;
@@ -425,16 +414,6 @@ export function angkasa(room: Room): Scene {
 					art.style.top = `${cy - ux * high * 0.3}px`;
 					art.style.rotate = `${heading}rad`;
 					art.dataset.of = String(k);
-				}
-				const ico = ICONS.find(([re]) => re.test(bare(t)));
-				if (ico) {
-					const pic = group.appendChild(make('i', '', 'kx-p-ico'));
-					pic.style.backgroundImage = `url('/emoji3d/${ico[1]}.webp')`;
-					pic.style.width = pic.style.height = `${high * 0.2}px`;
-					pic.style.left = `${cx - uy * high * 0.26}px`;
-					pic.style.top = `${cy + ux * high * 0.26}px`;
-					pic.style.rotate = `${heading}rad`;
-					pic.dataset.of = String(k);
 				}
 				x = cx + ux * (w / 2 + gap);
 				y = cy + uy * (w / 2 + gap);

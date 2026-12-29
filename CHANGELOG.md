@@ -2,13 +2,13 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 2.2912.225222 (2026-12-29)
+## 2.2912.230122 (2026-12-29)
 
 **Motion blur di semua transisi, stack lensa sinematik per scene, Angkasa WebGL**
 
 - Motion blur (smear shutter) pada setiap pergantian baris/kata dan pada terjemahan di bawah; terasa kuat saat transisi, bukan sekadar fade.
 - Stack lensa per scene memakai rig cahaya yang sudah ada (tanpa lapisan layar baru): arah cahaya kunci beda tiap gaya, lens flare anamorfik dengan ghost train, vignette mengikuti arah cahaya, chromatic aberration tipis di bloom reff, depth-of-field dengan autofocus yang rack saat reff, film grain tetap.
-- **Angkasa** naik level: langit bintang WebGL (satu kanvas bersama, parallax mengikuti kamera), banyak kata kini membawa ikon 3D asli di sampingnya, kamera handheld, bayangan lembut pada kata; tanpa WebGL langit CSS tetap berdiri.
+- **Angkasa** naik level: langit bintang WebGL (satu kanvas bersama, parallax mengikuti kamera), banyak kata kini membawa tanda SVG yang digambar dengan tinta sama seperti mata/bulan/hati (bukan emoji tempelan), kamera handheld, bayangan lembut pada kata; tanpa WebGL langit CSS tetap berdiri.
 - **Sinema** tidak lagi diam: foto Ken Burns perlahan, sheen dan bayangan mengikuti arah cahaya masuk, dan sedikit terang saat reff.
 - Gerak naik-turun kata dihapus (kamera hanya samping/mendekat); neon/ungu diganti tinta cetak (lensa, bentuk, angkasa).
 - Kelopak asli melayang di **Balon**; celah ukuran foto pada gaya foto diperbaiki (full-bleed, bukan kartu).
