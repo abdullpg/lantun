@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The wallpaper page: theater's background, clock and kinetic stage, without its controls, in a
-	// browser (Wallpaper Engine, Lively), fed by the app over `services/wallpaper.rs`. It has no backend of its own and controls nothing.
+	// browser (Wallpaper Engine, Lively), fed by the app over `services/wallpaper.rs`.
 	import { onMount } from 'svelte';
 	import { setMode } from 'mode-watcher';
 	import KineticStage from '../lyrics/KineticStage.svelte';
@@ -16,15 +16,16 @@
 	import { appearance } from '$lib/theme/theme.svelte';
 
 	const room = artRoom();
-	/** How much of the screen lies under the taskbar: the words stay out of it. */
 	let covered = $state({ top: 0, bottom: 0 });
-	/** The clock is 5rem tall in a top corner: a card in that corner starts under it. */
-	const underClock = $derived(appearance.theaterClock && appearance.wallCard === (appearance.theaterClockSide === 'left' ? 'tl' : 'tr'));
+	const underClock = $derived(
+		appearance.theaterClock &&
+			appearance.wallCard === (appearance.theaterClockSide === 'left' ? 'tl' : 'tr')
+	);
+	const heavy = $derived(appearance.theaterEffects && appearance.motion === 'full');
 
 	onMount(() => {
 		const key = new URLSearchParams(location.search).get('k') ?? '';
 		const feed = new EventSource(`/events?k=${encodeURIComponent(key)}`);
-		// Only what has changed is set: a new object, even of the same words, starts the stage over.
 		let held = { now: '', lyrics: '' };
 		feed.addEventListener('state', (e) => {
 			const state = JSON.parse(e.data);
@@ -35,13 +36,16 @@
 			if (lyrics !== held.lyrics) nowLyrics.lyrics = state.lyrics;
 			held = { now, lyrics };
 			if (state.covered) covered = state.covered;
-			Object.assign(appearance, state.look);
-			Object.assign(prefs, state.words);
+			if (state.look) Object.assign(appearance, state.look);
+			if (state.words) Object.assign(prefs, state.words);
 			if (state.root) {
 				const html = document.documentElement;
 				html.className = state.root.className;
 				if (state.root.lang) html.lang = state.root.lang;
-				Object.assign(html.dataset, state.root.data);
+				for (const [k, v] of Object.entries<string | null | undefined>(state.root.data ?? {})) {
+					if (v == null) delete html.dataset[k];
+					else html.dataset[k] = v;
+				}
 				setMode(html.classList.contains('dark') ? 'dark' : 'light');
 			}
 			for (const [name, value] of Object.entries<string>(state.theme ?? {}))
@@ -49,35 +53,34 @@
 		});
 		feed.addEventListener('clock', (e) => Object.assign(playback, JSON.parse(e.data)));
 		feed.addEventListener('bands', (e) => feedSpectrum(JSON.parse(e.data)));
-		// The app has closed: hold still until it is back (the browser retries on its own).
 		feed.onerror = () => (playback.paused = true);
 		return () => feed.close();
 	});
 </script>
 
 <div class="fixed inset-0 overflow-hidden bg-background text-foreground select-none">
-	<!-- The same layers theater lays under its words (`TheaterMode.svelte`). -->
 	<div class="contents" data-beneath>
-	{#if appearance.backdrop !== 'auto'}
-		<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
-	{:else}
-		<TheaterBackdrop
-			wash={appearance.artworkBackground ? room.wash : null}
-			washVars={room.washVars}
-			mesh={room.mesh}
-			glow={room.glow}
-			live={!playback.paused}
-			heavy={false}
-			visible
-			aurora={room.aurora}
-		/>
-		{#if appearance.artworkBackground}
-			<CoverLight ambient />
-			<CoverLight corner />
+		{#if appearance.backdrop !== 'auto'}
+			<BackdropStyle kind={appearance.backdrop} aurora={room.aurora} live={!playback.paused} />
+		{:else}
+			<TheaterBackdrop
+				wash={appearance.artworkBackground ? room.wash : null}
+				washVars={room.washVars}
+				mesh={room.mesh}
+				glow={room.glow}
+				live={!playback.paused}
+				{heavy}
+				visible
+				remote
+				aurora={room.aurora}
+			/>
+			{#if appearance.artworkBackground}
+				<CoverLight ambient />
+				<CoverLight corner />
+			{/if}
 		{/if}
-	{/if}
-	<div class="pointer-events-none absolute inset-0" style="background-image:radial-gradient(110% 90% at 50% 42%, transparent 25%, var(--background) 100%)"></div>
-	<div class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"></div>
+		<div class="pointer-events-none absolute inset-0" style="background-image:radial-gradient(110% 90% at 50% 42%, transparent 25%, var(--background) 100%)"></div>
+		<div class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"></div>
 	</div>
 	{#if appearance.theaterClock}
 		<TheaterClock height="5rem" />

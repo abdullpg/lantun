@@ -1,15 +1,16 @@
 <script lang="ts">
-	// The top of home: the cover of what is playing beside the greeting, one Play button (plus the
-	// title of what it would start, while nothing is loaded). One compact row, so the first section starts high on the page.
+	// The top of home: greeting hangat + tanggal terlokalisasi + atmosfer cahaya sampul halus tanpa blur.
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon } from '@hugeicons/core-free-icons';
-	import { auth } from '$lib/player/player.svelte';
+	import { auth, playback } from '$lib/player/player.svelte';
+	import { appearance } from '$lib/theme/theme.svelte';
 	import { twoTone } from '$lib/theme/twotone';
-	import { t, type TranslationKey } from '$lib/i18n.svelte';
+	import { currentLocale, t, type TranslationKey } from '$lib/i18n.svelte';
+	import { tagOf } from '$lib/library/stats';
 
-	// Fixed at mount — a greeting that flips mid-session is uncanny.
-	const hour = new Date().getHours();
+	const mounted = new Date();
+	const hour = mounted.getHours();
 	const daypartKey: TranslationKey =
 		hour < 5 || hour >= 23
 			? 'home.late_night'
@@ -20,17 +21,40 @@
 					: 'home.good_evening';
 	const name = $derived(auth.account?.name?.split(' ')[0]);
 	const lines = $derived(name ? [`${t(daypartKey)},`, name] : twoTone(t(daypartKey)));
+	const dateLine = $derived(
+		new Intl.DateTimeFormat(tagOf(currentLocale.id), {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long'
+		}).format(mounted)
+	);
 </script>
 
-<header class="flex items-center gap-3 px-6 pt-4 pb-1">
-	<h1 class="enter min-w-0 flex-1 truncate font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold tracking-tight" style="--i:0">
-		{lines.join(' ')}
-	</h1>
+<header class="relative flex items-end gap-3 px-6 pt-5 pb-2">
+	{#if appearance.artworkBackground && playback.now}
+		<!-- Cahaya aksen lembut di belakang sapaan (gradient statis, tanpa blur filter). -->
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute -inset-x-6 -top-6 -bottom-10 -z-10 opacity-70"
+			style="background:radial-gradient(62% 120% at 14% 0%, color-mix(in oklab, var(--cover-light, var(--primary)) 18%, transparent), transparent 72%)"
+		></div>
+	{/if}
+	<div class="min-w-0 flex-1">
+		<p class="enter mb-0.5 text-xs font-medium tracking-wide text-muted-foreground" style="--i:0">
+			{dateLine}
+		</p>
+		<h1
+			class="enter truncate font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold tracking-tight"
+			style="--i:1"
+		>
+			<span>{lines[0]}</span>{#if lines[1]}<span class="text-foreground/75">{' '}{lines[1]}</span>{/if}
+		</h1>
+	</div>
 	<button
 		onclick={() => goto('/history')}
 		title={t('nav.history')}
 		aria-label={t('nav.history')}
-		class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground"
+		class="mb-0.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground"
 	>
 		<HugeiconsIcon icon={HistoryIcon} class="size-5" />
 	</button>

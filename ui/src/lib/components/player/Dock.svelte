@@ -29,31 +29,48 @@
 	}
 </script>
 
-<div data-player-bar data-deck data-np-keep data-reveal="5" class="relative z-10 flex shrink-0 flex-col items-center gap-3 border-t border-foreground/10 px-6 pt-3 pb-4 [@media(max-height:699px)]:gap-1 [@media(max-height:699px)]:pb-2">
-	<div class="flex w-full [&>*]:max-w-none"><SeekBar /></div>
+<div
+	data-player-bar
+	data-deck
+	data-np-keep
+	data-reveal="5"
+	class="relative z-10 mx-auto mb-3 flex w-[min(calc(100%-2rem),68rem)] shrink-0 flex-col items-center gap-2.5 rounded-[1.5rem] border border-foreground/10 bg-background/70 px-5 pt-3 pb-3.5 shadow-[0_14px_36px_rgb(0_0_0/0.28)] [@media(max-height:699px)]:mb-2 [@media(max-height:699px)]:gap-1 [@media(max-height:699px)]:py-2"
+>
+	<div class="flex w-full max-w-3xl justify-center [&>*]:max-w-none"><SeekBar /></div>
 	<div class="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
 		<div class="flex items-center gap-1">
-			<EffectsButton />
-			<KaraokeButton />
-			<Button variant={queueOpen ? 'secondary' : 'ghost'} size="icon" onclick={toggleQueue} aria-label={t('player.queue')} title={t('player.queue')} aria-pressed={queueOpen}>
-				<HugeiconsIcon icon={Queue01Icon} class="ico-queue size-[1.125rem]" />
-			</Button>
+			<div class="flex items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1">
+				<EffectsButton />
+				<KaraokeButton />
+				<Button
+					variant={queueOpen ? 'secondary' : 'ghost'}
+					size="icon-sm"
+					class="rounded-full"
+					onclick={toggleQueue}
+					aria-label={t('player.queue')}
+					title={t('player.queue')}
+					aria-pressed={queueOpen}
+				>
+					<HugeiconsIcon icon={Queue01Icon} class="ico-queue size-4" />
+				</Button>
+			</div>
 			<Indicators />
 		</div>
 		<Transport />
-		<div class="flex items-center justify-end gap-1 xl:gap-2.5">
-			{#if !link.remote}<Volume class="hidden md:flex" />{/if}
-			<!-- Sound on one side of the rule, window modes on the other. -->
-			<span class="mx-1 hidden h-5 w-px shrink-0 bg-foreground/15 lg:block" aria-hidden="true"></span>
-			<Button variant="ghost" size="icon" onclick={() => (ui.theaterOpen = true)} aria-label={t('player.theater_mode')} title="{t('player.theater_mode')} (T)">
-				<HugeiconsIcon icon={Presentation01Icon} class="size-[1.125rem]" />
-			</Button>
-			<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-				<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
-			</Button>
-			<Button variant="ghost" size="icon" onclick={() => (np.open = false)} aria-label={t('player.minimize_player')} title="{t('player.minimize_player')} ({MOD}E)">
-				<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-[1.125rem]" />
-			</Button>
+		<div class="flex items-center justify-end">
+			<div class="flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/[0.05] py-1 pr-1.5 pl-2">
+				{#if !link.remote}<Volume class="hidden md:flex" />{/if}
+				<span class="mx-0.5 hidden h-4 w-px shrink-0 bg-foreground/15 md:block" aria-hidden="true"></span>
+				<Button variant="ghost" size="icon-sm" class="rounded-full" onclick={() => (ui.theaterOpen = true)} aria-label={t('player.theater_mode')} title="{t('player.theater_mode')} (T)">
+					<HugeiconsIcon icon={Presentation01Icon} class="size-4" />
+				</Button>
+				<Button variant="ghost" size="icon-sm" class="rounded-full" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
+					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-4" />
+				</Button>
+				<Button variant="ghost" size="icon-sm" class="rounded-full" onclick={() => (np.open = false)} aria-label={t('player.minimize_player')} title="{t('player.minimize_player')} ({MOD}E)">
+					<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-4" />
+				</Button>
+			</div>
 		</div>
 	</div>
 </div>

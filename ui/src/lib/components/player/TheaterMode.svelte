@@ -12,26 +12,6 @@
 
 <script lang="ts">
 	import PlayPauseIcon from './PlayPauseIcon.svelte';
-	// Theater mode: the window goes fullscreen and the app is replaced by a stage. The stage holds
-	// the picture (the cover, or the music video) and the words, nothing else; every control lives
-	// in the dock along the bottom, and the dock, the top strip and the pointer fade out after a few
-	// still seconds while the music plays. Beside the picture, the lyrics, the queue, or both (#297).
-	// Neither is the spotlight, the picture alone in the middle of the screen.
-	// Mounted by +layout when `ui.theaterOpen` asks for it, and kept until its way out is done, so
-	// mounting is what turns fullscreen on and unmounting is what turns it back off. That keeps the
-	// flag the only switch: nothing else has to remember to undo the window state.
-	//
-	// PERFORMANCE, read before adding anything pretty. WebKitGTK re-runs a filter for the *damaged*
-	// region on every repaint, and the region here holds lyrics that repaint every frame (the
-	// karaoke sweep). Everything below has already been measured against that once, so the bans are
-	// the design, not a preference:
-	//   - no `filter` / `backdrop-filter` on anything full-screen (the cover wash is baked into a
-	//     small canvas once per track instead, see `artroom.svelte.ts`, and upscaled, which is free);
-	//   - no `mask-image` on the lyrics scroller on WebKitGTK (buffers it offscreen per frame);
-	//   - no large-radius `box-shadow` over the backdrop (re-blurred on every repaint under it);
-	//   - what moves full-screen is compositor-only and stops when it can't be seen: the backdrop's
-	//     two drifting layers (TheaterBackdrop.svelte) and the panel itself on the way in and out.
-	// Depth comes from radial gradients, which are painted fills and cost nothing.
 	import { onMount, tick, untrack } from 'svelte';
 	import { drawer, recede } from '$lib/motion/drawer';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -39,7 +19,8 @@
 	import { fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { TextCreationIcon,
+	import {
+		TextCreationIcon,
 		Cancel01Icon,
 		PaintBoardIcon,
 		FavouriteIcon,
@@ -126,19 +107,8 @@
 
 	const close = () => (ui.theaterOpen = false);
 
-	// === Entering and leaving (`drawer.ts`) ===
-	// The stage settles in as the app dims, then what is on it rises in turn
-	// (`data-reveal`: picture, title, lyrics, queue, top strip, dock). Leaving is the same played
-	// backwards, and T again mid-way turns it round where it is.
-	//
-	// `settled`: fully in. Only then is the app under it taken out of rendering, and only then is
-	// the hole cut for mpv's picture (the player view does the same): +layout hides the app under
-	// theater once there is a hole, and doing that while the app still shows would flash the
-	// desktop. Both go the moment the way out starts.
-
 	/** Wanted on screen. False while it is still on its way out (see +layout). */
 	let { open }: { open: boolean } = $props();
-	// Only a change of answer drives the view: the parent's expression re-reads the track.
 	const shown = $derived(open);
 	let view: HTMLElement;
 	let settled = $state(false);
@@ -146,20 +116,17 @@
 	onMount(() => {
 		motion = drawer(view, {
 			enter: 'dim',
-			// The app under it (title bar and player view included) fades out as the lights go down.
 			extras: () => recede(document.querySelectorAll('[data-shell-row], [data-app-shell] > header')),
 			done: (opened) => {
 				if (opened) settled = pageCover.theater = true;
 				else viewUp.theater = false;
 			}
 		});
-		// Fullscreen first, then the panel: a window changing size under a moving panel stutters.
 		motion.begin(fullScreen(true));
 		return () => {
 			motion.destroy();
 			pageCover.theater = viewUp.theater = false;
 			void fullScreen(false);
-			// Cinema is per opening, not a setting: theater always starts in its normal layout.
 			video.cinema = false;
 		};
 	});
@@ -172,14 +139,8 @@
 		});
 	});
 
-	// Clicking an artist goes to their page, and a fullscreen view over it would just hide it. Same
-	// rule the now-playing view and the expanded lyrics panel use: navigating anywhere closes this.
 	beforeNavigate(close);
 
-	// Calm: after a few still seconds the dock, the top strip and the pointer fade out and the stage
-	// is all that is left, the way every full-screen player does it. Not while paused (a paused
-	// screen with no controls on it reads as frozen) and not while the pointer rests on the dock.
-	// Any movement or key brings it all back; Esc works whether the chrome is on screen or not.
 	let idle = $state(false);
 	let overDock = $state(false);
 	let idleTimer: ReturnType<typeof setTimeout>;
@@ -188,8 +149,6 @@
 		clearTimeout(idleTimer);
 		idleTimer = setTimeout(() => (idle = true), 3500);
 	}
-	// Only a pointer that went somewhere wakes it. WebKit sends a pointermove of its own when content
-	// scrolls under a still pointer, so every lyrics line brought the dock and the pointer back (#573).
 	let lastX = NaN;
 	let lastY = NaN;
 	function onPointerMove(e: PointerEvent) {
@@ -202,10 +161,8 @@
 		wake();
 		return () => clearTimeout(idleTimer);
 	});
-	// F1: hide every control and leave the screen exactly as it is, clock and words where they were.
-	// Nothing grows, moves or restyles. It does not time out; F1 or Esc brings the controls back.
+
 	let bare = $state(false);
-	/** Whether the room had already grown (the dock idled away) when F1 was pressed: it stays so. */
 	let kept = false;
 	let footerHost = $state<HTMLElement | null>(null);
 	let line: HTMLElement | undefined = $state();
@@ -218,21 +175,13 @@
 		bare = !bare;
 		if (bare) return;
 		wake();
-		// The chrome is `inert` while hidden, which drops focus; put it back where it was.
 		await tick();
 		if (beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
 	}
 	const calm = $derived(bare || (idle && !playback.paused && !overDock));
-	/** Whether the stage takes the controls' room. F1 leaves it as it found it. */
 	const grown = $derived(bare ? kept : calm);
-	// Out faster than in. Opacity only.
 	const dur = $derived(bare ? 'duration-(--dur-base)' : 'duration-(--dur-enter)');
-	// Cinema: the picture fills the screen, the title, lyrics and queue step aside and the header
-	// and dock float over it.
 	const cinema = $derived(cinemaOn());
-	// Over a video the ink has to be light whatever the theme: the scrims under the header and the
-	// dock are black. Only the neutrals change, so the accent (custom, artwork or the theme's own)
-	// stays what it is everywhere else. `.dark` would reset it to the default palette's.
 	const CINEMA_INK =
 		'[--foreground:oklch(0.985_0_0)] [--muted-foreground:oklch(0.985_0_0/0.8)] [--background:oklch(0.145_0_0)] [--muted:oklch(1_0_0/0.3)]';
 	function toggleCinema() {
@@ -240,12 +189,6 @@
 		wake();
 	}
 
-	// The dock floats over the bottom of the stage. Once it has faded out, the lyrics and the queue
-	// grow down into its room until they end as far from the bottom edge as they start from the top
-	// (the header's height), instead of stopping over an empty band (#468). Not to the edge: that cut
-	// lines in half against the progress line. The picture keeps its size. Growing the columns at
-	// the bottom moves nothing already on screen, it only shows more of them. Waits out the dock's
-	// fade so the two never overlap, and gives the room back the moment the dock comes back.
 	let dockH = $state(0);
 	let roomFree = $state(false);
 	$effect(() => {
@@ -258,13 +201,9 @@
 	});
 
 	function onKey(e: KeyboardEvent) {
-		// On its way out: the keys are the app's again.
 		if (!shown) return;
 		const f1 = e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
 		if (!f1) wake();
-		// A dialog or menu open over this one (the palette, the shortcut sheet, a track menu) already
-		// took the key: bits-ui listens on the document and preventDefaults it, and its Escape should
-		// only close itself, not the view underneath.
 		if (e.defaultPrevented) return;
 		if (f1) {
 			e.preventDefault();
@@ -276,8 +215,6 @@
 			if (bare) toggleBare();
 			else close();
 		}
-		// F toggles cinema. keyOf reads the physical key for non-Latin layouts, like the app-wide
-		// shortcuts do.
 		if (
 			keyOf(e) === 'f' &&
 			!e.ctrlKey &&
@@ -292,17 +229,14 @@
 		}
 	}
 
-	// Same stepped-down artwork as the now-playing view: Google's CDN doesn't serve every rewritten
-	// size for every image, and at this size a broken glyph is the whole screen.
 	let attempt = $state(0);
 	$effect(() => {
-		playback.now?.thumbnail; // re-arm on every track change
+		playback.now?.thumbnail;
 		attempt = 0;
 	});
 	const srcs = $derived([720, 400, 120].map((px) => thumb(playback.now?.thumbnail, px)));
 	const src = $derived(srcs[attempt]);
 
-	// The cover's colour and its baked wash (`artroom.svelte.ts`, shared with the player view).
 	const room = artRoom();
 
 	const fmt = (secs: number) => {
@@ -314,10 +248,7 @@
 		return `${h ? `${h}:` : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
 	};
 
-	// Seek, same hold-while-dragging trick as the player bar: incoming mpv ticks must not yank the
-	// thumb back out from under the pointer.
 	let seekDrag = $state<number | null>(null);
-	// Display playback seconds at the selected tempo; mpv seeks still take track seconds.
 	const shownPosition = $derived((seekDrag ?? playback.position) / playback.speed);
 	const shownDuration = $derived(playback.duration / playback.speed);
 	const pct = $derived(shownDuration ? (shownPosition / shownDuration) * 100 : 0);
@@ -326,12 +257,8 @@
 	const dynamicOn = $derived(shuffleOn && !!playback.queue.dynamic);
 	const shuffleLabel = $derived(t(dynamicOn ? 'player.dynamic_shuffle' : 'player.shuffle'));
 	const repeat = $derived(playback.queue.repeat ?? 'off');
-	// Same podcast transport as the player bar (#500): speed for shuffle, 15-second skips round play.
 	const episode = $derived(!!playback.now?.isEpisode);
 	const local = $derived(!!playback.now && api.isLocalId(playback.now.videoId));
-	// The queue row for what's playing: it carries the album link and what the ⋮ menu needs, which
-	// the now-playing event does not. Matched on videoId so a mid-advance mismatch can't point
-	// either at the previous song.
 	const currentSong = $derived.by(() => {
 		const cur = playback.queue.items[playback.queue.currentIndex];
 		return cur?.video_id === playback.now?.videoId ? cur : null;
@@ -340,22 +267,16 @@
 	const albumId = $derived(!local ? currentSong?.album_id : undefined);
 	const year = $derived(currentSong?.year);
 
-	// Lyrics and queue, each a sticky switch (lyrics on by default). Below lg there is no room for
-	// either beside a picture this size, so the spotlight is all there is and the switches hide.
-	// Both fit only from 90rem: below that the lyrics column would be ~20 characters wide at this
-	// size, so the two share one column and turning one on turns the other off. A pair saved on a
-	// wider screen shows the queue here, the one that had to be asked for.
 	const wide = new MediaQuery('(min-width: 64rem)');
 	const roomy = new MediaQuery('(min-width: 90rem)');
-	// A short screen (768 and 800px laptops) gets a slimmer dock and top strip: at full size the
-	// two took a third of the height away from the picture and the lyrics (#469).
 	const short = new MediaQuery('(max-height: 50rem)');
 	const headerH = $derived(short.current ? '4rem' : '5rem');
+	const dockGap = $derived(short.current ? 12 : 20);
+	const dockClear = $derived(dockH + dockGap);
 	const queueShown = $derived(wide.current && appearance.theaterQueue);
 	const lyricsShown = $derived(
 		wide.current && appearance.theaterLyrics && (!queueShown || roomy.current)
 	);
-	// Kinetic lyrics (`KineticStage`): the words take the stage in place of the lyrics column.
 	const kinetic = $derived(appearance.theaterKinetic && !showVideo());
 	$effect(() => {
 		const now = playback.now;
@@ -366,7 +287,6 @@
 		);
 	});
 	const words = $derived(nowLyrics.id === playback.now?.videoId ? nowLyrics.lyrics : null);
-	// Held while the next song's lyrics load, so the stage doesn't flip between the two layouts.
 	let hadWords = false;
 	const kineticOn = $derived.by(() => {
 		if (!kinetic) return false;
@@ -377,33 +297,22 @@
 	const headerButton =
 		'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground ';
 
-	// A song with nothing to read (no lyrics found, or instrumental) gets the spotlight instead of a
-	// half-screen column with one line at its top. The lyrics stay mounted, hidden, to fetch the next
-	// song's, and the layout moves only once a fetch has answered, never for the loading in between.
-	// Forgotten while no lyrics are mounted to keep it current.
 	let noLyrics = $state(false);
 	$effect(() => {
 		if (!lyricsShown) noLyrics = false;
 	});
 	const lyricsColumn = $derived(lyricsShown && !noLyrics);
-	// The column rises in when it appears, as the queue does with `in:fly`, and again each time a
-	// song with lyrics follows one without, which `in:` can't do for a column that was only hidden.
-	// Not while theater itself is arriving: its own timeline brings the column in.
-	// Transform and opacity only (tw-animate's `animate-in` also animates `filter`).
 	let lyricsCol: HTMLElement | undefined = $state();
 	$effect(() => {
 		if (lyricsColumn && lyricsCol && untrack(() => settled))
 			lyricsCol.animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], {
 				duration: motionMs(320),
 				fill: 'backwards',
-				easing: 'cubic-bezier(0.33, 1, 0.68, 1)' // cubicOut
+				easing: 'cubic-bezier(0.33, 1, 0.68, 1)'
 			});
 	});
 	const both = $derived(lyricsColumn && queueShown);
-	/** A column beside the picture: it moves over to the left and its title gets smaller. */
 	const columns = $derived(lyricsColumn || queueShown);
-	/** With words to read the stage is theirs: the cover steps down to a small row over the dock.
-	 *  A song with none, the lyrics switched off or a music video keep the big picture. */
 	const centered = $derived((lyricsColumn || kineticOn) && !showVideo());
 	function toggleLyrics() {
 		const on = !lyricsShown;
@@ -414,7 +323,6 @@
 		setAppearance({ theaterQueue: on, ...(on && !roomy.current && { theaterLyrics: false }) });
 	}
 
-	// Header left textwidth on theater mode
 	let headerTextEl = $state<HTMLElement | null>(null);
 	let headerTextWidth = $state(0);
 
@@ -432,15 +340,6 @@
 		return () => ro.disconnect();
 	});
 
-	// The picture's side. A square spends whichever is smaller of its column's width and the height
-	// the title block leaves; a video spends that height at 16:9 instead. The spotlight is bigger
-	// and its title is set larger, so it budgets more for it.
-	// ponytail: 8rem / 6.5rem are the title blocks at their largest, measured, not computed. Raise
-	// them if the block under the picture grows.
-	// A title too long for one line gets a second instead of an ellipsis (the "feat." credits are
-	// what the ellipsis used to eat), and only then does the picture give up a line's height for it:
-	// 2.25rem / 3rem at leading 1.15. Measured at one line (does it overflow?) or at two (did it
-	// wrap?), so the answer can't flip back and forth: the room it takes only narrows the line.
 	let titleEl: HTMLElement | undefined = $state();
 	let twoLines = $state(false);
 	$effect(() => {
@@ -467,13 +366,11 @@
 	const titleScale = $derived(columns ? 0.065 : 0.07);
 	const titleMax = $derived(columns ? '2.25rem' : '3rem');
 
-	// "Theater effects": the heavy layer of motion, at full motion only.
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
 	const heavy = $derived(
 		appearance.theaterEffects && appearance.motion === 'full' && !reducedMotion.current
 	);
 
-	// The backdrop moves only while someone can see it and the music is going.
 	let pageVisible = $state(true);
 	$effect(() => {
 		const onVisibility = () => (pageVisible = document.visibilityState === 'visible');
@@ -482,8 +379,6 @@
 		return () => document.removeEventListener('visibilitychange', onVisibility);
 	});
 
-	// Clicking the picture toggles playback and flashes the action just taken over it. Read `paused`
-	// before the toggle: the event that flips it is a round trip away.
 	let flash: 'play' | 'pause' | null = $state(null);
 	let flashTimer: ReturnType<typeof setTimeout>;
 	function toggle() {
@@ -493,9 +388,6 @@
 		api.togglePause();
 	}
 
-	// Scrolling the picture is the volume, as in Now Playing. Only the picture: on the whole view,
-	// scrolling the lyrics or the empty backdrop changed the volume too (#344). It wakes the dock,
-	// whose slider then shows the level.
 	function onArtWheel(e: WheelEvent) {
 		wheelVolume(e);
 		wake();
@@ -507,9 +399,6 @@
 		toggleNowPlayingRating();
 	}
 
-	// The last seconds of a track say what comes after it, in a corner, so a screen nobody is
-	// touching still answers "what's next". Not with the queue on screen, which already says it,
-	// and not on repeat-one, where nothing does come next.
 	const next = $derived.by(() => {
 		if (repeat === 'one') return null;
 		const { items, currentIndex } = playback.queue;
@@ -523,11 +412,8 @@
 			: null
 	);
 
-	/** The picture's box, for the ambient light to glow around. */
 	let picBox = $state<HTMLElement | null>(null);
 
-	// Linux and Windows: mpv draws the music video under the page and the box below is a hole it
-	// shows through (see `setHole`). Cut once theater is fully in, closed as the way out starts.
 	function holeFor(el: HTMLElement) {
 		if (!settled || !windowView.visible) return;
 		const measure = () => {
@@ -535,8 +421,6 @@
 			const r = el.getBoundingClientRect();
 			setHole({ x: r.left, y: r.top, w: r.width, h: r.height });
 		};
-		// The box, the window (fullscreen lands after mount), and the picture's column, whose size
-		// changes with every switch of the side column and is what moves the box without resizing it.
 		const ro = new ResizeObserver(measure);
 		ro.observe(el);
 		ro.observe(document.documentElement);
@@ -554,47 +438,38 @@
 <svelte:window onkeydown={onKey} onpointermove={onPointerMove} />
 
 {#snippet likeAndMenu()}
-				{#if playback.now && !local}
-					<button
-						type="button"
-						onclick={toggleLike}
-						class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-						aria-label={t('common.like')}
-						aria-pressed={playback.rating === 'like'}
-					>
-						<span
-							class="inline-flex"
-							class:animate-heart-pop={justLiked}
-							onanimationend={() => (justLiked = false)}
-						>
-							<HugeiconsIcon
-								icon={FavouriteIcon}
-								class="ico-like h-5 w-5 {playback.rating === 'like' ? 'fill-current text-primary' : ''}"
-							/>
-						</span>
-					</button>
-				{/if}
-				{#if currentSong}
-					<TrackMenu
-						song={currentSong}
-						linksOnly
-						playlistId={playback.queue.sourceId}
-						queueIndex={playback.queue.currentIndex}
-						onAdd={() => openAddToPlaylist(currentSong!)}
-						triggerClass="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-					/>
-				{/if}
+	{#if playback.now && !local}
+		<button
+			type="button"
+			onclick={toggleLike}
+			class="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			aria-label={t('common.like')}
+			aria-pressed={playback.rating === 'like'}
+		>
+			<span
+				class="inline-flex"
+				class:animate-heart-pop={justLiked}
+				onanimationend={() => (justLiked = false)}
+			>
+				<HugeiconsIcon
+					icon={FavouriteIcon}
+					class="ico-like h-[1.125rem] w-[1.125rem] {playback.rating === 'like' ? 'fill-current text-primary' : ''}"
+				/>
+			</span>
+		</button>
+	{/if}
+	{#if currentSong}
+		<TrackMenu
+			song={currentSong}
+			linksOnly
+			playlistId={playback.queue.sourceId}
+			queueIndex={playback.queue.currentIndex}
+			onAdd={() => openAddToPlaylist(currentSong!)}
+			triggerClass="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+		/>
+	{/if}
 {/snippet}
 
-<!-- Above the whole app including the titlebar (the chrome tops out at z-20): fullscreen means
-     fullscreen. Below the dialogs and menus (z-50 and up) and the toast/update banners (z-100),
-     which have to stay reachable from in here: Ctrl+K opened the palette behind this view.
-     Transparent while mpv's picture shows through it; `inert:` is the way out, when the background
-     comes back and the app under it takes the pointer again.
-     Calm hides the pointer on everything inside, not just here: a `cursor-pointer` child (a lyrics
-     line, the cover, cinema's play/pause) overrides an inherited `cursor-none` (#573).
-     `select-none`: Ctrl+A painted a selection over the whole overlay, and nothing in theater is text
-     anyone copies. Dragging that selection crashed the app (#976); `blockStrayDrag` stops that. -->
 <section
 	bind:this={view}
 	inert={!shown}
@@ -606,72 +481,59 @@
 			: 'bg-background'} {cinema ? CINEMA_INK : ''} {calm ? 'cursor-none [&_*]:cursor-none' : ''}"
 >
 	{#if showVideo()}
-		<!-- The video lights the room itself (Settings > Video > ambient light), and nothing else
-		     does: on Linux every layer here would paint over mpv's picture. -->
 		{#if prefs.ambient && picBox && !cinema}<Ambient box={picBox} />{/if}
 	{:else}
-		<!-- === Backdrop: the cover's wash and light, drifting (TheaterBackdrop, no live filter), and
-		     over it the still vignette and floor. Behind the artwork-background setting, so the wash is
-		     still a one-click ablation. -->
 		<div class="contents" data-beneath>
-		{#if appearance.backdrop !== 'auto'}
-			<BackdropStyle
-				kind={appearance.backdrop}
-				aurora={room.aurora}
-				live={windowView.visible && pageVisible && !playback.paused}
-			/>
-		{:else}
-		<TheaterBackdrop
-			wash={appearance.artworkBackground ? room.wash : null}
-			washVars={room.washVars}
-			mesh={room.mesh}
-			glow={room.glow}
-			live={windowView.visible && pageVisible && !playback.paused}
-			{heavy}
-			visible={windowView.visible && pageVisible}
-			aurora={room.aurora}
-		/>
-		{/if}
-		<!-- F1: the cover in a ring that plays the music. -->
-		<!-- The window's light, as on every page: the lamp at the top left and the bloom. -->
-		{#if appearance.backdrop === 'auto' && appearance.artworkBackground}
-			<CoverLight ambient />
-			<CoverLight corner />
-		{/if}
-		<!-- The vignette, centred on the picture, and the floor under the dock: the two things that
-		        keep text legible over whatever the cover happened to be. -->
-		<div
-			class="pointer-events-none absolute inset-0"
-			style="background-image:radial-gradient(110% 90% at {columns
-				? '28%'
-				: '50%'} 42%, transparent 25%, var(--background) 100%)"
-		></div>
-		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"
-		></div>
+			{#if appearance.backdrop !== 'auto'}
+				<BackdropStyle
+					kind={appearance.backdrop}
+					aurora={room.aurora}
+					live={windowView.visible && pageVisible && !playback.paused}
+				/>
+			{:else}
+				<TheaterBackdrop
+					wash={appearance.artworkBackground ? room.wash : null}
+					washVars={room.washVars}
+					mesh={room.mesh}
+					glow={room.glow}
+					live={windowView.visible && pageVisible && !playback.paused}
+					{heavy}
+					visible={windowView.visible && pageVisible}
+					aurora={room.aurora}
+				/>
+			{/if}
+			{#if appearance.backdrop === 'auto' && appearance.artworkBackground}
+				<CoverLight ambient />
+				<CoverLight corner />
+			{/if}
+			<div
+				class="pointer-events-none absolute inset-0"
+				style="background-image:radial-gradient(110% 90% at {columns
+					? '28%'
+					: '50%'} 42%, transparent 25%, var(--background) 100%)"
+			></div>
+			<div
+				class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"
+			></div>
 		</div>
 	{/if}
 
-	<!-- === Top strip: where the queue came from, and the way out. === -->
+	<!-- === Top strip: overlay header, fades by opacity only without shifting the stage. === -->
 	<header
-		class="{cinema
-			? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: 'relative z-10'} flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {calm
-			? 'opacity-0'
-			: ''}"
+		class="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {cinema
+			? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent'
+			: kineticOn
+				? 'bg-gradient-to-b from-black/45 via-black/15 to-transparent'
+				: ''} {calm ? 'pointer-events-none opacity-0' : ''}"
 		style="height:{headerH}"
 		data-reveal="4"
-		inert={bare}
+		inert={bare || calm}
 	>
 		<div
 			bind:this={headerTextEl}
 			class="min-w-0 {appearance.theaterClock ? 'w-fit max-w-[30vw]' : ''}"
 		>
-			<!-- The queue column says this itself. -->
 			{#if centered}
-				<!-- The lyrics' source and switches, seated here as an island by LyricsView (`footerHost`):
-				     glass, rounded, attached to the corner like the rest of the chrome. Empty while there
-				     is nothing to show, and then it is not drawn. -->
 				<div bind:this={footerHost} class="glass flex w-fit max-w-full items-center rounded-full px-5 py-1.5 empty:hidden"></div>
 			{:else if !queueShown}
 				<p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
@@ -697,7 +559,6 @@
 			</div>
 		{/snippet}
 		{#if !showVideo()}
-			<!-- Kinetic lyrics: one button, everything about them in its menu. -->
 			<Popover.Root>
 				<Popover.Trigger class="{headerButton} ml-auto {appearance.theaterKinetic ? 'text-primary' : ''}"
 					title={t('kinetic.toggle')} aria-label={t('kinetic.toggle')}>
@@ -731,7 +592,6 @@
 						<Slider type="single" thumbLabel={t('kinetic.wide_label')} max={100} step={5} value={appearance.kineticWide}
 							disabled={!appearance.theaterKinetic} onValueChange={(kineticWide: number) => setAppearance({ kineticWide })} />
 					</div>
-					<!-- One angle of the colour wheel; every palette of the stage is turned from it. -->
 					<div role="group" aria-label={t('kinetic.color_label')}>
 						<p class="mb-1.5 text-xs text-muted-foreground">{t('kinetic.color_label')}</p>
 						<div class="grid grid-cols-2 gap-1">
@@ -756,7 +616,6 @@
 				</Popover.Content>
 			</Popover.Root>
 		{/if}
-		<!-- Each click the next background, round to off and back. -->
 		<button
 			type="button"
 			onclick={() =>
@@ -789,227 +648,184 @@
 		</div>
 	{/if}
 
+	<!-- KineticStage tetap full-bleed (stage.css mengunci .kx-room pada inset:0); top/bottom hanya
+	     dipakai sebagai safe-area subtitle (.kx-foot) agar bayangan & WebGL tidak pernah naik/putus. -->
 	{#if kineticOn && !cinema}
 		<KineticStage
 			lyrics={words}
 			top={grown ? '0px' : headerH}
-			bottom={grown ? '0px' : `calc(${dockH}px + 6rem)`}
+			bottom={grown ? '0px' : `${dockClear + 18}px`}
 			right={queueShown && !grown ? '24rem' : '0px'}
 			full={calm}
 		/>
 	{/if}
 
-	<!-- === The stage. The picture and what's playing, and beside it at most one column. ===
-	     A stacking context of its own (z-10), so the light behind the picture (-z-10) stays above the
-	     backdrop instead of sinking under it. -->
 	{#if !cinema}
 		<div
 			class="relative z-10 mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 gap-10 px-8 xl:px-14 {both ? 'xl:gap-12' : 'xl:gap-20'}"
+			style="padding-top:{headerH}"
 		>
-			<!-- A size container, so the picture is sized against the space actually left for it
-			     (cqw/cqh) instead of guessing at the window. -->
-			<div
-				class={centered
-					? `absolute left-8 z-20 transition-opacity xl:left-14 ${dur} ${calm ? 'pointer-events-none opacity-0' : ''}`
-					: `flex min-w-0 flex-1 items-center justify-center [container-type:size] ${kineticOn ? 'invisible' : ''}`}
-				style={centered ? `bottom:${dockH}px` : `padding-block:0 ${dockH}px`}
-				data-theater-pic
-			>
+			<!-- Non-centered artwork kept stable vertically; centered mini-card sits inside the floating dock when kinetic/lyrics are active. -->
+			{#if !centered}
 				<div
-					class={centered ? 'flex items-center gap-4' : ''}
-					style={centered ? '--side:4.5rem;--s:4.5rem' : `--side:${side};width:var(--side)`}
+					class="flex min-w-0 flex-1 items-center justify-center [container-type:size] {kineticOn ? 'invisible' : ''}"
+					style="padding-bottom:{dockClear}px"
+					data-theater-pic
 				>
-					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-					<div bind:this={picBox} data-reveal="0" class="relative origin-top-left {centered ? 'w-(--side) shrink-0' : ''}" onwheel={onArtWheel}>
-						{#if centered && appearance.vinyl}
-							<div aria-hidden="true" use:spin={!playback.paused && windowView.visible && pageVisible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
-						{/if}
-						{#if !showVideo()}
-							<!-- The light the cover sits in: bigger than it and behind it, so it reads as a
-							     spill, where a shadow this size would be re-blurred on every repaint. -->
-							<div
-								class="pointer-events-none absolute -inset-[14%] -z-10 opacity-70"
-								style="background-image:{room.glow}"
-							></div>
-						{/if}
-						<button
-							type="button"
-							onclick={toggle}
-							aria-label={t('a11y.play_pause')}
-							class="relative block w-full cursor-pointer"
-						>
-							{#if flash}
-								<!-- Transform and opacity only: no backdrop-blur on the plate. -->
+					<div style="--side:{side};width:var(--side)">
+						<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
+						<div bind:this={picBox} data-reveal="0" class="relative origin-top-left" onwheel={onArtWheel}>
+							{#if !showVideo()}
 								<div
-									in:scale={{ start: 0.7, duration: motionMs(150), easing: cubicOut }}
-									out:scale={{ start: 1.3, duration: motionMs(320), easing: cubicOut }}
-									class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
-								>
-									<div class="rounded-full bg-black/55 p-4 text-white">
-										<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
-										<HugeiconsIcon
-											icon={PauseIcon}
-											altIcon={PlayIcon}
-											showAlt={flash === 'play'}
-											class="h-8 w-8"
-										/>
-									</div>
-								</div>
-							{/if}
-							<!-- The music video. VideoSurface owns the element (or mpv draws it, on Linux and
-							     Windows) and this borrows it while theater is up, the same way the player
-							     view does; the player view hands it over and takes it back. -->
-							{#if prefs.nativeVideo}
-								{#if showVideo()}
-									<div
-										class="aspect-video w-full rounded-2xl inert:bg-black {video.hole ? '' : 'bg-black'}"
-										{@attach holeFor}
-									></div>
-								{/if}
-							{:else}
-								<div
-									class="contents"
-									{@attach (box: HTMLElement) => {
-										claimVideo(box);
-										return () => parkVideo(box);
-									}}
+									class="pointer-events-none absolute -inset-[14%] -z-10 opacity-70"
+									style="background-image:{room.glow}"
 								></div>
 							{/if}
-							{#if !showVideo()}
-								<!-- A new track's cover settles in from a little smaller: the one motion on
-								     the stage, and it says the song changed. -->
-								{#key playback.now?.videoId}
+							<button
+								type="button"
+								onclick={toggle}
+								aria-label={t('a11y.play_pause')}
+								class="relative block w-full cursor-pointer"
+							>
+								{#if flash}
 									<div
-										in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }}
-										class="relative"
-										class:breathe={heavy}
-										class:breathing={heavy && !playback.paused && windowView.visible && pageVisible}
+										in:scale={{ start: 0.7, duration: motionMs(150), easing: cubicOut }}
+										out:scale={{ start: 1.3, duration: motionMs(320), easing: cubicOut }}
+										class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
 									>
-										{#if src && attempt < srcs.length}
-											<!-- The 120 underneath is the one the player bar already has, so it
-											     paints on the frame the track changes (#77). -->
-											<img
-												{src}
-												alt=""
-												onerror={() => attempt++}
-												onload={(e) => isMissingThumb(e) && attempt++}
-												style={srcs[2] ? `background-image:url(${srcs[2]})` : undefined}
-												class="aspect-square w-full rounded-2xl bg-cover object-cover"
+										<div class="rounded-full bg-black/55 p-4 text-white">
+											<HugeiconsIcon
+												icon={PauseIcon}
+												altIcon={PlayIcon}
+												showAlt={flash === 'play'}
+												class="h-8 w-8"
 											/>
-										{:else}
-											<div
-												class="flex aspect-square w-full items-center justify-center rounded-2xl bg-muted text-muted-foreground/20"
-											>
-												<LogoMark class="size-3/4" />
-											</div>
-										{/if}
-										<!-- A hairline round the edge, so a cover that is mostly the background's
-										     colour still has one. A ring, not a shadow. -->
-										<div
-											class="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-foreground/10"
-										></div>
+										</div>
 									</div>
-								{/key}
-							{/if}
-						</button>
-					</div>
-
-					<!-- What's playing. The title scales with the picture so it reads as part of it, set
-					     big enough to read from across the room. Rises in with each new track. -->
-					<!-- The box arrives with the stage; what is keyed inside it is the track changing. -->
-					<div data-reveal="1" class={centered ? 'ml-3 max-w-[18rem] min-w-0' : columns ? 'mt-6' : 'mt-8 text-center'}>
-					{#key playback.now?.videoId}
-						<div
-							in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
-							class:stagger={heavy}
-						>
-							<h1
-								bind:this={titleEl}
-								class="focus-in lyric-font font-heading leading-[1.15] font-bold tracking-tight {twoLines && !centered
-									? 'line-clamp-2 [overflow-wrap:anywhere]'
-									: 'truncate'}"
-								style="font-size:{centered ? '1rem' : `clamp(1.5rem, var(--side) * ${titleScale}, ${titleMax})`}"
-								title={playback.now?.title}
-							>
-								{playback.now?.title ?? t('player.not_playing')}
-							</h1>
-							<p
-								class="flex min-w-0 items-baseline gap-2 {centered
-									? 'mt-0.5 text-sm'
-									: columns
-										? 'mt-2 text-base'
-										: 'mt-2 justify-center text-lg'}"
-							>
-								<ArtistLine
-									runs={playback.now?.artistRuns}
-									text={playback.now?.artists ?? ''}
-									class="text-foreground/75"
-								/>
-								{#if album && !centered}
-									<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
-									<!-- There is no page per song, so the album is where "more about this" goes. -->
-									{#if albumId}
-										<button
-											type="button"
-											onclick={() => goto(`/album/${encodeURIComponent(albumId)}`)}
-											class="min-w-0 cursor-pointer truncate text-foreground/70 transition-colors hover:text-foreground hover:underline"
-										>
-											{album}
-										</button>
-									{:else}
-										<span class="min-w-0 truncate text-foreground/70">{album}</span>
-									{/if}
-									{#if year}
-										<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
-										<span class="shrink-0 text-foreground/70">{year}</span>
-									{/if}
 								{/if}
-							</p>
+								{#if prefs.nativeVideo}
+									{#if showVideo()}
+										<div
+											class="aspect-video w-full rounded-2xl inert:bg-black {video.hole ? '' : 'bg-black'}"
+											{@attach holeFor}
+										></div>
+									{/if}
+								{:else}
+									<div
+										class="contents"
+										{@attach (box: HTMLElement) => {
+											claimVideo(box);
+											return () => parkVideo(box);
+										}}
+									></div>
+								{/if}
+								{#if !showVideo()}
+									{#key playback.now?.videoId}
+										<div
+											in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }}
+											class="relative"
+											class:breathe={heavy}
+											class:breathing={heavy && !playback.paused && windowView.visible && pageVisible}
+										>
+											{#if src && attempt < srcs.length}
+												<img
+													{src}
+													alt=""
+													onerror={() => attempt++}
+													onload={(e) => isMissingThumb(e) && attempt++}
+													style={srcs[2] ? `background-image:url(${srcs[2]})` : undefined}
+													class="aspect-square w-full rounded-2xl bg-cover object-cover"
+												/>
+											{:else}
+												<div
+													class="flex aspect-square w-full items-center justify-center rounded-2xl bg-muted text-muted-foreground/20"
+												>
+													<LogoMark class="size-3/4" />
+												</div>
+											{/if}
+											<div
+												class="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-foreground/10"
+											></div>
+										</div>
+									{/key}
+								{/if}
+							</button>
 						</div>
-					{/key}
-					</div>
-					{#if centered}<div data-reveal="1" class="flex shrink-0 items-center">{@render likeAndMenu()}</div>{/if}
-				</div>
-			</div>
 
-			<!-- === Lyrics, straight on the backdrop. No card: a panel on a screen with no other chrome
-			     is the one thing that makes this look like a page instead of a stage. One size up on big
-			     screens, where this is read from the sofa. That size is `em`, not `text-4xl`, so the
-			     lyrics text size control still scales it.
-			     The end fades are a `mask-image` on Chromium only (layout.css): WebKitGTK buffers the whole
-			     masked scroller offscreen on every scroll frame. No `backdrop-filter` either (see the header).
-			     The scrollbar is hidden from out here, since the child owns the scroller.
-			     An entrance only, never an exit: one keeps this in the DOM after the stage has already
-			     given its room back, and the picture recentres in two visible steps. The entrance is
-			     `lyricsCol.animate` (script), since `noLyrics` hides this rather than unmounting it. === -->
+						<div data-reveal="1" class={columns ? 'mt-6' : 'mt-8 text-center'}>
+							{#key playback.now?.videoId}
+								<div
+									in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
+									class:stagger={heavy}
+								>
+									<h1
+										bind:this={titleEl}
+										class="focus-in lyric-font font-heading leading-[1.15] font-bold tracking-tight {twoLines
+											? 'line-clamp-2 [overflow-wrap:anywhere]'
+											: 'truncate'}"
+										style="font-size:clamp(1.5rem, var(--side) * {titleScale}, {titleMax})"
+										title={playback.now?.title}
+									>
+										{playback.now?.title ?? t('player.not_playing')}
+									</h1>
+									<p
+										class="flex min-w-0 items-baseline gap-2 {columns
+											? 'mt-2 text-base'
+											: 'mt-2 justify-center text-lg'}"
+									>
+										<ArtistLine
+											runs={playback.now?.artistRuns}
+											text={playback.now?.artists ?? ''}
+											class="text-foreground/75"
+										/>
+										{#if album}
+											<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
+											{#if albumId}
+												<button
+													type="button"
+													onclick={() => goto(`/album/${encodeURIComponent(albumId)}`)}
+													class="min-w-0 cursor-pointer truncate text-foreground/70 transition-colors hover:text-foreground hover:underline"
+												>
+													{album}
+												</button>
+											{:else}
+												<span class="min-w-0 truncate text-foreground/70">{album}</span>
+											{/if}
+											{#if year}
+												<span class="shrink-0 text-foreground/50" aria-hidden="true">•</span>
+												<span class="shrink-0 text-foreground/70">{year}</span>
+											{/if}
+										{/if}
+									</p>
+								</div>
+							{/key}
+						</div>
+					</div>
+				</div>
+			{/if}
+
 			{#if lyricsShown && !kineticOn}
 				<div
 					bind:this={lyricsCol}
 					data-reveal="2"
 					data-theater-centered={centered || undefined}
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {centered
-					? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
-					: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
+						? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
+						: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
 						? 'hidden'
 						: 'flex'}"
-					style="padding-block:0 {centered ? (roomFree ? headerH : `calc(${dockH}px + 2.5rem)`) : roomFree ? headerH : `${dockH}px`}"
+					style="padding-block:0 {roomFree ? headerH : `${dockClear + 16}px`}"
 				>
 					<LyricsView expanded bind:missing={noLyrics} footerHost={centered ? footerHost : null} />
 				</div>
 			{/if}
-			<!-- === The queue, on the backdrop like the lyrics and for the same reason. It keeps its
-			     scrollbar: a playlist queue runs to thousands of rows, and it is the only thing here you
-			     scroll by hand. It hugs a track row's width rather than taking half the screen, and
-			     narrows further when the lyrics are on screen too.
-			     `relative z-0` gives it its own stacking context, and that is what keeps the scrollbar on
-			     screen: without it, every transform transition on the stage (the cover settling in, the
-			     flash) blanks the thumb on WebKitGTK for as long as it runs (#343, docs/UI-PERFORMANCE.md). -->
+
 			{#if queueShown}
 				<div
 					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
 					data-reveal="3"
 					inert={bare}
-					style="padding-bottom:{roomFree ? headerH : `${dockH}px`}"
+					style="padding-bottom:{roomFree ? headerH : `${dockClear + 16}px`}"
 					class="relative z-0 flex min-h-0 shrink-0 flex-col overflow-hidden transition-opacity {dur} {bare
 						? 'opacity-0'
 						: ''} {kineticOn ? 'ml-auto' : ''} {lyricsColumn ? 'w-[22rem]' : 'w-[28rem] xl:w-[34rem]'}"
@@ -1018,15 +834,13 @@
 				</div>
 			{/if}
 
-			<!-- What comes next, in the last seconds of a track. Stays up through calm: it is for the
-			     screen nobody is touching. -->
 			{#if upNext && !bare}
 				<button
 					type="button"
 					transition:fly={{ y: 12, duration: motionMs(300), easing: cubicOut }}
 					onclick={() => api.nextTrack()}
-					style="bottom:{dockH + 8}px"
-					class="absolute right-8 z-20 flex max-w-[22rem] cursor-pointer items-center gap-2.5 rounded-full bg-background/60 py-1 pr-4 pl-1 text-left text-xs text-muted-foreground transition-colors hover:bg-background/90 hover:text-foreground xl:right-14"
+					style="bottom:{dockClear + 12}px"
+					class="glass absolute right-8 z-20 flex max-w-[22rem] cursor-pointer items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground xl:right-14"
 					aria-label="{t('player.up_next')}: {upNext.title}"
 				>
 					{#if upNext.thumbnail}
@@ -1039,10 +853,6 @@
 			{/if}
 		</div>
 	{:else}
-		<!--
-			Cinema. This wrapper has to stay transparent while mpv draws under the page
-			(video.hole), or its black would hide the picture.
-		-->
 		<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 		<div class="absolute inset-0 z-0 {video.hole ? '' : 'bg-black'}" onwheel={onArtWheel}>
 			<button
@@ -1066,40 +876,35 @@
 		</div>
 	{/if}
 
-	<!-- === The dock: every control on one strip along the bottom. The scrubber runs the full width,
-	     the widest thing on screen to aim at; transport in the middle, what is playing on the left,
-	     what the stage shows on the right. Fades with calm and floats over the stage, which lends its
-	     room to the lyrics and the queue while it is gone (see `roomFree`). === -->
-	{#if cinema}
-		<!-- The floor under the dock, the full width of the screen (the dock itself stops at
-		     110rem). Strong enough that the controls read over a white frame. -->
-		<div
-			data-reveal="5"
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/85 via-black/50 to-transparent transition-opacity {dur} {calm
-				? 'opacity-0'
-				: ''}"
-		></div>
-	{/if}
+	<!-- Scrim lembut di bawah floating dock: hanya fade opacity, menjaga keterbacaan di atas scene terang tanpa memotong stage. -->
+	<div
+		data-reveal="5"
+		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 transition-opacity {dur} {cinema
+			? 'h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent'
+			: 'h-40 bg-gradient-to-t from-black/50 via-black/20 to-transparent'} {calm ? 'opacity-0' : ''}"
+	></div>
+
+	<!-- === Floating Theater Dock (DNA Lantun: kapsul kaca hangat, waveform seekbar, tombol play lacquered, pill kontrol kanan) === -->
 	<div
 		role="group"
 		data-reveal="5"
+		data-theater-dock
 		bind:clientHeight={dockH}
 		onpointerenter={() => (overDock = true)}
 		onpointerleave={() => (overDock = false)}
-		inert={bare}
-		class="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[110rem] px-8 transition-opacity {dur} xl:px-14 {short.current
-			? 'pt-2 pb-4'
-			: 'pt-3 pb-7'} {calm ? 'opacity-0' : ''}"
+		inert={bare || calm}
+		style="bottom:{dockGap}px"
+		class="theater-dock glass absolute inset-x-0 z-20 mx-auto w-[min(calc(100%-2.5rem),70rem)] rounded-[1.75rem] px-5 transition-opacity {dur} sm:px-6 {short.current
+			? 'py-2.5'
+			: 'py-3.5'} {calm ? 'pointer-events-none opacity-0' : ''}"
 	>
-		<!-- Fixed-width slots for the times: the font may have no tabular figures, and the bar would
-		     shift a few px per tick (#463). -->
+		<!-- Row 1: Waveform Seekbar (terpusat rapi di dalam dock) -->
 		{#if playback.now?.live}
-			<!-- The seek row's height (the range input's 16 px), so the dock keeps its size. -->
 			<div class="flex h-4 items-center justify-center">
 				<LiveBadge onArt={cinema} />
 			</div>
 		{:else}
-			<div class="flex items-center gap-4 text-xs font-medium tabular-nums text-muted-foreground">
+			<div class="mx-auto flex w-full max-w-4xl items-center gap-3.5 text-xs font-medium tabular-nums text-muted-foreground">
 				<span class="min-w-[5ch] text-right">{fmt(shownPosition)}</span>
 				<div
 					class="m3-seek m3-seek-theater wavy relative flex min-w-0 flex-1 items-center {cinema ? 'on-art' : ''}"
@@ -1110,10 +915,10 @@
 						paused={playback.paused}
 						duration={shownDuration}
 						dragging={seekDrag !== null}
-						strokeWidth={4.5}
+						strokeWidth={4}
 						thumbWidth={5}
-						thumbHeight={22}
-						maxAmp={6}
+						thumbHeight={20}
+						maxAmp={5.5}
 					/>
 					<input
 						type="range"
@@ -1135,79 +940,121 @@
 						<span class="seek-bubble" style="left:{pct}%" aria-hidden="true">{fmt(shownPosition)}</span>
 					{/if}
 				</div>
-				<span class="min-w-[5ch] text-right">{fmt(shownDuration)}</span>
+				<span class="min-w-[5ch] text-left">{fmt(shownDuration)}</span>
 			</div>
 		{/if}
 
+		<!-- Row 2: Kiri (Info lagu terpadu / mode stage), Tengah (Transport), Kanan (Pill kontrol) -->
 		<div
-			class="grid grid-cols-[1fr_auto_1fr] items-center gap-6 {short.current ? 'mt-1.5' : 'mt-3'}"
+			class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 {short.current ? 'mt-2' : 'mt-2.5'}"
 		>
-			<!-- What's playing: like, the player bar's own ⋮ menu, and Song/Video. -->
-			<div class="flex min-w-0 items-center gap-1">
-				<!-- One pill, so it reads as a view switch rather than two more actions. Not in cinema,
-				     where there is no stage for either column. -->
-				<div
-					class="hidden items-center gap-0.5 rounded-full bg-foreground/[0.06] p-1 {cinema
-						? ''
-						: 'lg:flex'}"
-				>
-					<!-- Karaoke's switch is in the lyrics footer: with the column closed, the dot says
-					     it's on, and where (as on the player bar's lyrics button). -->
-					{@render sideButton(
-						Mic01Icon,
-						t('player.lyrics'),
-						lyricsShown,
-						toggleLyrics,
-						playback.karaoke && !lyricsColumn
-					)}
-					{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
-				</div>
-				<span class="contents" data-effects-toggle><EffectsButton /></span>
-				{#if !centered}{@render likeAndMenu()}{/if}
-				{#if canSwitch()}
-					<div class="ml-2 flex rounded-full bg-foreground/[0.07] p-1" role="group">
-						{@render mode(false, t('player.song'))}
-						{@render mode(true, t('player.video'))}
+			<div class="flex min-w-0 items-center gap-2">
+				{#if centered && playback.now}
+					<!-- Saat mode Kinetic / Lyrics terpusat, kartu lagu menyatu mulus di sisi kiri dock agar tidak melayang menabrak lirik. -->
+					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
+					<div class="flex min-w-0 items-center gap-2.5" onwheel={onArtWheel}>
+						<button
+							type="button"
+							onclick={toggle}
+							aria-label={t('a11y.play_pause')}
+							class="relative size-11 shrink-0 cursor-pointer"
+							style="--s:2.75rem"
+						>
+							{#if appearance.vinyl}
+								<div
+									aria-hidden="true"
+									use:spin={!playback.paused && windowView.visible && pageVisible}
+									use:tuck={playback.now?.videoId}
+									data-spinning={!playback.paused || undefined}
+									class="stage-vinyl pointer-events-none absolute top-1 -right-[22%] -z-[5] rounded-full"
+								></div>
+							{/if}
+							{#if src && attempt < srcs.length}
+								<img
+									{src}
+									alt=""
+									onerror={() => attempt++}
+									onload={(e) => isMissingThumb(e) && attempt++}
+									style={srcs[2] ? `background-image:url(${srcs[2]})` : undefined}
+									class="size-full rounded-xl bg-cover object-cover ring-1 ring-foreground/15"
+								/>
+							{:else}
+								<span class="flex size-full items-center justify-center rounded-xl bg-muted text-muted-foreground/30">
+									<LogoMark class="size-6" />
+								</span>
+							{/if}
+						</button>
+						<div class="min-w-0 max-w-[14rem] {appearance.vinyl ? 'pl-1.5' : ''}">
+							<p class="truncate text-sm leading-tight font-semibold text-foreground" title={playback.now.title}>
+								{playback.now.title}
+							</p>
+							<p class="truncate text-xs text-muted-foreground">
+								<ArtistLine runs={playback.now.artistRuns} text={playback.now.artists ?? ''} />
+							</p>
+						</div>
 					</div>
+					<div class="flex shrink-0 items-center">{@render likeAndMenu()}</div>
+				{:else}
+					<div
+						class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 {cinema
+							? ''
+							: 'lg:flex'}"
+					>
+						{@render sideButton(
+							Mic01Icon,
+							t('player.lyrics'),
+							lyricsShown,
+							toggleLyrics,
+							playback.karaoke && !lyricsColumn
+						)}
+						{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
+					</div>
+					<span class="contents" data-effects-toggle><EffectsButton /></span>
+					{@render likeAndMenu()}
+					{#if canSwitch()}
+						<div class="ml-1 flex rounded-full border border-foreground/10 bg-foreground/[0.06] p-1" role="group">
+							{@render mode(false, t('player.song'))}
+							{@render mode(true, t('player.video'))}
+						</div>
+					{/if}
 				{/if}
 			</div>
 
-			<!-- Transport. Bigger than the player bar's: at arm's length this is the only control
-			     surface on screen, and play is the one you reach for without looking. -->
-			<div class="flex items-center gap-2 xl:gap-3">
+			<!-- Transport tengah -->
+			<div class="flex items-center gap-1.5 xl:gap-2.5">
 				{#if episode}
 					<SpeedPicker
-						class="flex h-10 min-w-10 items-center justify-center rounded-full px-1 text-sm transition-colors hover:bg-foreground/10 aria-expanded:bg-foreground/10"
+						class="flex h-9 min-w-9 items-center justify-center rounded-full px-1 text-sm transition-colors hover:bg-foreground/10 aria-expanded:bg-foreground/10"
 					/>
 				{:else}
 					<button
 						type="button"
 						onclick={() => api.toggleShuffle()}
-						class="flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 {shuffleOn
+						class="flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 {shuffleOn
 							? 'text-primary'
 							: 'text-muted-foreground hover:text-foreground'}"
 						aria-label={shuffleLabel}
 						title={shuffleLabel}
 						aria-pressed={shuffleOn}
 					>
-						<ShuffleMark dynamic={dynamicOn} class="h-[18px] w-[18px]" />
+						<ShuffleMark dynamic={dynamicOn} class="h-[17px] w-[17px]" />
 					</button>
 				{/if}
 				<button
 					type="button"
 					onclick={() => api.prevTrack()}
 					class="flex cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground {short.current
-						? 'size-10'
-						: 'size-12'}"
+						? 'size-9'
+						: 'size-10'}"
 					aria-label={t('player.previous')}
 				>
-					<HugeiconsIcon icon={PreviousIcon} class="ico-prev {short.current ? 'h-5 w-5' : 'h-6 w-6'}" />
+					<HugeiconsIcon icon={PreviousIcon} class="ico-prev h-5 w-5" />
 				</button>
 				{#if episode}
 					<button
 						type="button"
 						onclick={() => skipBy(-SKIP_SECS)}
-						class="flex size-10 cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground"
+						class="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground"
 						aria-label={t('player.skip_back', { seconds: SKIP_SECS })}
 						title={t('player.skip_back', { seconds: SKIP_SECS })}
 					>
@@ -1221,21 +1068,21 @@
 					data-playing={playback.paused ? 'false' : 'true'}
 					onclick={() => api.togglePause()}
 					class="mx-1 flex cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-150 hover:scale-[1.06] active:scale-95 {short.current
-						? 'size-12'
-						: 'size-16'}"
+						? 'size-11'
+						: 'size-13'}"
 					aria-label={playback.paused ? t('player.play') : t('player.pause')}
 				>
 					{#if trackLoading()}
-						<LimusicLoader class="{short.current ? 'h-6 w-6' : 'h-7 w-7'} text-primary-foreground" />
+						<LimusicLoader class="{short.current ? 'h-5 w-5' : 'h-6 w-6'} text-primary-foreground" />
 					{:else}
-						<PlayPauseIcon paused={playback.paused} class={short.current ? 'h-6 w-6' : 'h-7 w-7'} />
+						<PlayPauseIcon paused={playback.paused} class={short.current ? 'h-5 w-5' : 'h-6 w-6'} />
 					{/if}
 				</button>
 				{#if episode}
 					<button
 						type="button"
 						onclick={() => skipBy(SKIP_SECS)}
-						class="flex size-10 cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground"
+						class="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground"
 						aria-label={t('player.skip_forward', { seconds: SKIP_SECS })}
 						title={t('player.skip_forward', { seconds: SKIP_SECS })}
 					>
@@ -1246,16 +1093,16 @@
 					type="button"
 					onclick={() => api.nextTrack()}
 					class="flex cursor-pointer items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-foreground/10 hover:text-foreground {short.current
-						? 'size-10'
-						: 'size-12'}"
+						? 'size-9'
+						: 'size-10'}"
 					aria-label={t('player.next')}
 				>
-					<HugeiconsIcon icon={NextIcon} class="ico-next {short.current ? 'h-5 w-5' : 'h-6 w-6'}" />
+					<HugeiconsIcon icon={NextIcon} class="ico-next h-5 w-5" />
 				</button>
 				<button
 					type="button"
 					onclick={cycleRepeat}
-					class="flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 {repeat !==
+					class="flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 {repeat !==
 					'off'
 						? 'text-primary'
 						: 'text-muted-foreground hover:text-foreground'}"
@@ -1269,76 +1116,87 @@
 					})}
 					aria-pressed={repeat !== 'off'}
 				>
-					<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
 					<HugeiconsIcon
 						icon={RepeatIcon}
 						altIcon={RepeatOne01Icon}
 						showAlt={repeat === 'one'}
-						class="ico-spin h-[18px] w-[18px]"
+						class="ico-spin h-[17px] w-[17px]"
 					/>
 				</button>
 			</div>
 
-			<!-- What the stage shows, and the volume. -->
-			<div class="-mr-2.5 flex min-w-0 items-center justify-end gap-3">
-				<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
-				<div class="flex items-center gap-1" onwheel={wheelVolume}>
-					<button
-						type="button"
-						class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-						onclick={toggleMute}
-						aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}
-					>
-						<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
-						<HugeiconsIcon
-							icon={VolumeHighIcon}
-							altIcon={VolumeMute02Icon}
-							showAlt={playback.volume === 0}
-							class="ico-volume h-[18px] w-[18px]"
-						/>
-					</button>
-					<input
-						type="range"
-						class="range w-24 xl:w-28 {cinema ? 'on-art' : ''}"
-						style="--pct:{playback.volume}%"
-						min="0"
-						max="100"
-						value={playback.volume}
-						oninput={(e) => dragVolume(Number(e.currentTarget.value))}
-						onchange={(e) => commitVolume(Number(e.currentTarget.value))}
-						aria-label={t('player.volume')}
-					/>
-				</div>
-				<Button variant="ghost" size="icon" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
-					<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-[1.125rem]" />
-				</Button>
-				<Button variant="ghost" size="icon" onclick={close} aria-label={t('player.exit_theater')} title="{t('player.exit_theater')} (Esc)">
-					<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-[1.125rem]" />
-				</Button>
-				<!-- Last, where every video player keeps it. -->
-				{#if showVideo()}
-					<button
-						type="button"
-						onclick={toggleCinema}
-						class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-						aria-label={cinema ? t('player.exit_fullscreen_video') : t('player.fullscreen_video')}
-						title="{cinema ? t('player.exit_fullscreen_video') : t('player.fullscreen_video')} (F)"
-					>
-						<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
-						<HugeiconsIcon
-							icon={FullScreenIcon}
-							altIcon={MinimizeScreenIcon}
-							showAlt={cinema}
-							class="ico-grow h-5 w-5"
-						/>
-					</button>
+			<!-- Kanan: Kapsul kontrol kaca yang rapat & rapi (tampilan, efek, volume, PiP, keluar) -->
+			<div class="flex min-w-0 items-center justify-end gap-1.5">
+				{#if centered && !cinema}
+					<div class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 lg:flex">
+						{@render sideButton(
+							Mic01Icon,
+							t('player.lyrics'),
+							lyricsShown,
+							toggleLyrics,
+							playback.karaoke && !lyricsColumn
+						)}
+						{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
+						<span class="contents" data-effects-toggle><EffectsButton /></span>
+					</div>
 				{/if}
+				<div class="flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/[0.06] py-1 pr-1.5 pl-2">
+					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
+					<div class="flex items-center gap-1" onwheel={wheelVolume}>
+						<button
+							type="button"
+							class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+							onclick={toggleMute}
+							aria-label={playback.volume === 0 ? t('player.unmute') : t('player.mute')}
+						>
+							<HugeiconsIcon
+								icon={VolumeHighIcon}
+								altIcon={VolumeMute02Icon}
+								showAlt={playback.volume === 0}
+								class="ico-volume h-4 w-4"
+							/>
+						</button>
+						<input
+							type="range"
+							class="range w-20 xl:w-24 {cinema ? 'on-art' : ''}"
+							style="--pct:{playback.volume}%"
+							min="0"
+							max="100"
+							value={playback.volume}
+							oninput={(e) => dragVolume(Number(e.currentTarget.value))}
+							onchange={(e) => commitVolume(Number(e.currentTarget.value))}
+							aria-label={t('player.volume')}
+						/>
+					</div>
+					<span class="mx-0.5 h-4 w-px shrink-0 bg-foreground/12" aria-hidden="true"></span>
+					<Button variant="ghost" size="icon-sm" class="rounded-full" onclick={() => leaveWindow(openMiniPlayer, 'corner')} aria-label={t('a11y.toggle_mini')} title={t('a11y.toggle_mini')}>
+						<HugeiconsIcon icon={PictureInPicture01Icon} class="ico-pip size-4" />
+					</Button>
+					<Button variant="ghost" size="icon-sm" class="rounded-full" onclick={close} aria-label={t('player.exit_theater')} title="{t('player.exit_theater')} (Esc)">
+						<HugeiconsIcon icon={ArrowShrink02Icon} class="ico-shrink size-4" />
+					</Button>
+					{#if showVideo()}
+						<button
+							type="button"
+							onclick={toggleCinema}
+							class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+							aria-label={cinema ? t('player.exit_fullscreen_video') : t('player.fullscreen_video')}
+							title="{cinema ? t('player.exit_fullscreen_video') : t('player.fullscreen_video')} (F)"
+						>
+							<HugeiconsIcon
+								icon={FullScreenIcon}
+								altIcon={MinimizeScreenIcon}
+								showAlt={cinema}
+								class="ico-grow h-4 w-4"
+							/>
+						</button>
+					{/if}
+				</div>
 			</div>
 		</div>
 	</div>
 
-	<!-- In calm, the dock's scrubber comes down to a hairline along the bottom edge: how far into the
-	     song, with nothing to click. A transform, so a tick moves a layer instead of repainting. -->
+	<!-- Hairline progress saat mode tenang (idle) -->
 	<div
 		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
 			? ''
@@ -1353,7 +1211,7 @@
 		type="button"
 		onclick={() => pickVersion(on)}
 		aria-pressed={videoSide() === on}
-		class="cursor-pointer rounded-full px-3.5 py-1 text-sm font-medium transition-colors {videoSide() ===
+		class="cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors {videoSide() ===
 		on
 			? 'bg-background text-foreground shadow-sm'
 			: 'text-muted-foreground hover:text-foreground'}"
@@ -1373,7 +1231,7 @@
 		type="button"
 		onclick={toggle}
 		class="relative flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors {on
-			? 'bg-foreground/10 text-primary'
+			? 'bg-foreground/12 text-primary'
 			: 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}"
 		aria-label={label}
 		aria-pressed={on}
@@ -1387,7 +1245,24 @@
 {/snippet}
 
 <style>
-	/* Theater effects: the cover breathes, and the artist line follows the title in. */
+	.theater-dock {
+		background:
+			linear-gradient(
+				180deg,
+				color-mix(in oklab, var(--foreground) 7%, transparent),
+				color-mix(in oklab, var(--foreground) 2%, transparent) 42%,
+				transparent
+			),
+			color-mix(in oklab, var(--background) 78%, transparent);
+		box-shadow:
+			inset 0 1px 0 color-mix(in oklab, var(--foreground) 16%, transparent),
+			inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent),
+			0 20px 52px rgb(0 0 0 / 0.45);
+	}
+	:global(html[data-glass='off']) .theater-dock {
+		background: var(--popover);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+	}
 	.breathe {
 		animation: breathe 4s steps(96) infinite alternate paused;
 	}

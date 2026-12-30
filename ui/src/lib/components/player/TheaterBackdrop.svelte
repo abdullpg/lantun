@@ -16,7 +16,8 @@
 		live,
 		heavy,
 		visible,
-		aurora
+		aurora,
+		remote = false
 	}: {
 		wash: string | null;
 		washVars: string;
@@ -29,29 +30,33 @@
 		visible: boolean;
 		/** Blob colours for the aurora (artroom). */
 		aurora: string[];
+		/** True di halaman Wallpaper eksternal: spektrum datang dari SSE, jangan panggil IPC Tauri. */
+		remote?: boolean;
 	} = $props();
 
-	// With effects on, ask for the spectrum feed. Not tied to `live`: a pause must not rebuild the
-	// player's filter chain (silence sends nothing anyway).
+	const hasTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+	// With effects on, ask for the spectrum feed (hanya di window aplikasi, bukan browser wallpaper).
 	$effect(() => {
-		if (heavy && visible) return subscribeSpectrum(() => {});
+		if (heavy && visible && !remote && hasTauri) return subscribeSpectrum(() => {});
 	});
 
-	// The bass light. A tap: with effects off it shows only when something else already has the
-	// spectrum filter on.
-	let bass: HTMLElement;
+	// The bass + low-mid harmonic bloom.
+	let bass: HTMLElement | undefined = $state();
 	$effect(() => {
-		if (!live || !motionMs(1)) return;
+		if (!live || !motionMs(1) || !bass) return;
 		const el = bass;
 		const strong = heavy;
 		let level = 0;
 		const stop = tapSpectrum((db) => {
-			// 50 to 160 Hz, -45..-12 dBFS.
-			const now = meanBetween(db, 50, 160);
-			const v = Math.min(1, Math.max(0, (now + 45) / 33));
-			level += (v - level) * (v > level ? 0.5 : 0.15);
-			el.style.opacity = (level * (strong ? 0.7 : 0.22)).toFixed(3);
-			if (strong) el.style.transform = `scale(${(3.4 + level * 1.4).toFixed(2)})`;
+			// Campuran bass (50..160 Hz) dan kehangatan low-mid (160..320 Hz) agar lagu akustik juga hidup.
+			const sub = meanBetween(db, 50, 160);
+			const warm = meanBetween(db, 160, 320);
+			const energy = sub * 0.78 + warm * 0.22;
+			const v = Math.min(1, Math.max(0, (energy + 45) / 33));
+			level += (v - level) * (v > level ? 0.45 : 0.14);
+			el.style.opacity = (level * (strong ? 0.72 : 0.24)).toFixed(3);
+			if (strong) el.style.transform = `scale(${(3.4 + level * 1.45).toFixed(2)})`;
 		});
 		return () => {
 			stop();
@@ -67,7 +72,6 @@
 >
 	{#if wash}
 		{#key wash}
-			<!-- A new track's wash crossfades with the last one's. -->
 			<div transition:fade={{ duration: motionMs(heavy ? 1400 : 700) }} class="absolute inset-0" style={washVars}>
 				<div class="drift a" style="background-image:url({wash})"></div>
 				<div class="drift b" style="background-image:url({wash})"></div>
@@ -83,8 +87,6 @@
 			</div>
 		{/key}
 	{/if}
-	<!-- The room light: soft blobs off the cover's own colour. Painted fills, and still. -->
-	<!-- Gradients can't transition, so a new cover's light fades in over the old one. -->
 	{#key mesh}
 		<div transition:fade={{ duration: motionMs(1100) }} class="absolute inset-0">
 			<div class="absolute -inset-[15%]" style="background-image:{mesh}"></div>
@@ -94,14 +96,11 @@
 </div>
 
 <style>
-	/* 25% of the window at 5x covers it with 12.5% to spare on each side; a translate in % is of the
-	   small box, so 24% here is 6% of the window. */
 	.drift {
 		position: absolute;
 		inset: 37.5%;
 		background-size: 100% 100%;
 		transform: scale(5);
-		/* `--wash-*` is the most the wash may take before text stops reading (artroom). */
 		--cap: min(0.6, var(--wash-dark));
 	}
 	:global(:root:not(.dark)) .drift {
@@ -114,7 +113,6 @@
 		opacity: calc(var(--cap) * 0.45);
 		transform: rotate(180deg) scale(5.4);
 	}
-	/* Moving only at full motion; calm and off (and the system's reduced motion) get the still room. */
 	@media (prefers-reduced-motion: no-preference) {
 		:global(:root:not([data-motion='calm'], [data-motion='off'])) .drift {
 			will-change: transform;
@@ -129,11 +127,11 @@
 			animation-play-state: running;
 		}
 	}
-	/* Painted gradients on small boxes scaled up: cheap textures, only transforms move. */
 	.bass {
 		position: absolute;
 		inset: 37.5%;
 		transform: scale(4);
+		will-change: transform, opacity;
 	}
 	.blob {
 		position: absolute;

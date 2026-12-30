@@ -1,75 +1,137 @@
+<script module lang="ts">
+	import { getSettings } from '$lib/api';
+	import { artworkAccent } from '$lib/theme/artcolor';
+
+	const hasTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+	// Hitung jumlah instans `corner` yang aktif agar menutup Theater/NowPlaying tidak
+	// menghapus `--cover-light` milik +layout yang masih terpasang.
+	let cornerOwners = 0;
+
+	// Deduplikasi baca setting crossfade (maksimal sekali tiap 1.5 detik) agar 6-8 instans
+	// CoverLight tidak menembak IPC serentak di setiap pergantian lagu.
+	let cachedFadeMs = 1200;
+	let fadeFetchedAt = 0;
+	let fadeInFlight: Promise<number> | null = null;
+	function readFadeMs(): Promise<number> {
+		if (!hasTauri) return Promise.resolve(cachedFadeMs);
+		const now = performance.now();
+		if (fadeInFlight) return fadeInFlight;
+		if (now - fadeFetchedAt < 1500) return Promise.resolve(cachedFadeMs);
+		fadeInFlight = getSettings()
+			.then((s) => {
+				cachedFadeMs =
+					s.crossfade === 'true'
+						? Math.min(10, Math.max(1, Number(s.crossfade_secs) || 5)) * 700
+						: 1200;
+				fadeFetchedAt = performance.now();
+				return cachedFadeMs;
+			})
+			.catch(() => cachedFadeMs)
+			.finally(() => {
+				fadeInFlight = null;
+			});
+		return fadeInFlight;
+	}
+
+	// Deduplikasi ekstraksi warna sampul per URL agar seluruh instans CoverLight berbagi 1 decode.
+	let lastAccentUrl = '';
+	let lastAccentPromise: Promise<string | null> | null = null;
+	function readRawAccent(url: string): Promise<string | null> {
+		if (url === lastAccentUrl && lastAccentPromise) return lastAccentPromise;
+		lastAccentUrl = url;
+		lastAccentPromise = artworkAccent(url).catch(() => null);
+		return lastAccentPromise;
+	}
+</script>
+
 <script lang="ts">
 	// The window's colour, from the playing cover: six pixels of it, stretched over everything. No filter to
 	// pay for on every repaint. One long stretch leaves facets where the six pixels meet, so they are
 	// doubled a few times first, which rounds them off.
+	import { mode } from 'mode-watcher';
 	import { playback } from '$lib/player/player.svelte';
-	import { getSettings } from '$lib/api';
 	import { thumb } from '$lib/library/thumb';
 	import { fade } from 'svelte/transition';
 	import { appearance, motionMs } from '$lib/theme/theme.svelte';
-	import { artworkAccent, toAccent } from '$lib/theme/artcolor';
+	import { toAccent } from '$lib/theme/artcolor';
 
-	// The playing cover by default; the Recap passes each slide's own. `corner`: a light from the top
-	// left, the way a lamp behind the stage would throw it: an ellipse of 60% of the width by 120% of
-	// the height centred 10% down the left edge (fitted to samples of the reference shot), in the
-	// cover's accent, strongest at the corner and gone by the far side. Painted, nothing blurs.
-	// `ambient`: the rest of the window, a faint bloom of the cover's colour along the top right and the
-	// bottom, so the ground is not flat. Two painted gradients; the lamp above is not touched.
-	let { src = playback.now?.thumbnail, corner = false, ambient = false, flip = false }: { src?: string | null; corner?: boolean; ambient?: boolean; flip?: boolean } = $props();
+	let {
+		src = playback.now?.thumbnail,
+		corner = false,
+		ambient = false,
+		flip = false
+	}: { src?: string | null; corner?: boolean; ambient?: boolean; flip?: boolean } = $props();
 
-	// The colours drift while music plays (`data-flow` in layout.css). Two washes turn against each other.
 	const living = $derived(appearance.livingBackground);
 	const still = $derived(playback.paused || !playback.now);
+	const isDark = $derived(mode.current === 'dark');
 
-	let colourMs = $state(1200);
+	let colourMs = $state(cachedFadeMs);
 	$effect(() => {
-		src;
-		getSettings()
-			.then((s) => (colourMs = s.crossfade === 'true' ? Math.min(10, Math.max(1, Number(s.crossfade_secs) || 5)) * 700 : 1200))
-			.catch(() => {});
+		void src;
+		let alive = true;
+		readFadeMs().then((ms) => {
+			if (alive) colourMs = ms;
+		});
+		return () => {
+			alive = false;
+		};
 	});
 
-	// The cover's colour as `--cover-light` on <html>, for theater's lyric halo (pages.css). Only the
-	// window's light publishes it, and it leaves with it.
-	// undefined until the cover has been read; null for a cover with no colour (the accent stands in).
 	let hex = $state<string | null | undefined>(undefined);
 	$effect(() => {
 		if (!corner && !ambient) return;
-		// A song with no picture (a local file) still gets the theme's own light.
+		const dark = isDark;
 		if (!src) {
 			if (playback.now) hex = null;
 			return;
 		}
+		const url = thumb(src, 120);
+		if (!url) {
+			hex = null;
+			return;
+		}
 		let alive = true;
-		// A cover that never finishes loading must not leave the window without its light.
 		const late = setTimeout(() => alive && hex === undefined && (hex = null), 2500);
 		const root = document.documentElement;
-		artworkAccent(thumb(src, 120)!).then((raw) => {
+		readRawAccent(url).then((raw) => {
 			if (!alive) return;
-			// Lifted to the theme's brightness: a dark cover's own colour is nearly black, and the
-			// light vanished until a brighter cover came along.
-			const c = raw && toAccent(raw, root.classList.contains('dark'));
+			const c = raw && toAccent(raw, dark);
 			hex = c;
 			if (!corner) return;
-			if (c) root.style.setProperty('--cover-light', c);
-			// The next launch opens in this colour (app.html).
-			if (c) localStorage.setItem('splash_glow', c);
-			else root.style.removeProperty('--cover-light');
+			if (c) {
+				root.style.setProperty('--cover-light', c);
+				try {
+					localStorage.setItem('splash_glow', c);
+				} catch {
+					// Private storage / sandboxed wallpaper iframe.
+				}
+			} else {
+				root.style.removeProperty('--cover-light');
+			}
 		});
-		// The old colour stays until the new one is read, so the two cross-fade instead of the
-		// light going out between songs.
 		return () => {
 			alive = false;
 			clearTimeout(late);
 		};
 	});
-	$effect(() => () => {
-		if (corner) document.documentElement.style.removeProperty('--cover-light');
+
+	$effect(() => {
+		if (!corner) return;
+		cornerOwners++;
+		return () => {
+			cornerOwners = Math.max(0, cornerOwners - 1);
+			if (cornerOwners === 0) document.documentElement.style.removeProperty('--cover-light');
+		};
 	});
 
 	const wash = (url: string) => (canvas: HTMLCanvasElement) => {
+		let alive = true;
 		const img = new Image();
+		img.crossOrigin = 'anonymous';
 		img.onload = () => {
+			if (!alive || !img.naturalWidth) return;
 			let from: CanvasImageSource = img;
 			for (let n = 6; n < canvas.width; n *= 2) {
 				const step = document.createElement('canvas');
@@ -79,15 +141,19 @@
 			}
 			canvas.getContext('2d')?.drawImage(from, 0, 0, canvas.width, canvas.height);
 		};
+		img.onerror = () => {
+			if (!alive || !img.crossOrigin) return;
+			img.crossOrigin = '';
+			img.src = url;
+		};
 		img.src = url;
+		return () => {
+			alive = false;
+		};
 	};
 </script>
 
 {#if corner || ambient}
-	<!-- Both are painted gradients of the cover's accent. A greyscale cover has none (artcolor returns
-	     null): it borrows the theme's accent, a coloured light, instead of a flat grey fog. -->
-	<!-- `{#if}` outside `{#key}`: a transition is local to its innermost block, and the other way
-	     round the colour would swap with no fade at all. -->
 	{#if hex !== undefined}
 		{#key hex}
 			<div
@@ -112,7 +178,6 @@
 		{#key src}
 			<canvas width="96" height="96" data-flow={living ? (flip ? 'flip' : 'wash') : undefined} class="absolute inset-0 size-full opacity-40 dark:opacity-70" transition:fade={{ duration: motionMs(800) }} {@attach wash(thumb(src, 96)!)}></canvas>
 		{/key}
-		<!-- A veil, so text keeps its contrast over a loud cover. -->
 		<div class="absolute inset-0 bg-gradient-to-b from-background/45 via-background/55 to-background/70"></div>
 	</div>
 {/if}
