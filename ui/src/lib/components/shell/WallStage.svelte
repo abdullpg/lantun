@@ -27,6 +27,7 @@
 		const key = new URLSearchParams(location.search).get('k') ?? '';
 		const feed = new EventSource(`/events?k=${encodeURIComponent(key)}`);
 		let held = { now: '', lyrics: '' };
+		const appliedThemeVars = new Set<string>();
 		feed.addEventListener('state', (e) => {
 			const state = JSON.parse(e.data);
 			const now = JSON.stringify(state.now);
@@ -48,8 +49,17 @@
 				}
 				setMode(html.classList.contains('dark') ? 'dark' : 'light');
 			}
-			for (const [name, value] of Object.entries<string>(state.theme ?? {}))
+			const nextTheme: Record<string, string> = state.theme ?? {};
+			for (const name of appliedThemeVars) {
+				if (!(name in nextTheme)) {
+					document.documentElement.style.removeProperty(name);
+					appliedThemeVars.delete(name);
+				}
+			}
+			for (const [name, value] of Object.entries(nextTheme)) {
 				document.documentElement.style.setProperty(name, value);
+				appliedThemeVars.add(name);
+			}
 		});
 		feed.addEventListener('clock', (e) => Object.assign(playback, JSON.parse(e.data)));
 		feed.addEventListener('bands', (e) => feedSpectrum(JSON.parse(e.data)));
@@ -83,11 +93,11 @@
 		<div class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent"></div>
 	</div>
 	{#if appearance.theaterClock}
-		<TheaterClock height="5rem" />
+		<TheaterClock height="5rem" calm />
 	{/if}
 	<KineticStage lyrics={nowLyrics.lyrics} top="{covered.top * 100}vh" bottom="{covered.bottom * 100}vh" right="0px" full />
 	{#if appearance.wallDim}
-		<div class="pointer-events-none absolute inset-0 bg-black" style="opacity:{appearance.wallDim / 100}"></div>
+		<div class="pointer-events-none absolute inset-0 z-[8] bg-black" style="opacity:{appearance.wallDim / 100}"></div>
 	{/if}
 	{#if appearance.wallCard !== 'off' && playback.now}
 		<div

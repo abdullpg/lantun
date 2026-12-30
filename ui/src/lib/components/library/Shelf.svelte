@@ -39,7 +39,7 @@
 	import type { BrowseItem } from '$lib/api';
 	import type { CardSize } from '$lib/library/personal';
 	import { asSong } from '$lib/library/browse';
-	import { openAddToPlaylist, openPlayer, playSong, playback } from '$lib/player/player.svelte';
+	import { openAddToPlaylist, openPlayer, playSong, playback, toast } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { untrack, type Snippet } from 'svelte';
 
@@ -107,13 +107,13 @@
 	const play = (start: number) => {
 		if (!queueAll) return playSong(songs[start]);
 		openPlayer();
-		return api.playPlaylist(songs, start, undefined, title);
+		return api.playPlaylist(songs, start, undefined, title).catch((e) => toast.error(String(e)));
 	};
 	// The header's Play button queues the whole shelf regardless of `queueAll` (#236): on home a row
 	// click is "play this one", and this is the explicit way to ask for all of them.
 	const playAll = () => {
 		openPlayer();
-		return api.playPlaylist(songs, 0, undefined, title);
+		return api.playPlaylist(songs, 0, undefined, title).catch((e) => toast.error(String(e)));
 	};
 
 	// Slot width per form, and the height the rail reserves before it has been laid out. Songs are
@@ -304,7 +304,7 @@
 		<button
 			aria-label={t('a11y.scroll_left')}
 			onclick={() => page(-1)}
-			class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canLeft
+			class="absolute left-1 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canLeft
 				? ''
 				: 'invisible'}"
 		>
@@ -313,7 +313,7 @@
 		<button
 			aria-label={t('a11y.scroll_right')}
 			onclick={() => page(1)}
-			class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canRight
+			class="absolute right-1 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-popover text-foreground shadow-lg transition-[color,background-color,scale] hover:scale-110 hover:bg-foreground hover:text-background {canRight
 				? ''
 				: 'invisible'}"
 		>

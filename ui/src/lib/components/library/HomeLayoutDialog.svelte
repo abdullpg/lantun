@@ -159,16 +159,17 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Portal>
-		<!-- The page is the preview, so the overlay only shades the side the panel is on and leaves the
-		     rest readable. No blur: a full-window backdrop-filter is what WebKitGTK chokes on. -->
+		<!-- The page is the preview, so the overlay only shades the side the panel is on and opts out
+		     of depth-of-field blur/scale (`data-no-dof`) so the live page stays crisp behind it. -->
 		<Dialog.Overlay
+			data-no-dof=""
 			class="bg-transparent bg-gradient-to-l from-black/50 via-black/15 to-transparent"
 		/>
-		<!-- Floats clear of the titlebar and the window's rounded corner: flush to the edge, its square
-		     corner would poke out past the window's round one. -->
+		<!-- Floats clear of the titlebar (`--capsule-h`) and the window's rounded corner: flush to the
+		     edge, its square corner would poke out past the window's round one. -->
 		<DialogPrimitive.Content
 			onInteractOutside={(e) => onWindowChrome(e) && e.preventDefault()}
-			class="fixed bottom-3 right-3 top-12 z-50 flex w-[25rem] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-right-8 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-right-8"
+			class="fixed bottom-3 right-3 top-[calc(var(--capsule-h)+0.5rem)] z-50 flex w-[25rem] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-right-8 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-right-8"
 		>
 			<div class="flex items-start gap-3 border-b px-5 py-4">
 				<span

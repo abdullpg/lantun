@@ -22,14 +22,24 @@ export const sleepTimer = $state({
 });
 
 let tick: ReturnType<typeof setInterval> | undefined;
+let restoreTimer: ReturnType<typeof setTimeout> | undefined;
 let fading = false;
 /** The volume to put back once the fade either finishes (paused) or is cancelled. */
 let preFadeVolume = 100;
 
+function flushPendingRestore() {
+	if (restoreTimer === undefined) return;
+	clearTimeout(restoreTimer);
+	restoreTimer = undefined;
+	restoreVolume();
+}
+
 export function startSleepTimer(option: SleepOption) {
+	flushPendingRestore();
+	const speed = playback.speed > 0 ? playback.speed : 1;
 	const ms =
 		option === 'end_of_track'
-			? Math.max(0, (playback.duration - playback.position) * 1000)
+			? Math.max(0, ((playback.duration - playback.position) / speed) * 1000)
 			: option * 60_000;
 	if (fading) restoreVolume(); // picking a new option mid-fade is not a cancel, just a reset
 	fading = false;
@@ -43,6 +53,7 @@ export function startSleepTimer(option: SleepOption) {
 export function cancelSleepTimer() {
 	clearInterval(tick);
 	tick = undefined;
+	flushPendingRestore();
 	if (fading) restoreVolume();
 	fading = false;
 	sleepTimer.endsAt = null;
@@ -59,13 +70,25 @@ function check() {
 	if (endsAt === null) return;
 	const left = endsAt - Date.now();
 	if (left <= 0) {
-		if (fading) restoreVolume(); // pause, not mute — the next track should play at normal volume
+		const shouldRestore = fading;
+		const level = preFadeVolume;
 		fading = false;
-		if (!playback.paused) api.togglePause();
 		clearInterval(tick);
 		tick = undefined;
 		sleepTimer.endsAt = null;
 		sleepTimer.option = null;
+		// Pause first, then restore volume once mpv has silenced output so it never bursts loud.
+		const scheduleRestore = () => {
+			if (!shouldRestore) return;
+			clearTimeout(restoreTimer);
+			restoreTimer = setTimeout(() => {
+				restoreTimer = undefined;
+				playback.volume = level;
+				api.setVolume(level);
+			}, 150);
+		};
+		if (!playback.paused) void api.togglePause().then(scheduleRestore, scheduleRestore);
+		else scheduleRestore();
 		return;
 	}
 	if (left > FADE_MS) return;

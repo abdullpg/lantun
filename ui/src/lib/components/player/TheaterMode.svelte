@@ -171,6 +171,8 @@
 		if (!bare) {
 			beforeBare = document.activeElement;
 			kept = idle && !playback.paused && !overDock;
+			// Dock turns inert & pointer-events-none in bare mode, so pointerleave never fires if the cursor leaves it.
+			overDock = false;
 		}
 		bare = !bare;
 		if (bare) return;
@@ -268,6 +270,7 @@
 	const year = $derived(currentSong?.year);
 
 	const wide = new MediaQuery('(min-width: 64rem)');
+	const xl = new MediaQuery('(min-width: 80rem)');
 	const roomy = new MediaQuery('(min-width: 90rem)');
 	const short = new MediaQuery('(max-height: 50rem)');
 	const headerH = $derived(short.current ? '4rem' : '5rem');
@@ -314,6 +317,8 @@
 	const both = $derived(lyricsColumn && queueShown);
 	const columns = $derived(lyricsColumn || queueShown);
 	const centered = $derived((lyricsColumn || kineticOn) && !showVideo());
+	// Matches the queue column width + stage padding; stays put while idle so KineticStage never rebuilds WebGL on idle.
+	const queueSpace = $derived(!queueShown || bare ? '0px' : lyricsColumn ? '24rem' : xl.current ? '36rem' : '30rem');
 	function toggleLyrics() {
 		const on = !lyricsShown;
 		setAppearance({ theaterLyrics: on, ...(on && !roomy.current && { theaterQueue: false }) });
@@ -655,7 +660,7 @@
 			lyrics={words}
 			top={grown ? '0px' : headerH}
 			bottom={grown ? '0px' : `${dockClear + 18}px`}
-			right={queueShown && !grown ? '24rem' : '0px'}
+			right={queueSpace}
 			full={calm}
 		/>
 	{/if}
@@ -931,6 +936,7 @@
 						onchange={(e) => {
 							const v = Number(e.currentTarget.value) * playback.speed;
 							playback.position = v;
+							playback.positionAt = performance.now();
 							seekDrag = null;
 							api.seek(v);
 						}}
@@ -994,6 +1000,12 @@
 						</div>
 					</div>
 					<div class="flex shrink-0 items-center">{@render likeAndMenu()}</div>
+					{#if canSwitch()}
+						<div class="ml-1 flex shrink-0 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1" role="group">
+							{@render mode(false, t('player.song'))}
+							{@render mode(true, t('player.video'))}
+						</div>
+					{/if}
 				{:else}
 					<div
 						class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 {cinema

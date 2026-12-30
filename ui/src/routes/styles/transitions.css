@@ -62,7 +62,9 @@ html[data-route] [data-float='update']:not([inert]) {
 html[data-route] [data-float='recovery']:not([inert]) {
 	view-transition-name: float-recovery;
 }
-html[data-route] div:not([inert]) > .toast-island {
+/* Named on the single toast stack container so multiple simultaneous toasts never duplicate
+   view-transition-name and abort the route transition. */
+html[data-route] [data-toasts] {
 	view-transition-name: float-toast;
 }
 html[data-route]::view-transition-old(root) {
@@ -191,7 +193,7 @@ html[data-glass='off'] .card-glass {
 	background: rgb(20 20 24 / 0.8);
 }
 
-/* Tooltips (tooltip.ts). */
+/* Tooltips (tooltip.ts). Backdrop blur stays Chromium-only, matching popovers in pages.css. */
 .tip {
 	position: fixed;
 	z-index: 200;
@@ -199,8 +201,7 @@ html[data-glass='off'] .card-glass {
 	padding: 5px 10px;
 	border: 1px solid var(--ios-border-subtle);
 	border-radius: 9px;
-	background: var(--ios-glass-thick);
-	backdrop-filter: var(--ios-blur-md);
+	background: color-mix(in oklab, var(--popover) 96%, transparent);
 	box-shadow:
 		0 6px 18px rgb(0 0 0 / 0.3),
 		inset 0 1px 0 var(--ios-border-highlight);
@@ -208,6 +209,10 @@ html[data-glass='off'] .card-glass {
 	font-size: 12px;
 	line-height: 1.35;
 	pointer-events: none;
+}
+html.chromium:not([data-glass='off']) .tip {
+	background: var(--ios-glass-thick);
+	backdrop-filter: var(--ios-blur-md);
 }
 @media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion='off']) .tip {

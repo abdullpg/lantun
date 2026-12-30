@@ -49,7 +49,7 @@
 
 	const positionClass = $derived.by(() => {
 		if (appearance.theaterClockSide === 'right') {
-			return !calm ? 'right-24 xl:right-30' : 'right-8 xl:right-14';
+			return !calm ? 'right-44 xl:right-52' : 'right-8 xl:right-14';
 		}
 		return '';
 	});

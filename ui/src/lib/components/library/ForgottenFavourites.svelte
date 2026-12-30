@@ -6,7 +6,7 @@
 	import TrackRow from './TrackRow.svelte';
 	import * as api from '$lib/api';
 	import type { HomeSection, SongItem } from '$lib/api';
-	import { openAddToPlaylist, openPlayer, playback } from '$lib/player/player.svelte';
+	import { openAddToPlaylist, openPlayer, playback, toast } from '$lib/player/player.svelte';
 	import { asSong } from '$lib/library/browse';
 
 	let { section, onMore }: { section: HomeSection; onMore?: () => void } = $props();
@@ -23,7 +23,7 @@
 	// Clicking a row starts there and queues the rest of the shelf, so the section plays as a set.
 	const play = (start: number) => {
 		openPlayer();
-		return api.playPlaylist(songs, start, undefined, section.title);
+		return api.playPlaylist(songs, start, undefined, section.title).catch((e) => toast.error(String(e)));
 	};
 </script>
 

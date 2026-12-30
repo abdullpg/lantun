@@ -4,6 +4,7 @@
 	// and saved lines, then every result in the panel itself. Playlists go straight to
 	// `api.playPlaylist`, never `playItem`: that one saves this window's stale copy of pins over the
 	// main window's.
+	import { onDestroy } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowUp01Icon, Tick02Icon, Search01Icon, HistoryIcon, Queue01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -69,6 +70,7 @@
 	let active = $state(-1);
 	let asked = '';
 	let timer: ReturnType<typeof setTimeout>;
+	onDestroy(() => clearTimeout(timer));
 	// The main window may have searched since this window loaded.
 	reloadPersonal();
 

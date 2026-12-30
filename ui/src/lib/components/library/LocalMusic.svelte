@@ -94,7 +94,7 @@
 	function playAll(shuffle: boolean) {
 		if (!songs.length) return;
 		openPlayer();
-		api.playPlaylist(songs, null, undefined, SOURCE, shuffle);
+		api.playPlaylist(songs, null, undefined, SOURCE, shuffle).catch((e) => toast.error(String(e)));
 	}
 
 	async function forget(path: string) {
@@ -224,7 +224,7 @@
 								active={song.video_id === nowId}
 								onplay={() => {
 									openPlayer();
-									api.playPlaylist(songs, i, undefined, SOURCE);
+									api.playPlaylist(songs, i, undefined, SOURCE).catch((e) => toast.error(String(e)));
 								}}
 								onAdd={() => openAddToPlaylist(song)}
 							/>

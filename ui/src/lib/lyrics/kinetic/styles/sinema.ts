@@ -8,7 +8,7 @@ import { key, lockup } from './posters.ts';
 export function sinema({ host, tl, light, calm }: Room): Scene {
 	const film = host.appendChild(make('div', '', 'kx-film'));
 	const shot = film.appendChild(make('i', '', 'kx-shot'));
-	const still = film.appendChild(make('i', '', 'kx-still'));
+	film.appendChild(make('i', '', 'kx-still'));
 	film.append(make('i', '', 'kx-sun'), make('i', '', 'kx-bars'));
 	const caption = film.appendChild(make('p', '', 'kx-caption'));
 	const dip = film.appendChild(make('i', '', 'kx-dip'));
@@ -55,10 +55,8 @@ export function sinema({ host, tl, light, calm }: Room): Scene {
 		},
 		frame(dt) {
 			age += dt;
-			// A slow push in, as on a long take: the still a little, what is behind it more.
+			// The still's Ken Burns runs on CSS (`kx-kenburns` in baru.css); only the backdrop breathes here.
 			if (calm) return;
-			// In and back out: stopped at its furthest, the picture stood dead for the rest of a part.
-			still.style.scale = String(1 + 0.045 * (1 - Math.cos(age * 0.22)));
 			shot.style.scale = String(1.14 + 0.1 * (1 - Math.cos(age * 0.16)));
 		}
 	};

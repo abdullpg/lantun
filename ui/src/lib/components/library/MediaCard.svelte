@@ -177,6 +177,6 @@
 	<!-- Glass on Chromium only (layout.css): WebKit would snapshot the cover for it. -->
 	<ItemMenu
 		{item}
-		triggerClass="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer"
+		triggerClass="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full card-glass text-white opacity-0 transition focus-visible:shown group-hover:shown cursor-pointer"
 	/>
 </div>

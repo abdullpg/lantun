@@ -5,7 +5,7 @@
 	import TrackRow from './TrackRow.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
-	import { openAddToPlaylist, openPlayer, playback } from '$lib/player/player.svelte';
+	import { openAddToPlaylist, openPlayer, playback, toast } from '$lib/player/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 
 	let songs = $state<SongItem[]>([]);
@@ -14,7 +14,7 @@
 	});
 	const play = (start: number) => {
 		openPlayer();
-		return api.playPlaylist(songs, start, undefined, t('home.hour_songs'));
+		return api.playPlaylist(songs, start, undefined, t('home.hour_songs')).catch((e) => toast.error(String(e)));
 	};
 </script>
 

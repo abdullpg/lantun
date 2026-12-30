@@ -149,6 +149,7 @@ async function read(url: string): Promise<string | null> {
 		await img.decode();
 		const ctx = scratchCtx();
 		if (!ctx) return null;
+		ctx.clearRect(0, 0, SIZE, SIZE);
 		ctx.drawImage(img, 0, 0, SIZE, SIZE);
 		return pickAccent(ctx.getImageData(0, 0, SIZE, SIZE).data);
 	} catch {

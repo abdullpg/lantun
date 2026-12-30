@@ -51,14 +51,9 @@
 
 	let { open = $bindable(false) }: { open: boolean } = $props();
 
-	// A non-modal panel above the player bar, not a centred dialog: the bar stays usable while the
-	// sound is tuned. Its bottom edge is measured from the bar itself, whose height changes with
-	// the width, so the panel never covers it.
+	// A non-modal panel below the top capsule, not a centred dialog: the player bar stays usable
+	// while the sound is tuned.
 	let panelEl = $state<HTMLElement | null>(null);
-	let barGap = $state(0);
-	// From the stage's right edge when the controls live in the stage: the panel opens next to the
-	// button that opened it, not at the far side of the window. Null: the bar, so the right edge.
-	let anchorLeft = $state<number | null>(null);
 	// The ✕ is always in the panel, so it can take focus back when the naming form (and the input
 	// holding focus) is removed.
 	let closeButtonEl = $state<HTMLElement | null>(null);
@@ -106,52 +101,6 @@
 		};
 		document.addEventListener('pointerdown', onDown, true);
 		return () => document.removeEventListener('pointerdown', onDown, true);
-	});
-	$effect(() => {
-		if (!open) return;
-		// The bar is mounted only while a track is loaded and can be replaced when one starts, so
-		// re-read it (and move the observer) on every measurement rather than keeping the first node.
-		void playback.now;
-		let bar: HTMLElement | null = null;
-		const observer = new ResizeObserver(() => measure());
-		// The bar slides up 64px on first play (`in:fly` in +layout.svelte); a rect read mid-slide
-		// keeps that offset and a ResizeObserver never fires for a transform, so measure the
-		// untransformed layout position instead (LyricsView reads line positions the same way: a
-		// running transform does not move `offsetTop`).
-		function layoutTop(el: HTMLElement): number {
-			let top = 0;
-			for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) top += n.offsetTop;
-			return top;
-		}
-		function measure() {
-			const current = document.querySelector<HTMLElement>('[data-player-bar], [data-stage-foot]');
-			if (current !== bar) {
-				observer.disconnect();
-				bar = current;
-				if (bar) observer.observe(bar);
-			}
-			if (!bar) {
-				// Nothing to measure yet: clear the bar's usual height until it mounts.
-				barGap = 80;
-				return;
-			}
-			const stage = bar.hasAttribute('data-stage-foot') ? bar.closest('[data-stage]') : null;
-			if (stage) {
-				const r = stage.getBoundingClientRect();
-				anchorLeft = Math.round(r.right) + 12;
-				barGap = Math.max(0, Math.round(window.innerHeight - r.bottom));
-				return;
-			}
-			anchorLeft = null;
-			const top = layoutTop(bar);
-			barGap = Math.max(0, Math.round(window.innerHeight - top)) + 8;
-		}
-		measure();
-		window.addEventListener('resize', measure);
-		return () => {
-			observer.disconnect();
-			window.removeEventListener('resize', measure);
-		};
 	});
 
 	const BUILTIN_ICONS: Record<BuiltinId, IconSvgElement> = {

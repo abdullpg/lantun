@@ -63,10 +63,21 @@ export function reviewErrorKey(code: string): TranslationKey {
 	}
 }
 
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
+function relativeFormat(locale: string): Intl.RelativeTimeFormat {
+	const tag = locale.replace('_', '-');
+	let fmt = relativeFormats.get(tag);
+	if (!fmt) {
+		fmt = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' });
+		relativeFormats.set(tag, fmt);
+	}
+	return fmt;
+}
+
 /** "5 minutes ago", "yesterday", in the UI's language. `created` and `now` are unix seconds. */
 export function ago(created: number, now: number, locale: string): string {
 	const secs = Math.max(0, now - created);
-	const fmt = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+	const fmt = relativeFormat(locale);
 	if (secs < 60) return fmt.format(0, 'second');
 	if (secs < 3600) return fmt.format(-Math.floor(secs / 60), 'minute');
 	if (secs < 86400) return fmt.format(-Math.floor(secs / 3600), 'hour');

@@ -6,7 +6,7 @@
 	import Knob from './Knob.svelte';
 	import ModuleGraph from './ModuleGraph.svelte';
 	import type { RackModule } from '$lib/api';
-	import { COMP_BANDS, COMP_PARAMS, joinBand, splitBand, type CompBand, type Param } from '$lib/audio/rack';
+	import { COMP_BANDS, COMP_PARAMS, canSplitBand, joinBand, splitBand, type CompBand, type Param } from '$lib/audio/rack';
 	import { bandColor, fmtFreq } from '$lib/audio/eq-curve';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
 
@@ -27,7 +27,13 @@
 	const share = (i: number) => Math.log(bands[i].upto / from(i));
 
 	const edit = (patch: Partial<CompBand>) => onChange(bands.with(at, { ...band, ...patch }));
-	const upto: Param = $derived({ key: 'upto', label: 'upto', unit: 'Hz', min: Math.ceil(from(at) * 1.1), max: at + 2 < bands.length ? Math.floor(bands[at + 1].upto / 1.1) : 18000, step: 1, def: band.upto, log: true });
+	const upto: Param = $derived.by(() => {
+		const lo = Math.ceil(from(at) * 1.1);
+		const hi = at + 2 < bands.length ? Math.floor(bands[at + 1].upto / 1.1) : 18000;
+		const min = Math.min(lo, hi);
+		const max = Math.max(lo, hi);
+		return { key: 'upto', label: 'upto', unit: 'Hz', min, max, step: 1, def: Math.min(max, Math.max(min, band.upto)), log: true };
+	});
 
 	const chip = (on: boolean) =>
 		`h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`;
@@ -57,7 +63,7 @@
 		class="flex w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40"
 		aria-label={t('audio.split_band')}
 		title={t('audio.split_band')}
-		disabled={bands.length >= COMP_BANDS.max}
+		disabled={!canSplitBand(bands, at)}
 		onclick={() => onChange(splitBand(bands, at))}
 	>
 		<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />

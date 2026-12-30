@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { appearance } from '$lib/theme/theme.svelte';
 
 	let {
 		text,
@@ -22,12 +23,13 @@
 
 	$effect(() => {
 		text; // remeasure whenever the line changes
+		const motionOff = appearance.motion === 'off';
 		const el = box;
 		if (!el) return;
 		const measure = () => {
 			const span = el.querySelector('[data-mq]');
-			// A user who asked the OS to minimise motion gets the plain truncated line.
-			const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			// A user who turned Motion off or asked the OS to minimise motion gets the plain truncated line.
+			const still = motionOff || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 			const w = span ? span.scrollWidth : 0;
 			width = !still && w > el.clientWidth + 1 ? w : 0;
 		};

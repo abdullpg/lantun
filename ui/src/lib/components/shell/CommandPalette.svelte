@@ -55,12 +55,14 @@
 		const q = query.trim();
 		if (q.length < 2) {
 			[items, queries] = [[], []];
+			ctxItem = null;
 			loading = false;
 			loadedFor = '';
 			return;
 		}
 		if (q === loadedFor) return;
 		[items, queries] = [[], []];
+		ctxItem = null;
 		loading = true;
 		const timer = setTimeout(() => load(q), 300);
 		return () => clearTimeout(timer);
@@ -69,7 +71,10 @@
 	// Closing clears the field, which the effect above turns into an empty list: reopening starts
 	// fresh instead of on the last search's rows.
 	$effect(() => {
-		if (!ui.paletteOpen) query = '';
+		if (!ui.paletteOpen) {
+			query = '';
+			ctxItem = null;
+		}
 	});
 
 	// A modal opened off a row (right-click ▸ Add to playlist, Share) is a plain fixed layer in the
@@ -85,9 +90,15 @@
 		loadedFor = q;
 		try {
 			const next = await searchSuggestions(q);
-			if (loadedFor === q) ({ items, queries } = next);
+			if (loadedFor === q) {
+				({ items, queries } = next);
+				if (!items.length) ctxItem = null;
+			}
 		} catch {
-			if (loadedFor === q) [items, queries] = [[], []];
+			if (loadedFor === q) {
+				[items, queries] = [[], []];
+				ctxItem = null;
+			}
 		} finally {
 			if (loadedFor === q) loading = false;
 		}
@@ -328,6 +339,7 @@
 				<Command.Item
 					value="__all__"
 					onSelect={() => search(query.trim())}
+					onmouseenter={() => (ctxItem = null)}
 					class="gap-2 text-muted-foreground"
 				>
 					<HugeiconsIcon icon={Search01Icon} class="ico-search h-3.5 w-3.5" />

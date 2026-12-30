@@ -7,7 +7,7 @@
 	// `FEmusic_library_privately_owned_tracks` is Uploads ▸ Songs. Both browse like any other
 	// playlist, so this reads them through `get_playlist` and the Rust side gains nothing.
 	// What pins that: `library_songs_browse_returns_tracks` in crates/innertube/tests/live_smoke.rs.
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		CloudUploadIcon,
@@ -62,6 +62,10 @@
 	let error = $state<string | null>(null);
 	let loadingMore = $state(false);
 	let moreError = $state(false);
+	let mounted = true;
+	onDestroy(() => {
+		mounted = false;
+	});
 
 	// A library runs to thousands of songs and WebKitGTK does not enjoy thousands of rows, so render
 	// a page at a time (same pager as the Local tab). Play all and Shuffle take every song either
@@ -150,7 +154,13 @@
 		if (downloads) {
 			load();
 			// Quietly: a finished or removed download changes the list without a skeleton flash.
-			const sub = api.onDownloadsChanged(async () => (songs = await downloadedSongs()));
+			const sub = api.onDownloadsChanged(() => {
+				downloadedSongs()
+					.then((next) => {
+						if (mounted) songs = next;
+					})
+					.catch(() => {});
+			});
 			return () => void sub.then((off) => off());
 		}
 		const cached = getCached<Cached>(KEY);
@@ -173,17 +183,19 @@
 		moreError = false;
 		try {
 			if (downloads) {
-				songs = await downloadedSongs();
+				const next = await downloadedSongs();
+				if (mounted) songs = next;
 				return;
 			}
 			const page = await api.getPlaylist(BROWSE_ID);
+			if (!mounted) return;
 			songs = page.items;
 			token = page.continuation;
 			cache();
 		} catch (e) {
-			error = String(e);
+			if (mounted) error = String(e);
 		} finally {
-			loading = false;
+			if (mounted) loading = false;
 		}
 	}
 
@@ -192,7 +204,7 @@
 	// no new rows land and give up with pages still unread.
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
-		if (moreError || !token) return Promise.resolve();
+		if (moreError || !token || !mounted) return Promise.resolve();
 		inflight ??= fetchMore().finally(() => (inflight = null));
 		return inflight;
 	}
@@ -202,34 +214,37 @@
 		loadingMore = true;
 		try {
 			const more = await api.getPlaylistMore(t!);
-			if (token !== t) return; // reloaded under us
+			if (!mounted || token !== t) return; // unmounted or reloaded under us
 			songs = [...songs, ...more.items];
 			// An empty page would leave the sentinel in view with nothing left to show: that's the end.
 			token = more.items.length ? more.continuation : undefined;
 			cache();
 		} catch {
 			// Stop auto-loading and offer a retry, rather than spinning on a sentinel in view.
-			moreError = true;
+			if (mounted) moreError = true;
 		} finally {
-			loadingMore = false;
+			if (mounted) loadingMore = false;
 		}
 	}
 
 	// A filter can only match rows that have arrived, and a narrowed list never pushes the sentinel
 	// back into view, so nothing else would ever fetch the rest: search has to cover the library,
 	// not the pages scrolled so far. One walk at a time (`walking` is deliberately not `$state` —
-	// it guards the effect, it shouldn't re-run it).
+	// it guards the effect, it shouldn't re-run it), bounded by `mounted` so leaving stops it.
 	let walking = false;
 	$effect(() => {
-		if ((!narrowed && !searchOpened) || !token || moreError || walking) return;
+		if ((!narrowed && !searchOpened) || !token || moreError || walking || !mounted) return;
 		walking = true;
 		(async () => {
-			while (token && !moreError) {
-				const before = songs.length;
-				await loadMore();
-				if (songs.length === before) break; // no progress, and nothing left to try
+			try {
+				while (mounted && token && !moreError) {
+					const before = songs.length;
+					await loadMore();
+					if (!mounted || songs.length === before) break; // no progress, and nothing left to try
+				}
+			} finally {
+				walking = false;
 			}
-			walking = false;
 		})();
 	});
 
@@ -277,7 +292,7 @@
 	function play(start: number | null, shuffle = false) {
 		if (!songs.length) return;
 		openPlayer();
-		api.playPlaylist(songs, start, undefined, SOURCE, shuffle, token);
+		api.playPlaylist(songs, start, undefined, SOURCE, shuffle, token).catch((e) => toast.error(String(e)));
 	}
 </script>
 

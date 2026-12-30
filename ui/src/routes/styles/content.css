@@ -312,6 +312,11 @@
 	animation: note-pulse 1.6s ease-in-out infinite;
 }
 
+/* Motion = Off stops decorative hover/feedback loops as well as token-timed transitions. */
+html[data-motion='off'] :is(.moods .mood:hover .mood-spin, .animate-heart-pop, .animate-note-pulse) {
+	animation: none;
+}
+
 /* A synced lyric line (`LyricsView.svelte`): it grows into place on its cue and lets go a little
    slower. The durations come from the Motion tokens (calm shortens them, off makes them 0), and the
    overshoot it had on `scale` is gone: a line eases in and eases out, once. */

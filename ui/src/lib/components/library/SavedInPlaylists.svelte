@@ -6,6 +6,7 @@
 	// trigger and moved to <body> (`toBody`), same as TrackMenu: a track list scrolls, and half of
 	// them are paint-contained. Living at <body> is also why the links need no stopPropagation,
 	// despite the whole row being a play target: nothing in there bubbles through the row any more.
+	import { onDestroy } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowRight01Icon, CheckmarkCircle03Icon } from '@hugeicons/core-free-icons';
 	import type { BrowseItem } from '$lib/api';
@@ -36,6 +37,7 @@
 	// Crossing the gap between the mark and the popup is a mouseleave with nothing under the
 	// pointer, so closing waits long enough for the next mouseenter to cancel it.
 	let closing: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(closing));
 
 	function show(e: Event) {
 		clearTimeout(closing);
@@ -117,7 +119,7 @@
 
 {#if open}
 	<div
-		class="fixed z-50 w-64 animate-in overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		class="pointer-events-auto fixed z-[70] w-64 animate-in overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
 		{@attach onEscape(() => (open = false))}

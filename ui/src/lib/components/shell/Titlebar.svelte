@@ -46,7 +46,7 @@
 	import { win } from '$lib/system/win.svelte';
 	import { zoom } from '$lib/motion/zoom.svelte';
 	import { lt } from '$lib/integrations/lt.svelte';
-	import { anchorMenu, fitMenu, NO_ANCHOR } from '$lib/system/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/system/menu';
 	import { t } from '$lib/i18n.svelte';
 	import { IS_MAC, MOD } from '$lib/system/shortcuts';
 	import { connectLastfm, disconnectLastfm, lastfm, watchLastfm } from '$lib/integrations/lastfm.svelte';
@@ -226,8 +226,6 @@
      window can still be dragged and closed with a dialog open (#427). pointer-events-auto because
      an open dialog sets `pointer-events: none` on <body>; `data-window-control` marks the buttons
      that don't dismiss it (`onWindowChrome`). -->
-<svelte:window onkeydown={(e) => e.key === 'Escape' && menuOpen && closeMenu()} />
-
 <header
 	data-tauri-drag-region
 	class="pointer-events-auto relative {viewUp.theater ? 'z-0' : 'z-50'} h-(--capsule-h) shrink-0 select-none px-2 pt-2 [@media(max-height:699px)]:px-2 [@media(max-height:699px)]:pt-2"
@@ -285,7 +283,7 @@
 					onclick={openSearch}
 					title={t('nav.search')}
 					aria-label={t('nav.search')}
-					class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-black/5 dark:bg-black/20 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+					class="flex h-10 w-full max-w-md min-w-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-foreground/10 bg-foreground/[0.06] px-3.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 				>
 					<HugeiconsIcon icon={Search01Icon} class="ico-search size-4 shrink-0" />
 					<span class="hidden min-w-0 flex-1 truncate text-left min-[720px]:block">{t('common.search_placeholder')}</span>
@@ -346,8 +344,12 @@
 
 {#if menuOpen}
 	<button
-		class="fixed inset-0 z-40 cursor-default"
+		class="fixed inset-0 z-[51] cursor-default"
 		onclick={() => (menuOpen = false)}
+		oncontextmenu={(e) => {
+			e.preventDefault();
+			menuOpen = false;
+		}}
 		aria-label={t('common.close')}
 	></button>
 	<div
@@ -355,7 +357,8 @@
 		tabindex="-1"
 		onkeydown={onMenuKey}
 		{@attach focusFirst}
-		class="fixed z-50 w-64 animate-in rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		{@attach onEscape(closeMenu)}
+		class="fixed z-[52] w-64 animate-in rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach fitMenu(anchor)}
 	>

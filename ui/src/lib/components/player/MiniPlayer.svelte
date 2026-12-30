@@ -140,6 +140,7 @@
 	// over it: the window grows first and shrinks last, so the card slides instead of popping.
 	let panelTab = $state<'search' | 'library' | 'queue' | 'lyrics' | 'tasks'>('search');
 	async function openPanel(tab: typeof panelTab) {
+		clearTimeout(closeTimer);
 		panelTab = tab;
 		opened = true;
 		// The keyboard comes too: a click elsewhere then takes it away, and that closes the panel.
@@ -168,6 +169,7 @@
 		// An open question is closed by its own two buttons only.
 		if (!tall || askLink) return;
 		tall = false;
+		clearTimeout(closeTimer);
 		closeTimer = setTimeout(() => {
 			if (tall) return;
 			sized = false;
@@ -480,6 +482,7 @@
 	function onSeekCommit(e: Event) {
 		const v = Number((e.target as HTMLInputElement).value) * playback.speed;
 		playback.position = v;
+		playback.positionAt = performance.now();
 		seekDrag = null;
 		api.seek(v);
 	}

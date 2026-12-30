@@ -105,7 +105,7 @@
 	// When matching started, from this side: the time left is measured, not guessed.
 	let clock = $state<{ at: number; done: number } | null>(null);
 	$effect(() => {
-		if (view !== 'matching') clock = null;
+		if (view !== 'matching' || job?.waitingUntil) clock = null;
 		else if (!clock && job) clock = { at: Date.now(), done: job.done };
 	});
 	const minutesLeft = $derived.by(() => {

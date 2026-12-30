@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { setWebPref } from '$lib/system/webprefs';
-	import { onMount, untrack } from 'svelte';
-	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
+	import { onDestroy, onMount, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { fade, scale, slide } from 'svelte/transition';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -20,6 +20,7 @@
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
 	import { openAddToPlaylist, playback, toast } from '$lib/player/player.svelte';
+	import { motionMs } from '$lib/theme/theme.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { thumb } from '$lib/library/thumb';
 
@@ -50,13 +51,20 @@
 		inline: boolean;
 	} = $props();
 
-	const reducedMotion = new MediaQuery('(prefers-reduced-motion: reduce)');
-	const ms = (n: number) => (reducedMotion.current ? 0 : n);
+	const ms = (n: number) => motionMs(n);
 	// How long a picked row shows "Added" before it folds away: long enough to read, short enough
 	// that picking down the list never waits on it.
 	const LINGER_MS = 450;
 	// Rows on the shelf at once. YouTube's own shelf comes in sevens; a radio window is ~50.
 	const SHOW = 10;
+
+	let alive = true;
+	const leaveTimers = new Set<ReturnType<typeof setTimeout>>();
+	onDestroy(() => {
+		alive = false;
+		for (const timer of leaveTimers) clearTimeout(timer);
+		leaveTimers.clear();
+	});
 
 	// Raw: every write reassigns, and the rows go to TrackRow and `onadd` as plain objects.
 	let items = $state.raw<SongItem[]>([]);
@@ -113,8 +121,9 @@
 	async function refill() {
 		// A window can be all rows already seen or already in the playlist. A couple more tries
 		// reach fresh ones; the cap keeps a radio that has run dry from asking forever.
-		for (let tries = 0; tries < 3 && !pool.length && !hidden; tries++) {
+		for (let tries = 0; tries < 3 && !pool.length && !hidden && alive; tries++) {
 			const got = await api.getPlaylistSuggestions(playlistId, cursor ?? token);
+			if (!alive) return;
 			const have = new Set(current().map((s) => s.video_id));
 			pool = got.items.filter((s) => !seen.has(s.video_id) && !have.has(s.video_id));
 			for (const s of got.items) seen.add(s.video_id);
@@ -126,22 +135,26 @@
 
 	async function load() {
 		// Hidden: the reload a last pick schedules stops here, refill's retries at its loop.
-		if (loading || hidden) return;
+		if (loading || hidden || !alive) return;
 		loading = true;
 		failed = false;
 		try {
 			if (!pool.length) await refill();
+			if (!alive) return;
 			items = pool.slice(0, SHOW);
 			pool = pool.slice(SHOW);
 			picked.clear();
 			batch++;
 		} catch {
+			if (!alive) return;
 			failed = true;
 			// With rows on screen the failure has nowhere else to show: they just stay.
 			if (items.length) toast.error(t('library.suggestions_failed'));
 		} finally {
-			loading = false;
-			fetched = true;
+			if (alive) {
+				loading = false;
+				fetched = true;
+			}
 		}
 	}
 
@@ -170,13 +183,18 @@
 		picked.add(song.video_id);
 		const at = items.indexOf(song);
 		const leave = setTimeout(() => {
+			leaveTimers.delete(leave);
+			if (!alive) return;
 			items = items.filter((s) => s !== song);
 			// Picked the lot: the next batch follows on its own rather than leaving an empty shelf.
 			if (!items.length) load();
 		}, ms(LINGER_MS));
+		leaveTimers.add(leave);
 		if (await onadd(song)) return;
 		// Refused: back where it was, with its Add button back.
 		clearTimeout(leave);
+		leaveTimers.delete(leave);
+		if (!alive) return;
 		picked.delete(song.video_id);
 		if (!items.includes(song)) items = [...items.slice(0, at), song, ...items.slice(at)];
 	}
@@ -331,18 +349,22 @@
 	</div>
 {/if}
 
-<!-- The dock. Fixed, placed like home's back-to-top: it clears the player bar when there is one,
-     and z-10 keeps it under the queue and lyrics overlays. Not absolute against the page: rendered
-     inside the scroller, WebKitGTK drew an absolute one off the corner (half under the player bar)
-     until the window was resized. Plain fade and one scale on a single element: nothing repeats. -->
+<!-- The dock. Fixed, placed like home's back-to-top: bottom-6 now that the player sits in the left
+     stage, and z-10 keeps it under the queue and lyrics overlays. Plain fade and one scale on a
+     single element: nothing repeats. -->
 {#if dockable && open}
 	<div
-		class="fixed right-6 z-10 flex max-h-[min(36rem,calc(100vh-12rem))] w-[min(30rem,calc(100vw-3rem))] origin-bottom-right {playback.now ? 'bottom-24' : 'bottom-6'} flex-col rounded-2xl border bg-card p-2 pt-3 shadow-xl outline-none"
+		class="fixed right-6 bottom-6 z-10 flex max-h-[min(36rem,calc(100vh-12rem))] w-[min(30rem,calc(100vw-3rem))] origin-bottom-right flex-col rounded-2xl border bg-card p-2 pt-3 shadow-xl outline-none"
 		role="dialog"
 		aria-label={t('library.suggestions')}
 		aria-busy={loading}
 		tabindex="-1"
-		onkeydown={(e) => e.key === 'Escape' && (open = false)}
+		onkeydown={(e) => {
+			if (e.key !== 'Escape') return;
+			e.preventDefault();
+			e.stopPropagation();
+			open = false;
+		}}
 		{@attach (node) => node.focus()}
 		transition:scale={{ start: 0.95, duration: ms(160) }}
 	>
@@ -357,7 +379,7 @@
 	<!-- The shelf's own badge until the batch is in, then the next picks' covers: it reads as the
 	     same shelf, pocketed. -->
 	<button
-		class="fixed right-6 z-10 flex h-11 {playback.now ? 'bottom-24' : 'bottom-6'} cursor-pointer items-center gap-2.5 rounded-full border bg-card pl-1.5 pr-4 text-sm font-medium shadow-lg transition-colors hover:bg-muted"
+		class="fixed right-6 bottom-6 z-10 flex h-11 cursor-pointer items-center gap-2.5 rounded-full border bg-card pl-1.5 pr-4 text-sm font-medium shadow-lg transition-colors hover:bg-muted"
 		aria-expanded="false"
 		onclick={() => (open = true)}
 		transition:fade={{ duration: ms(150) }}

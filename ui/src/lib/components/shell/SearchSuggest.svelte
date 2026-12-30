@@ -6,6 +6,7 @@
 	// Must live inside a <form>: Enter with nothing highlighted, and the "All results" row, fall
 	// through to that form's onsubmit, which is where each caller decides what a full search means
 	// (run it in place, or navigate to /search).
+	import { onDestroy } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Search01Icon, HistoryIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
@@ -50,15 +51,23 @@
 	let debounce: ReturnType<typeof setTimeout> | undefined;
 	let root: HTMLDivElement;
 
+	onDestroy(() => clearTimeout(debounce));
+
 	async function load(q: string) {
 		loadedFor = q;
 		active = -1;
 		loading = true;
 		try {
 			const next = await searchSuggestions(q);
-			if (loadedFor === q) ({ items, queries } = next);
+			if (loadedFor === q) {
+				({ items, queries } = next);
+				if (!items.length) ctxItem = null;
+			}
 		} catch {
-			if (loadedFor === q) [items, queries] = [[], []];
+			if (loadedFor === q) {
+				[items, queries] = [[], []];
+				ctxItem = null;
+			}
 		} finally {
 			if (loadedFor === q) loading = false;
 		}
@@ -70,6 +79,7 @@
 		clearTimeout(debounce);
 		const q = e.currentTarget.value.trim();
 		if (q.length < 2) {
+			ctxItem = null;
 			close();
 			return;
 		}
@@ -78,6 +88,7 @@
 			// Loading starts now, not when the timer fires: otherwise the empty panel reads as
 			// "no results" for the whole debounce, on every query.
 			[items, queries] = [[], []];
+			ctxItem = null;
 			loading = true;
 		}
 		debounce = setTimeout(() => load(q), 300);
@@ -254,7 +265,10 @@
 							? 'bg-accent ring-1 ring-inset ring-primary/30'
 							: 'hover:bg-accent/30'} {i === 0 && items.length ? 'border-t' : ''}"
 						onmousedown={(e) => e.preventDefault()}
-						onmouseenter={() => (active = -1)}
+						onmouseenter={() => {
+							active = -1;
+							ctxItem = null;
+						}}
 						onclick={() => search(q.text)}
 					>
 						<!-- altIcon/showAlt, not a ternary: HugeiconsIcon freezes `icon` at mount. -->
@@ -275,7 +289,10 @@
 				type="button"
 				class="flex w-full cursor-pointer items-center gap-2 border-t bg-muted/30 px-3 py-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 				onmousedown={(e) => e.preventDefault()}
-				onmouseenter={() => (active = -1)}
+				onmouseenter={() => {
+					active = -1;
+					ctxItem = null;
+				}}
 				onclick={(e) => {
 					e.currentTarget.form?.requestSubmit();
 					close();

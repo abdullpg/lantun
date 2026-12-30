@@ -532,7 +532,7 @@ export async function registerFontFiles(): Promise<void> {
 			continue;
 		}
 		rules.push(
-			`@font-face { font-family: '${fileFamily(path)}'; src: url('${convertFileSrc(path)}'); }`
+			`@font-face { font-family: '${fileFamily(path)}'; src: url(${JSON.stringify(convertFileSrc(path))}); }`
 		);
 	}
 	if (missing.length) {
@@ -575,8 +575,10 @@ export function familyName(stack: string): string {
  * ponytail: a custom font that happens to measure exactly like monospace reads as missing. It's a
  * hint next to the input, not a gate — the font is applied either way.
  */
+let fontScratch: CanvasRenderingContext2D | null | undefined;
 export function fontAvailable(name: string): boolean {
-	const ctx = document.createElement('canvas').getContext('2d');
+	if (fontScratch === undefined) fontScratch = document.createElement('canvas').getContext('2d');
+	const ctx = fontScratch;
 	if (!ctx || !name.trim()) return true;
 	const probe = 'mmmmmmmmmmlli';
 	ctx.font = '72px monospace';
@@ -814,7 +816,8 @@ function readStored(): void {
 			'lyricsWholeLine',
 			'smoothFrames',
 			'wallRainOn', 'wallDesktop', 'kineticLive', 'kineticOwnBackground', 'kineticReactions',
-			'customCursor'
+			'customCursor',
+			'rainFall', 'rainEverywhere', 'rainLightning', 'rainClock', 'rainAuto'
 		] as const) {
 			if (typeof saved?.[k] === 'boolean') appearance[k] = saved[k];
 		}
@@ -823,7 +826,8 @@ function readStored(): void {
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (STYLES.includes(saved?.kineticStyle)) appearance.kineticStyle = saved.kineticStyle;
-		if (typeof saved?.kineticColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.kineticColor)) appearance.kineticColor = saved.kineticColor;
+		if (typeof saved?.kineticColor === 'string' && (saved.kineticColor === '' || /^#[0-9a-f]{6}$/i.test(saved.kineticColor)))
+			appearance.kineticColor = saved.kineticColor;
 		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
 		if (typeof saved?.kineticWide === 'number') appearance.kineticWide = Math.min(100, Math.max(0, saved.kineticWide));
 		if (typeof saved?.wallDim === 'number') appearance.wallDim = Math.min(90, Math.max(0, saved.wallDim));
@@ -838,14 +842,12 @@ function readStored(): void {
 		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
 		if (typeof saved?.lyricFont === 'string') appearance.lyricFont = saved.lyricFont;
 		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
-		if ([720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
-		if (saved?.rainFps === 60) appearance.rainFps = 60;
+		if ([0, 720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
+		if (saved?.rainFps === 30 || saved?.rainFps === 60) appearance.rainFps = saved.rainFps;
 		appearance.rainView = savedView(saved?.rainView);
-		if (saved?.rainFall === false) appearance.rainFall = false;
-		if (['half', 'full'].includes(saved?.rainFill)) appearance.rainFill = saved.rainFill;
-		if (saved?.rainEverywhere === true) appearance.rainEverywhere = true;
-		if (saved?.rainVolume > 0) appearance.rainVolume = Math.min(100, saved.rainVolume);
-		for (const k of ['rainLightning', 'rainClock', 'rainAuto'] as const) if (saved?.[k] === false) appearance[k] = false;
+		if (['puddle', 'half', 'full'].includes(saved?.rainFill)) appearance.rainFill = saved.rainFill;
+		if (typeof saved?.rainVolume === 'number' && Number.isFinite(saved.rainVolume))
+			appearance.rainVolume = Math.min(100, Math.max(0, saved.rainVolume));
 		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
 			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
 		}

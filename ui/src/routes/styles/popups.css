@@ -76,10 +76,10 @@ html:not(.theme-material) [data-slot='switch'] > [data-slot='switch-thumb'] {
 	translate: none;
 }
 /* Held, the thumb widens toward the side it would go. */
-html:not(.theme-material) [data-slot='switch'][data-size='default']:active [data-slot='switch-thumb'] {
+html:not(.theme-material) [data-slot='switch'][data-size='default']:not([data-disabled]):active [data-slot='switch-thumb'] {
 	width: 27px;
 }
-html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked']:active [data-slot='switch-thumb'] {
+html:not(.theme-material) [data-slot='switch'][data-size='default'][data-state='checked']:not([data-disabled]):active [data-slot='switch-thumb'] {
 	transform: translateX(15px);
 }
 html:not(.theme-material) [data-slot='slider-track'][data-orientation='horizontal'] {
@@ -87,18 +87,19 @@ html:not(.theme-material) [data-slot='slider-track'][data-orientation='horizonta
 }
 
 /* iOS bars (seek and volume): a flat capsule with no handle, thicker under the pointer. The thumb is
-   kept, 2px and unseen, so the fill ends where the pointer is. */
-html:not(.theme-material) input[type='range'].range::-webkit-slider-runnable-track {
+   kept, 2px and unseen, so the fill ends where the pointer is. Excluded inside `[data-deck]`, where
+   stage.css draws a 4px track with a centred 14px round knob. */
+html:not(.theme-material) input[type='range'].range:not([data-deck] *)::-webkit-slider-runnable-track {
 	height: 6px;
 	transition: height var(--dur-base) var(--ease-out);
 }
-html:not(.theme-material) input[type='range'].range:hover::-webkit-slider-runnable-track {
+html:not(.theme-material) input[type='range'].range:not([data-deck] *):hover::-webkit-slider-runnable-track {
 	height: 10px;
 }
-html:not(.theme-material) input[type='range'].range:active::-webkit-slider-runnable-track {
+html:not(.theme-material) input[type='range'].range:not([data-deck] *):active::-webkit-slider-runnable-track {
 	height: 14px;
 }
-html:not(.theme-material) input[type='range'].range::-webkit-slider-thumb {
+html:not(.theme-material) input[type='range'].range:not([data-deck] *)::-webkit-slider-thumb {
 	width: 2px;
 	height: 6px;
 	margin-top: 0;
@@ -106,9 +107,11 @@ html:not(.theme-material) input[type='range'].range::-webkit-slider-thumb {
 }
 /* A keyboard user still needs to see which bar has focus. */
 html:not(.theme-material) input[type='range'].range:focus-visible::-webkit-slider-runnable-track {
-	height: 10px;
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;
+}
+html:not(.theme-material) input[type='range'].range:not([data-deck] *):focus-visible::-webkit-slider-runnable-track {
+	height: 10px;
 }
 /* A held tab pill lifts while it is dragged (tabs-list). */
 [data-tabdrag] > .slide-mark {

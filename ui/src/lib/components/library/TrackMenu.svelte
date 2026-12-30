@@ -126,7 +126,16 @@
 		menuOpen = true;
 		if (!inLibraryList) lookUpSongLibrary(song);
 		holdLibrary = songLibraryPending(song);
-		if (!isLocal) api.isDownloaded(song.video_id).then((d) => (downloaded = d));
+		downloaded = false;
+		const id = song.video_id;
+		if (!isLocal) {
+			api
+				.isDownloaded(id)
+				.then((d) => {
+					if (song.video_id === id) downloaded = d;
+				})
+				.catch(() => {});
+		}
 	}
 
 	function toggleDownload() {
@@ -176,6 +185,10 @@
 	// of downloading it again. Asked fresh on every open, same as the library lookup above — a row
 	// that finished downloading since the last open must not keep showing "Download".
 	let downloaded = $state(false);
+	$effect(() => {
+		song.video_id;
+		downloaded = false;
+	});
 	// "Remove from this playlist", for a row playing out of a playlist (issue #270). What the three
 	// conditions are and why is in `removableFromPlaylist` (queue.ts), where they are checkable.
 	const removable = $derived(removableFromPlaylist(song, playlistId, savedIn.map));
@@ -230,10 +243,15 @@
 		// Resolved again rather than reused: the index this menu opened on is a position, and a
 		// queue edit during the request above (a guest add, another removal) moves every row
 		// behind it. The setVideoId identifies the row itself.
-		const at = playback.queue.items.findIndex((r) => r.set_video_id === setVideoId);
-		if (at < 0) return; // already gone from the queue
-		if (at === playback.queue.currentIndex) await api.nextTrack();
-		await api.removeFromQueue(at);
+		try {
+			const at = playback.queue.items.findIndex((r) => r.set_video_id === setVideoId);
+			if (at < 0) return; // already gone from the queue
+			if (at === playback.queue.currentIndex) await api.nextTrack();
+			const target = playback.queue.items.findIndex((r) => r.set_video_id === setVideoId);
+			if (target >= 0 && target !== playback.queue.currentIndex) await api.removeFromQueue(target);
+		} catch (e) {
+			toast.error(String(e));
+		}
 	}
 </script>
 

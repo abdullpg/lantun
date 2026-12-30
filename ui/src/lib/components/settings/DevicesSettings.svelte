@@ -80,7 +80,10 @@
 	}
 	function share(d: LinkDevice, on: boolean) {
 		d.share = on;
-		run(api.linkSetSharing(d.id, on));
+		api.linkSetSharing(d.id, on).catch((e) => {
+			d.share = !on;
+			toast.error(String(e));
+		});
 	}
 	function startPairing() {
 		requested = true;
@@ -96,8 +99,11 @@
 		confirmOpen = true;
 	}
 	function unlink() {
-		if (unlinking) run(api.linkUnlink(unlinking.id));
-		unlinking = null;
+		const target = unlinking;
+		// AlertDialog.Action is a plain button in bits-ui, so close explicitly while keeping
+		// `unlinking` populated during the exit animation.
+		confirmOpen = false;
+		if (target) run(api.linkUnlink(target.id));
 	}
 
 	const isPlayer = (d: LinkDevice) => link.player?.id === d.id;

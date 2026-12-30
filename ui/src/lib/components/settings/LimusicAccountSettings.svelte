@@ -130,6 +130,12 @@
 							autofocus
 							maxlength="20"
 							aria-label={t('limusic.rename')}
+							onkeydown={(e) => {
+								if (e.key !== 'Escape') return;
+								e.preventDefault();
+								e.stopPropagation();
+								renaming = false;
+							}}
 							class="w-full border-b border-primary bg-transparent py-px font-heading text-[17px] font-bold outline-none"
 						/>
 						<p class="mt-0.5 text-[13px] {error ? 'text-destructive' : 'text-muted-foreground'}">

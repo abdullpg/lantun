@@ -54,7 +54,7 @@
 	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import LimusicNotice from '$lib/components/dialogs/LimusicNotice.svelte';
 	import LyricsView, { prefs as lyricsPrefs, toggle as toggleLyricsPref } from '$lib/components/lyrics/LyricsView.svelte';
-	import { holdCrossfade, playback, seekTo, toast } from '$lib/player/player.svelte';
+	import { holdCrossfade, np, playback, seekTo, toast, ui } from '$lib/player/player.svelte';
 	import { limusic, refreshAccount } from '$lib/integrations/limusic.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { keyOf, typing } from '$lib/system/shortcuts';
@@ -377,6 +377,8 @@
 	}
 	function onKey(e: KeyboardEvent) {
 		if (!open || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+		// Overlays (player view, theater, recap) sit above this page and own the keyboard.
+		if (np.open || ui.theaterOpen || ui.recapOpen) return;
 		if (typing(e.target)) return;
 		if (e.target instanceof HTMLElement && e.target.closest('[role=dialog],[role=alertdialog],[role=menu],[role=listbox]')) return;
 		const k = keyOf(e);

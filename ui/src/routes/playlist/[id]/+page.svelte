@@ -575,6 +575,11 @@
 		searchOpened = false;
 		scrollingToEnd = false;
 		clearTimeout(filterTimer);
+		// Drop any in-flight continuation state from the previous playlist so a quick switch never
+		// blocks or stalls pagination on the new one.
+		inflight = null;
+		loadingMore = false;
+		stalledAt = null;
 		// A page that failed on the last playlist would otherwise keep this one's retry state
 		// showing, and block the filter's own walk (`loadAll` bails while it's set).
 		moreError = false;
@@ -770,18 +775,23 @@
 	// walk both go through here, so they can never fire overlapping requests for the same token.
 	// `total` is for a walk: the backend then fetches the pages after this one too (#536).
 	function loadMore(total?: number): Promise<void> {
-		inflight ??= fetchPage(total).finally(() => (inflight = null));
-		return inflight;
+		if (inflight) return inflight;
+		const req = fetchPage(total).finally(() => {
+			if (inflight === req) inflight = null;
+		});
+		inflight = req;
+		return req;
 	}
 
 	async function fetchPage(total?: number) {
+		const pid = id;
 		const token = pl?.continuation;
 		if (!token) return;
 		loadingMore = true;
 		moreError = false;
 		try {
 			const more = await api.getPlaylistMore(token, total);
-			if (pl?.continuation !== token) return; // stale (navigated or mutated mid-flight)
+			if (pid !== id || pl?.continuation !== token) return; // stale (navigated or mutated mid-flight)
 			pl = {
 				...pl,
 				items: [...pl.items, ...more.items],
@@ -795,9 +805,9 @@
 			if (pl.continuation === token) moreError = true;
 		} catch {
 			// Stop auto-loading and offer a retry: auto-retrying at the end of the list would spin.
-			moreError = true;
+			if (pid === id) moreError = true;
 		} finally {
-			loadingMore = false;
+			if (pid === id) loadingMore = false;
 		}
 	}
 
@@ -918,7 +928,7 @@
 		const pid = id;
 		walkingFor = pid;
 		loadAll().then((done) => {
-			stalledAt = done ? null : (pl?.continuation ?? null);
+			if (pid === id) stalledAt = done ? null : (pl?.continuation ?? null);
 			if (walkingFor === pid) walkingFor = null;
 		});
 	});
@@ -1127,31 +1137,36 @@
 	// The liked-music auto-playlist can't be edited like a normal one — removing = un-liking.
 	async function removeTrack(track: SongItem) {
 		if (!pl) return;
-		if (!isLiked && !track.set_video_id) return;
+		const pid = id;
+		const liked = isLiked;
+		if (!liked && !track.set_video_id) return;
 		const prev = pl.items;
 		// Reassign `pl` (not mutate `pl.items`) so the list re-renders immediately. Match by the
 		// per-instance setVideoId on normal playlists (duplicates), by videoId on liked music.
 		const kept = pl.items.filter((t) =>
-			isLiked ? t.video_id !== track.video_id : t.set_video_id !== track.set_video_id
+			liked ? t.video_id !== track.video_id : t.set_video_id !== track.set_video_id
 		);
 		pl = { ...pl, items: kept };
 		try {
-			if (isLiked) {
+			if (liked) {
 				// Through the shared path, not `api.rate`: an unlike is a rating write wherever it
 				// is spelled as a removal, and the override, the player bar and the index all have
 				// to follow it.
 				await setRating(track, 'indifferent');
 				toast.success(t('toasts.removed_from_liked'));
 			} else {
-				await api.removeFromPlaylist(id, track.video_id, track.set_video_id!);
-				bumpLibraryTrackCount(id, -1);
-				noteUnsavedFrom(id, track.video_id);
+				await api.removeFromPlaylist(pid, track.video_id, track.set_video_id!);
+				bumpLibraryTrackCount(pid, -1);
+				noteUnsavedFrom(pid, track.video_id);
 				toast.success(t('toasts.removed_from_playlist'));
 			}
-			cacheAfterRemoval();
+			if (pid === id) cacheAfterRemoval();
+			else invalidateCachedPrefix(`playlist:${pid}`);
 		} catch (e) {
-			pl = { ...pl, items: prev }; // revert
-			cacheCurrent();
+			if (pid === id && pl) {
+				pl = { ...pl, items: prev }; // revert
+				cacheCurrent();
+			}
 			toast.error(String(e));
 		}
 	}
@@ -1160,16 +1175,18 @@
 	 *  unrate, so that one loops and keeps whichever rows failed. */
 	async function removeSelected(tracks: SongItem[]) {
 		if (!pl) return;
-		const targets = tracks.filter((t) => isLiked || t.set_video_id);
+		const pid = id;
+		const liked = isLiked;
+		const targets = tracks.filter((t) => liked || t.set_video_id);
 		if (!targets.length) return;
 		const prev = pl.items;
-		const idOf = (row: SongItem) => (isLiked ? row.video_id : row.set_video_id) ?? '';
+		const idOf = (row: SongItem) => (liked ? row.video_id : row.set_video_id) ?? '';
 		const gone = new Set(targets.map(idOf));
 		const failed = new Set<string>();
 		let lastError: unknown;
 		pl = { ...pl, items: prev.filter((row) => !gone.has(idOf(row))) };
 		try {
-			if (isLiked) {
+			if (liked) {
 				for (const row of targets) {
 					try {
 						await setRating(row, 'indifferent');
@@ -1183,21 +1200,27 @@
 				else toast.success(t('toasts.removed_from_liked'));
 			} else {
 				await api.removeManyFromPlaylist(
-					id,
+					pid,
 					targets.map((s) => [s.video_id, s.set_video_id!] as [string, string])
 				);
-				bumpLibraryTrackCount(id, -targets.length);
-				for (const s of targets) noteUnsavedFrom(id, s.video_id);
+				bumpLibraryTrackCount(pid, -targets.length);
+				for (const s of targets) noteUnsavedFrom(pid, s.video_id);
 				toast.success(t('toasts.removed_from_playlist'));
 			}
-			// A partial liked-music removal puts the rows that survived back where they were.
-			if (failed.size)
-				pl = { ...pl, items: prev.filter((row) => !gone.has(idOf(row)) || failed.has(idOf(row))) };
-			cacheAfterRemoval();
-			selection.clear();
+			if (pid === id && pl) {
+				// A partial liked-music removal puts the rows that survived back where they were.
+				if (failed.size)
+					pl = { ...pl, items: prev.filter((row) => !gone.has(idOf(row)) || failed.has(idOf(row))) };
+				cacheAfterRemoval();
+				selection.clear();
+			} else {
+				invalidateCachedPrefix(`playlist:${pid}`);
+			}
 		} catch (e) {
-			pl = { ...pl, items: prev }; // revert
-			cacheCurrent();
+			if (pid === id && pl) {
+				pl = { ...pl, items: prev }; // revert
+				cacheCurrent();
+			}
 			toast.error(String(e));
 		}
 	}
@@ -1206,13 +1229,14 @@
 	// should not look deleted while it might still come back with an error.
 	async function deleteThisPlaylist() {
 		if (deleting) return;
+		const pid = id;
 		deleting = true;
 		try {
-			await api.deletePlaylist(id);
-			invalidateCachedPrefix(`playlist:${id}`);
-			forgetPlaylist(id);
+			await api.deletePlaylist(pid);
+			invalidateCachedPrefix(`playlist:${pid}`);
+			forgetPlaylist(pid);
 			toast.success(t('toasts.playlist_deleted'));
-			goto('/library');
+			if (pid === id) goto('/library');
 		} catch (e) {
 			toast.error(String(e));
 		} finally {

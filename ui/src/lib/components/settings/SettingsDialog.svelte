@@ -219,12 +219,20 @@
 	let updateResult = $state<{ message: string; error: boolean } | null>(null);
 
 	// (Re)load whenever the modal opens, so it reflects the current persisted values. Also clear the
-	// stale update-check result so re-opening the modal doesn't show it until pressed again.
+	// stale update-check result and transient confirm states so re-opening starts clean.
 	// untrack: opening the modal is the only thing that should run it.
 	$effect(() => {
-		if (!ui.settingsOpen) return;
+		if (!ui.settingsOpen) {
+			untrack(() => {
+				deleteConfirmModel = null;
+				clearTimeout(deleteConfirmTimeout);
+			});
+			return;
+		}
 		untrack(() => {
 			query = '';
+			deleteConfirmModel = null;
+			clearTimeout(deleteConfirmTimeout);
 			// Opened on a section from elsewhere (the lyrics source picker, the Last.fm menu).
 			const focus = ui.settingsFocus;
 			if (focus) {
@@ -244,10 +252,12 @@
 	// Diagnostics. Toasts render behind this modal, so the buttons report on themselves.
 	let diagState = $state<'idle' | 'busy' | 'copied' | 'saved'>('idle');
 	let diagError = $state('');
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function flash(kind: 'copied' | 'saved') {
 		diagState = kind;
-		setTimeout(() => (diagState = 'idle'), 2500);
+		clearTimeout(flashTimer);
+		flashTimer = setTimeout(() => (diagState = 'idle'), 2500);
 	}
 
 	async function copyDiagnostics() {
@@ -469,8 +479,14 @@
 		return base;
 	});
 
+	let deleteConfirmModel = $state<api.KaraokeModelId | null>(null);
+	let deleteConfirmTimeout: ReturnType<typeof setTimeout> | undefined;
+
 	onDestroy(() => {
 		if (clearCacheTimeout) clearTimeout(clearCacheTimeout);
+		clearTimeout(longCacheTimeout);
+		clearTimeout(flashTimer);
+		clearTimeout(deleteConfirmTimeout);
 	});
 
 	async function setKaraokeCacheLimit(valStr: string) {
@@ -491,8 +507,6 @@
 			toast.error(String(e));
 		}
 	}
-
-	let deleteConfirmModel = $state<api.KaraokeModelId | null>(null);
 
 	const karaokeModelOptions = $derived(
 		KARAOKE_TIERS.map((tier) => {
@@ -517,6 +531,7 @@
 	]);
 
 	function setKaraokeModel(val: string) {
+		clearTimeout(deleteConfirmTimeout);
 		deleteConfirmModel = null;
 		void chooseKaraokeModel(val as api.KaraokeModelId);
 	}
@@ -1374,7 +1389,7 @@
 							<h3 class="{LABEL} flex items-center gap-2">
 									<ExperimentalBadge tooltip={t('karaoke.experimental_tooltip')} />
 								</h3>
-							<div class={CARD}>
+							<div data-settings-card class={CARD}>
 								{@render row({
 									title: t('karaoke.settings.model'),
 									desc: t('karaoke.settings.model_desc'),
@@ -1875,7 +1890,8 @@
 			max={10}
 			step={1}
 			value={crossfadeSecs}
-			onValueChange={setCrossfadeSecs}
+			onValueChange={(secs) => (settings.crossfade_secs = String(secs))}
+			onValueCommit={setCrossfadeSecs}
 		/>
 		<span class="w-8 shrink-0 text-right font-mono text-xs text-muted-foreground">
 			{t('settings.playback.crossfade_seconds', { secs: crossfadeSecs })}
@@ -2244,17 +2260,19 @@
 			{#if currentModelSt.installed}
 				<span>{t('karaoke.settings.model_installed', { size: sizeStr })}</span>
 				<Button
-					variant="outline"
+					variant={deleteConfirmModel === karaokeSelection.model ? 'destructive' : 'outline'}
 					size="sm"
 					class="h-6 px-2 text-xs"
 					disabled={isDisabled}
 					title={isDisabled ? disableReason : undefined}
 					onclick={() => {
+						clearTimeout(deleteConfirmTimeout);
 						if (deleteConfirmModel === karaokeSelection.model) {
 							deleteConfirmModel = null;
 							deleteKaraokeModel(karaokeSelection.model);
 						} else {
 							deleteConfirmModel = karaokeSelection.model;
+							deleteConfirmTimeout = setTimeout(() => (deleteConfirmModel = null), 3000);
 						}
 					}}
 				>

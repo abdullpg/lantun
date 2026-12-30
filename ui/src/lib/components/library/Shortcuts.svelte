@@ -48,12 +48,13 @@
 	// `undefined` when no drag of ours is over the section at all.
 	let before = $state<string | null | undefined>(undefined);
 	let busy = $state<string | null>(null); // id of the tile whose fetch-then-play is in flight
-	// Google's CDN 404s some rewritten sizes; a dead thumb degrades to a placeholder icon rather than
-	// the browser's broken-image glyph. Keyed by URL, not by tile id: a tile's stored cover is a
-	// snapshot that can have expired since it was pinned, and `freshen` swaps in the live library's
-	// URL a moment after startup. Keyed by id, that first failure stuck to the tile and the new URL
-	// was never tried, so the shortcut sat blank until navigating away and back remounted this (#138).
-	let failed = $state<Record<string, boolean>>({});
+	// Google's CDN 404s some rewritten sizes; retry the stored URL once before falling back to the
+	// placeholder icon (same ladder as MediaCard and RecentRail). Keyed by URL, not by tile id (#138).
+	let misses = $state<Record<string, number>>({});
+	function miss(url: string) {
+		const n = thumb(url, 400) === url ? 2 : (misses[url] ?? 0) + 1;
+		misses[url] = n;
+	}
 
 	// One handler for the whole section: the tile under the cursor carries its id in `data-pick`, so
 	// hovering anywhere else (the header, the empty dropzone, past the last row) means "append".
@@ -191,14 +192,14 @@
 									? 'rounded-full'
 									: 'rounded-xl'} size-14 {big ? 'xl:size-28' : ''}"
 							>
-								{#if item.thumbnail && !failed[item.thumbnail] && !onRepeat}
+								{#if item.thumbnail && (misses[item.thumbnail] ?? 0) < 2 && !onRepeat}
 									<img
-										src={thumb(item.thumbnail, 400)}
+										src={misses[item.thumbnail] ? item.thumbnail : thumb(item.thumbnail, 400)}
 										alt=""
 										class="h-full w-full object-cover"
 										loading="lazy"
 										draggable="false"
-										onerror={() => (failed = { ...failed, [item.thumbnail!]: true })}
+										onerror={() => miss(item.thumbnail!)}
 									/>
 								{:else}
 									<div

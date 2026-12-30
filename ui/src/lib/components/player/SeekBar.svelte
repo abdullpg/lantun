@@ -23,6 +23,7 @@
 	function onSeekCommit(e: Event) {
 		const v = Number((e.target as HTMLInputElement).value) * playback.speed;
 		playback.position = v;
+		playback.positionAt = performance.now();
 		seekDrag = null;
 		api.seek(v);
 	}

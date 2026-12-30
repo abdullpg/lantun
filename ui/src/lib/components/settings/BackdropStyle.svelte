@@ -3,6 +3,7 @@
 	// is each view's own wash and is drawn there, 'off' draws nothing). The picked one sits on the
 	// cover's own wash, so it keeps that light. Scenes are painted 30 times a second, at the screen's
 	// own resolution, and follow what plays.
+	import { untrack } from 'svelte';
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
 	import { appearance, motionMs, type Backdrop } from '$lib/theme/theme.svelte';
@@ -25,24 +26,46 @@
 	const scene = $derived(SCENE_IDS.includes(kind as SceneId) ? (kind as SceneId) : null);
 	let canvas: HTMLCanvasElement | undefined = $state();
 
+	// Reused scratch canvases so per-track colour/cover reads never allocate fresh native buffers.
+	let rgbCtx: CanvasRenderingContext2D | null | undefined;
 	/** Any CSS colour (hsl, color-mix, oklch) as RGB: let the engine resolve it, then read a pixel. */
 	function toRgb(colour: string, probe: HTMLElement): Rgb {
-		const one = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+		if (rgbCtx === undefined) {
+			const c = document.createElement('canvas');
+			c.width = c.height = 1;
+			rgbCtx = c.getContext('2d', { willReadFrequently: true });
+		}
+		if (!rgbCtx) return [0, 0, 0];
 		probe.style.color = colour;
-		one.fillStyle = getComputedStyle(probe).color;
-		one.fillRect(0, 0, 1, 1);
-		const [r, g, b] = one.getImageData(0, 0, 1, 1).data;
+		rgbCtx.fillStyle = '#000';
+		rgbCtx.fillStyle = getComputedStyle(probe).color;
+		rgbCtx.fillRect(0, 0, 1, 1);
+		const [r, g, b] = rgbCtx.getImageData(0, 0, 1, 1).data;
 		return [r, g, b];
+	}
+
+	let halftoneCtx: CanvasRenderingContext2D | null | undefined;
+	function getHalftoneCtx(): CanvasRenderingContext2D | null {
+		if (halftoneCtx === undefined) {
+			const c = document.createElement('canvas');
+			c.width = c.height = COVER_GRID;
+			halftoneCtx = c.getContext('2d', { willReadFrequently: true });
+		}
+		return halftoneCtx;
 	}
 
 	// Kept across tracks, so a new cover's colours are glided to rather than cut to.
 	let shown: Rgb[] = [];
 	let target: Rgb[] = [];
+	let repaintStill: (() => void) | null = null;
 	$effect(() => {
 		if (!canvas) return;
 		const [a, b, c] = aurora.map((colour) => toRgb(colour, canvas!));
 		target = [a, b, c, a.map((v, i) => (v + b[i]) / 2) as Rgb];
-		if (!shown.length) shown = target.map((x) => [...x] as Rgb);
+		if (!shown.length || !motionMs(1) || appearance.motion !== 'full') {
+			shown = target.map((x) => [...x] as Rgb);
+			repaintStill?.();
+		}
 	});
 
 	// The bass feed. Not tied to `live`: a pause must not rebuild the player's filter chain.
@@ -65,13 +88,12 @@
 		img
 			.decode()
 			.then(() => {
-				const one = document.createElement('canvas');
-				one.width = one.height = COVER_GRID;
-				const ctx = one.getContext('2d', { willReadFrequently: true })!;
+				const ctx = getHalftoneCtx();
+				if (!ctx || !alive) return;
+				ctx.clearRect(0, 0, COVER_GRID, COVER_GRID);
 				// The square in the middle of a wide video thumbnail.
 				const side = Math.min(img.naturalWidth, img.naturalHeight);
 				ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, COVER_GRID, COVER_GRID);
-				if (!alive) return;
 				cover = ctx.getImageData(0, 0, COVER_GRID, COVER_GRID).data;
 				coverRead++;
 			})
@@ -79,6 +101,12 @@
 		return () => {
 			alive = false;
 		};
+	});
+
+	// Still-mode repaint when cover pixels or static scene sliders change, without restarting the effect.
+	$effect(() => {
+		void [coverRead, appearance.sceneIntensity, appearance.sceneSize];
+		if (!motionMs(1) || appearance.motion !== 'full') repaintStill?.();
 	});
 
 	// Kept across pauses and resumes, so the picture carries on instead of starting over.
@@ -135,12 +163,27 @@
 			raf = requestAnimationFrame(frame);
 			if (now - last >= 32 && !document.hidden && view.visible) paint(now);
 		}
-		// A still picture is painted again once the cover has been read.
-		void coverRead;
-		// Calm, off and reduced motion get one still picture.
-		if (motionMs(1) && appearance.motion === 'full') raf = requestAnimationFrame(frame);
-		else paint(performance.now());
-		return () => cancelAnimationFrame(raf);
+		// Calm, off and reduced motion get one still picture, repainted on resize or palette/cover changes.
+		const running = !!motionMs(1) && appearance.motion === 'full';
+		if (running) {
+			raf = requestAnimationFrame(frame);
+		} else {
+			const drawStill = () => {
+				if (target.length) shown = target.map((x) => [...x] as Rgb);
+				paint(performance.now());
+			};
+			repaintStill = drawStill;
+			untrack(drawStill);
+		}
+		const ro = new ResizeObserver(() => {
+			if (!running) repaintStill?.();
+		});
+		ro.observe(el);
+		return () => {
+			repaintStill = null;
+			ro.disconnect();
+			cancelAnimationFrame(raf);
+		};
 	});
 </script>
 

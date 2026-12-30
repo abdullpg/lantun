@@ -90,6 +90,7 @@ export function denyut(room: Room): Scene {
 						letter.style.translate = `0 ${(((k + j) * 31) % 7 - 3) * 0.02}em`;
 						return letter;
 					}));
+					if (k < texts.length - 1) words.append(' ');
 					return word;
 				});
 				next.appendChild(words);

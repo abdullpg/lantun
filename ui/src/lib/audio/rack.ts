@@ -84,10 +84,17 @@ const compBand = (upto: number, attack = 20, release = 250): CompBand => ({
 	bypass: 0
 });
 export const compBands = (): CompBand[] => [compBand(150), compBand(2500, 10, 150), compBand(20000, 5, 100)];
+/** Whether the band at `at` is wide enough to split without collapsing its neighbours' slider bounds. */
+export function canSplitBand(bands: CompBand[], at: number): boolean {
+	const b = bands[at];
+	if (!b || bands.length >= COMP_BANDS.max) return false;
+	const from = at ? bands[at - 1].upto : 20;
+	return b.upto >= Math.ceil(from * 1.35);
+}
 /** The band at `at` cut in two where its range's middle is, by ratio; both keep its settings. */
 export function splitBand(bands: CompBand[], at: number): CompBand[] {
+	if (!canSplitBand(bands, at)) return bands;
 	const b = bands[at];
-	if (!b || bands.length >= COMP_BANDS.max) return bands;
 	const from = at ? bands[at - 1].upto : 20;
 	return bands.toSpliced(at, 1, { ...b, upto: Math.round(Math.sqrt(from * b.upto)) }, { ...b });
 }
@@ -218,11 +225,18 @@ export const ROOM_PRESETS = [
 	room('slap', [0.85, 0.4, 0, 0.05, 30, 1, 90, 0.3, 0.1, 10000, 8000, 6000, 100, 0, 600])
 ];
 
-export const clampTo = (p: Param, v: number) => (Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def);
+export const clampTo = (p: Param, v: number) => {
+	const lo = Math.min(p.min, p.max);
+	const hi = Math.max(p.min, p.max);
+	return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : p.def;
+};
 
 /** A slider's position 0..1000 and back. */
-export const toPos = (p: Param, v: number) =>
-	Math.round((p.log ? Math.log(clampTo(p, v) / p.min) / Math.log(p.max / p.min) : (clampTo(p, v) - p.min) / (p.max - p.min)) * 1000);
+export const toPos = (p: Param, v: number) => {
+	if (!(p.max > p.min)) return 0;
+	const ratio = p.log ? Math.log(clampTo(p, v) / p.min) / Math.log(p.max / p.min) : (clampTo(p, v) - p.min) / (p.max - p.min);
+	return Number.isFinite(ratio) ? Math.round(ratio * 1000) : 0;
+};
 export function fromPos(p: Param, pos: number): number {
 	// The ends are exact: a limit need not be a whole number of steps.
 	if (pos <= 0) return p.min;

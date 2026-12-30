@@ -13,6 +13,7 @@
 <script module lang="ts">
 	import * as api from '$lib/api';
 	import { parseColumns, type TrackColumn } from '$lib/library/trackcolumns';
+	import { setWebPref } from '$lib/system/webprefs';
 
 	const KEY = 'track_columns';
 	function stored(): string | null {
@@ -54,11 +55,10 @@
 
 <script lang="ts">
 	import { markStuck } from '$lib/system/stuck';
-	import { setWebPref } from '$lib/system/webprefs';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowDown01Icon, Clock01Icon } from '@hugeicons/core-free-icons';
 	import { CELL, END, TITLE } from '$lib/library/trackcolumns';
-	import { anchorMenu, fitMenu, NO_ANCHOR, toBody } from '$lib/system/menu';
+	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from '$lib/system/menu';
 	import { t } from '$lib/i18n.svelte';
 	import { Checkbox } from '../ui/checkbox';
 
@@ -85,8 +85,6 @@
 		if (mine) loadMyPlays();
 	});
 </script>
-
-<svelte:window onkeydown={(e) => open && e.key === 'Escape' && (open = false)} />
 
 <div
 	{@attach markStuck}
@@ -134,16 +132,21 @@
 	<!-- Moved to <body>: the list is a size container, which `position: fixed` would otherwise
 	     resolve against. Stays open while you tick, like any checklist; a click outside closes it. -->
 	<button
-		class="fixed inset-0 z-40 cursor-default"
+		class="pointer-events-auto fixed inset-0 z-[60] cursor-default"
 		onclick={() => (open = false)}
+		oncontextmenu={(e) => {
+			e.preventDefault();
+			open = false;
+		}}
 		aria-label={t('a11y.close_menu')}
 		{@attach toBody}
 	></button>
 	<div
-		class="fixed z-50 min-w-48 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		class="pointer-events-auto fixed z-[70] min-w-48 animate-in rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
 		style={anchor.style}
 		{@attach toBody}
 		{@attach fitMenu(anchor)}
+		{@attach onEscape(() => (open = false))}
 	>
 		<div class="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
 			{t('columns.label')}

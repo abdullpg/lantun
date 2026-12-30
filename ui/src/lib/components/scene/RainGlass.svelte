@@ -322,10 +322,12 @@
 		for (const sh of shaders) gl.deleteShader(sh);
 		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
 			console.warn('rain:', gl.getProgramInfoLog(program));
+			gl.deleteProgram(program);
 			return null;
 		}
 		gl.useProgram(program);
-		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+		const buffer = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
 		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 		const p = gl.getAttribLocation(program, 'p');
 		gl.enableVertexAttribArray(p);
@@ -375,16 +377,33 @@
 			rain: at('uRain'),
 			depth: at('uDepth')
 		};
-		return { gl, upload, uploadSurface, uniforms };
+		const dispose = () => {
+			if (gl.isContextLost()) return;
+			for (const texture of textures) gl.deleteTexture(texture);
+			gl.deleteBuffer(buffer);
+			gl.deleteProgram(program);
+		};
+		return { gl, upload, uploadSurface, uniforms, dispose };
 	}
 
+	let rgbCtx: CanvasRenderingContext2D | null | undefined;
 	function rgb(colour: string): [number, number, number] {
-		const one = canvasOf(1).getContext('2d', { willReadFrequently: true })!;
-		one.fillStyle = colour;
-		one.fillRect(0, 0, 1, 1);
-		const [r, g, b] = one.getImageData(0, 0, 1, 1).data;
+		if (rgbCtx === undefined) rgbCtx = canvasOf(1).getContext('2d', { willReadFrequently: true });
+		if (!rgbCtx) return [0, 0, 0];
+		rgbCtx.fillStyle = '#000';
+		rgbCtx.fillStyle = colour;
+		rgbCtx.fillRect(0, 0, 1, 1);
+		const [r, g, b] = rgbCtx.getImageData(0, 0, 1, 1).data;
 		return [r / 255, g / 255, b / 255];
 	}
+
+	// Still-mode repaint hook kept outside the WebGL setup effect so track/view changes never rebuild
+	// GPU programs, buffers or textures when Motion is calm/off.
+	let repaintStill: (() => void) | null = null;
+	$effect(() => {
+		void [appearance.rainView, appearance.rainFall, coverVersion];
+		if (!motionMs(1) || appearance.motion !== 'full') repaintStill?.();
+	});
 
 	$effect(() => {
 		const el = glass;
@@ -1004,19 +1023,23 @@
 		sheetEl?.addEventListener('webglcontextlost', keep);
 		sheetEl?.addEventListener('webglcontextrestored', back);
 		let stillTimer: ReturnType<typeof setTimeout> | undefined;
+		const scheduleStill = () => {
+			clearTimeout(stillTimer);
+			stillTimer = setTimeout(() => paint(performance.now()), 600);
+		};
 		untrack(warm);
 		if (motionMs(1) && appearance.motion === 'full') raining = frameAfter(0, loop);
 		else {
-			void [appearance.rainView, appearance.rainFall, coverVersion];
-			stillTimer = setTimeout(() => paint(performance.now()), 600);
+			repaintStill = scheduleStill;
+			scheduleStill();
 		}
 		const again = new ResizeObserver(() => {
 			if (raining) return;
-			clearTimeout(stillTimer);
-			stillTimer = setTimeout(() => paint(performance.now()), 600);
+			scheduleStill();
 		});
 		again.observe(el);
 		return () => {
+			repaintStill = null;
 			raining?.();
 			clearTimeout(stillTimer);
 			window.removeEventListener('pointermove', pointer);
@@ -1043,6 +1066,7 @@
 			sheetEl?.removeEventListener('webglcontextlost', keep);
 			sheetEl?.removeEventListener('webglcontextrestored', back);
 			floating.release();
+			context.dispose();
 			wet?.remove();
 			top.remove();
 		};

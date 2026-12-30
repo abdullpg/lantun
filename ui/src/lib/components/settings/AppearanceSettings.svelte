@@ -10,7 +10,7 @@
 	// miniatures pick up as inline vars on themselves, and the app gets one write when the pointer
 	// lets go (`onValueCommit`, ColorPicker's `onchange`). A click on a swatch or a palette is one
 	// write too.
-	import { untrack, type Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { mode, setMode, userPrefersMode } from 'mode-watcher';
 	import { fly } from 'svelte/transition';
@@ -131,6 +131,8 @@
 	];
 	const accentNow = $derived(live.accent?.toLowerCase() ?? null);
 	const customAccent = $derived(accentNow && !ACCENTS.includes(accentNow) ? accentNow : null);
+	// Matugen owns the palette and Mono stays monochrome, so accent picks have no effect under either.
+	const accentLocked = $derived(appearance.matugen || theme.id === 'mono');
 	let pickerOpen = $state(false);
 
 	// Muted on purpose: the tint is a shade of grey, and a full-saturation rainbow under it promised
@@ -202,6 +204,12 @@
 		fontHeading: undefined
 	};
 
+	onDestroy(() => {
+		clearTimeout(commitTimer);
+		clearTimeout(fontTimers.fontSans);
+		clearTimeout(fontTimers.fontHeading);
+	});
+
 	function typeFont(key: FontKey, name: string) {
 		fontName[key] = name;
 		clearTimeout(fontTimers[key]);
@@ -251,6 +259,8 @@
 
 	function resetAll() {
 		clearTimeout(commitTimer);
+		clearTimeout(fontTimers.fontSans);
+		clearTimeout(fontTimers.fontHeading);
 		resetCustom();
 		draft = {};
 		isCustomFont = { fontSans: false, fontHeading: false };
@@ -284,7 +294,12 @@
 			// One that can't be played here would only leave a black window.
 			const url = URL.createObjectURL(file);
 			const probe = Object.assign(document.createElement('video'), { src: url, muted: true, preload: 'auto' });
-			await new Promise((done, failed) => ((probe.onloadeddata = done), (probe.onerror = failed))).finally(() => URL.revokeObjectURL(url));
+			await new Promise((done, failed) => ((probe.onloadeddata = done), (probe.onerror = failed))).finally(() => {
+				probe.pause();
+				probe.removeAttribute('src');
+				probe.load();
+				URL.revokeObjectURL(url);
+			});
 			await saveOwnVideo(file);
 			window.dispatchEvent(new Event('rain-photo'));
 		} catch {
@@ -299,11 +314,15 @@
 		if (!file) return;
 		try {
 			const img = await createImageBitmap(file);
-			const out = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
-			const k = Math.max(out.width / img.width, out.height / img.height);
-			out.getContext('2d')!.drawImage(img, (out.width - img.width * k) / 2, (out.height - img.height * k) / 2, img.width * k, img.height * k);
-			localStorage.setItem('rain_photo', out.toDataURL('image/jpeg', 0.82));
-			window.dispatchEvent(new Event('rain-photo'));
+			try {
+				const out = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
+				const k = Math.max(out.width / img.width, out.height / img.height);
+				out.getContext('2d')!.drawImage(img, (out.width - img.width * k) / 2, (out.height - img.height * k) / 2, img.width * k, img.height * k);
+				localStorage.setItem('rain_photo', out.toDataURL('image/jpeg', 0.82));
+				window.dispatchEvent(new Event('rain-photo'));
+			} finally {
+				img.close();
+			}
 		} catch {
 			toast(t('settings.themes.rain_photo_failed'));
 		}
@@ -375,7 +394,11 @@
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
-							onclick={(e) => th.id !== theme.id && reveal(e, () => applyTheme(th.id))}
+							onclick={(e) => {
+								if (th.id === theme.id) return;
+								if (th.id === 'mono') pickerOpen = false;
+								reveal(e, () => applyTheme(th.id));
+							}}
 							aria-pressed={theme.id === th.id}
 							class="flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-2 text-sm transition-colors {theme.id ===
 							th.id
@@ -720,14 +743,14 @@
 		     there, so it shows the preset's colour even while a custom one is applied. -->
 		<button
 			type="button"
-			disabled={appearance.matugen}
+			disabled={accentLocked}
 			onclick={(e) => reveal(e, () => commit({ accent: null }))}
 			aria-pressed={!accentNow}
 			aria-label={t('settings.themes.accent_theme')}
 			title={t('settings.themes.accent_theme')}
 			class="theme-{theme.id} {isDark
 				? 'dark'
-				: ''} flex size-7 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground ring-offset-2 ring-offset-card {accentNow
+				: ''} flex size-7 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground ring-offset-2 ring-offset-card disabled:cursor-default disabled:opacity-40 {accentNow
 				? ''
 				: 'ring-2 ring-foreground/60'}"
 		>
@@ -739,12 +762,12 @@
 		{#each ACCENTS as hex (hex)}
 			<button
 				type="button"
-				disabled={appearance.matugen}
+				disabled={accentLocked}
 				onclick={(e) => reveal(e, () => commit({ accent: hex }))}
 				aria-pressed={accentNow === hex}
 				aria-label="{t('a11y.choose_accent')}: {hex}"
 				title={hex}
-				class="flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card {accentNow ===
+				class="flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card disabled:cursor-default disabled:opacity-40 {accentNow ===
 				hex
 					? 'ring-2 ring-foreground/60'
 					: ''}"
@@ -764,10 +787,10 @@
 		>
 			<!-- A hue wheel until a colour of your own is picked, then that colour. -->
 			<Popover.Trigger
-				disabled={appearance.matugen}
+				disabled={accentLocked}
 				aria-label={t('a11y.choose_accent')}
 				title={t('a11y.choose_accent')}
-				class="flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card {customAccent ||
+				class="flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card disabled:cursor-default disabled:opacity-40 {customAccent ||
 				pickerOpen
 					? 'ring-2 ring-foreground/60'
 					: ''}"
@@ -790,7 +813,7 @@
 			</Popover.Content>
 		</Popover.Root>
 	</div>
-	{#if appearance.artworkAccent && !appearance.matugen && playback.now}
+	{#if appearance.artworkAccent && !accentLocked && playback.now}
 		<p class="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
 			{t('settings.themes.accent_artwork_note')}
 		</p>
@@ -881,7 +904,7 @@
 	/>{/snippet}
 {#snippet artworkAccentSwitch()}<Switch
 		checked={appearance.artworkAccent}
-		disabled={appearance.matugen}
+		disabled={accentLocked}
 		onCheckedChange={(on) => setAppearance({ artworkAccent: on })}
 	/>{/snippet}
 {#snippet matugenSwitch()}<Switch

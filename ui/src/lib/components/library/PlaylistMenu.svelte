@@ -341,9 +341,8 @@
 				<HugeiconsIcon icon={Share08Icon} class="ico-share h-4 w-4" /> {t("player.share")}
 			</button>
 		{/if}
-		<!-- One row for library membership: put it in, take the local copy back out, or just say it
-		     is already there (YouTube's own copy is unsaved from the item's page, which knows which
-		     write to send). Local folders and On Repeat have no library to be in. -->
+		<!-- One row for library membership: put it in, take the local or account copy back out, or
+		     say it is already there (owned items). Local folders and On Repeat have no library to be in. -->
 		{#if onYouTube && !inLib}
 			<button
 				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:opacity-50"
@@ -355,7 +354,18 @@
 			>
 				<HugeiconsIcon icon={BookPlusIcon} class="h-4 w-4" /> {t('library.save_to_library')}
 			</button>
-		{:else if onYouTube && !savedHere && !owned}
+		{:else if savedHere}
+			<button
+				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+				onclick={(e) =>
+					run(e, () => {
+						toggleSaved(item);
+						toast.success(t('toasts.removed_from_library'));
+					})}
+			>
+				<HugeiconsIcon icon={BookmarkMinus02Icon} class="h-4 w-4" /> {t('library.remove_from_library')}
+			</button>
+		{:else if onYouTube && !owned}
 			<button
 				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:opacity-50"
 				disabled={saving}
@@ -371,20 +381,6 @@
 			<div class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground">
 				<HugeiconsIcon icon={BookmarkCheck02Icon} class="h-4 w-4" /> {t('library.in_library')}
 			</div>
-		{/if}
-		<!-- Only for cards saved on this machine: YouTube's own library rows are unsaved from their
-		     page, where the button knows which write action to send. -->
-		{#if savedHere}
-			<button
-				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
-				onclick={(e) =>
-					run(e, () => {
-						toggleSaved(item);
-						toast.success(t('toasts.removed_from_library'));
-					})}
-			>
-				<HugeiconsIcon icon={BookmarkMinus02Icon} class="h-4 w-4" /> {t('library.remove_from_library')}
-			</button>
 		{/if}
 		<!-- Artist cards only. An album or playlist card's artist line is a composed subtitle, and
 		     there is no reliable identity in it to block by (plan 046). -->

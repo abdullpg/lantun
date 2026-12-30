@@ -7,6 +7,7 @@
 	// chose are elevated, the ones the app noticed for you are not. The caller drops anything that
 	// is already a shortcut before it gets here — otherwise this is the same eight items again in a
 	// different shape, which is exactly what it was.
+	import { onDestroy, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		PlayIcon,
@@ -23,7 +24,6 @@
 	import { openItem, playItem } from '$lib/library/browse';
 	import { t } from '$lib/i18n.svelte';
 	import ItemMenu from './ItemMenu.svelte';
-	import { untrack } from 'svelte';
 	import { fillArtistPicture } from '$lib/player/player.svelte';
 
 	/** `single` keeps one column, for when the list only gets half the page. */
@@ -39,13 +39,22 @@
 	// startup, so an id key made the first failure outlive the URL that caused it (#138).
 	let misses = $state<Record<string, number>>({});
 	const retried = new Set<string>();
+	const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+	onDestroy(() => {
+		for (const timer of retryTimers) clearTimeout(timer);
+		retryTimers.clear();
+	});
 	function miss(url: string) {
 		// An address with no other size to fall back to gives no second error event.
 		const n = thumb(url, 400) === url ? 2 : (misses[url] ?? 0) + 1;
 		misses[url] = n;
 		if (n >= 2 && !retried.has(url)) {
 			retried.add(url);
-			setTimeout(() => (misses[url] = 0), 20_000);
+			const timer = setTimeout(() => {
+				retryTimers.delete(timer);
+				misses[url] = 0;
+			}, 20_000);
+			retryTimers.add(timer);
 		}
 	}
 	// An artist kept without any picture (some lists carry none): ask for theirs, once.

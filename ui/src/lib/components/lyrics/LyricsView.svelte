@@ -123,8 +123,6 @@
 		footerHost?: HTMLElement | null;
 	} = $props();
 
-	const seat = (host: HTMLElement) => (node: HTMLElement) => void host.appendChild(node);
-
 	let lyrics = $state<api.Lyrics | null>(null);
 	let loading = $state(true);
 	let scroller: HTMLElement | undefined = $state();
@@ -193,6 +191,23 @@
 			duration: durationSecs(now.duration) ?? (playback.duration > 0 ? playback.duration : undefined)
 		};
 	});
+
+	const showFooter = $derived(!!track && !loading && !compact && !preview);
+
+	/** Moves the footer into `host` while seated, and puts it back in its original slot when `footerHost` clears. */
+	const seat = (host: HTMLElement) => (node: HTMLElement) => {
+		const home = node.parentNode;
+		const before = node.nextSibling;
+		host.appendChild(node);
+		return () => {
+			if (home?.isConnected && untrack(() => showFooter)) {
+				if (before && before.parentNode === home) home.insertBefore(node, before);
+				else home.appendChild(node);
+			} else {
+				node.remove();
+			}
+		};
+	};
 
 	function onPicked(l: api.Lyrics | null, videoId: string) {
 		if (requested !== videoId) return; // the song moved on while it was being fetched
@@ -495,6 +510,7 @@
 		if (line.time_ms === undefined) return;
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
 		playback.position = secs; // optimistic — the mpv tick confirms
+		playback.positionAt = performance.now();
 		browsing = false; // the view goes along with the seek
 		clearTimeout(browsingTimer);
 		api.seek(secs);
@@ -746,7 +762,7 @@
 		</div>
 	{/if}
 </div>
-{#if track && !loading && !compact && !preview}
+{#if showFooter && track}
 	<div
 		data-lyrics-footer
 		{@attach footerHost ? seat(footerHost) : undefined}

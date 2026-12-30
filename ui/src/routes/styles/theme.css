@@ -221,8 +221,9 @@
 	--sidebar-border: oklch(1 0 0 / 10%);
 	--sidebar-ring: oklch(0.55 0 0);
 }
-/* A static filter, painted with the picture. mpv's native video (Linux) stays in colour. */
-html.theme-mono :is(img, video, [style*='background-image']) {
+/* A static filter, painted with the picture. Scoped to url() image backgrounds so full-screen
+   radial/linear gradient backdrops do not pay a redundant grayscale filter pass. */
+html.theme-mono :is(img, video, [style*='background-image:url'], [style*='background-image: url']) {
 	filter: grayscale(1);
 }
 /* These carry their own blur, which `filter` would replace. */
@@ -301,7 +302,8 @@ html.theme-mono img.blur-2xl {
 	--muted-foreground: oklch(0.825 0.018 var(--hue));
 	--accent: oklch(0.385 0.040 var(--hue));
 	--accent-foreground: oklch(0.916 0.036 var(--hue));
-	--destructive: oklch(0.8345 0.0677 22.0118);
+	/* Holds readable contrast both for white text on destructive buttons and red text on dark cards. */
+	--destructive: oklch(0.60 0.19 25);
 	--border: oklch(0.390 0.020 var(--hue));
 	--input: oklch(0.390 0.020 var(--hue));
 	--ring: oklch(0.835 calc(0.098 * var(--m3-c)) var(--m3-p-h));

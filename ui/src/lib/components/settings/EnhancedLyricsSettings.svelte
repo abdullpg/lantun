@@ -120,7 +120,7 @@
 {#snippet glowValue()}{@render percent('lyricsGlow')}{/snippet}
 {#snippet glowSlider()}{@render slider('lyricsGlow', t('settings.themes.lyrics_glow'), 0, 100)}{/snippet}
 
-<div class="divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
+<div data-settings-card class="divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
 	{@render row({
 		title: t('settings.themes.enhanced_lyrics_line_sync'),
 		desc: t('settings.themes.enhanced_lyrics_line_sync_hint'),

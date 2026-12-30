@@ -84,7 +84,14 @@ export async function playItem(item: BrowseItem, shuffle = false): Promise<void>
 	try {
 		if (item.kind === 'album') {
 			const album = await api.getAlbum(item.id);
-			await playFrom(item, album.items, null, album.playlistId ?? undefined, shuffle);
+			await playFrom(
+				item,
+				album.items,
+				null,
+				album.playlistId ?? undefined,
+				shuffle,
+				album.continuation
+			);
 		} else {
 			const pl = await api.getPlaylist(item.id);
 			// `sourceId` seeds autoplay off that playlist's radio. On Repeat is local, so there is
@@ -162,11 +169,11 @@ export async function addItemToPlaylist(item: BrowseItem): Promise<void> {
  * says so rather than quietly dropping the rest.
  */
 export async function downloadItem(item: BrowseItem): Promise<void> {
-	if (item.kind === 'song') {
-		await api.downloadTrack(asSong(item));
-		return;
-	}
 	try {
+		if (item.kind === 'song') {
+			await api.downloadTrack(asSong(item));
+			return;
+		}
 		const src =
 			item.kind === 'album' ? await api.getAlbum(item.id) : await api.getPlaylist(item.id);
 		if (src.continuation) toast.error(t('toasts.partial_playlist_downloaded'));

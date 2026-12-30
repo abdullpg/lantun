@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Wallpaper mode's switch, address and two lines of how-to. Used in Settings and in theater.
 	import { Switch } from '$lib/components/ui/switch';
+	import { Slider } from '$lib/components/ui/slider';
 	import { copyText } from '$lib/system/clipboard';
 	import { wallAddress } from '$lib/system/wallpaper.svelte';
 	import { wallExport, wallWatchers } from '$lib/api/system';
@@ -46,24 +47,26 @@
 		{t('kinetic.wallpaper_desktop')}
 		<Switch checked={appearance.wallDesktop} onCheckedChange={(wallDesktop) => setAppearance({ wallDesktop })} />
 	</label>
-	<label class="mt-2 flex items-center justify-between gap-3 text-sm">
-		{t('kinetic.wallpaper_dim')}
-		<input
-			type="range"
-			min="0"
-			max="90"
-			step="5"
-			value={appearance.wallDim}
-			oninput={(e) => setAppearance({ wallDim: Number(e.currentTarget.value) })}
-			class="w-32 cursor-pointer accent-primary"
-		/>
-	</label>
+	<div class="mt-2 flex items-center justify-between gap-3 text-sm">
+		<span>{t('kinetic.wallpaper_dim')}</span>
+		<div class="w-32 shrink-0">
+			<Slider
+				type="single"
+				aria-label={t('kinetic.wallpaper_dim')}
+				min={0}
+				max={90}
+				step={5}
+				value={appearance.wallDim}
+				onValueChange={(wallDim: number) => setAppearance({ wallDim })}
+			/>
+		</div>
+	</div>
 	<label class="mt-2 flex items-center justify-between gap-3 text-sm">
 		{t('kinetic.wallpaper_card')}
 		<select
 			value={appearance.wallCard}
 			onchange={(e) => setAppearance({ wallCard: e.currentTarget.value as typeof appearance.wallCard })}
-			class="cursor-pointer rounded-lg bg-popover px-2 py-1 text-xs text-popover-foreground"
+			class="cursor-pointer rounded-lg border border-border bg-muted/60 px-2.5 py-1 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
 			{#each ['off', 'tl', 'tr', 'bl', 'br'] as at (at)}
 				<option value={at}>{t(`kinetic.wallpaper_card_${at}` as Parameters<typeof t>[0])}</option>

@@ -22,7 +22,7 @@
 	} from '@hugeicons/core-free-icons';
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import { untrack, type Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
@@ -69,14 +69,26 @@
 	let cfg = $state<ScrobbleConfig>(untrack(() => parseScrobbleConfig(settings.lastfm_config)));
 
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let pendingJson: string | null = null;
 	function save() {
 		const json = JSON.stringify(cfg);
 		settings.lastfm_config = json;
+		pendingJson = json;
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(() => {
+			pendingJson = null;
 			api.setSetting('lastfm_config', json).catch((e) => toast.error(String(e)));
 		}, 250);
 	}
+
+	onDestroy(() => {
+		clearTimeout(saveTimer);
+		if (pendingJson !== null) {
+			const json = pendingJson;
+			pendingJson = null;
+			api.setSetting('lastfm_config', json).catch((e) => toast.error(String(e)));
+		}
+	});
 
 	function set(patch: Partial<ScrobbleConfig>) {
 		Object.assign(cfg, patch);
@@ -94,6 +106,11 @@
 
 	// --- The account card: avatar and counts off the user's public profile ---
 	let profile = $state<api.LastfmProfile | null>(null);
+	let profileAvatarFailed = $state(false);
+	$effect(() => {
+		profile?.image;
+		profileAvatarFailed = false;
+	});
 	$effect(() => {
 		const name = lastfm.connected ? lastfm.username : null;
 		profile = null;
@@ -377,8 +394,14 @@
 					<div
 						class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-border"
 					>
-						{#if lastfm.connected && profile?.image}
-							<img src={profile.image} alt="" class="size-full object-cover" draggable="false" />
+						{#if lastfm.connected && profile?.image && !profileAvatarFailed}
+							<img
+								src={profile.image}
+								alt=""
+								class="size-full object-cover"
+								draggable="false"
+								onerror={() => (profileAvatarFailed = true)}
+							/>
 						{:else if lastfm.connected && lastfm.username}
 							<span class="text-base font-semibold text-muted-foreground uppercase">
 								{lastfm.username[0]}

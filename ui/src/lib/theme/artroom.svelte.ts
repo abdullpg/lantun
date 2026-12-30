@@ -30,16 +30,28 @@ const washes = new Map<string, Wash>();
 // arrive on screen as 8x8 *tiles* once CSS has stretched them across the window.
 const WASH = 160;
 const WASH_BLUR = 28;
+// Reused scratch canvas so every track change does not allocate a new native 160x160 backing store.
+let washScratch: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null | undefined;
+function getWashScratch() {
+	if (washScratch === undefined) {
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = WASH;
+		const ctx = canvas.getContext('2d', { willReadFrequently: true });
+		washScratch = ctx ? { canvas, ctx } : null;
+	}
+	return washScratch;
+}
+
 async function bake(url: string): Promise<Wash | null> {
 	try {
 		const img = new Image();
 		img.crossOrigin = 'anonymous';
 		img.src = url;
 		await img.decode();
-		const canvas = document.createElement('canvas');
-		canvas.width = canvas.height = WASH;
-		const ctx = canvas.getContext('2d');
-		if (!ctx) return null;
+		const scratch = getWashScratch();
+		if (!scratch) return null;
+		const { canvas, ctx } = scratch;
+		ctx.clearRect(0, 0, WASH, WASH);
 		ctx.imageSmoothingQuality = 'high';
 		ctx.drawImage(img, 0, 0, WASH, WASH);
 		const data = ctx.getImageData(0, 0, WASH, WASH);
@@ -87,7 +99,11 @@ export function artRoom(on: () => boolean = () => true) {
 		}
 		let alive = true;
 		bake(url).then((baked) => {
-			if (!alive || !baked) return;
+			if (!alive) return;
+			if (!baked) {
+				wash = null;
+				return;
+			}
 			if (washes.size >= MAX_WASHES && !washes.has(url)) {
 				const oldest = washes.keys().next().value;
 				if (oldest !== undefined) washes.delete(oldest);

@@ -153,6 +153,9 @@
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 		if (!scroller || !nav.to) return;
+		// Navigation from inside a full-screen overlay leaves the previous page's scroll parked:
+		// drop it so closing the overlay never drags the new route back to the old page's offset.
+		if (parked) parked = [];
 		// Kit invokes snapshot.restore after afterNavigate on its own, so back/forward needs
 		// nothing here. Direct navigation (a link, the sidebar, a fresh history entry) starts at
 		// the top instead.

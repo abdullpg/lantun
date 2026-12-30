@@ -47,10 +47,17 @@
 		aria-label={placeholder}
 		{onfocus}
 		class="w-48 min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-		onkeydown={(e) => e.key === 'Escape' && (value = '')}
+		onkeydown={(e) => {
+			if (e.key === 'Escape' && value) {
+				e.preventDefault();
+				e.stopPropagation();
+				value = '';
+			}
+		}}
 	/>
 	<!-- Holds its 1rem either way, so typing doesn't resize the box. -->
 	<button
+		type="button"
 		class="w-4 shrink-0 cursor-pointer text-muted-foreground transition hover:text-foreground"
 		class:invisible={!value}
 		onclick={() => (value = '')}

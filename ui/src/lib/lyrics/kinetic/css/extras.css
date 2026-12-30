@@ -49,7 +49,8 @@
 		0 0 0.3em var(--kx-bg, var(--background)),
 		0 0 0.9em var(--kx-bg, var(--background));
 }
-.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='paragraf']) .kx-asides p { padding: 0.1em 0.5em; border-radius: 0.3em; background: color-mix(in oklab, var(--kx-bg, var(--background)) 85%, transparent); }.kx-asides span {
+.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='paragraf']) .kx-asides p { padding: 0.1em 0.5em; border-radius: 0.3em; background: color-mix(in oklab, var(--kx-bg, var(--background)) 85%, transparent); }
+.kx-asides span {
 	opacity: 0.35;
 	transition: opacity 0.14s ease-out;
 }
@@ -57,15 +58,15 @@
 	opacity: 1;
 }
 /* What the line means: one bar along the bottom, the same in every look, so the eye knows where to
-   find it. Its own dark ground keeps it readable over paper, a photograph or a field of colour. */
+   find it. Anchored at bottom: 0 so the dark scrim never leaves a sharp floating seam above the edge. */
 .kx-foot {
 	position: absolute;
 	right: var(--kx-right, 0px);
-	bottom: var(--kx-bottom, 0px);
+	bottom: 0;
 	left: 0;
-	padding: 5cqh 8% 4.5cqh;
+	padding: 6cqh 8% calc(max(2.25rem, var(--kx-bottom, 0px)) + 2.5cqh);
 	text-align: center;
-	background: linear-gradient(to top, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.35) 55%, transparent);
+	background: linear-gradient(to top, rgb(0 0 0 / 0.58), rgb(0 0 0 / 0.34) 55%, transparent);
 }
 .kx-gloss {
 	margin: 0;

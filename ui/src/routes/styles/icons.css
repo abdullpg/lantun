@@ -244,26 +244,28 @@ html:not(.theme-material) .seg > .slide-mark {
 	background: var(--background);
 	box-shadow: var(--ios-shadow-sm);
 }
-html.dark:not(.theme-material) .seg > .slide-mark {
+/* AMOLED stays pitch-black in light mode too, so its active pill takes the lit glass fill. */
+html:is(.dark, .theme-amoled):not(.theme-material) .seg > .slide-mark {
 	background: var(--ios-glass-pill);
 }
 
 /* Depth of field: behind a popup the app steps back under a lighter dim, so it can be seen, and on
    Chromium (Windows) softens too. The titlebar stays sharp. Off with the glass switch. No blur on
-   WebKitGTK: it is a filter over the whole page, with the lyrics redrawing under it. */
+   WebKitGTK: it is a filter over the whole page, with the lyrics redrawing under it.
+   Overlays marked `data-no-dof` (like Edit Home) keep the page behind them sharp as a live preview. */
 @media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion='off']) [data-shell-row] {
 		transition:
 			scale var(--dur-enter) var(--ease-out),
 			filter var(--dur-enter) var(--ease-out);
 	}
-	html:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
+	html:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']:not([data-no-dof])) [data-shell-row] {
 		scale: var(--ios-dof-scale);
 	}
-	html.chromium:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']) [data-shell-row] {
+	html.chromium:not([data-motion='off']):not([data-glass='off']) body:has(> [data-slot$='-overlay'][data-state='open']:not([data-no-dof])) [data-shell-row] {
 		filter: var(--ios-dof-blur);
 	}
-	html:not([data-motion='off']):not([data-glass='off']) body > [data-slot$='-overlay'] {
+	html:not([data-motion='off']):not([data-glass='off']) body > [data-slot$='-overlay']:not([data-no-dof]) {
 		background-color: rgb(0 0 0 / 0.5);
 	}
 }

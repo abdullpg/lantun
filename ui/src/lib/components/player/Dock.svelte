@@ -8,10 +8,13 @@
 		ArrowShrink02Icon
 	} from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
-	import { np, openMiniPlayer, ui, hideNpSide } from '$lib/player/player.svelte';
+	import { isLocalId } from '$lib/api';
+	import { np, openMiniPlayer, playback, ui, hideNpSide } from '$lib/player/player.svelte';
 	import { link } from '$lib/integrations/link.svelte';
+	import { STAGE_MIN_WIDTH } from '$lib/motion/stage';
 	import { leaveWindow } from '$lib/motion/winfx';
 	import { MOD } from '$lib/system/shortcuts';
+	import { showVideo } from '$lib/system/video.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import KaraokeButton from './KaraokeButton.svelte';
 	import Transport from './Transport.svelte';
@@ -20,14 +23,22 @@
 	import Indicators from './Indicators.svelte';
 	import EffectsButton from './EffectsButton.svelte';
 
-	/** The side column is showing the queue. */
-	const queueOpen = $derived(!np.sideHidden && np.tab === 'queue');
+	let width = $state(window.innerWidth);
+	const wide = $derived(width >= STAGE_MIN_WIDTH && !showVideo());
+	const local = $derived(!!playback.now && isLocalId(playback.now.videoId));
+
+	/** The side column is showing the queue (mirrors `NowPlaying`'s 3-column `sideTab`). */
+	const queueOpen = $derived(
+		!np.sideHidden && (np.tab === 'queue' || (wide && (np.tab === 'lyrics' || local)))
+	);
 	function toggleQueue() {
 		if (queueOpen) return hideNpSide(true);
 		np.tab = 'queue';
 		hideNpSide(false);
 	}
 </script>
+
+<svelte:window bind:innerWidth={width} />
 
 <div
 	data-player-bar

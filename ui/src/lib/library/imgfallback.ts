@@ -15,14 +15,27 @@ export function installImgFallback(): () => void {
 	// A picture's first arrival this session comes into focus; one seen before just appears.
 	const seen = new Set<string>();
 	const sharpen = (img: HTMLImageElement) => {
-		if (seen.has(img.src) || img.clientWidth < 48 || document.documentElement.dataset.motion === 'off') return;
+		const root = document.documentElement;
+		if (
+			seen.has(img.src) ||
+			img.clientWidth < 48 ||
+			img.classList.contains('blur-2xl') ||
+			root.dataset.motion === 'off'
+		) {
+			return;
+		}
 		if (seen.size > 2000) seen.clear();
 		seen.add(img.src);
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		img.animate?.([{ filter: 'blur(10px)', opacity: 0.35 }, { filter: 'blur(0)', opacity: 1 }], {
-			duration: 320,
-			easing: 'cubic-bezier(0.2, 0, 0, 1)'
-		});
+		// Keep filter untouched under Mono (grayscale) and on non-Chromium (WebKitGTK CPU blur).
+		const blur = root.classList.contains('chromium') && !root.classList.contains('theme-mono');
+		const duration = root.dataset.motion === 'calm' ? 180 : 320;
+		img.animate?.(
+			blur
+				? [{ filter: 'blur(10px)', opacity: 0.35 }, { filter: 'blur(0)', opacity: 1 }]
+				: [{ opacity: 0.35 }, { opacity: 1 }],
+			{ duration, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+		);
 	};
 	const onLoad = (e: Event) => {
 		const img = e.target;

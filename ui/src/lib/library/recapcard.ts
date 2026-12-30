@@ -46,9 +46,18 @@ const HAND = "'Caveat Variable', 'Google Sans Variable', cursive";
 const load = (src: string) =>
 	new Promise<HTMLImageElement | null>((done) => {
 		const img = new Image();
+		let settled = false;
+		const finish = (out: HTMLImageElement | null) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			img.onload = img.onerror = null;
+			done(out);
+		};
+		const timer = setTimeout(() => finish(null), 10_000);
 		img.crossOrigin = 'anonymous';
-		img.onload = () => done(img);
-		img.onerror = () => done(null);
+		img.onload = () => finish(img);
+		img.onerror = () => finish(null);
 		img.src = src;
 	});
 

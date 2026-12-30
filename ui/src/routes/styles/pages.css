@@ -17,12 +17,12 @@ html [data-app-main] [data-slot='button'][data-variant='default']:not([data-play
 html [data-app-main] [data-slot='button'][data-variant='default']:not([data-play-button]):hover {
 	background: color-mix(in oklab, var(--foreground) 88%, var(--background));
 }
-html [data-app-main] [data-slot='button'][data-variant='outline'] {
+html:not(.theme-material) [data-app-main] [data-slot='button'][data-variant='outline'] {
 	border-color: transparent;
-	background: rgb(118 118 128 / 0.2);
+	background: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
-html [data-app-main] [data-slot='button'][data-variant='outline']:hover {
-	background: rgb(118 118 128 / 0.32);
+html:not(.theme-material) [data-app-main] [data-slot='button'][data-variant='outline']:hover {
+	background: color-mix(in oklab, var(--foreground) 16%, transparent);
 }
 
 /* The effects button: a small glass pill, tinted while something is on. */

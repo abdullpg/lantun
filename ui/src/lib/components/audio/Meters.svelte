@@ -196,6 +196,7 @@
 		return () => {
 			resize.disconnect();
 			theme.disconnect();
+			for (const timer of Object.values(cool)) clearTimeout(timer);
 		};
 	});
 </script>
@@ -218,7 +219,9 @@
 						aria-label="{t(clipped[side.key][ch] ? 'audio.meters.clipped' : 'audio.meters.no_clip', { name: `${name} ${letter}` })}: {whole(said[side.key].peak[ch])} dB"
 						title={clipped[side.key][ch] ? t('audio.meters.reset_clip') : `${name} ${letter}`}
 						onclick={() => {
+							clearTimeout(cool[side.key + ch]);
 							clipped[side.key][ch] = false;
+							hot[side.key][ch] = false;
 							draw();
 						}}
 					>

@@ -38,11 +38,14 @@
 .kx-stage[data-field] .kx-room {
 	background: none;
 }
-/* Terjemahan di kaki layar naik mulus saat dock muncul tanpa menggeser panggung/WebGL. */
+/* Gradasi gelap tetap menempel di tepi bawah layar (bottom: 0), sementara teks terjemahan naik lewat padding-bottom. */
 .kx-stage > .kx-foot {
-	bottom: max(2.25rem, var(--kx-bottom, 0px));
+	bottom: 0;
 	right: var(--kx-right, 0px);
-	transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+	padding-bottom: calc(max(2.25rem, var(--kx-bottom, 0px)) + 2.5cqh);
+	transition:
+		padding-bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+		right 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .kx {
 	position: absolute;

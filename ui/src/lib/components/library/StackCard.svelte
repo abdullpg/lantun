@@ -44,7 +44,7 @@
 	}
 </script>
 
-<!-- pt-3 is headroom for the lifted sheets: the shelf scrolls horizontally, which makes it clip
+<!-- pt-4 is headroom for the lifted sheets: the shelf scrolls horizontally, which makes it clip
      vertically too, so anything reaching above the cover has to be inside the card's own box. -->
 <div class="group relative w-full pt-4" data-card data-ctx>
 	<div
@@ -97,22 +97,6 @@
 						{/if}
 					</div>
 				{/if}
-				<button
-					data-card-play
-					class="absolute bottom-2 right-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-opacity duration-200 ease-out focus-visible:shown group-hover:shown {busy ? 'shown!' : ''}"
-					disabled={busy}
-					aria-label={t('a11y.play_item', { title: item.title })}
-					onclick={(e) => {
-						e.stopPropagation();
-						play();
-					}}
-				>
-					{#if busy}
-						<LimusicLoader class="size-6 text-primary-foreground" />
-					{:else}
-						<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
-					{/if}
-				</button>
 			</div>
 		</div>
 		<div class="mt-2.5 min-w-0">
@@ -121,6 +105,25 @@
 				<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
 			{/if}
 		</div>
+	</div>
+	<!-- Sibling of `role="button"` (same as MediaCard): nested buttons are skipped by screen readers. -->
+	<div class="pointer-events-none absolute inset-x-0 top-4 z-[3] aspect-square">
+		<button
+			data-card-play
+			class="pointer-events-auto absolute bottom-2 right-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-opacity duration-200 ease-out focus-visible:shown group-hover:shown {busy ? 'shown!' : ''}"
+			disabled={busy}
+			aria-label={t('a11y.play_item', { title: item.title })}
+			onclick={(e) => {
+				e.stopPropagation();
+				play();
+			}}
+		>
+			{#if busy}
+				<LimusicLoader class="size-6 text-primary-foreground" />
+			{:else}
+				<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
+			{/if}
+		</button>
 	</div>
 	<PlaylistMenu
 		{item}

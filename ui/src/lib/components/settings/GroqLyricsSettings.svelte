@@ -2,6 +2,8 @@
 	import * as api from '$lib/api';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { refreshNowLyricsTranslation } from '$lib/lyrics/nowlyrics.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
 	import * as Select from '$lib/components/ui/select';
 
 	// The codes `translate.rs`'s TARGETS accepts, named by the platform.
@@ -96,7 +98,7 @@
 	}
 </script>
 
-<div class="space-y-3 border-t border-border/60 px-4 py-3.5">
+<div data-setting-row class="space-y-3 border-t border-border/60 px-4 py-3.5">
 	<div>
 		<p class="text-sm font-medium">{t('settings.translator.title')}</p>
 		<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{t('settings.translator.hint')}</p>
@@ -136,30 +138,34 @@
 	</div>
 	{#if provider === 'groq'}
 		<div class="flex gap-2">
-			<input
-				class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm text-foreground"
+			<Input
+				class="h-9 min-w-0 flex-1"
 				type="password"
 				placeholder={configured ? t('settings.translator.key_saved_placeholder') : 'gsk_...'}
 				aria-label="Groq API key"
 				autocomplete="off"
-				spellcheck="false"
+				spellcheck={false}
 				bind:value={key}
 			/>
-			<button
-				class="h-9 rounded-md border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
+			<Button
+				variant="outline"
+				size="sm"
+				class="h-9"
 				disabled={!key.trim() || loading}
 				onclick={() => saveKey(key.trim())}
 			>
 				{t('settings.translator.save_key')}
-			</button>
+			</Button>
 			{#if configured}
-				<button
-					class="h-9 rounded-md border px-3 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+				<Button
+					variant="outline"
+					size="sm"
+					class="h-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
 					disabled={loading}
 					onclick={() => saveKey('')}
 				>
 					{t('common.remove')}
-				</button>
+				</Button>
 			{/if}
 		</div>
 		{#if configured && !key}<p class="text-[11px] text-muted-foreground">{t('settings.translator.key_configured')}</p>{/if}

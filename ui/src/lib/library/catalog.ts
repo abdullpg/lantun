@@ -8,9 +8,10 @@ const bare = (title: string) => title.toLowerCase().replace(/[([].*?[)\]]/g, '')
  *  with another name is another song. */
 export function closest(found: SongItem[], title: string, secs: number | undefined): SongItem | undefined {
 	const want = bare(title);
+	if (!want) return undefined;
 	const same = found.filter((s) => {
 		const got = bare(s.title);
-		return got.includes(want) || want.includes(got);
+		return !!got && (got.includes(want) || want.includes(got));
 	});
 	return (secs && same.find((s) => Math.abs(clockSecs(s.duration) - secs) <= 4)) || same[0];
 }

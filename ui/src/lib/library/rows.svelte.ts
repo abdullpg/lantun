@@ -54,17 +54,16 @@ export function rowScroller() {
 			// since WebKitGTK anchors nothing). QueueList.togglePrev compensates by hand for the
 			// same reason and would otherwise be corrected twice here.
 			node.style.overflowAnchor = 'none';
-			const read = () => {
+			const read = (recheckHeight = false) => {
 				scrollTop = node.scrollTop;
 				viewportPx = node.clientHeight;
 				// One layout read per scroll frame, on a box the browser has just laid out anyway.
 				//
-				// Largest seen, not latest. A row only ever under-reports: `contain-intrinsic-size`
-				// on TrackRow lands on the content box, so a row WebKit has skipped answers 56px
-				// while the same row occupies 72px once it is drawn. Taking the max settles on the
-				// drawn height in one step and cannot then oscillate between the two.
+				// Largest seen while scrolling, reset on resize/zoom: a row can shrink when the user
+				// zooms out, while during normal scroll keeping the max prevents any oscillation.
 				const h = node.querySelector('[data-row]')?.getBoundingClientRect().height ?? 0;
-				if (h > rowPx) rowPx = h;
+				if (recheckHeight && h > 0) rowPx = h;
+				else if (h > rowPx) rowPx = h;
 				// Where row 0 sits, for a container that scrolls a header away above the rows. Latest,
 				// not largest: the header genuinely changes height (expanding a description), and a
 				// stale offset would put the window in the wrong place.
@@ -73,17 +72,19 @@ export function rowScroller() {
 					? rows.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop
 					: 0;
 			};
-			read();
+			const onScroll = () => read(false);
+			const onResize = () => read(true);
+			read(true);
 			// Again after a frame: the first read can land before any row has been rendered, where
 			// a skipped row still answers with its intrinsic size rather than its real one.
-			const frame = requestAnimationFrame(read);
-			node.addEventListener('scroll', read, { passive: true });
-			// The container's own box changes on a window resize, never on a scroll, so this is cheap.
-			const ro = new ResizeObserver(read);
+			const frame = requestAnimationFrame(() => read(true));
+			node.addEventListener('scroll', onScroll, { passive: true });
+			// The container's own box changes on a window resize or zoom, never on a scroll, so this is cheap.
+			const ro = new ResizeObserver(onResize);
 			ro.observe(node);
 			return () => {
 				cancelAnimationFrame(frame);
-				node.removeEventListener('scroll', read);
+				node.removeEventListener('scroll', onScroll);
 				ro.disconnect();
 			};
 		}
