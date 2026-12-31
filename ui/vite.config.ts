@@ -1,3 +1,4 @@
+// vite.config.ts
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -13,6 +14,8 @@ export default defineConfig({
 		// long one.
 		warmup: { clientFiles: ['./src/routes/+layout.svelte', './src/routes/+page.svelte'] }
 	},
+	// Not Kit's `alias` option (deprecated); the matching types are `paths` in tsconfig.json.
+	resolve: { alias: { $lib: '/src/lib' } },
 	plugins: [
 		{
 			name: 'limusic-dev-referrer-policy',
@@ -25,7 +28,6 @@ export default defineConfig({
 		},
 		tailwindcss(),
 		sveltekit({
-			alias: { '$lib': 'src/lib' },
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true

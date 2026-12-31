@@ -38,11 +38,7 @@
 <svelte:document bind:visibilityState={visibility} />
 
 <span
-	class="lyric-gap"
-	class:on={active}
-	class:done
-	class:leaving={active && to - pos <= GAP_LEAVE_MS}
-	class:paused={paused || visibility === 'hidden'}
+	class={['lyric-gap', { on: active, done, leaving: active && to - pos <= GAP_LEAVE_MS, paused: paused || visibility === 'hidden' }]}
 	style="--breath:{breathSecs(to - from)}s"
 	aria-hidden="true"
 >

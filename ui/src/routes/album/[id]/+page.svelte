@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
+	import { onDestroy } from 'svelte';
 	import { appearance } from '$lib/theme/theme.svelte';
 	import DetailCover from '$lib/components/library/DetailCover.svelte';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
@@ -58,6 +60,9 @@
     import { anchorMenu, fitMenu, onEscape, NO_ANCHOR, toBody } from "$lib/system/menu";
     import { t } from "$lib/i18n.svelte";
 
+    let alive = true;
+    onDestroy(() => (alive = false));
+
     let album = $state<AlbumPage | null>(null);
     let loading = $state(true);
     let error = $state<string | null>(null);
@@ -104,7 +109,7 @@
         query = "";
         try {
             const fresh = await api.getAlbum(aid);
-            if (aid !== id) return; // superseded by navigation — drop the stale response
+            if (!alive || aid !== id) return; // superseded by navigation — drop the stale response
             // YouTube took this album down and re-released it (#797): open the new one at its own
             // address, so saving, sharing and Recently played all get the id that still works.
             if (fresh.movedTo) {
@@ -115,10 +120,10 @@
             album = fresh;
             putCached(key, fresh);
         } catch (e) {
-            if (aid !== id) return;
+            if (!alive || aid !== id) return;
             if (!hit) error = String(e);
         } finally {
-            if (aid === id) loading = false;
+            if (alive && aid === id) loading = false;
         }
     }
 
@@ -130,17 +135,22 @@
     // page is rebuilt from SQLite (already pruned) rather than patched, so nothing can go stale.
     // An album whose last file is gone has no page left to show — step back to the library.
     $effect(() => {
+        let activeEffect = true;
         const un = api.onLocalChanged(async (removed) => {
             const a = album;
-            if (!isLocal || !a) return;
+            const aid = id;
+            if (!activeEffect || !alive || !isLocal || !a) return;
             const gone = new Set(removed);
             const items = a.items.filter((i) => !gone.has(i.video_id));
             if (items.length === a.items.length) return; // not this album
             a.items = items; // the row goes now; the refetch below repairs the header counts
-            await load(id);
-            if (!album?.items.length) goto("/library?tab=local");
+            await load(aid);
+            if (activeEffect && alive && aid === id && !album?.items.length) goto("/library?tab=local");
         });
-        return () => un.then((f) => f());
+        return () => {
+            activeEffect = false;
+            un.then((f) => f()).catch(() => {});
+        };
     });
 
     // This album as a card, for the sidebar's last-played sort and the Shortcuts grid.
@@ -194,9 +204,10 @@
     async function toggleLibrary() {
         const a = album;
         if (!a || savingLibrary) return;
+        const item = asItem();
         const next = !inLibrary;
         if (!auth.account?.signedIn || !a.playlistId) {
-            toggleSaved(asItem());
+            toggleSaved(item);
             toast.success(next ? t('library.saved_to_library') : t('toasts.removed_from_library'));
             return;
         }
@@ -204,7 +215,7 @@
         // so a card's ⋯ menu elsewhere shows the album as being in the library (and it still renders
         // offline); `noteLibrary` flags it synced, so nothing offers a local-only removal.
         if (a.inLibrary === next) {
-            noteLibrary(asItem(), next);
+            noteLibrary(item, next);
             toast.success(next ? t('library.saved_to_library') : t('toasts.removed_from_library'));
             return; // YouTube already agrees; only the local row had to move
         }
@@ -212,7 +223,7 @@
         savingLibrary = true;
         try {
             await api.setAlbumSaved(a.playlistId, next);
-            noteLibrary(asItem(), next);
+            noteLibrary(item, next);
             toast.success(next ? t('library.saved_to_library') : t('toasts.removed_from_library'));
         } catch (e) {
             a.inLibrary = !next;
@@ -375,9 +386,7 @@
                      in or not. -->
                 {#if !isLocal}
                     <button
-                        class="flex cursor-pointer items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-accent/10 disabled:opacity-50"
-                        class:border-primary={inLibrary}
-                        class:text-primary={inLibrary}
+                        class={['flex cursor-pointer items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-accent/10 disabled:opacity-50', { 'border-primary': inLibrary, 'text-primary': inLibrary }]}
                         onclick={toggleLibrary}
                         disabled={savingLibrary}
                     >
@@ -529,7 +538,7 @@
     <!-- Other versions of this release, and what sits near it. Ruled off from the tracks so the
          page reads as the album first and its surroundings second. -->
     {#if album.sections?.length}
-        <div use:scrollReveal class="content-in mt-2 flex flex-col gap-8 border-t px-6 pb-8 pt-8">
+        <div {@attach fromAction(scrollReveal)} class="content-in mt-2 flex flex-col gap-8 border-t px-6 pb-8 pt-8">
             {#each album.sections as section, i (i + ":" + section.title)}
                 <Shelf
                     title={section.title}

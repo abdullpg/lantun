@@ -124,12 +124,11 @@
 
 {#snippet subButton(a: Familiar)}
 	<button
-		class="card-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full {subs[
+		class={[['card-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full ', subs[
 			a.channelId
 		]
 			? 'text-primary'
-			: 'text-white'}"
-		class:animate-pulse={subBusy === a.channelId}
+			: 'text-white'].join(''), { 'animate-pulse': subBusy === a.channelId }]}
 		aria-label={subs[a.channelId]
 			? t('artist.unsubscribe_from', { name: a.name ?? '' })
 			: t('artist.subscribe_to', { name: a.name ?? '' })}

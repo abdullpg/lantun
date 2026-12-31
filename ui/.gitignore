@@ -1,5 +1,10 @@
 node_modules
 .code-sync-backup*
+1
+2
+lantun-src.txt
+code-sync-old.mjs
+patch-batch*.txt
 
 # Output
 .output

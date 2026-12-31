@@ -3,32 +3,19 @@
 // in the log at all and the report was a screenshot of nothing happening.
 import { invoke } from '@tauri-apps/api/core';
 
+const MAX_MESSAGE_LEN = 2000;
 let last = '';
 let lastAt = 0;
 
 /** Send one line to the Rust log. Never throws: logging a failure must not cause one. */
 export function logUi(level: 'info' | 'warn' | 'error', message: string) {
+	const trimmed = message.length > MAX_MESSAGE_LEN ? `${message.slice(0, MAX_MESSAGE_LEN)}…` : message;
 	const now = Date.now();
 	// An error thrown inside an `$effect` re-fires every frame; the log file has no size cap.
-	if (message === last && now - lastAt < 5000) return;
-	last = message;
+	if (trimmed === last && now - lastAt < 5000) return;
+	last = trimmed;
 	lastAt = now;
-	invoke('log_ui', { level, message }).catch(() => {});
-}
-
-/** Install the global handlers. Call once per window, as early as possible. */
-export function initErrorLog() {
-	// The engine string is the first thing asked about on a rendering bug, and WebKitGTK's release
-	// is not in it, so it goes in the log where the report picks it up for free.
-	logUi('info', `webview ${navigator.userAgent}`);
-	window.addEventListener('error', (e) =>
-		logUi('error', `${e.message} (${e.filename}:${e.lineno}:${e.colno})`)
-	);
-	window.addEventListener('unhandledrejection', (e) =>
-		logUi('error', `unhandled rejection: ${describe(e.reason)}`)
-	);
-	setInterval(logHealth, HEALTH_EVERY);
-	setInterval(probeFrame, PROBE_EVERY);
+	invoke('log_ui', { level, message: trimmed }).catch(() => {});
 }
 
 // A window that froze after hours (#807) left nothing in the log to say what the page was doing.
@@ -46,9 +33,12 @@ function logHealth() {
 	logUi('info', `ui health route=/${route} dom=${dom} anims=${anims} imgs=${document.images.length}`);
 }
 
+let installed = false;
 // When the probe's frame was asked for, while it has not come.
 let frameAsked: number | null = null;
 let frameLate = false;
+let frameTimer: ReturnType<typeof setTimeout> | undefined;
+let frameRaf = 0;
 
 /**
  * One `requestAnimationFrame` every 15 s, never a loop (docs/UI-PERFORMANCE.md), and only in a
@@ -61,7 +51,8 @@ function probeFrame() {
 	const asked = performance.now();
 	frameAsked = asked;
 	frameLate = false;
-	const timer = setTimeout(() => {
+	frameTimer = setTimeout(() => {
+		frameTimer = undefined;
 		// Focus may have moved away meanwhile, which explains a missing frame by itself.
 		if (frameAsked !== asked || document.visibilityState !== 'visible' || !document.hasFocus()) {
 			return;
@@ -69,8 +60,10 @@ function probeFrame() {
 		frameLate = true;
 		logUi('warn', 'ui: no frame for 5s while focused (timers alive)');
 	}, NO_FRAME);
-	requestAnimationFrame(() => {
-		clearTimeout(timer);
+	frameRaf = requestAnimationFrame(() => {
+		frameRaf = 0;
+		clearTimeout(frameTimer);
+		frameTimer = undefined;
 		if (frameLate) {
 			const secs = Math.round((performance.now() - asked) / 1000);
 			logUi('info', `ui: frame came after ${secs}s`);
@@ -78,6 +71,38 @@ function probeFrame() {
 		frameAsked = null;
 		frameLate = false;
 	});
+}
+
+/** Install the global handlers once per window, as early as possible. Returns a teardown fn. */
+export function initErrorLog(): () => void {
+	if (installed) return () => {};
+	installed = true;
+	// The engine string is the first thing asked about on a rendering bug, and WebKitGTK's release
+	// is not in it, so it goes in the log where the report picks it up for free.
+	logUi('info', `webview ${navigator.userAgent}`);
+	const onError = (e: ErrorEvent) =>
+		logUi('error', `${e.message} (${e.filename}:${e.lineno}:${e.colno})`);
+	const onRejection = (e: PromiseRejectionEvent) =>
+		logUi('error', `unhandled rejection: ${describe(e.reason)}`);
+	window.addEventListener('error', onError);
+	window.addEventListener('unhandledrejection', onRejection);
+	const healthTimer = setInterval(logHealth, HEALTH_EVERY);
+	const probeTimer = setInterval(probeFrame, PROBE_EVERY);
+	return () => {
+		installed = false;
+		window.removeEventListener('error', onError);
+		window.removeEventListener('unhandledrejection', onRejection);
+		clearInterval(healthTimer);
+		clearInterval(probeTimer);
+		clearTimeout(frameTimer);
+		frameTimer = undefined;
+		if (frameRaf) {
+			cancelAnimationFrame(frameRaf);
+			frameRaf = 0;
+		}
+		frameAsked = null;
+		frameLate = false;
+	};
 }
 
 function describe(reason: unknown): string {

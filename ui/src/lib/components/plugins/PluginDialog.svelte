@@ -22,7 +22,7 @@
 	let step = $state(1);
 	let mine = $state(false);
 	$effect(() => {
-		consent?.id;
+		void consent;
 		step = 1;
 		mine = false;
 	});

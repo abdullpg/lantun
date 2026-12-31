@@ -1293,8 +1293,7 @@
 							<img
 								src={backdrop}
 								alt=""
-								class="absolute inset-0 h-full w-full object-cover object-center"
-								class:scale-110={appearance.blurPlaylistHeader}
+								class={['absolute inset-0 h-full w-full object-cover object-center', { 'scale-110': appearance.blurPlaylistHeader }]}
 								style:filter={appearance.blurPlaylistHeader ? 'blur(24px)' : undefined}
 							/>
 						{/if}
@@ -1477,7 +1476,7 @@
 						     data-rows: what the scroller measures row 0's position from. -->
 						<div data-rows style="padding-top:{win.padTop}px;padding-bottom:{win.padBottom}px">
 							{#each shown.slice(win.start, win.end) as item, i (JSON.stringify([item.video_id, win.start + i]))}
-								{@const n = win.start + i}
+								{const n = $derived(win.start + i)}
 								<!-- data-row: what the scroller measures a row's real height from. -->
 								<div
 									role="listitem"

@@ -274,7 +274,7 @@
 		<div class="transition-opacity {loading ? 'opacity-50' : ''}">
 			{#key batch}
 				{#each items as song, i (song.video_id)}
-					{@const added = picked.has(song.video_id)}
+					{const added = $derived(picked.has(song.video_id))}
 					<div
 						in:fade|global={{ duration: ms(220), delay: ms(i * 35) }}
 						out:slide={{ duration: ms(180) }}

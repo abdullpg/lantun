@@ -5,11 +5,9 @@ import data from './reactions.json' with { type: 'json' };
 export type Reaction = { emoji: string; move: string; say: string };
 type Rule = { words?: string; emoji: string; move: string; id: string[]; en: string[] };
 
-// A word, with the endings Indonesian and English hang on it.
 const RULES = (data.rules as Rule[]).map((r) => ({ r, re: new RegExp(`^(?:${r.words})(?:ku|mu|nya|lah|s)?$`) }));
 const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}-]/gu, '');
 
-/** Seldom: at least this long between two. */
 export const GAP = 7000;
 
 export function reactor(lang: 'id' | 'en') {
@@ -22,9 +20,7 @@ export function reactor(lang: 'id' | 'en') {
 		const said = r[lang];
 		return { emoji: r.emoji, move: r.move, say: said[n++ % said.length] };
 	};
-	/** The reaction to `word` sung at `ms`, if the word asks for one and it is time. */
 	return (word: string, ms: number): Reaction | undefined => {
-		// A jump back in the song starts the counting over.
 		if (ms < last) last = -Infinity;
 		if (ms - last < GAP) return;
 		const rule = RULES.find((x) => x.r.emoji !== prev && x.re.test(bare(word)))?.r;
@@ -32,7 +28,6 @@ export function reactor(lang: 'id' | 'en') {
 	};
 }
 
-/** How each picture arrives (`in`) and what it then does while it stays (`live`). */
 const MOVES: Record<string, { in: Keyframe[]; live: Keyframe[]; ms: number }> = {
 	pop: { in: [{ scale: 0, rotate: '-25deg' }, { scale: 1, rotate: '0deg' }], live: [{ scale: 1 }, { scale: 1.08 }], ms: 900 },
 	drop: { in: [{ translate: '0 -60vh', rotate: '-20deg' }, { translate: '0 0', rotate: '0deg' }], live: [{ translate: '0 0' }, { translate: '0 0.8vh' }], ms: 700 },
@@ -43,11 +38,9 @@ const MOVES: Record<string, { in: Keyframe[]; live: Keyframe[]; ms: number }> = 
 	swing: { in: [{ rotate: '70deg', opacity: 0 }, { rotate: '0deg', opacity: 1 }], live: [{ rotate: '-14deg' }, { rotate: '14deg' }], ms: 620 },
 	slide: { in: [{ translate: '40vw 0', rotate: '18deg' }, { translate: '0 0', rotate: '0deg' }], live: [{ translate: '-0.8vw 0' }, { translate: '0.8vw 0' }], ms: 700 }
 };
-/** The corners it takes in turn: clear of the middle and of the translation at the foot. */
 const SPOTS = ['kx-at-a', 'kx-at-b', 'kx-at-c'];
 let spot = 0;
 
-/** Puts `r` on `layer`, and takes it away again. */
 export function show(layer: HTMLElement, r: Reaction) {
 	const box = document.createElement('div');
 	box.className = `kx-react ${SPOTS[spot++ % SPOTS.length]}`;
@@ -62,6 +55,7 @@ export function show(layer: HTMLElement, r: Reaction) {
 	img.animate(move.in, { duration: 520, easing: 'cubic-bezier(.2,.9,.25,1.25)', fill: 'backwards' });
 	img.animate(move.live, { duration: move.ms, delay: 520, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
 	said.animate([{ opacity: 0, translate: '0 1.5vh' }, { opacity: 1, translate: '0 0' }], { duration: 300, delay: 260, fill: 'backwards', easing: 'ease-out' });
-	box.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -4vh', scale: 0.85 }], { duration: 340, delay: 2600, fill: 'forwards', easing: 'ease-in' })
-		.finished.then(() => box.remove(), () => {});
+	box
+		.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -4vh', scale: 0.85 }], { duration: 340, delay: 2600, fill: 'forwards', easing: 'ease-in' })
+		.finished.then(() => box.remove(), () => box.remove());
 }

@@ -1,6 +1,5 @@
 // Importing from Spotify.
 
-import { song } from './transport';
 import type { SongItem } from './types';
 import { invoke } from '@tauri-apps/api/core';
 

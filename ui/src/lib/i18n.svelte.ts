@@ -20,6 +20,7 @@ type NestedKeyOf<ObjectType extends object> = {
 export type TranslationKey = NestedKeyOf<Translations>;
 
 const LOCALE_STORAGE_KEY = 'limusic_locale';
+const RTL_LOCALES = /^(?:ar|he)(?:$|[-_])/i;
 
 /**
  * The saved language, else the system one if we have a catalog for it, else English.
@@ -29,7 +30,12 @@ const LOCALE_STORAGE_KEY = 'limusic_locale';
  */
 function getInitialLocale(): LocaleId {
 	if (!browser) return 'en'; // prerender pass: no window, and nothing it renders is kept
-	const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+	let saved: string | null = null;
+	try {
+		saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+	} catch {
+		saved = null;
+	}
 	// hasOwn, not `in`: localStorage is user-writable, and `in` would accept 'constructor'.
 	if (saved && Object.hasOwn(translations, saved)) return saved as LocaleId;
 	const hit = pickLocale(Object.keys(translations), navigator.language ?? '');
@@ -38,8 +44,13 @@ function getInitialLocale(): LocaleId {
 
 let activeLocale = $state<LocaleId>(getInitialLocale());
 
-/** The page says which language it is in, or a screen reader reads it all in an English voice. */
-const announce = (locale: string) => browser && (document.documentElement.lang = locale.replace('_', '-'));
+/** The page says which language and text direction it is in, for screen readers and RTL layouts. */
+function announce(locale: string): void {
+	if (!browser) return;
+	const html = document.documentElement;
+	html.lang = locale.replace('_', '-');
+	html.dir = RTL_LOCALES.test(locale) ? 'rtl' : 'ltr';
+}
 announce(activeLocale);
 
 /**
@@ -66,11 +77,20 @@ export function setLocale(locale: LocaleId): Promise<void> {
 export const currentLocale = {
 	get id() {
 		return activeLocale;
+	},
+	/** For `Intl` and `toLocale*`, which throw on the catalog id's underscore (`pt_BR`). */
+	get tag() {
+		return activeLocale.replace('_', '-');
 	}
 };
 
 function getNestedValue(obj: unknown, path: string): unknown {
-	return path.split('.').reduce<unknown>((acc, part) => (acc as any)?.[part], obj);
+	let acc: unknown = obj;
+	for (const part of path.split('.')) {
+		if (acc === null || typeof acc !== 'object' || !Object.hasOwn(acc, part)) return undefined;
+		acc = (acc as Record<string, unknown>)[part];
+	}
+	return acc;
 }
 
 /**

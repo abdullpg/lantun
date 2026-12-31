@@ -1,99 +1,91 @@
-/* Dusk: warm paper lit from the middle, and the same page with the lamp out. */
-.kx-stage[data-field='senja'],
-.kx-stage[data-field='malam'] {
-	--kx-ink: #210807;
-	--kx-alt: #210807;
-	--kx-bg: #e7d3c0;
-	background:
-		url('/kertas/putih.webp'),
-		radial-gradient(75% 70% at 44% 40%, #fffaf2, #f0ddc4 42%, #c3a376 72%, #7d5f2e);
-	background-blend-mode: multiply;
-	box-shadow: inset 0 0 30vmin 4vmin rgb(78 54 16 / 0.72);
+/* Senja -> Roda 3D Miring (drum tipografi miring 3D + latar WebGL atmosferik ringan). */
+.kx .kx-wheel {
+	position: absolute;
+	inset: -18cqh -18cqw;
+	overflow: hidden;
+	background: radial-gradient(74% 68% at 46% 52%, oklch(0.2 0.04 var(--kx-h)), #0c0d10 74%);
 }
-.kx-stage[data-field='malam'] {
-	--kx-ink: #f5dfcc;
-	--kx-alt: #f5dfcc;
-	--kx-bg: #1d0303;
-	background: url('/kertas/putih.webp') #2b0b08;
-	background-blend-mode: multiply;
-	box-shadow: inset 0 0 26vmin #000;
+.kx .kx-wheel-gl {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
 }
-.kx[data-look='senja'] {
-	display: grid;
-	place-items: center;
-	color: var(--foreground);
+.kx .kx-wheel-stage {
+	position: absolute;
+	inset: 18cqh 18cqw;
+	perspective: 96cqw;
+	overflow: hidden;
+	mask-image: linear-gradient(transparent 4%, #000 22%, #000 78%, transparent 96%);
 }
-.kx .kx-dusk {
-	grid-area: 1 / 1;
-	display: flex;
-	flex-direction: column;
-	width: max-content;
-	max-width: 80cqw;
-	font: 400 min(6.2cqw, 11.6cqh) / 1 var(--kx-lyric, 'Kx Fell', var(--kx-book));
+.kx .kx-wheel-drum {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+	/* Kemiringan sinematik serasi dengan referensi roda 3D. */
+	transform: rotateX(14deg) rotateZ(-5deg) skewX(-5deg);
 }
-.kx .kx-dusk p {
+.kx .kx-wheel-row {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 82cqw;
 	margin: 0;
 	text-align: center;
 	text-wrap: balance;
+	text-transform: uppercase;
+	font-family: var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
+	font-weight: 900;
+	font-stretch: 112%;
+	font-size: min(5.8cqw, 10.2cqh);
+	line-height: 0.98;
+	letter-spacing: -0.02em;
+	will-change: transform, opacity;
+	backface-visibility: hidden;
 }
-.kx .kx-lead {
-	align-self: flex-start;
-	max-width: 7.5em;
-	margin-bottom: -0.12em;
-}
-.kx .kx-wordy :is(.kx-lead, .kx-tail) {
-	max-width: 13em;
-}
-.kx .kx-up {
-	font-size: 1.55em;
-	line-height: 0.95;
-}
-.kx .kx-just .kx-up {
-	font-size: 1em;
-}
-.kx .kx-hero {
-	font-size: 2.9em;
-	line-height: 0.92;
-	white-space: nowrap;
-}
-.kx .kx-hero.kx-short {
-	font-size: 3.7em;
-}
-.kx .kx-tail {
-	font-style: italic;
-	align-self: flex-end;
-	max-width: 10em;
-	font-size: 0.86em;
-}
-.kx .kx-script {
-	align-self: center;
-	margin-top: -0.15em;
-	padding-left: 2em;
-	font: 400 1.7em/1 'Kx Script', 'Segoe Script', cursive;
-	rotate: -5deg;
-}
-.kx .kx-just {
-	width: 46cqw;
-}
-.kx .kx-just .kx-even {
-	font-size: 1.25em;
-	line-height: 1.12;
-	/* Not justified: a short line was pulled apart into holes between its words. */
-	text-align: center;
-	text-wrap: wrap;
-}
-.kx .kx-dusk span {
+.kx .kx-wheel-row span {
 	display: inline-block;
-	opacity: 0;
-	translate: 0.3em 0;
-	scale: 1.12;
-	filter: blur(0.12em);
-	transition-property: opacity, translate, scale, filter;
-	transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+	transition:
+		color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+		-webkit-text-stroke-color 0.22s ease,
+		transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.kx .kx-dusk span.kx-hit {
-	opacity: 1;
-	translate: 0 0;
-	scale: 1;
-	filter: blur(0);
+/* Baris yang sudah berlalu: solid terang-redup di atas drum. */
+.kx .kx-wheel-row[data-state='past'] {
+	font-style: italic;
+}
+.kx .kx-wheel-row[data-state='past'] span {
+	color: rgb(232 232 238 / 0.86);
+	-webkit-text-stroke: 0 transparent;
+	text-shadow: 0 0.06em 0.3em rgb(0 0 0 / 0.45);
+}
+/* Baris aktif di tengah: kata belum dinyanyikan ber-outline tipis, kata aktif langsung terisi aksen solid. */
+.kx .kx-wheel-row[data-state='now'] {
+	font-size: min(6.6cqw, 11.4cqh);
+}
+.kx .kx-wheel-row[data-state='now'] span {
+	color: transparent;
+	-webkit-text-stroke: 0.022em oklch(0.84 0.09 calc(var(--kx-h) + 35) / 0.78);
+}
+.kx .kx-wheel-row[data-state='now'] span.kx-hit {
+	color: oklch(0.8 0.14 var(--kx-h));
+	-webkit-text-stroke: 0.012em transparent;
+	text-shadow:
+		0 0.06em 0.32em rgb(0 0 0 / 0.5),
+		0 0 0.7em oklch(0.76 0.14 var(--kx-h) / 0.22);
+}
+/* Baris mendatang di bawah: outline tipis yang melengkung masuk dari kedalaman. */
+.kx .kx-wheel-row[data-state='next'] span {
+	color: transparent;
+	-webkit-text-stroke: 0.02em oklch(0.82 0.08 calc(var(--kx-h) + 35) / 0.56);
+}
+@media (max-aspect-ratio: 1/1) {
+	.kx .kx-wheel-row {
+		width: 90cqw;
+		font-size: min(7.6cqw, 7.6cqh);
+	}
+	.kx .kx-wheel-row[data-state='now'] {
+		font-size: min(8.6cqw, 8.4cqh);
+	}
 }

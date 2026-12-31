@@ -183,9 +183,9 @@
 </script>
 
 {#snippet card(kind: Kind)}
-	{@const present = manifest?.present.includes(kind) ?? false}
-	{@const n = count(kind)}
-	{@const danger = kind === 'credentials'}
+	{const present = $derived(manifest?.present.includes(kind) ?? false)}
+	{const n = $derived(count(kind))}
+	{const danger = $derived(kind === 'credentials')}
 	<!-- The whole card is the checkbox: one target, the name and hint are its label. Ticked shows as
 	     a tint, not a coloured outline: a bright 1px border reads thinner on the rounded corners
 	     than on the straight edges. -->

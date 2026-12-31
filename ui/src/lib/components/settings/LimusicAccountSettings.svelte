@@ -51,7 +51,7 @@
 	});
 	/** A session with a public name: a linked account. */
 	const linked = $derived(limusic.signedIn && !limusic.anonymous);
-	const points = $derived(a ? new Intl.NumberFormat(currentLocale.id).format(a.score) : '');
+	const points = $derived(a ? new Intl.NumberFormat(currentLocale.tag).format(a.score) : '');
 	const SEC = 'border-t border-border/60 px-4 py-3.5';
 	const STAT = 'truncate text-[10px] font-semibold text-muted-foreground';
 </script>

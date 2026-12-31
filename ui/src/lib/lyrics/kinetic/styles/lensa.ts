@@ -1,20 +1,15 @@
-// Tiers of heavy type over the song's cover (sharp in one spot, soft round it), after the reference
-// videos 20 and 22: each tier its own size and colour, typed letter by letter, the whole block
-// smeared away sideways when the next one comes. Face and palette change with the section.
+// Wide Lens: kontras tinggi adaptif di segala sampul lagu dengan ambient backlight besar alami
+// di belakang seluruh komposisi (tanpa glow neon sempit) dan ID SVG filter unik anti-bentrok.
 import { sectionsOf, writing } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
 
-/** `turn` is how far the block is seen from one side, `roll` how it sits, in degrees. */
-// Print inks, not neon: the same muted rust/sea/ink the rest of the stage uses, so the cover stays
-// the picture and the type reads as laid on it.
 const THEMES = [
-	{ cls: 'kx-serif-t', inks: ['#274060', '#b3542e', '#1f6f5c'], turn: -12, roll: -7 },
-	{ cls: 'kx-sans-t', inks: ['#101418', '#274060', '#8a3033'], turn: 10, roll: -4 },
-	{ cls: 'kx-deep-t', inks: ['#f4e9d8', '#e8b04b', '#f4e9d8', '#d97b4f'], turn: -22, roll: -5 },
-	{ cls: 'kx-serif-t kx-lean-t', inks: ['#274060', '#b3542e', '#1f6f5c'], turn: 14, roll: -8 }
+	{ cls: 'kx-serif-t', inks: ['#ffffff', 'oklch(0.88 0.13 var(--kx-h))', '#f3ede2'], turn: -11, roll: -5 },
+	{ cls: 'kx-sans-t', inks: ['#ffffff', 'oklch(0.86 0.14 calc(var(--kx-h) + 38))', '#eae6f2'], turn: 9, roll: -3.5 },
+	{ cls: 'kx-deep-t', inks: ['#fff7ea', '#f4c56a', '#ffffff', 'oklch(0.84 0.13 calc(var(--kx-h) - 30))'], turn: -16, roll: -4.5 },
+	{ cls: 'kx-serif-t kx-lean-t', inks: ['#ffffff', 'oklch(0.87 0.12 calc(var(--kx-h) + 150))', '#f7f0e6'], turn: 12, roll: -6 }
 ];
 
-/** Short words travel together; a long one has a tier to itself. */
 const tiers = (texts: string[]) => {
 	const out: string[][] = [];
 	for (const text of texts) {
@@ -25,11 +20,18 @@ const tiers = (texts: string[]) => {
 	return out;
 };
 
-export function lensa({ host, tl, calm }: Room): Scene {
+let smearSeq = 0;
+
+export function lensa({ host, tl, light, calm }: Room): Scene {
 	const lens = host.appendChild(make('div', '', 'kx-scope'));
-	// The cover twice: soft all over, sharp where the eye is.
-	lens.append(make('i', '', 'kx-soft'), make('i', '', 'kx-sharp'));
-	lens.insertAdjacentHTML('beforeend', '<svg width="0" height="0" aria-hidden="true"><filter id="kx-smear" x="-50%" width="200%"><feGaussianBlur stdDeviation="38 0"/></filter></svg>');
+	lens.append(make('i', '', 'kx-soft'), make('i', '', 'kx-sharp'), make('i', '', 'kx-scope-scrim'));
+	const glow = lens.appendChild(make('i', '', 'kx-lens-glow'));
+	const filterId = `kx-smear-${++smearSeq}`;
+	lens.insertAdjacentHTML(
+		'beforeend',
+		`<svg width="0" height="0" aria-hidden="true"><filter id="${filterId}" x="-50%" width="200%"><feGaussianBlur stdDeviation="24 0"/></filter></svg>`
+	);
+
 	let block: HTMLElement | undefined;
 	let spans: HTMLElement[] = [];
 	let row = -1;
@@ -37,26 +39,29 @@ export function lensa({ host, tl, calm }: Room): Scene {
 	let theme = THEMES[0];
 	let shot = 0;
 
-	/** The camera stands back far enough to see the tiers that are out, swinging a little each time. */
 	const aim = () => {
 		if (!block) return;
 		const out = block.querySelectorAll('p.kx-hit').length;
 		if (!out) return;
-		// The block sits askew, so it takes more room than its sides say.
 		const tip = Math.abs(Math.sin((theme.roll * Math.PI) / 180));
 		const [bw, bh] = [block.offsetWidth, block.offsetHeight];
-		const s = Math.min(1.3, (lens.clientWidth * 0.68) / (bw + bh * tip), (lens.clientHeight * 0.7) / (bh + bw * tip));
-		const sway = (shot + out) % 2 ? 1 : 0.6;
-		block.style.transform = `translate(-50%, -50%) perspective(120cqw) rotateY(${theme.turn * sway}deg) rotateX(4deg) rotate(${theme.roll}deg) scale(${s})`;
+		const s = Math.min(1.26, (lens.clientWidth * 0.7) / Math.max(1, bw + bh * tip), (lens.clientHeight * 0.68) / Math.max(1, bh + bw * tip));
+		const sway = (shot + out) % 2 ? 1 : 0.62;
+		block.style.transform = `translate(-50%, -50%) perspective(120cqw) rotateY(${theme.turn * sway}deg) rotateX(3deg) rotate(${theme.roll}deg) scale(${s})`;
+		// Ambient backlight besar di belakang seluruh teks mengikuti orientasi & ukuran komposisi.
+		glow.style.transform = `translate(-50%, -50%) rotate(${(theme.roll * 0.6).toFixed(1)}deg) scale(${(0.92 + Math.min(0.28, out * 0.08)).toFixed(3)})`;
 	};
 
 	const leave = (old: HTMLElement) => {
 		if (calm) return old.remove();
-		old.style.filter = 'url(#kx-smear)';
-		old.animate([{}, { scale: '1.5 0.92', opacity: 0 }], { duration: 230, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }).finished.then(
-			() => old.remove(),
-			() => {}
-		);
+		if (!light) old.style.filter = `url(#${filterId})`;
+		old
+			.animate([{}, { scale: '1.35 0.94', opacity: 0 }], {
+				duration: 240,
+				easing: 'cubic-bezier(.5,0,.9,.5)',
+				fill: 'forwards'
+			})
+			.finished.then(() => old.remove(), () => old.remove());
 	};
 
 	return {
@@ -66,7 +71,6 @@ export function lensa({ host, tl, calm }: Room): Scene {
 				const texts = tl.timed ? tl.rows[w.row].map((x) => x.text) : tl.rows[w.row][0].text.split(/\s+/);
 				const groups = tiers(texts);
 				const next = sectionsOf(tl)[w.row];
-				// A short line stacks under the one before it; otherwise the camera moves on.
 				const stacks = block && w.row === row + 1 && next === part && block.childElementCount + groups.length <= 3;
 				row = w.row;
 				part = next;
@@ -88,11 +92,10 @@ export function lensa({ host, tl, calm }: Room): Scene {
 						p.append(span, ' ');
 						spans.push(span);
 					}
-					// Each tier is set to about the same width: a lone word grows, a full phrase stays.
 					p.style.display = 'block';
-					const room = lens.clientWidth * 0.58;
+					const room = lens.clientWidth * 0.6;
 					const little = words.join('').length <= 3;
-					const grow = little ? 0.62 : Math.max(0.66, Math.min(1.75, room / Math.max(1, p.offsetWidth)));
+					const grow = little ? 0.65 : Math.max(0.68, Math.min(1.7, room / Math.max(1, p.offsetWidth)));
 					p.style.fontSize = `${grow}em`;
 					p.style.display = '';
 				}
@@ -106,16 +109,24 @@ export function lensa({ host, tl, calm }: Room): Scene {
 				const letters = [...el.children] as HTMLElement[];
 				const at = writing(spans.map((s) => s.textContent!), k, w.end - w.start, tl.timed);
 				letters.forEach((letter, n) =>
-					letter.animate([{ opacity: 0, translate: '-0.12em 0', filter: 'blur(0.08em)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], {
-						duration: 90,
-						delay: at.delay + (n * at.lasts) / letters.length,
-						fill: 'backwards'
-					})
+					letter.animate(
+						[
+							{ opacity: 0, translate: '-0.1em 0', filter: light ? 'none' : 'blur(0.06em)' },
+							{ opacity: 1, translate: '0 0', filter: 'blur(0)' }
+						],
+						{
+							duration: 95,
+							delay: at.delay + (n * at.lasts) / Math.max(1, letters.length),
+							fill: 'backwards'
+						}
+					)
 				);
 			});
 			aim();
 			return i >= 0 ? spans[Math.min(upto, spans.length) - 1] : undefined;
 		},
-		frame() {}
+		frame(_dt, bloom = 0) {
+			glow.style.opacity = String(0.55 + bloom * 0.3);
+		}
 	};
 }

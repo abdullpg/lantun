@@ -21,6 +21,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import { logUi } from '../system/errlog';
 import { hexToHsv, hexToOklch, isLight } from './color';
 import { artworkAccent, toAccent, warmAccent } from './artcolor';
+import { M3_VARS, fillVars, themeVars } from './material';
 import {
 	allowFontFile,
 	getMatugenTheme,
@@ -101,11 +102,23 @@ const PALETTE_CLASSES = THEMES.map((t) => `theme-${t.id}`);
 const TINT_CLASS = 'art-tint';
 const MATUGEN_STYLE_ID = 'limusic-matugen';
 const ACCENT_VARS = ['--primary', '--primary-foreground', '--accent', '--accent-foreground'];
-const M3_SEED_VARS = ['--m3-seed-h', '--m3-c'];
 const CUSTOM_VARS = ['--hue', '--radius', '--font-sans', '--font-heading'];
 // Same two neutrals the preset accent themes pick between.
 const ON_DARK = 'oklch(0.985 0 0)';
 const ON_LIGHT = 'oklch(0.205 0 0)';
+const HEX = /^#[0-9a-f]{6}$/i;
+const HEX_ANY = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const wrapHue = (h: number) => ((h % 360) + 360) % 360;
+const clampRadius = (r: number) => Math.min(4, Math.max(0, r));
+const safeFont = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && !/[;{}]/.test(v);
+
+function readLocal(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
 
 /** Reactive current selection, so the picker reflects it. */
 export const theme = $state<{ id: ThemeId }>({ id: 'default' });
@@ -364,12 +377,12 @@ export function m3Seed(color: string | null): { h: string; c: string } | null {
 function setAccentVars(color: string): void {
 	const root = document.documentElement;
 	if (theme.id === 'material') {
-		const seed = m3Seed(color);
-		if (seed) {
-			root.style.setProperty('--m3-seed-h', seed.h);
-			root.style.setProperty('--m3-c', seed.c);
-			if (custom.hue === null) root.style.setProperty('--hue', seed.h);
-		}
+		// A hue the user picked keeps the surfaces; the cover overrides it while it plays.
+		const own = custom.hue !== null && !art;
+		const seed = toHex(color);
+		setVars(themeVars(seed, darkMode, !own));
+		const hue = m3Seed(seed)?.h;
+		if (hue && !own) root.style.setProperty('--hue', hue);
 		return;
 	}
 	const fg = onAccent(color);
@@ -379,12 +392,16 @@ function setAccentVars(color: string): void {
 	root.style.setProperty('--accent-foreground', fg);
 }
 
+function setVars(vars: Record<string, string>): void {
+	for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+}
+
 function apply(): void {
 	const t = THEMES.find((x) => x.id === theme.id) ?? THEMES[0];
 	const root = document.documentElement;
 	// Reset first, so switching palettes (or clearing a custom override) never leaves the previous
 	// choice's inline vars or class behind.
-	[...ACCENT_VARS, ...M3_SEED_VARS, ...CUSTOM_VARS, '--art-h'].forEach((v) =>
+	[...ACCENT_VARS, ...M3_VARS, ...CUSTOM_VARS, '--art-h'].forEach((v) =>
 		root.style.removeProperty(v)
 	);
 	root.classList.remove(...PALETTE_CLASSES, TINT_CLASS);
@@ -426,7 +443,6 @@ export function setCustom(patch: Partial<Custom>): void {
 // custom accent, hue and roundness, and the bundled fonts by the label both apps show. Font files
 // stay on their own device, so one of them goes as null (the theme's own).
 
-const HEX = /^#[0-9a-f]{6}$/i;
 const fontLabel = (value: string | null) => FONTS.find((f) => f.value === value)?.label ?? null;
 
 /** The look as linked devices share it. Radius travels in px, the phone's unit. */
@@ -460,11 +476,12 @@ export function applyLinkedLook(look: Partial<LinkLook>): void {
 	const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 	const font = (label: unknown, mine: string | null) =>
 		typeof label === 'string' ? (FONTS.find((f) => f.label === label)?.value ?? mine) : null;
+	const rawHue = num(look.hue);
 	const px = num(look.radius_px);
 	Object.assign(custom, {
 		accent: typeof look.accent === 'string' && HEX.test(look.accent) ? look.accent.toLowerCase() : null,
-		hue: num(look.hue),
-		radius: px === null ? null : px / 16,
+		hue: rawHue === null ? null : wrapHue(rawHue),
+		radius: px === null ? null : clampRadius(px / 16),
 		fontSans: font(look.font_body, custom.fontSans),
 		fontHeading: font(look.font_heading, custom.fontHeading)
 	});
@@ -490,6 +507,7 @@ export function isDefaultCustom(): boolean {
 // variable font out of localStorage, at the cost of the entry going dead if the file moves.
 
 const FONT_STYLE_ID = 'custom-font-files';
+let fontQueue: Promise<void> = Promise.resolve();
 
 /** Family name for a loaded file: its base name, minus extension and anything CSS-unsafe. */
 export function fileFamily(path: string): string {
@@ -520,33 +538,47 @@ function forget(path: string): void {
  * no longer on disk keeps its dropdown entry and its row keeps *claiming* to use it while the app
  * silently renders the fallback. Runs at startup and whenever the settings modal opens.
  */
-export async function registerFontFiles(): Promise<void> {
-	const rules: string[] = [];
-	const missing: string[] = [];
-	for (const path of custom.fontFiles) {
-		try {
-			// Grant the URL before the rule exists: a font that 403s once is never retried.
-			await allowFontFile(path);
-		} catch {
-			missing.push(path);
-			continue;
-		}
-		rules.push(
-			`@font-face { font-family: '${fileFamily(path)}'; src: url(${JSON.stringify(convertFileSrc(path))}); }`
-		);
-	}
-	if (missing.length) {
-		missing.forEach(forget);
-		persist();
-		apply(); // a row that pointed at a missing font falls back to the preset's, visibly
-	}
-	let el = document.getElementById(FONT_STYLE_ID);
-	if (!el) {
-		el = document.createElement('style');
-		el.id = FONT_STYLE_ID;
-		document.head.append(el);
-	}
-	el.textContent = rules.join('\n');
+export function registerFontFiles(): Promise<void> {
+	const run = fontQueue
+		.catch(() => {})
+		.then(async () => {
+			if (typeof document === 'undefined') return;
+			const files = [...custom.fontFiles];
+			const entries: { path: string; rule: string }[] = [];
+			const missing: string[] = [];
+			for (const path of files) {
+				try {
+					// Grant the URL before the rule exists: a font that 403s once is never retried.
+					await allowFontFile(path);
+				} catch {
+					missing.push(path);
+					continue;
+				}
+				entries.push({
+					path,
+					rule: `@font-face { font-family: '${fileFamily(path)}'; src: url(${JSON.stringify(convertFileSrc(path))}); }`
+				});
+			}
+			const existingMissing = missing.filter((p) => custom.fontFiles.includes(p));
+			if (existingMissing.length) {
+				existingMissing.forEach(forget);
+				persist();
+				apply(); // a row that pointed at a missing font falls back to the preset's, visibly
+			}
+			const currentSet = new Set(custom.fontFiles);
+			let el = document.getElementById(FONT_STYLE_ID);
+			if (!el) {
+				el = document.createElement('style');
+				el.id = FONT_STYLE_ID;
+				document.head.append(el);
+			}
+			el.textContent = entries
+				.filter((e) => currentSet.has(e.path))
+				.map((e) => e.rule)
+				.join('\n');
+		});
+	fontQueue = run;
+	return run;
 }
 
 /** Load a font file the user picked. Throws (for the caller to report) if it can't be granted. */
@@ -562,7 +594,7 @@ export function removeFontFile(path: string): void {
 	forget(path);
 	persist();
 	apply();
-	registerFontFiles();
+	void registerFontFiles();
 }
 
 /** First family in a font stack, unquoted — what the UI shows and matches on. */
@@ -642,17 +674,11 @@ export function setUiVisible(visible: boolean): void {
  * frozen into the cache at decode time (#137).
  */
 function setArtVars(c: { h: number; hex: string }): void {
-	if (theme.id === 'material') {
-		const seed = m3Seed(c.hex);
-		if (seed) {
-			document.documentElement.style.setProperty('--m3-seed-h', seed.h);
-			document.documentElement.style.setProperty('--m3-c', seed.c);
-			document.documentElement.style.setProperty('--hue', seed.h);
-		}
-		return;
-	}
+	if (theme.id === 'material') return setAccentVars(c.hex);
 	// AMOLED stays black in light mode (layout.css), so the tint and the accent band stay dark too.
-	setAccentVars(toAccent(c.hex, darkMode || theme.id === 'amoled'));
+	const dark = darkMode || theme.id === 'amoled';
+	setAccentVars(toAccent(c.hex, dark));
+	setVars(fillVars(c.hex, dark));
 	document.documentElement.style.setProperty('--art-h', c.h.toFixed(1));
 	document.documentElement.classList.add(TINT_CLASS);
 }
@@ -671,20 +697,23 @@ export function applyArtworkAccent(url: string | undefined | null): void {
 		}
 		return;
 	}
-	artworkAccent(url).then((hex) => {
-		if (wanted !== url) return; // a faster track change already won
-		const hsv = hex ? hexToHsv(hex) : null;
-		const next = hsv ? { h: hsv.h, hex: hex! } : null;
-		if (art?.hex === next?.hex) return; // same colour (a repeat, the queue moved), or theme already
-		art = next;
-		restyle(); // through the normal path, so `effective` and the pickers agree
-	});
+	artworkAccent(url)
+		.then((hex) => {
+			if (wanted !== url) return; // a faster track change already won
+			const hsv = hex ? hexToHsv(hex) : null;
+			const next = hsv ? { h: hsv.h, hex: hex! } : null;
+			if (art?.hex === next?.hex) return; // same colour (a repeat, the queue moved), or theme already
+			art = next;
+			restyle(); // through the normal path, so `effective` and the pickers agree
+		})
+		.catch(() => {});
 }
 
 /** Re-band the artwork accent after a light/dark flip. No restyle when the setting is off. */
 export function refreshArtworkAccent(dark: boolean): void {
 	darkMode = dark;
-	if (art) restyle();
+	// Material's inline roles are per mode, so a custom accent needs them again too.
+	if (art || theme.id === 'material') restyle();
 }
 
 /** Decode a cover the user is about to hear, so its colour is ready the instant the track flips. */
@@ -718,9 +747,16 @@ export function syncMatugen(): Promise<void> {
 	matugenQueue = matugenQueue
 		.then(async () => {
 			if (appearance.matugen && !matugenUnlisten) {
-				matugenUnlisten = await onMatugenThemeChanged(applyMatugenTheme);
-				await startMatugenWatcher();
-				applyMatugenTheme(await getMatugenTheme());
+				const unlisten = await onMatugenThemeChanged(applyMatugenTheme);
+				matugenUnlisten = unlisten;
+				try {
+					await startMatugenWatcher();
+					applyMatugenTheme(await getMatugenTheme());
+				} catch (e) {
+					unlisten();
+					if (matugenUnlisten === unlisten) matugenUnlisten = null;
+					throw e;
+				}
 			} else if (!appearance.matugen && matugenUnlisten) {
 				matugenUnlisten();
 				matugenUnlisten = null;
@@ -737,10 +773,10 @@ export function initTheme(): void {
 	readStored();
 	applyMotion();
 	apply();
-	if (appearance.matugen) syncMatugen();
+	if (appearance.matugen) void syncMatugen();
 	// Async (each file needs its URL granted first), so the app paints in the fallback font for a
 	// frame or two before a loaded font swaps in.
-	if (custom.fontFiles.length) registerFontFiles();
+	if (custom.fontFiles.length) void registerFontFiles();
 }
 
 // The floating lyrics and the mini player are windows of their own on the same storage: a theme,
@@ -755,22 +791,28 @@ if (typeof window !== 'undefined')
 		readStored();
 		applyMotion();
 		apply();
-		if (appearance.matugen !== matugen) syncMatugen();
-		if (custom.fontFiles.join() !== fonts) registerFontFiles();
+		if (appearance.matugen !== matugen) void syncMatugen();
+		if (custom.fontFiles.join() !== fonts) void registerFontFiles();
 	});
 
 function readStored(): void {
-	const stored = localStorage.getItem(KEY);
+	const stored = readLocal(KEY);
 	theme.id = THEMES.some((t) => t.id === stored) ? (stored as ThemeId) : 'default';
 	try {
-		const saved = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? '{}');
+		const saved = JSON.parse(readLocal(CUSTOM_KEY) ?? '{}');
 		// Only keys we know about, only the shape we expect: a hand-edited or older localStorage
 		// entry must not be able to write arbitrary properties into the inline style.
-		for (const k of ['accent', 'fontSans', 'fontHeading'] as const) {
-			if (typeof saved?.[k] === 'string') custom[k] = saved[k];
+		if (typeof saved?.accent === 'string' && HEX_ANY.test(saved.accent.trim())) {
+			custom.accent = saved.accent.trim().toLowerCase();
 		}
-		for (const k of ['hue', 'radius'] as const) {
-			if (typeof saved?.[k] === 'number') custom[k] = saved[k];
+		for (const k of ['fontSans', 'fontHeading'] as const) {
+			if (safeFont(saved?.[k])) custom[k] = saved[k];
+		}
+		if (typeof saved?.hue === 'number' && Number.isFinite(saved.hue)) {
+			custom.hue = wrapHue(saved.hue);
+		}
+		if (typeof saved?.radius === 'number' && Number.isFinite(saved.radius)) {
+			custom.radius = clampRadius(saved.radius);
 		}
 		if (Array.isArray(saved?.fontFiles)) {
 			custom.fontFiles = saved.fontFiles.filter((p: unknown) => typeof p === 'string');
@@ -787,7 +829,7 @@ function readStored(): void {
 		setWebPref(KEY, theme.id); // migrated once, not on every launch
 	}
 	try {
-		const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}');
+		const saved = JSON.parse(readLocal(APPEARANCE_KEY) ?? '{}');
 		for (const k of [
 			'artworkBackground',
 			'vividBackground',
@@ -826,11 +868,13 @@ function readStored(): void {
 			appearance.theaterClockSide = saved.theaterClockSide;
 		if (MOTION_LEVELS.includes(saved?.motion)) appearance.motion = saved.motion;
 		if (STYLES.includes(saved?.kineticStyle)) appearance.kineticStyle = saved.kineticStyle;
-		if (typeof saved?.kineticColor === 'string' && (saved.kineticColor === '' || /^#[0-9a-f]{6}$/i.test(saved.kineticColor)))
+		if (typeof saved?.kineticColor === 'string' && (saved.kineticColor === '' || HEX.test(saved.kineticColor)))
 			appearance.kineticColor = saved.kineticColor;
 		if (MODES.includes(saved?.kineticMode)) appearance.kineticMode = saved.kineticMode;
-		if (typeof saved?.kineticWide === 'number') appearance.kineticWide = Math.min(100, Math.max(0, saved.kineticWide));
-		if (typeof saved?.wallDim === 'number') appearance.wallDim = Math.min(90, Math.max(0, saved.wallDim));
+		if (typeof saved?.kineticWide === 'number' && Number.isFinite(saved.kineticWide))
+			appearance.kineticWide = Math.min(100, Math.max(0, saved.kineticWide));
+		if (typeof saved?.wallDim === 'number' && Number.isFinite(saved.wallDim))
+			appearance.wallDim = Math.min(90, Math.max(0, saved.wallDim));
 		if (['off', 'tl', 'tr', 'bl', 'br'].includes(saved?.wallCard)) appearance.wallCard = saved.wallCard;
 		if (typeof saved?.wallKey === 'string' && /^[0-9a-f]{32}$/.test(saved.wallKey)) appearance.wallKey = saved.wallKey;
 		if (BACKDROPS.includes(saved?.backdrop)) appearance.backdrop = saved.backdrop;
@@ -840,7 +884,7 @@ function readStored(): void {
 		else if (saved?.backdrop === 'orbs' || saved?.backdrop === 'blobs') appearance.backdrop = 'sand';
 		else if (saved?.backdrop === 'mesh') appearance.backdrop = 'halftone';
 		if (LYRIC_FX.includes(saved?.lyricFx)) appearance.lyricFx = saved.lyricFx;
-		if (typeof saved?.lyricFont === 'string') appearance.lyricFont = saved.lyricFont;
+		if (saved?.lyricFont === '' || safeFont(saved?.lyricFont)) appearance.lyricFont = saved.lyricFont;
 		if (LYRIC_ALIGNS.includes(saved?.lyricAlign)) appearance.lyricAlign = saved.lyricAlign;
 		if ([0, 720, 1080, 1440, 2160].includes(saved?.rainHeight)) appearance.rainHeight = saved.rainHeight;
 		if (saved?.rainFps === 30 || saved?.rainFps === 60) appearance.rainFps = saved.rainFps;
@@ -849,16 +893,17 @@ function readStored(): void {
 		if (typeof saved?.rainVolume === 'number' && Number.isFinite(saved.rainVolume))
 			appearance.rainVolume = Math.min(100, Math.max(0, saved.rainVolume));
 		for (const k of ['sceneIntensity', 'sceneSpeed', 'sceneSize'] as const) {
-			if (typeof saved?.[k] === 'number') appearance[k] = Math.min(100, Math.max(0, saved[k]));
+			if (typeof saved?.[k] === 'number' && Number.isFinite(saved[k]))
+				appearance[k] = Math.min(100, Math.max(0, saved[k]));
 		}
 		if (['auto', '12', '24'].includes(saved?.theaterClockFormat))
 			appearance.theaterClockFormat = saved.theaterClockFormat;
 		if (LYRICS_ANIMS.includes(saved?.lyricsAnim)) appearance.lyricsAnim = saved.lyricsAnim;
 		if (LYRICS_STYLES.includes(saved?.lyricsStyle)) appearance.lyricsStyle = saved.lyricsStyle;
-		if (typeof saved?.lyricsAnimStrength === 'number') {
+		if (typeof saved?.lyricsAnimStrength === 'number' && Number.isFinite(saved.lyricsAnimStrength)) {
 			appearance.lyricsAnimStrength = Math.min(200, Math.max(25, saved.lyricsAnimStrength));
 		}
-		if (typeof saved?.lyricsGlow === 'number') {
+		if (typeof saved?.lyricsGlow === 'number' && Number.isFinite(saved.lyricsGlow)) {
 			appearance.lyricsGlow = Math.min(100, Math.max(0, saved.lyricsGlow));
 		}
 		// Once: the stage shows what is playing, so a setup saved before it no longer jumps to the

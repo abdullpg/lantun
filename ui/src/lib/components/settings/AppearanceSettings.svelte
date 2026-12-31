@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The Appearance tab. A miniature of the app beside the controls shows the result before the app
 	// takes it.
@@ -382,7 +383,7 @@
      strip above the options, since under the options it would be out of sight while dragging. -->
 <div class="flex min-h-0 flex-1 max-lg:flex-col-reverse">
 	<!-- relative: see the content pane in SettingsDialog (#406). -->
-	<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
+	<div {@attach fromAction(staggerOnce)} class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
 		{#if view === 'themes'}
 		<section class={GROUP}>
 			<h3 class={LABEL}>{t('settings.sections.theme')}</h3>
@@ -390,7 +391,7 @@
 				<!-- Chips, not miniatures: the preview beside this column already shows the chosen
 				     palette in full. Each swatch carries the palette's own classes, so it is the
 				     preset's background and accent whatever is applied on top. -->
-				<div use:slideMark class="flex flex-wrap gap-2 p-4 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('a11y.theme')}>
+				<div {@attach fromAction(slideMark)} class="flex flex-wrap gap-2 p-4 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('a11y.theme')}>
 					{#each THEMES as th (th.id)}
 						<button
 							type="button"
@@ -620,10 +621,7 @@
 				{#if appearance.theaterKinetic || appearance.wallpaper}
 					{@render row({ title: t('kinetic.style_label'), desc: t('kinetic.style_hint'), control: kineticStyleSelect })}
 					{@render row({ title: t('kinetic.mode_label'), desc: t('kinetic.mode_hint'), control: kineticModeSelect })}
-					{@render row({ title: t('kinetic.own_background'), desc: t('kinetic.own_background_hint'), control: kineticOwnSwitch })}
-					{#if appearance.kineticOwnBackground}
-						{@render row({ title: t('kinetic.live'), desc: t('kinetic.live_hint'), control: kineticLiveSwitch })}
-					{/if}
+					{@render row({ title: t('kinetic.live'), desc: t('kinetic.live_hint'), control: kineticLiveSwitch })}
 					{@render row({ title: t('kinetic.reactions'), desc: t('kinetic.reactions_hint'), control: kineticReactSwitch })}
 					{@render row({ title: t('kinetic.wide_label'), desc: t('kinetic.wide_hint'), below: kineticWideSlider })}
 					{@render row({
@@ -719,7 +717,7 @@
 <!-- Segmented, like audio quality: one exclusive choice. Under the description rather than beside
      the title, so a wide font or a long translation doesn't squeeze the title onto two lines. -->
 {#snippet modePicker()}
-	<div use:slideMark class="seg inline-flex rounded-full bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
+	<div {@attach fromAction(slideMark)} class="seg inline-flex rounded-full bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]">
 		{#each MODES as m (m.id)}
 			<button
 				type="button"
@@ -987,10 +985,6 @@
 		checked={appearance.kineticReactions}
 		onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })}
 	/>{/snippet}
-{#snippet kineticOwnSwitch()}<Switch
-		checked={appearance.kineticOwnBackground}
-		onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })}
-	/>{/snippet}
 {#snippet kineticWideSlider()}<div class="mt-2">
 		<Slider type="single" thumbLabel={t('kinetic.wide_label')} max={100} step={5} value={appearance.kineticWide}
 			onValueChange={(kineticWide: number) => setAppearance({ kineticWide })} />
@@ -1042,7 +1036,7 @@
 		onCheckedChange={(on) => setAppearance({ openPlayerOnPlay: on })}
 	/>{/snippet}
 {#snippet backdropPicker()}
-	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div {@attach fromAction(slideMark)} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each BACKDROPS as id (id)}
 			<button
 				type="button"
@@ -1180,7 +1174,7 @@
 		onValueChange={(v) => setAppearance({ rainVolume: v })}
 	/>{/snippet}
 {#snippet lyricFontPicker()}
-	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div {@attach fromAction(slideMark)} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each [{ label: t('settings.themes.lyric_font_theme'), value: '' }, ...fontOptions] as f (f.label)}
 			<button
 				type="button"
@@ -1197,7 +1191,7 @@
 	</div>
 {/snippet}
 {#snippet lyricAlignPicker()}
-	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div {@attach fromAction(slideMark)} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each LYRIC_ALIGNS as id (id)}
 			<button
 				type="button"
@@ -1213,7 +1207,7 @@
 	</div>
 {/snippet}
 {#snippet lyricFxPicker()}
-	<div use:slideMark class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
+	<div {@attach fromAction(slideMark)} class="flex flex-wrap gap-1.5 [--mark-bg:var(--primary)]">
 		{#each LYRIC_FX as id (id)}
 			<button
 				type="button"

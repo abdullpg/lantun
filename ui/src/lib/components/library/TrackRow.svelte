@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import {
@@ -299,11 +300,11 @@
 	role="button"
 	tabindex="0"
 	data-ctx
-	use:swipeRow={{
+	{@attach fromAction(swipeRow, () => ({
 		off: selectable,
 		right: queueIndex === undefined ? () => enqueue([song], false) : undefined,
 		left: hideRating || api.isLocalId(song.video_id) ? undefined : () => toggleRating(song, 'like')
-	}}
+	}))}
 	onclick={clickRow}
 	onkeydown={onKey}
 	data-selection-key={selectionKey}

@@ -1,7 +1,5 @@
 // Lyrics: fetching, translating, facts and the editor.
 
-import { t } from '../i18n.svelte';
-import { song } from './transport';
 import { invoke } from '@tauri-apps/api/core';
 
 // --- lyrics ---------------------------------------------------------------------------------

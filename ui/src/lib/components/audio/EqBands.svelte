@@ -1,8 +1,5 @@
 <script lang="ts">
-	// Every band as a fader with the level of its slice of the sound behind it, the picked one's gain
-	// typed right under it. Below them what else that band has: type, frequency, Q, Mute, Solo,
-	// Bypass. One accent colour: the shape of the curve is what should stand out.
-	import type { Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 	import * as Select from '$lib/components/ui/select';
@@ -30,7 +27,6 @@
 		onEdit: (i: number, patch: Partial<EqBand>) => void;
 		onAdd: () => void;
 		onRemove: (i: number) => void;
-		/** The equalizer's own dials, at the end of the band's. */
 		tone: Snippet;
 	} = $props();
 
@@ -39,16 +35,19 @@
 	const picked = $derived(Math.max(0, Math.min(selected, eq.bands.length - 1)));
 	const band = $derived(eq.bands[picked] as EqBand | undefined);
 
-	// One canvas behind all the faders; where each fader sits is measured when the layout changes.
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let strip: HTMLElement | undefined = $state();
-	let faders: HTMLElement[] = $state([]);
-	let slots: { x: number; y: number; h: number }[] = [];
+	let faders: (HTMLElement | undefined)[] = $state([]);
+	let slots: ({ x: number; y: number; h: number } | null)[] = [];
 	let heights: number[] = [];
+	let ink = '';
+
 	function measure() {
 		if (!strip) return;
 		const from = strip.getBoundingClientRect();
-		slots = faders.slice(0, eq.bands.length).map((el) => {
+		slots = Array.from({ length: eq.bands.length }, (_, i) => {
+			const el = faders[i];
+			if (!el || !el.isConnected) return null;
 			const r = el.getBoundingClientRect();
 			return { x: r.left - from.left + r.width / 2 - 12, y: r.top - from.top, h: r.height };
 		});
@@ -56,33 +55,54 @@
 	}
 	function paint() {
 		const g = prepare(canvas);
-		if (!g) return;
-		g.ctx.fillStyle = getComputedStyle(canvas!).color;
+		if (!g || !canvas) return;
+		ink ||= getComputedStyle(canvas).color;
+		g.ctx.fillStyle = ink;
 		g.ctx.globalAlpha = 0.14;
-		slots.forEach(({ x, y, h }, i) => {
-			const level = (heights[i] ?? 0) * h;
-			g.ctx.fillRect(x, y + h - level, 24, level);
+		slots.forEach((slot, i) => {
+			if (!slot) return;
+			const level = (heights[i] ?? 0) * slot.h;
+			g.ctx.fillRect(slot.x, slot.y + slot.h - level, 24, level);
 		});
+		g.ctx.globalAlpha = 1;
 	}
 	$effect(() => {
 		void [eq.bands.length, strip, canvas];
 		if (!strip) return;
 		const resize = new ResizeObserver(measure);
 		resize.observe(strip);
-		return () => resize.disconnect();
+		let alive = true;
+		void tick().then(() => alive && measure());
+		return () => {
+			alive = false;
+			resize.disconnect();
+		};
 	});
-	const follow = follower(() => viz, () => motionMs(1) === 0);
-	/** Each column's slice of the spectrum: halfway to its neighbours, a third of an octave alone. */
-	const ranges = $derived.by(() => {
-		const sorted = eq.bands.map((b) => b.f).sort((a, b) => a - b);
-		return eq.bands.map((b) => {
-			const i = sorted.indexOf(b.f);
-			const lo = i > 0 ? Math.sqrt(b.f * sorted[i - 1]) : b.f / 2 ** (1 / 6);
-			const hi = i < sorted.length - 1 ? Math.sqrt(b.f * sorted[i + 1]) : b.f * 2 ** (1 / 6);
-			return [lo, hi] as const;
+	onMount(() => {
+		const theme = new MutationObserver(() => {
+			if (!canvas) return;
+			const next = getComputedStyle(canvas).color;
+			if (next === ink) return;
+			ink = next;
+			paint();
 		});
+		theme.observe(document.documentElement, { attributes: true });
+		return () => theme.disconnect();
 	});
-	let pageVisible = $state(document.visibilityState === 'visible');
+
+	const follow = follower(() => viz, () => motionMs(1) === 0);
+	const ranges = $derived.by(() => {
+		const ordered = eq.bands.map((b, i) => ({ f: b.f, i })).sort((a, b) => a.f - b.f || a.i - b.i);
+		const out: (readonly [number, number])[] = new Array(eq.bands.length);
+		for (let pos = 0; pos < ordered.length; pos++) {
+			const { f, i } = ordered[pos];
+			const lo = pos > 0 ? Math.sqrt(f * ordered[pos - 1].f) : f / 2 ** (1 / 6);
+			const hi = pos < ordered.length - 1 ? Math.sqrt(f * ordered[pos + 1].f) : f * 2 ** (1 / 6);
+			out[i] = [lo, hi] as const;
+		}
+		return out;
+	});
+	let pageVisible = $state(typeof document === 'undefined' || document.visibilityState === 'visible');
 	$effect(() => {
 		if (!pageVisible || !view.visible || np.open) return;
 		const release = subscribeSpectrum((db) => {
@@ -102,22 +122,21 @@
 	const GAIN: Param = { key: 'g', label: 'gain', unit: 'dB', min: L.gMin, max: L.gMax, step: 0.1, def: 0 };
 	const SCALE = [24, 12, 0, -12, -24];
 	const hasGain = (b: EqBand) => b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf';
-	// `|| 0` turns -0 into 0, so a band never reads "-0.0".
 	const db1 = (g: number) => (Math.round(g * 10) / 10 || 0).toFixed(1);
 	const short = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
-	// What a frequency sounds like, for the tooltip.
 	const REGIONS = [[60, 'sub'], [250, 'bass'], [500, 'low_mid'], [2000, 'mid'], [4000, 'high_mid'], [6000, 'presence'], [Infinity, 'air']] as const;
 	const about = (f: number) => `${fmtFreq(f)} · ${t(`audio.regions.${REGIONS.find(([below]) => f < below)![1]}`)}`;
-	// Height of a gain on the fader, % from the top.
 	const top = (g: number) => (1 - (g - L.gMin) / (L.gMax - L.gMin)) * 100;
 
-	// One Solo at a time, as the player honours one.
 	function solo(i: number) {
 		const on = !eq.bands[i].solo;
 		if (on) eq.bands.forEach((b, j) => j !== i && b.solo && onEdit(j, { solo: false }));
 		onEdit(i, { solo: on });
 	}
-	const step = (by: number) => (selected = (picked + by + eq.bands.length) % eq.bands.length);
+	const step = (by: number) => {
+		if (!eq.bands.length) return;
+		selected = (picked + by + eq.bands.length) % eq.bands.length;
+	};
 
 	const chip = (on: boolean) =>
 		`h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`;
@@ -130,7 +149,6 @@
 <div class="scroll-layers flex min-h-[15rem] flex-1 overflow-x-auto rounded-xl border bg-card" data-keeps-focus>
 	<div class="relative flex w-max min-w-full shrink-0" bind:this={strip}>
 		<canvas bind:this={canvas} class="pointer-events-none absolute inset-0 h-full w-full text-primary" aria-hidden="true"></canvas>
-		<!-- The dB scale, built like a column so its marks line up with the faders. -->
 		<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
 			<div class="h-9"></div>
 			<div class="relative my-2 min-h-0 flex-1">

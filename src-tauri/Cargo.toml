@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Limusic — desktop YouTube Music client"
-rust-version = "1.80"
+rust-version = "1.92"
 
 [lib]
 name = "app_lib"
@@ -118,7 +118,7 @@ objc2 = "0.6"
 # Same `windows` version tauri-runtime-wry already pulls in, so `Window::hwnd()` hands us a
 # matching HWND.
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.61", features = [
+windows = { version = "0.62", features = [
   "Foundation",
   "Foundation_Collections",
   "Media_Control",
@@ -131,7 +131,7 @@ windows = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 # WebView2's memory target while the window is hidden (tray.rs). Must track wry's version.
-webview2-com = "0.38"
+webview2-com = "0.39"
 # The login entry's registry values (`autostart_entry_lost`). The version auto-launch already uses.
 winreg = "0.10"
 

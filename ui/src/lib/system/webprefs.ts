@@ -15,6 +15,7 @@ export const WEB_PREF_KEYS = [
 	'limusic:personal', // player.svelte.ts: pinned playlists and saved items
 	'stage_prefs', // stage.svelte.ts
 	'stats_layout', // routes/stats/+page.svelte
+	'np_side_hidden', // player/state/now.svelte.ts
 	'sidebar_collapsed', // player.svelte.ts
 	'sidebar_width', // player.svelte.ts
 	'track_columns', // components/TrackColumns.svelte
@@ -56,8 +57,12 @@ export function readStoredWebPrefs(): Record<string, string> {
 const changes = new EventTarget();
 
 export function setWebPref(key: string, value: string): void {
-	localStorage.setItem(key, value);
-	changes.dispatchEvent(new Event('change'));
+	try {
+		localStorage.setItem(key, value);
+		changes.dispatchEvent(new Event('change'));
+	} catch {
+		// Private or full storage: keep the in-memory UI working without crashing.
+	}
 }
 
 export function watchWebPrefs(update: () => void): () => void {

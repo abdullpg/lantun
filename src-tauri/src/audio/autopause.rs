@@ -95,7 +95,7 @@ mod windows_watcher {
         wait_until_enabled(&state);
         // WinRT wants an initialized thread; the multithreaded apartment lets `get()` block here.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        let manager = match Manager::RequestAsync().and_then(|op| op.get()) {
+        let manager = match Manager::RequestAsync().and_then(|op| op.join()) {
             Ok(m) => m,
             Err(e) => {
                 tracing::warn!(error = %e, "system media controls unavailable, auto-pause is inactive");

@@ -4,15 +4,30 @@
 	// Ctrl+Alt+Shift+P switches every plugin off, whatever the window looks like.
 	import { disablePlugins, plugins } from '$lib/plugins/plugins.svelte';
 
+	const SAFE_VAR_NAME = /^--[\w-]+$/;
+	const UNSAFE_VAR_VALUE = /[;{}<>\\\r\n]|url\s*\(|expression\s*\(|@import/i;
+
+	function sanitizeVars(vars: Record<string, string> | undefined): string {
+		if (!vars) return '';
+		const out: string[] = [];
+		for (const [name, raw] of Object.entries(vars)) {
+			if (!SAFE_VAR_NAME.test(name) || typeof raw !== 'string') continue;
+			const value = raw.trim();
+			if (!value || UNSAFE_VAR_VALUE.test(value)) continue;
+			out.push(`${name}:${value} !important;`);
+		}
+		return out.join('');
+	}
+
 	const sheets = $derived(
 		plugins.guard
 			? []
-			: plugins.list.filter((p) => p.enabled && (p.css || Object.keys(p.vars).length)).map((p) => {
-					const vars = Object.entries(p.vars)
-						.map(([name, value]) => `${name}:${value} !important;`)
-						.join('');
-					return { id: p.id, css: `${p.css}\n${vars ? `:root{${vars}}` : ''}` };
-				})
+			: plugins.list
+					.filter((p) => p.enabled && (p.css || Object.keys(p.vars ?? {}).length))
+					.map((p) => {
+						const vars = sanitizeVars(p.vars);
+						return { id: p.id, css: `${p.css}\n${vars ? `:root{${vars}}` : ''}` };
+					})
 	);
 
 	$effect(() => {

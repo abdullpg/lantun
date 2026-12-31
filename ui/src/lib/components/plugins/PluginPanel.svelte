@@ -12,6 +12,14 @@
 	const track = () => (playback.now ? pluginTrack(playback.now) : null);
 	const send = (control: string, value: string) => sendPlugins({ type: 'input', id: control, value, track: track() }, id);
 	$effect(() => void sendPlugins({ type: 'panel', track: track() }, id));
+
+	function safeSlider(w: { min: number; max: number; step: number; value: number }) {
+		const min = Number.isFinite(w.min) ? w.min : 0;
+		const max = Number.isFinite(w.max) && w.max > min ? w.max : min + 1;
+		const step = Number.isFinite(w.step) && w.step > 0 ? w.step : 1;
+		const value = Number.isFinite(w.value) ? Math.min(max, Math.max(min, w.value)) : min;
+		return { min, max, step, value };
+	}
 </script>
 
 <div class="flex flex-col gap-3 border-t border-border/60 px-4 py-3.5">
@@ -30,10 +38,11 @@
 				<Switch checked={w.on} onCheckedChange={(on) => send(w.id, String(on))} aria-label={w.label} />
 			</div>
 		{:else if w.type === 'slider'}
+			{const s = $derived(safeSlider(w))}
 			<div class="flex items-center gap-4">
 				<span class="w-32 shrink-0 text-sm">{w.label}</span>
-				<Slider type="single" value={w.value} min={w.min} max={w.max} step={w.step} onValueCommit={(v: number) => send(w.id, String(v))} thumbLabel={w.label} />
-				<span class="w-10 text-right text-xs text-muted-foreground tabular-nums">{w.value}</span>
+				<Slider type="single" value={s.value} min={s.min} max={s.max} step={s.step} onValueCommit={(v: number) => send(w.id, String(v))} thumbLabel={w.label} />
+				<span class="w-10 text-right text-xs text-muted-foreground tabular-nums">{s.value}</span>
 			</div>
 		{:else if w.type === 'choice'}
 			<div class="flex flex-wrap items-center justify-between gap-2">

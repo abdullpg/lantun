@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The Scrobbling tab (#327, #404): when a play counts, what it is sent as, rules that rewrite
 	// every track, and fixes for single tracks. Built like the Discord tab, options on the left and a
@@ -146,10 +147,10 @@
 		if (!lbReady) return;
 		connectListenBrainz(lbToken.trim(), lbCustom ? lbUrl.trim() : '');
 	}
-	const num = (n: number) => n.toLocaleString(currentLocale.id);
+	const num = (n: number) => n.toLocaleString(currentLocale.tag);
 	const since = $derived(
 		profile?.since
-			? new Date(profile.since * 1000).toLocaleDateString(currentLocale.id, {
+			? new Date(profile.since * 1000).toLocaleDateString(currentLocale.tag, {
 					month: 'long',
 					year: 'numeric'
 				})
@@ -385,7 +386,7 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 max-lg:flex-col">
-	<div use:staggerOnce class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+	<div {@attach fromAction(staggerOnce)} class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
 		<section class={GROUP}>
 			<!-- The account, the way Last.fm's own profile header shows it: avatar, name, and the
 			     three counts under it. -->

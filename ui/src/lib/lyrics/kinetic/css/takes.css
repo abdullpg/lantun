@@ -1,7 +1,6 @@
-/* Takes: a look chosen for a whole song is not the same picture all the way through. Each section
-   sets `data-take` (0 to 2) on the stage, and what can be laid another way is. */
+/* Takes: variasi tata letak tiap section (`data-take` 0..2).
+   Catatan: perpindahan sisi `cd` (`[data-flip]`) kini ditangani smooth via transform di `baru.css`. */
 
-/* Spotlight: another face for the one word. */
 .kx-stage[data-take='1'] .kx .kx-lit {
 	font-family: var(--kx-lyric, 'Kx Fat', serif);
 }
@@ -9,7 +8,6 @@
 	font-family: var(--kx-lyric, 'Kx Retro', serif);
 }
 
-/* The column and the paragraph change their margin. */
 .kx-stage[data-take='1'] .kx .kx-column {
 	left: 14cqw;
 	text-align: center;
@@ -31,7 +29,6 @@
 	filter: hue-rotate(250deg);
 }
 
-/* Strips hang from one side or the other. */
 .kx-stage[data-take='1'] .kx .kx-stack {
 	align-items: flex-start;
 }
@@ -39,17 +36,6 @@
 	align-items: flex-end;
 }
 
-/* The disc and the lyrics swap places. */
-.kx .kx-table[data-flip] .kx-cd {
-	right: 8cqw;
-	left: auto;
-}
-.kx .kx-table[data-flip] .kx-sheet {
-	right: auto;
-	left: 8cqw;
-}
-
-/* The pooled colours are thrown from the other side, then turned. */
 .kx-stage[data-take='1'] .kx-shade::after {
 	scale: -1 1;
 }
@@ -57,7 +43,6 @@
 	rotate: 24deg;
 }
 
-/* Flowers: four ways of pointing the camera at the same spray. */
 .kx .kx-garden[data-take='1'] .kx-spray {
 	right: auto;
 	left: -3cqw;

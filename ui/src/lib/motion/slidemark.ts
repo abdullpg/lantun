@@ -82,6 +82,7 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 		lastEl = el;
 		at = next;
 		pull?.cancel();
+		pull = undefined;
 		const to = { x: l, y, w, h };
 		// A released drag is already at the finger: it settles, it is not pulled from the old pick.
 		if (glides && !dropped) stretch(box, to);
@@ -107,6 +108,22 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 	// right after the click's DOM update.
 	const current = () => [...node.querySelectorAll(selector)].find((e) => e !== mark);
 	let last = current();
+	const observed = new Set<Element>();
+	const ro = new ResizeObserver(later);
+	const watch = () => {
+		for (const el of observed) {
+			if (!el.isConnected || !node.contains(el)) {
+				ro.unobserve(el);
+				observed.delete(el);
+			}
+		}
+		for (const el of node.querySelectorAll('button, a[href], [role="tab"]')) {
+			if (!observed.has(el)) {
+				observed.add(el);
+				ro.observe(el);
+			}
+		}
+	};
 	const mo = new MutationObserver(() => {
 		const el = current();
 		if (el && last && el !== last && last.isConnected) {
@@ -131,10 +148,6 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 	});
 	// The items too, not just the group: a theme or a late font can change a chip's width and push
 	// the picked one along while the group stays the same size, leaving the marker behind.
-	const ro = new ResizeObserver(later);
-	const watch = () => {
-		for (const el of node.querySelectorAll('button, a[href], [role="tab"]')) ro.observe(el);
-	};
 	ro.observe(node);
 	watch();
 	later();
@@ -144,6 +157,9 @@ export function slideMark(node: HTMLElement, options: { item?: string; underline
 			undrag();
 			mo.disconnect();
 			ro.disconnect();
+			observed.clear();
+			pull?.cancel();
+			pull = undefined;
 			if (frame) cancelAnimationFrame(frame);
 			mark.remove();
 		}

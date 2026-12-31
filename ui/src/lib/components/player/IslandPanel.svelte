@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	// What the mini player's island opens downwards: search, the library, what is next and where the
 	// lyrics come from. Search is the Ctrl+K palette in small: the same suggestions, recent searches
 	// and saved lines, then every result in the panel itself. Playlists go straight to
@@ -326,7 +327,7 @@
 	<button class={row} onclick={() => pick(id)} disabled={!!busy} aria-pressed={on}>
 		{@render lines(name, busy === (id ?? 'auto') ? t('common.loading') : sub, on)}
 		{#if id}
-			{@const r = results[id]}
+			{const r = $derived(results[id])}
 			{#if r === undefined}
 				<span class="h-4 w-12 shrink-0 animate-pulse rounded-full bg-muted"></span>
 			{:else if r === 'error'}
@@ -350,7 +351,7 @@
 			{/if}
 		</p>
 	{:else}
-		{@const picked = pickable[active] === r}
+		{const picked = $derived(pickable[active] === r)}
 		<div class="flex shrink-0 items-center rounded-xl transition-colors {picked ? 'bg-primary/15' : ''}" data-active={picked ? '' : undefined}>
 			<button class="{row} min-w-0 flex-1" onclick={() => choose(r)} disabled={!!busy}>
 				{#if 'item' in r}
@@ -383,7 +384,7 @@
 <div class="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5" onwheel={(e) => e.stopPropagation()}>
 	<div class="flex shrink-0 items-center gap-1">
 		<!-- A macOS segmented control: one recessed track, the pick a raised piece that slides in it. -->
-		<div use:slideMark role="tablist" class="tabs flex min-w-0 flex-1 items-center rounded-[9px] bg-foreground/8 p-0.5" style="--mark-bg:color-mix(in oklab, var(--foreground) 18%, var(--card));--mark-shadow:0 1px 3px rgb(0 0 0 / 0.3)">
+		<div {@attach fromAction(slideMark)} role="tablist" class="tabs flex min-w-0 flex-1 items-center rounded-[9px] bg-foreground/8 p-0.5" style="--mark-bg:color-mix(in oklab, var(--foreground) 18%, var(--card));--mark-shadow:0 1px 3px rgb(0 0 0 / 0.3)">
 			{#each TABS as [id, label] (id)}
 				<button
 					role="tab"
@@ -413,7 +414,7 @@
 		<div class="relative shrink-0">
 			<HugeiconsIcon icon={Search01Icon} class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
 			<input
-				use:focusNow
+				{@attach fromAction(focusNow)}
 				type="text"
 				autocomplete="off"
 				spellcheck="false"

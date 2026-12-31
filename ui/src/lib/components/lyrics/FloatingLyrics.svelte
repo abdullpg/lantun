@@ -1,13 +1,5 @@
 <script lang="ts">
-	// The whole UI of the floating lyrics window (Rust `lyricswindow.rs`): the line being sung, with
-	// its translation, over whatever is on screen. The root layout picks this instead of the app
-	// chrome when the window label is `lyrics`. It is CoverLyric's `floating` form: the sung line between
-	// the one before and after (`nowlyrics`), so it fetches, translates and sweeps the same way.
-	//
-	// The window is transparent, so the text carries its own outline (white on a dark rim) to read
-	// on any background, whatever the app's theme. It is never empty: with no line to show it says
-	// why, so there is always something to grab, and the close button shows on hover. Every part
-	// of it drags the window; the edges resize it, and the text follows the window's size.
+	import { onDestroy } from 'svelte';
 	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, CursorPointer02Icon, NextIcon, PreviousIcon } from '@hugeicons/core-free-icons';
@@ -22,9 +14,6 @@
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
 	import ResizeBorders from '../shell/ResizeBorders.svelte';
 
-	// This window has its own JS state and `initApp(true)` stops short of the settings (same as the
-	// mini player), so without this it would never ask for a translation.
-	// Read again with every song, and at once when the app's switch is flipped (`lyrics_translate_live`).
 	const askTranslate = () =>
 		api.getSettings()
 			.then((s) => {
@@ -54,9 +43,6 @@
 
 	const win = getCurrentWindow();
 
-	// Click-through: the window stops taking the mouse except over its own controls, so there is a
-	// way back. A window ignoring the mouse hears no pointer events, hence asking where it is. Where
-	// the desktop won't say (Wayland) it stays click-through until closed from the app.
 	let passing = $state(false);
 	$effect(() => {
 		if (!passing) return;
@@ -74,12 +60,10 @@
 			const y = p.y - at.y;
 			const edge = 48 * scale;
 			const inside = x >= 0 && y >= 0 && x <= size.width && y <= size.height;
-			// The bottom strip (the controls) and the top right corner (close).
 			const onControls = inside && (y >= size.height - edge || (y <= edge && x >= size.width - edge));
 			if (onControls) wake();
 			if (onControls === ignoring) ignore(!onControls);
 		};
-		// Time to read the note before the window stops listening.
 		const start = setTimeout(() => {
 			rest();
 			ignore(true);
@@ -93,10 +77,9 @@
 		};
 	});
 	const CONTROL = 'flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-[background-color,scale] hover:bg-white/20';
-	// Not `:hover`: a small transparent window is not always told the pointer has left it, and the
-	// close button stayed. It shows while the pointer moves and goes on its own.
 	let near = $state(false);
 	let nearTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(nearTimer));
 	function wake() {
 		near = true;
 		clearTimeout(nearTimer);
@@ -113,17 +96,10 @@
 	}
 </script>
 
-<!-- Coloured as in the player's lyrics: sung words near white with a hint of the theme's (or the
-     cover's) hue, the ones still to come dimmed toward a dark of the same hue (`lyricmotion.ts`:
-     lit = foreground, unsung = 38% of it over background). Fixed lightness, not the theme's own
-     tokens: a light theme's dark text would vanish on the desktop. The outline is drop-shadow
-     because the sung words are background-clipped text, which text-shadow and text-stroke don't
-     follow. -->
 <svelte:window onblur={rest} />
 <svelte:document onpointerleave={rest} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- The type size follows the window only, never the length of the line being sung. -->
 <div
 	class="relative flex h-screen select-none flex-col justify-center overflow-hidden rounded-3xl px-6"
 	onpointermove={wake}
@@ -157,7 +133,6 @@
 	>
 		<HugeiconsIcon icon={Cancel01Icon} class="ico-turn size-4" />
 	</button>
-	<!-- Too short a window has no room for them beside the line. -->
 	<div
 		data-window-control
 		class="fixed bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 p-0.5 transition-[opacity,translate] duration-300 focus-within:opacity-100 [@media(max-height:129px)]:hidden {near

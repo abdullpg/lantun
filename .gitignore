@@ -33,6 +33,7 @@ rustypipe_reports/
 scripts/bench.sh
 scripts/triage.py
 .code-sync-backup
+docs/gemini*
 
 # Salinan repo yang pernah rusak, hanya lokal
 .git.corrupted-*/

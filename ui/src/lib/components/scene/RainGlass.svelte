@@ -39,8 +39,10 @@
 		contexts.clear();
 	});
 	let hush = () => {};
+	let wake = () => {};
 	$effect(() => {
 		if (!view.visible) hush();
+		else wake();
 	});
 
 	const rain = newRain();
@@ -71,12 +73,14 @@
 	});
 
 	function fogOver(w: number, h: number, radius: number) {
-		soft.width = w;
-		soft.height = h;
+		const sw = Math.max(2, w);
+		const sh = Math.max(2, h);
+		soft.width = sw;
+		soft.height = sh;
 		const small = soft.getContext('2d', { willReadFrequently: true })!;
-		small.drawImage(sharp, 0, 0, w, h);
-		const pixels = small.getImageData(0, 0, w, h);
-		boxBlur(pixels.data, w, radius, h);
+		small.drawImage(sharp, 0, 0, sw, sh);
+		const pixels = small.getImageData(0, 0, sw, sh);
+		boxBlur(pixels.data, sw, radius, sh);
 		small.putImageData(pixels, 0, 0);
 		untrack(() => coverVersion++);
 	}
@@ -86,7 +90,7 @@
 		const to = sharp.getContext('2d')!;
 		to.fillStyle = '#1b2430';
 		to.fillRect(0, 0, w, h);
-		if (!img) return;
+		if (!img || !img.naturalWidth || !img.naturalHeight) return;
 		const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
 		to.drawImage(img, (w - img.naturalWidth * k) / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
 	}
@@ -132,17 +136,25 @@
 			picture(isPlace(rainView) ? `/rain/${rainView}.jpg` : null);
 			const source = isPlace(rainView) ? fetch(`/rain/${rainView}.webm`).then((r) => (r.ok ? r.blob() : null)) : loadOwnVideo();
 			void film(source, (video) => {
-				if (!alive) return;
+				if (!alive || !video.videoWidth || !video.videoHeight) return;
 				clip = video;
 				sharp.width = video.videoWidth;
 				sharp.height = video.videoHeight;
 				sharp.getContext('2d')!.drawImage(video, 0, 0);
-				fogOver(192, Math.round((192 * video.videoHeight) / video.videoWidth), 2);
+				fogOver(192, Math.max(2, Math.round((192 * video.videoHeight) / video.videoWidth)), 2);
 			}).then(
 				(stop) => (alive ? (drop = stop) : stop?.()),
 				(e) => console.warn('rain video:', e)
 			);
-		} else picture(rainView === 'cover' ? thumb(playback.now?.thumbnail, 1200) : localStorage.getItem('rain_photo'));
+		} else {
+			let savedPhoto: string | null = null;
+			try {
+				savedPhoto = localStorage.getItem('rain_photo');
+			} catch {
+				savedPhoto = null;
+			}
+			picture(rainView === 'cover' ? thumb(playback.now?.thumbnail, 1200) : savedPhoto);
+		}
 		return () => {
 			alive = false;
 			clip = null;
@@ -302,19 +314,38 @@
 
 	const FOG = 0.5;
 
+	function sourceDims(source: TexImageSource): [number, number] {
+		if (source instanceof HTMLVideoElement) return [source.videoWidth, source.videoHeight];
+		if (source instanceof HTMLImageElement) return [source.naturalWidth, source.naturalHeight];
+		if ('width' in source && 'height' in source) return [Number(source.width) || 0, Number(source.height) || 0];
+		return [0, 0];
+	}
+
 	function setUp(el: HTMLCanvasElement) {
 		const gl = el.getContext('webgl2', { alpha: false, antialias: false });
-		if (!gl) return null;
-		const program = gl.createProgram()!;
+		if (!gl || gl.isContextLost()) return null;
+		const program = gl.createProgram();
+		if (!program) return null;
 		const shaders: WebGLShader[] = [];
 		for (const [type, source] of [
 			[gl.VERTEX_SHADER, VERT],
 			[gl.FRAGMENT_SHADER, FRAG]
 		] as const) {
-			const shader = gl.createShader(type)!;
+			const shader = gl.createShader(type);
+			if (!shader) {
+				for (const sh of shaders) gl.deleteShader(sh);
+				gl.deleteProgram(program);
+				return null;
+			}
 			gl.shaderSource(shader, source);
 			gl.compileShader(shader);
-			if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.warn('rain:', gl.getShaderInfoLog(shader));
+			if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+				console.warn('rain:', gl.getShaderInfoLog(shader));
+				gl.deleteShader(shader);
+				for (const sh of shaders) gl.deleteShader(sh);
+				gl.deleteProgram(program);
+				return null;
+			}
 			gl.attachShader(program, shader);
 			shaders.push(shader);
 		}
@@ -345,15 +376,32 @@
 		gl.activeTexture(gl.TEXTURE5);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		let surfLen = 0;
+		const texDims: [number, number][] = Array.from({ length: 5 }, () => [0, 0]);
 		const uploadSurface = (heights: Float32Array) => {
+			if (gl.isContextLost() || !heights.length) return;
 			gl.activeTexture(gl.TEXTURE5);
 			gl.bindTexture(gl.TEXTURE_2D, textures[5]);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, heights.length, 1, 0, gl.RED, gl.FLOAT, heights);
+			if (heights.length === surfLen) {
+				gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, surfLen, 1, gl.RED, gl.FLOAT, heights);
+			} else {
+				surfLen = heights.length;
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, surfLen, 1, 0, gl.RED, gl.FLOAT, heights);
+			}
 		};
 		const upload = (unit: number, source: TexImageSource) => {
+			if (gl.isContextLost()) return;
+			const [w, h] = sourceDims(source);
+			if (!w || !h) return;
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			const prev = texDims[unit];
+			if (prev && prev[0] === w && prev[1] === h) {
+				gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			} else {
+				if (prev) texDims[unit] = [w, h];
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			}
 		};
 		const at = (name: string) => gl.getUniformLocation(program, name);
 		const uniforms = {
@@ -380,7 +428,7 @@
 		const dispose = () => {
 			if (gl.isContextLost()) return;
 			for (const texture of textures) gl.deleteTexture(texture);
-			gl.deleteBuffer(buffer);
+			if (buffer) gl.deleteBuffer(buffer);
 			gl.deleteProgram(program);
 		};
 		return { gl, upload, uploadSurface, uniforms, dispose };
@@ -467,15 +515,15 @@
 		let shownAt = -1;
 		let blurred = 0;
 		function frameOfVideo(now: number) {
-			if (!clip || clip.readyState < 2 || clip.currentTime === shownAt) return;
+			if (!clip || clip.readyState < 2 || !clip.videoWidth || !clip.videoHeight || clip.currentTime === shownAt) return;
 			shownAt = clip.currentTime;
 			upload(0, clip);
 			if (now - blurred < 100) return;
 			blurred = now;
-			const tall = Math.round((tiny.width * clip.videoHeight) / clip.videoWidth);
+			const tall = Math.max(2, Math.round((tiny.width * clip.videoHeight) / clip.videoWidth));
 			if (tiny.height !== tall) {
 				tiny.height = tall;
-				tinier.height = Math.ceil(tall / 2);
+				tinier.height = Math.max(2, Math.ceil(tall / 2));
 			}
 			tinyInk.drawImage(clip, 0, 0, tiny.width, tiny.height);
 			tinierInk.drawImage(tiny, 0, 0, tinier.width, tinier.height);
@@ -675,7 +723,7 @@
 			const [x, y] = [e.clientX - frame.left, e.clientY - frame.top];
 			if (dry()) return;
 			if (rain.depth > LIMITS.depth && y > H - rain.depth) drain(rain);
-			else if (appearance.rainLightning) strike(performance.now(), x / W);
+			else if (appearance.rainLightning && W > 0) strike(performance.now(), x / W);
 		}
 		const pull = () => drain(rain);
 		const seenAt = new WeakMap<Element, number>();
@@ -732,6 +780,7 @@
 		const downpour = (loud: number) => (appearance.sceneIntensity / 100) ** 1.3 * (1.1 + loud * 0.7);
 
 		function paint(now: number) {
+			if (gl.isContextLost()) return;
 			const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.033;
 			if (last && now - last < 1000) scale = govern(governor, now - last, 1000 / appearance.rainFps);
 			last = now;
@@ -854,7 +903,13 @@
 			const span = motionMs(480);
 			const shown = span ? Math.min(1, Math.max(0, (now - swapped) / span)) : 1;
 			gl.uniform1f(uniforms.dim, rest + (1 - rest) * (1 - shown) ** 3);
-			gl.uniform1f(uniforms.aspect, clip ? clip.videoWidth / clip.videoHeight : sharp.width / sharp.height);
+			const aspect =
+				clip && clip.videoHeight
+					? clip.videoWidth / clip.videoHeight
+					: sharp.height
+						? sharp.width / sharp.height
+						: 1;
+			gl.uniform1f(uniforms.aspect, aspect);
 			gl.uniform1f(uniforms.calm, filmed ? 1 : 0);
 			gl.uniform1f(uniforms.rain, dry() ? 0 : 1);
 			gl.uniform1f(uniforms.depth, dry() ? 0 : rain.depth);
@@ -873,12 +928,18 @@
 		}
 
 		function drawBolt() {
-			sky.width = Math.ceil(W / 2);
-			sky.height = Math.ceil(H / 2);
+			const sw = Math.max(2, Math.ceil(W / 2));
+			const sh = Math.max(2, Math.ceil(H / 2));
+			if (sky.width !== sw || sky.height !== sh) {
+				sky.width = sw;
+				sky.height = sh;
+			} else {
+				skyInk.clearRect(0, 0, sw, sh);
+			}
 			skyInk.lineCap = skyInk.lineJoin = 'round';
 			skyInk.strokeStyle = '#fff';
 			skyInk.shadowColor = 'rgba(190,210,255,1)';
-			for (const stroke of bolt(boltX * sky.width, sky.height * (0.45 + Math.random() * 0.2))) {
+			for (const stroke of bolt(boltX * sw, sh * (0.45 + Math.random() * 0.2))) {
 				skyInk.lineWidth = stroke.width;
 				skyInk.shadowBlur = stroke.width * 5;
 				skyInk.beginPath();
@@ -990,12 +1051,12 @@
 			for (let i = 0; i < 200; i++) step(rain, 0.05, { w: W, h: H, pour: downpour(0.3), size: 0.6 + (appearance.sceneSize / 100) * 0.8 });
 		}
 
+		const fullMotion = motionMs(1) > 0 && appearance.motion === 'full';
 		let raining: (() => void) | undefined;
 		function loop(now: number) {
+			raining = undefined;
 			if (document.hidden || !view.visible) {
-				sound?.level(0);
-				clip?.pause();
-				raining = frameAfter(250, loop);
+				hush();
 				return;
 			}
 			raining = frameAfter(1000 / appearance.rainFps, loop);
@@ -1003,11 +1064,22 @@
 			paint(now);
 		}
 		hush = () => {
+			raining?.();
+			raining = undefined;
+			last = 0;
 			sound?.level(0);
 			clip?.pause();
 		};
-		const veiled = () => document.hidden && hush();
-		document.addEventListener('visibilitychange', veiled);
+		wake = () => {
+			if (!fullMotion || raining || document.hidden || !view.visible) return;
+			last = 0;
+			raining = frameAfter(0, loop);
+		};
+		const onVisibility = () => {
+			if (document.hidden) hush();
+			else wake();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
 		const gone3d = (e: Event) => {
 			e.preventDefault();
 			lost = true;
@@ -1028,7 +1100,7 @@
 			stillTimer = setTimeout(() => paint(performance.now()), 600);
 		};
 		untrack(warm);
-		if (motionMs(1) && appearance.motion === 'full') raining = frameAfter(0, loop);
+		if (fullMotion) untrack(wake);
 		else {
 			repaintStill = scheduleStill;
 			scheduleStill();
@@ -1041,6 +1113,7 @@
 		return () => {
 			repaintStill = null;
 			raining?.();
+			raining = undefined;
 			clearTimeout(stillTimer);
 			window.removeEventListener('pointermove', pointer);
 			window.removeEventListener('pointerdown', press);
@@ -1056,16 +1129,18 @@
 			void audio?.close().catch(() => {});
 			audio = undefined;
 			hush = () => {};
+			wake = () => {};
 			changes.disconnect();
 			sizes.disconnect();
 			again.disconnect();
 			for (const name of MOVES) window.removeEventListener(name, moved, { capture: true });
-			document.removeEventListener('visibilitychange', veiled);
+			document.removeEventListener('visibilitychange', onVisibility);
 			el.removeEventListener('webglcontextlost', gone3d);
 			el.removeEventListener('webglcontextrestored', back);
 			sheetEl?.removeEventListener('webglcontextlost', keep);
 			sheetEl?.removeEventListener('webglcontextrestored', back);
 			floating.release();
+			pond?.dispose();
 			context.dispose();
 			wet?.remove();
 			top.remove();

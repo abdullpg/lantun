@@ -15,15 +15,32 @@ const MIN_SECS = 15;
 export function offerVerse(): () => void {
 	const since = performance.now();
 	let done = false;
-	return $effect.root(() => {
+	let disposed = false;
+	let stopRoot: (() => void) | undefined;
+
+	const stopEffect = () => {
+		const stop = stopRoot;
+		stopRoot = undefined;
+		stop?.();
+	};
+	const expiry = setTimeout(() => {
+		done = true;
+		stopEffect();
+	}, LAUNCH_MS + 1000);
+
+	stopRoot = $effect.root(() => {
 		$effect(() => {
 			const now = playback.now;
 			if (done || !now || !playback.paused || playback.position < MIN_SECS) return;
 			done = true;
-			if (performance.now() - since > LAUNCH_MS) return;
+			clearTimeout(expiry);
 			const left = playback.position;
+			const overdue = performance.now() - since > LAUNCH_MS;
+			queueMicrotask(stopEffect);
+			if (overdue) return;
 			lyricsFor(now)
 				.then((lyrics) => {
+					if (disposed) return;
 					setNowLyrics(now.videoId, lyrics);
 					if (!lyrics?.synced) return;
 					const secs = verseStart(lyrics.lines, left, lyrics.offset_ms ?? 0, isGap);
@@ -41,4 +58,11 @@ export function offerVerse(): () => void {
 				.catch(() => {});
 		});
 	});
+
+	return () => {
+		disposed = true;
+		done = true;
+		clearTimeout(expiry);
+		stopEffect();
+	};
 }

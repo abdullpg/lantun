@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
+	import { onDestroy } from 'svelte';
+	import { mode } from 'mode-watcher';
 	import type { ArtistCarousel } from '$lib/api';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { page } from '$app/state';
@@ -46,6 +49,9 @@
 	import { anchorMenu, fitMenu, onEscape, NO_ANCHOR } from '$lib/system/menu';
 	import { t } from '$lib/i18n.svelte';
 
+	let alive = true;
+	onDestroy(() => (alive = false));
+
 	let artist = $state<ArtistPage | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
@@ -59,15 +65,32 @@
 	let heroShown = $state(true);
 	// The artist's own colour, read from their picture, washes the top of the page.
 	let tint = $state<string | null>(null);
+	let lastTintUrl = '';
 	$effect(() => {
 		const src = artist?.avatar ?? artist?.thumbnail;
-		tint = null;
-		if (!src) return;
-		let alive = true;
-		artworkAccent(thumb(src, 120)!).then((raw) => {
-			if (alive && raw) tint = toAccent(raw, document.documentElement.classList.contains('dark'));
-		});
-		return () => (alive = false);
+		const dark = mode.current === 'dark';
+		const url = src ? thumb(src, 120) : undefined;
+		if (!url) {
+			lastTintUrl = '';
+			tint = null;
+			return;
+		}
+		if (url !== lastTintUrl) {
+			lastTintUrl = url;
+			tint = null;
+		}
+		let activeEffect = true;
+		artworkAccent(url)
+			.then((raw) => {
+				if (!activeEffect) return;
+				tint = raw ? toAccent(raw, dark) : null;
+			})
+			.catch(() => {
+				if (activeEffect) tint = null;
+			});
+		return () => {
+			activeEffect = false;
+		};
 	});
 	const nowId = $derived(playback.now?.videoId);
 	// Saved to the library on this machine (the signed-out counterpart of subscribing).
@@ -89,16 +112,16 @@
 		appearsOn = getCached<BrowseItem[]>(`appears:${cid}`) ?? [];
 		try {
 			const fresh = await api.getArtist(cid);
-			if (cid !== id) return; // superseded by navigation — drop the stale response
+			if (!alive || cid !== id) return; // superseded by navigation — drop the stale response
 			artist = fresh;
 			subscribed = fresh.subscribed;
 			putCached(key, fresh);
 			if (!appearsOn.length) loadAppearsOn(cid, fresh);
 		} catch (e) {
-			if (cid !== id) return;
+			if (!alive || cid !== id) return;
 			if (!hit) error = String(e);
 		} finally {
-			if (cid === id) loading = false;
+			if (alive && cid === id) loading = false;
 		}
 	}
 
@@ -109,7 +132,7 @@
 		try {
 			const own = new Set(a.sections.flatMap((s) => s.items.map((i) => i.id)));
 			const items = await api.getArtistAppearsOn(cid, a.topSongsId);
-			if (cid !== id) return;
+			if (!alive || cid !== id) return;
 			appearsOn = items.filter((i) => !own.has(i.id));
 			putCached(`appears:${cid}`, appearsOn);
 		} catch {}
@@ -146,18 +169,19 @@
 		const pid = artist.topSongsId;
 		if (pid) {
 			const cid = id;
+			const item = asItem();
 			shuffleBusy = true;
 			try {
 				const key = `playlist:${pid}`;
 				const pl = getCached<PlaylistPage>(key) ?? (await api.getPlaylist(pid));
-				if (cid !== id) return; // navigated away mid-fetch
+				if (!alive || cid !== id) return; // navigated away mid-fetch
 				putCached(key, pl);
 				if (pl.items.length) {
-					playFrom(asItem(), pl.items, null, pid, true, pl.continuation);
+					playFrom(item, pl.items, null, pid, true, pl.continuation);
 					return;
 				}
 			} catch (e) {
-				toast.error(String(e));
+				if (alive) toast.error(String(e));
 				return;
 			} finally {
 				shuffleBusy = false;
@@ -179,13 +203,13 @@
 		try {
 			await api.subscribe(who.channelId, next);
 			putCached(`artist:${cid}`, { ...who, subscribed: next }); // keep the cache truthful
-			if (cid === id) subscribed = next; // left and came back: `load` repainted the old answer
+			if (alive && cid === id) subscribed = next; // left and came back: `load` repainted the old answer
 			noteLibrary(item, next); // so every card's menu agrees the artist is in the library
 			toast.success(
 				next ? t('toasts.subscribed', { name: who.name ?? '' }) : t('toasts.unsubscribed')
 			);
 		} catch (e) {
-			if (cid === id) subscribed = !next; // revert, unless we've since left that artist
+			if (alive && cid === id) subscribed = !next; // revert, unless we've since left that artist
 			toast.error(String(e));
 		} finally {
 			subBusy = false;
@@ -230,7 +254,7 @@
 		<div aria-hidden="true" class="content-in pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]" style="background:linear-gradient(to bottom, color-mix(in oklab, {tint} 30%, transparent), transparent)"></div>
 	{/if}
 	<!-- Hero -->
-	<div use:heroParallax={(v) => (heroShown = v)} class="content-in relative mx-6 flex min-h-[17.5rem] flex-col justify-end overflow-hidden rounded-[1.25rem] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+	<div {@attach fromAction(heroParallax, () => ((v) => (heroShown = v)))} class="content-in relative mx-6 flex min-h-[17.5rem] flex-col justify-end overflow-hidden rounded-[1.25rem] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
 		{#if artist.thumbnail}
 			<img data-parallax src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
 		{/if}
@@ -315,7 +339,7 @@
 		</div>
 	</div>
 
-	<div use:scrollReveal class="content-in @container flex flex-col gap-8 p-6">
+	<div {@attach fromAction(scrollReveal)} class="content-in @container flex flex-col gap-8 p-6">
 		<ArtistYou {id} />
 		<!-- Wide enough, the top songs share their row with the first two shelves. -->
 		<div class="grid grid-cols-1 items-start gap-8 {artist.topSongs.length && artist.sections.length ? '@5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}">
@@ -326,14 +350,14 @@
 					{#if artist.topSongsId}
 						<button
 							class="min-w-0 cursor-pointer text-left hover:underline"
-							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
+							onclick={() => goto(`/playlist/${encodeURIComponent(artist!.topSongsId!)}`)}
 							title={t('common.see_all')}
 						>
 							<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
 						</button>
 						<button
 							class="flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
+							onclick={() => goto(`/playlist/${encodeURIComponent(artist!.topSongsId!)}`)}
 						>
 							{t('common.see_all')}
 							<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd h-3.5 w-3.5" />

@@ -57,8 +57,8 @@
 		<p class="-mt-0.5 mb-2.5 px-1 text-[13px] text-muted-foreground">{t('limusic.notes_hint')}</p>
 		<div data-settings-card class="divide-y divide-border/60 overflow-hidden rounded-xl border bg-card">
 			{#each notes as n (n.id)}
-				{@const b = badge(n)}
-				{@const cover = coverOf(n.video_id)}
+				{const b = $derived(badge(n))}
+				{const cover = $derived(coverOf(n.video_id))}
 				<div class="flex items-start gap-3 px-4 py-3">
 					<span class="mt-[18px] size-2 shrink-0 rounded-full {n.unread ? 'bg-primary' : ''}"></span>
 					{#if cover}
@@ -69,7 +69,7 @@
 							<span class="truncate text-sm font-semibold">{n.title}</span>
 							<span class="truncate text-[13px] text-muted-foreground">{n.artist}</span>
 							<span class="rounded-full px-2 py-px text-[11px] font-semibold {b.cls}">{t(b.key)}</span>
-							<span class="ml-auto text-xs text-muted-foreground">{ago(n.at, now, currentLocale.id)}</span>
+							<span class="ml-auto text-xs text-muted-foreground">{ago(n.at, now, currentLocale.tag)}</span>
 						</div>
 						<p class="mt-1 text-[13px] leading-relaxed {n.reason ? '' : 'text-muted-foreground'}">{body(n)}</p>
 					</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	import { onMount, untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
@@ -248,7 +249,7 @@
 {#snippet rows(list: QueueRow[], w: RowWindow)}
 	<!-- The padding stands in for the rows outside the window, so this block is exactly as tall as
 	     all of its rows. -->
-	<div use:staggerOnce role="list" style="padding-top:{w.padTop}px;padding-bottom:{w.padBottom}px">
+	<div {@attach fromAction(staggerOnce)} role="list" style="padding-top:{w.padTop}px;padding-bottom:{w.padBottom}px">
 		{#each list.slice(w.start, w.end) as { item, key, i } (key)}
 			<!-- data-row: what the scroller measures a row's real height from. `relative!` while
 			     windowed (#380): for each row the window drops, flip's `fix()` sets `position:

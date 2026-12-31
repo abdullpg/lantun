@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
+	import { onDestroy } from 'svelte';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { setWebPref } from '$lib/system/webprefs';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -35,16 +37,32 @@
 	let inviteInput = $state('');
 	let busy = $state(false);
 	let copied = $state<'' | 'code' | 'link'>('');
+	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+	onDestroy(() => clearTimeout(copyTimer));
+
+	function readStoredName(): string {
+		try {
+			return localStorage.getItem('lt_name') ?? '';
+		} catch {
+			return '';
+		}
+	}
 
 	// Seed inputs when the modal opens: remembered name + the persisted server URL. `serverUrl` is
 	// empty on the default server, which is the whole point: the address only appears once the user
 	// opens the panel below and asks for it.
 	$effect(() => {
 		if (ui.ltOpen) {
-			name = localStorage.getItem('lt_name') ?? '';
+			name = readStoredName();
 			serverUrl = lt.serverUrl;
 			showServer = false;
 			copied = '';
+			clearTimeout(copyTimer);
+			copyTimer = undefined;
+		} else {
+			clearTimeout(copyTimer);
+			copyTimer = undefined;
 		}
 	});
 
@@ -97,8 +115,13 @@
 		if (showServer && !serverUrl) serverUrl = lt.defaultServerUrl;
 	}
 
+	function run(p: Promise<unknown>) {
+		p.catch((e) => toast.error(String(e)));
+	}
+
 	async function host(e?: Event) {
 		e?.preventDefault();
+		if (busy) return;
 		if (!name.trim()) return toast.error(t('dialogs.listen_together.err_enter_name'));
 		const u = normalize(serverUrl);
 		busy = true;
@@ -106,6 +129,8 @@
 			if (u !== lt.serverUrl) await api.ltSetServerUrl(u);
 			rememberName();
 			await api.ltCreateRoom(name.trim());
+		} catch (err) {
+			toast.error(String(err));
 		} finally {
 			busy = false;
 		}
@@ -113,6 +138,7 @@
 
 	async function join(e?: Event) {
 		e?.preventDefault();
+		if (busy) return;
 		if (!name.trim()) return toast.error(t('dialogs.listen_together.err_enter_name'));
 		const parsed = parseInvite(inviteInput);
 		if (!parsed || !parsed.code) return toast.error(t('dialogs.listen_together.err_paste_code'));
@@ -124,20 +150,30 @@
 			if (server !== lt.serverUrl) await api.ltSetServerUrl(server);
 			rememberName();
 			await api.ltJoinRoom(parsed.code, name.trim());
+		} catch (err) {
+			toast.error(String(err));
 		} finally {
 			busy = false;
 		}
 	}
 
 	async function leave() {
-		await api.ltLeave();
+		try {
+			await api.ltLeave();
+		} catch (err) {
+			toast.error(String(err));
+		}
 	}
 
 	function copy(what: 'code' | 'link') {
 		copyText(what === 'link' ? inviteLink : invite).then(
 			() => {
 				copied = what;
-				setTimeout(() => (copied = ''), 1600);
+				clearTimeout(copyTimer);
+				copyTimer = setTimeout(() => {
+					copyTimer = undefined;
+					copied = '';
+				}, 1600);
 			},
 			() => toast.error(t('dialogs.listen_together.invite_copy_failed'))
 		);
@@ -178,7 +214,7 @@
 		{:else if !inRoom}
 			<!-- Setup: join with a code, or open a room of your own. -->
 			<div class="flex min-w-0 flex-col gap-5 pt-5">
-				<div use:slideMark class="seg flex rounded-full bg-muted p-1 text-sm [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)]">
+				<div {@attach fromAction(slideMark)} class="seg flex rounded-full bg-muted p-1 text-sm [--mark-bg:var(--background)] [--mark-shadow:0_2px_8px_rgb(0_0_0/0.25)]">
 					<button
 						type="button"
 						aria-pressed={mode === 'join'}
@@ -265,6 +301,7 @@
 										bind:value={serverUrl}
 										spellcheck={false}
 										class="font-mono text-xs"
+										aria-label={t('dialogs.listen_together.change_server')}
 										placeholder={t('dialogs.listen_together.sync_server_placeholder')}
 									/>
 									<div class="flex items-start justify-between gap-3">
@@ -384,10 +421,10 @@
 											{initial(p.username)}
 										</span>
 										<span class="min-w-0 flex-1 truncate text-sm">{p.username}</span>
-										<Button size="sm" onclick={() => api.ltApproveJoin(p.userId)}>
+										<Button size="sm" onclick={() => run(api.ltApproveJoin(p.userId))}>
 											{t('dialogs.listen_together.approve')}
 										</Button>
-										<Button size="sm" variant="ghost" onclick={() => api.ltRejectJoin(p.userId)}>
+										<Button size="sm" variant="ghost" onclick={() => run(api.ltRejectJoin(p.userId))}>
 											{t('dialogs.listen_together.decline')}
 										</Button>
 									</div>
@@ -433,14 +470,14 @@
 										<!-- Revealed on hover, but always in the tab order and always named. -->
 										<button
 											class="shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:shown group-hover:shown"
-											onclick={() => api.ltTransferHost(u.user_id)}
+											onclick={() => run(api.ltTransferHost(u.user_id))}
 										>
 											<HugeiconsIcon icon={Exchange01Icon} class="h-4 w-4" />
 											<span class="sr-only">{t('dialogs.listen_together.make_host')}</span>
 										</button>
 										<button
 											class="shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-destructive focus-visible:shown group-hover:shown"
-											onclick={() => api.ltKick(u.user_id)}
+											onclick={() => run(api.ltKick(u.user_id))}
 										>
 											<HugeiconsIcon icon={UserRemove01Icon} class="h-4 w-4" />
 											<span class="sr-only">{t('dialogs.listen_together.remove')}</span>
@@ -473,10 +510,10 @@
 												})}
 											</div>
 										</div>
-										<Button size="sm" onclick={() => api.ltApproveSuggestion(s.id)}>
+										<Button size="sm" onclick={() => run(api.ltApproveSuggestion(s.id))}>
 											{t('dialogs.listen_together.queue_it')}
 										</Button>
-										<Button size="sm" variant="ghost" onclick={() => api.ltRejectSuggestion(s.id)}>
+										<Button size="sm" variant="ghost" onclick={() => run(api.ltRejectSuggestion(s.id))}>
 											<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-4 w-4" />
 											<span class="sr-only">{t('dialogs.listen_together.dismiss')}</span>
 										</Button>
@@ -498,7 +535,7 @@
 								<Switch
 									size="sm"
 									checked={lt.autoAdmit}
-									onCheckedChange={(on) => api.ltSetAutoAdmit(on)}
+									onCheckedChange={(on) => run(api.ltSetAutoAdmit(on))}
 								/>
 								{t('dialogs.listen_together.auto_admit')}
 							</label>
@@ -509,13 +546,13 @@
 								<Switch
 									size="sm"
 									checked={lt.allowGuests}
-									onCheckedChange={(on) => api.ltSetAllowGuests(on)}
+									onCheckedChange={(on) => run(api.ltSetAllowGuests(on))}
 								/>
 								{t('dialogs.listen_together.allow_guests')}
 							</label>
 						</div>
 					{:else}
-						<Button variant="ghost" size="sm" onclick={() => api.ltRequestSync()}>
+						<Button variant="ghost" size="sm" onclick={() => run(api.ltRequestSync())}>
 							<HugeiconsIcon icon={RefreshIcon} class="h-4 w-4" />
 							{t('dialogs.listen_together.resync')}
 						</Button>

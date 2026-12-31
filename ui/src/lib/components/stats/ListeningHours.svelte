@@ -55,7 +55,7 @@
 	{#each ROWS as d (d)}
 		<span class="pr-2 text-xs text-muted-foreground">{shortDay.format(day(d))}</span>
 		{#each { length: 24 } as _, h (h)}
-			{@const secs = hours[d * 24 + h] ?? 0}
+			{const secs = $derived(hours[d * 24 + h] ?? 0)}
 			<div
 				class="aspect-square rounded-[3px] xl:rounded-[5px] {SHADES[heat(secs, max)]}"
 				title="{longDay.format(day(d))}, {hourFmt.format(day(d, h))} · {listened(secs, tag)}"

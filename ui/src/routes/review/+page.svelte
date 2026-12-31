@@ -244,7 +244,7 @@
 			.map(([k, key]) => t(key, { count: n(k) }));
 		if (renames.length) parts.push(t('review.sum_renamed'));
 		return parts.length
-			? new Intl.ListFormat(currentLocale.id, { style: 'narrow', type: 'unit' }).format(parts)
+			? new Intl.ListFormat(currentLocale.tag, { style: 'narrow', type: 'unit' }).format(parts)
 			: t('review.no_changes');
 	});
 
@@ -418,7 +418,7 @@
 		const ls = shown?.lines ?? [];
 		const from = ls[i]?.time_ms ?? 0;
 		const to = ls[i + 1]?.time_ms ?? ls[i]?.end_time_ms ?? from;
-		return new Intl.NumberFormat(currentLocale.id, { maximumFractionDigits: 1 }).format(Math.max(0, to - from) / 1000);
+		return new Intl.NumberFormat(currentLocale.tag, { maximumFractionDigits: 1 }).format(Math.max(0, to - from) / 1000);
 	}
 	function seekLine(l: api.LyricLine) {
 		if (l.time_ms === undefined || !open) return;
@@ -458,19 +458,19 @@
 	const wide = $derived(pageW === 0 || pageW >= 860);
 	/** Covers that did not load: the row shows a note instead. */
 	let noCover = $state<Record<string, true>>({});
-	const when = (item: api.LimusicQueueItem) => ago(item.created_at, Date.now() / 1000, currentLocale.id);
+	const when = (item: api.LimusicQueueItem) => ago(item.created_at, Date.now() / 1000, currentLocale.tag);
 	const length = (secs: number | null) =>
 		secs ? `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}` : '';
 	const shift = (ms: number) =>
 		t(ms > 0 ? 'review.change_later' : 'review.change_earlier', {
-			secs: new Intl.NumberFormat(currentLocale.id, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(ms) / 1000)
+			secs: new Intl.NumberFormat(currentLocale.tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(ms) / 1000)
 		});
 	const KEY =
 		'inline-flex h-5 min-w-[22px] items-center justify-center rounded-[6px] border border-b-[3px] bg-muted px-1.5 text-[11px] font-semibold text-foreground';
 </script>
 
 {#snippet cover(item: api.LimusicQueueItem, size: string, radius = 'rounded-lg')}
-	{@const src = coverOf(item.video_id)}
+	{const src = $derived(coverOf(item.video_id))}
 	<span class="flex shrink-0 items-center justify-center overflow-hidden bg-muted text-muted-foreground/20 {radius}" style="width:{size};height:{size}">
 		{#if src && !noCover[item.video_id]}
 			<img {src} alt="" class="size-full object-cover" draggable="false" loading="lazy" onerror={() => (noCover[item.video_id] = true)} />
@@ -725,7 +725,7 @@
 					<div class="px-6 pb-2.5">
 						<LimusicNotice
 							icon={ViewIcon}
-							title={t('review.taken', { name: taken.by, when: ago(taken.since, Date.now() / 1000, currentLocale.id) })}
+							title={t('review.taken', { name: taken.by, when: ago(taken.since, Date.now() / 1000, currentLocale.tag) })}
 						/>
 					</div>
 				{/if}

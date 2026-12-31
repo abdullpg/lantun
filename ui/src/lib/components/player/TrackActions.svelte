@@ -47,8 +47,7 @@
 				title={hint(t('common.like'), `${MOD}L`)}
 			>
 				<span
-					class="inline-flex"
-					class:animate-heart-pop={justLiked}
+					class={['inline-flex', { 'animate-heart-pop': justLiked }]}
 					onanimationend={() => (justLiked = false)}
 				>
 					<HugeiconsIcon

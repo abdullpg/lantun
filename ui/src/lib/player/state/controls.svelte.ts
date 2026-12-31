@@ -33,6 +33,8 @@ export function dragVolume(v: number) {
 /** Pointer released: always send the final value, pending frame or not. */
 export function commitVolume(v: number) {
 	fading?.stop(false);
+	clearTimeout(volSettle);
+	volSettle = undefined;
 	if (volFrame !== null) {
 		cancelAnimationFrame(volFrame);
 		volFrame = null;
@@ -77,6 +79,8 @@ let fading: ReturnType<typeof fadeSkip> | undefined;
 
 export function fadeOutAndSkip() {
 	if (fading) return; // already fading from a previous hold
+	// A pending nudge would fire mid-fade and cancel it: save the level now.
+	if (volSettle !== undefined) commitVolume(playback.volume);
 	const next = () => api.nextTrack().catch((e) => toast.error(String(e)));
 	if (playback.volume === 0) {
 		next();

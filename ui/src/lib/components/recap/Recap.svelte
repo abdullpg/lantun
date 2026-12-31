@@ -333,7 +333,7 @@
 		</div>
 	{:else}
 		{#key slide.id}
-			{@const Slide = slide.component}
+			{const Slide = $derived(slide.component)}
 			<section in:wipe out:hold class="absolute inset-0 z-[1] bg-(--bg)">
 				<CoverLight src={covers[index]} />
 				<div class="absolute inset-x-0 bottom-20 top-20 flex overflow-x-hidden overflow-y-auto">

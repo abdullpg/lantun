@@ -1,7 +1,5 @@
 <script lang="ts">
-	// The analyzer across the top (viz.ts draws it). It draws when the feed sends something, at most
-	// about 30 times a second, and runs no frame loop of its own: nothing happens while the music is
-	// silent or paused, or while nobody can see it (`active`).
+	import { fromAction } from 'svelte/attachments';
 	import { onMount, untrack } from 'svelte';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -18,11 +16,9 @@
 	import { t } from '$lib/i18n.svelte';
 	import { curve, type EqState } from '$lib/audio/eq-curve';
 
-	// `eq` is the equalizer being worked on: its response is drawn over the sound, its bands as dots.
 	let { active, eq = null, selected = -1, onHide }: { active: boolean; eq?: EqState | null; selected?: number; onHide: () => void } = $props();
 
 	const response = $derived(eq ? curve({ ...eq, on: true }, 48000, 200) : null);
-	// The full height is this many dB either side of 0.
 	const SPAN = 24;
 
 	function set(patch: Partial<VizSettings>) {
@@ -39,13 +35,12 @@
 
 	let canvas: HTMLCanvasElement;
 	let onScreen = $state(true);
-	// dBFS per band as last received; empty before the first frame.
 	let raw: number[] = [];
 	let values: number[] = [];
 	let peaks = noPeaks();
 	const follow = follower(() => s, () => motionMs(1) === 0);
 	let ink = '';
-	// Where the pointer is, 0..1 across.
+	let lineInk = '';
 	let hover = $state<number | null>(null);
 	let tip = $state('');
 
@@ -61,16 +56,21 @@
 
 	function paint() {
 		const ctx = canvas?.getContext('2d');
-		if (!ctx) return;
+		if (!canvas || !ctx) return;
 		const px = window.devicePixelRatio || 1;
 		const w = Math.round(canvas.clientWidth * px);
 		const h = Math.round(canvas.clientHeight * px);
+		if (!w || !h) return;
 		if (canvas.width !== w || canvas.height !== h) {
 			canvas.width = w;
 			canvas.height = h;
 		}
 		ctx.clearRect(0, 0, w, h);
-		ink ||= getComputedStyle(canvas).color;
+		if (!ink || !lineInk) {
+			const css = getComputedStyle(canvas);
+			ink = css.color;
+			lineInk = css.borderTopColor;
+		}
 		const bands = values.length ? values : bandFreqs(31).map(() => 0);
 		const held = s.peaks && peaks.db.length ? peaks.db.map((db) => level01(db, s.floor)) : null;
 		drawViz(ctx, w, h, bands, held, s, ink, px);
@@ -80,7 +80,7 @@
 	function overlay(ctx: CanvasRenderingContext2D, w: number, h: number, px: number, eq: EqState) {
 		const x = (f: number) => posOf(f, s.lo, s.hi) * w;
 		const y = (db: number) => h / 2 - (Math.min(SPAN, Math.max(-SPAN, db)) / SPAN) * (h / 2 - 8 * px);
-		const line = getComputedStyle(canvas).borderTopColor;
+		const line = lineInk;
 		ctx.save();
 		ctx.globalAlpha = 0.35;
 		ctx.strokeStyle = line;
@@ -114,7 +114,6 @@
 		if (!isSpectrum(db)) return;
 		const now = performance.now();
 		raw = db;
-		// Silence sends one frame and then nothing, so it is drawn as it is rather than eased into.
 		const silent = db.every((v) => v <= -90);
 		values = follow(db, now);
 		peaks = silent ? noPeaks() : stepPeaks(peaks.db.length === db.length ? peaks : noPeaks(), db, now);
@@ -133,7 +132,6 @@
 		};
 	});
 
-	// A changed look is painted at once, also while the music is paused.
 	$effect(() => {
 		void [response, selected, eq?.on];
 		untrack(paint);
@@ -141,7 +139,7 @@
 
 	$effect(() => {
 		void [s.style, s.height, s.peaks, s.color, s.custom, s.lo, s.hi, s.floor, s.grid, s.fill];
-		ink = '';
+		ink = lineInk = '';
 		untrack(() => {
 			if (raw.length) values = raw.map((v) => level01(v, s.floor));
 			paint();
@@ -153,9 +151,14 @@
 		ro.observe(canvas);
 		const io = new IntersectionObserver(([e]) => (onScreen = e.isIntersecting));
 		io.observe(canvas);
-		// A theme or accent change rewrites <html>'s attributes: read the colour again.
 		const mo = new MutationObserver(() => {
-			ink = '';
+			if (!canvas) return;
+			const css = getComputedStyle(canvas);
+			const nextInk = css.color;
+			const nextLineInk = css.borderTopColor;
+			if (nextInk === ink && nextLineInk === lineInk) return;
+			ink = nextInk;
+			lineInk = nextLineInk;
 			paint();
 		});
 		mo.observe(document.documentElement, { attributes: true });
@@ -176,6 +179,7 @@
 		role="presentation"
 		onpointermove={(e) => {
 			const box = e.currentTarget.getBoundingClientRect();
+			if (box.width <= 0) return;
 			hover = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
 			readout();
 		}}
@@ -199,7 +203,6 @@
 	</div>
 	<div class="relative mx-1 h-5 border-t text-[10px] leading-5 tabular-nums text-muted-foreground" aria-hidden="true">
 		{#each ticks as f, i (f)}
-			<!-- Every other label gives way in a narrow window. -->
 			<span
 				class="absolute {i % 2 ? 'hidden @2xl:inline' : ''} {i === 0 ? '' : posOf(f, s.lo, s.hi) > 0.97 ? '-translate-x-full' : '-translate-x-1/2'}"
 				style="left:{posOf(f, s.lo, s.hi) * 100}%">{hz(f)}</span
@@ -226,7 +229,7 @@
 		<Popover.Content align="end" class="max-h-[var(--bits-popover-content-available-height)] w-72 gap-3 overflow-y-auto" data-keeps-focus>
 			<div class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-muted-foreground">{t('audio.viz.style')}</span>
-				<div use:slideMark data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.style')}>
+				<div {@attach fromAction(slideMark)} data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.style')}>
 					{#each VIZ_STYLES as style (style)}
 						<button type="button" class={chip(s.style === style)} aria-pressed={s.style === style} onclick={() => set({ style })}>
 							{t(`audio.viz.styles.${style}`)}
@@ -264,7 +267,7 @@
 			</div>
 			<div class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-muted-foreground">{t('audio.viz.detail')}</span>
-				<div use:slideMark data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.detail')}>
+				<div {@attach fromAction(slideMark)} data-chips class="flex flex-wrap gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.detail')}>
 					{#each [false, true] as fine (fine)}
 						<button type="button" class={chip(detail.fine === fine)} aria-pressed={detail.fine === fine} onclick={() => setSpectrumDetail(fine)}>
 							{t(fine ? 'audio.viz.fine' : 'audio.viz.coarse')}
@@ -275,7 +278,7 @@
 			</div>
 			<div class="flex items-center justify-between gap-2 text-xs font-medium">
 				<span class="text-muted-foreground">{t('audio.viz.floor')}</span>
-				<div use:slideMark data-chips class="flex gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.floor')}>
+				<div {@attach fromAction(slideMark)} data-chips class="flex gap-1 [--mark-bg:color-mix(in_oklab,var(--primary)_16%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]" role="group" aria-label={t('audio.viz.floor')}>
 					{#each VIZ_FLOORS as floor (floor)}
 						<button type="button" class={chip(s.floor === floor)} aria-pressed={s.floor === floor} onclick={() => set({ floor })}>{floor} dB</button>
 					{/each}

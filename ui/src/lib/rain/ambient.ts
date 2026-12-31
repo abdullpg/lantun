@@ -176,19 +176,40 @@ export function createGlow(canvas: HTMLCanvasElement) {
 	let failed: string | undefined;
 
 	function program(fs: string) {
-		const p = gl.createProgram()!;
+		const p = gl.createProgram();
+		if (!p) {
+			failed ??= 'shader: could not create program';
+			return null;
+		}
+		const shaders: WebGLShader[] = [];
 		for (const [type, src] of [
 			[gl.VERTEX_SHADER, VERT],
 			[gl.FRAGMENT_SHADER, fs]
 		] as const) {
-			const s = gl.createShader(type)!;
+			const s = gl.createShader(type);
+			if (!s) {
+				failed ??= 'shader: could not create shader';
+				for (const old of shaders) gl.deleteShader(old);
+				gl.deleteProgram(p);
+				return null;
+			}
 			gl.shaderSource(s, src);
 			gl.compileShader(s);
+			if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+				failed ??= `shader compile: ${gl.getShaderInfoLog(s)}`;
+				gl.deleteShader(s);
+				for (const old of shaders) gl.deleteShader(old);
+				gl.deleteProgram(p);
+				return null;
+			}
 			gl.attachShader(p, s);
+			shaders.push(s);
 		}
 		gl.linkProgram(p);
+		for (const s of shaders) gl.deleteShader(s);
 		if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
 			failed ??= `shader: ${gl.getProgramInfoLog(p)}`;
+			gl.deleteProgram(p);
 			return null;
 		}
 		const locs = new Map<string, WebGLUniformLocation | null>();
@@ -198,15 +219,22 @@ export function createGlow(canvas: HTMLCanvasElement) {
 		};
 		return { p, u };
 	}
+
 	const project = program(PROJECT);
 	const blur = program(BLUR_FS);
 	const final = program(FINAL);
-	if (!project || !blur || !final) return failed!;
-	gl.bindVertexArray(gl.createVertexArray());
+	if (!project || !blur || !final) {
+		if (project) gl.deleteProgram(project.p);
+		if (blur) gl.deleteProgram(blur.p);
+		if (final) gl.deleteProgram(final.p);
+		return failed ?? 'shader init failed';
+	}
+	const vao = gl.createVertexArray();
+	gl.bindVertexArray(vao);
 
 	// Half floats where they can be drawn into: the blend's small steps stay exact, and a dark
 	// gradient keeps its low bits until the dither. RGBA8 is fine without, just less smooth.
-	const half = !!gl.getExtension('EXT_color_buffer_float');
+	let useHalf = !!gl.getExtension('EXT_color_buffer_float');
 	function texture(w: number, h: number) {
 		const t = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, t);
@@ -214,11 +242,15 @@ export function createGlow(canvas: HTMLCanvasElement) {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+		if (useHalf) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
 		else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 		const fb = gl.createFramebuffer()!;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+		if (useHalf && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+			useHalf = false;
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		}
 		return { t, fb };
 	}
 
@@ -231,6 +263,7 @@ export function createGlow(canvas: HTMLCanvasElement) {
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 	let srcW = 0;
 	let srcH = 0;
+	let disposed = false;
 
 	const k = kernel(CELLS);
 	gl.useProgram(blur.p);
@@ -258,9 +291,11 @@ export function createGlow(canvas: HTMLCanvasElement) {
 
 	function freeCells() {
 		if (!cells) return;
-		for (const x of [cells.a, cells.b, ...cells.acc, cells.wa, cells.wb]) {
-			gl.deleteTexture(x.t);
-			gl.deleteFramebuffer(x.fb);
+		if (!gl.isContextLost()) {
+			for (const x of [cells.a, cells.b, ...cells.acc, cells.wa, cells.wb]) {
+				gl.deleteTexture(x.t);
+				gl.deleteFramebuffer(x.fb);
+			}
 		}
 		cells = null;
 	}
@@ -280,14 +315,17 @@ export function createGlow(canvas: HTMLCanvasElement) {
 		/** Take a new frame. False when there is none to take: a `<video>` with no picture yet, or
 		 *  one loaded without CORS (the setting was turned on mid-video and it hasn't reloaded). */
 		frame(f: HTMLVideoElement | Pixels): boolean {
-			const [w, h] = f instanceof HTMLVideoElement ? [f.videoWidth, f.videoHeight] : [f.w, f.h];
+			if (disposed || gl.isContextLost()) return false;
+			const isVideo = f instanceof HTMLVideoElement;
+			const [w, h] = isVideo ? [f.videoWidth, f.videoHeight] : [f.w, f.h];
 			if (!w || !h) return false;
+			if (!isVideo && f.rgba.byteLength < w * h * 4) return false;
 			bind(0, src);
 			// Both end up bottom row first, the way GL reads a texture.
-			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, f instanceof HTMLVideoElement);
+			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, isVideo);
 			const same = w === srcW && h === srcH;
 			try {
-				if (f instanceof HTMLVideoElement) {
+				if (isVideo) {
 					if (same) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, f);
 					else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, f);
 				} else if (same) {
@@ -308,17 +346,20 @@ export function createGlow(canvas: HTMLCanvasElement) {
 		 *  `hole` clear. `dt` is seconds since the last draw, for the blend; 0 snaps to the frame.
 		 *  Everything in canvas pixels. */
 		draw(at: { pic: Box; hole: Box | null; radius: number }, dt: number) {
+			if (disposed || gl.isContextLost()) return;
+			const cw = canvas.width;
+			const ch = canvas.height;
+			if (cw < 1 || ch < 1) return;
 			const { pic, hole, radius } = at;
 			if (pic.w < 2 || pic.h < 2) {
 				// No picture on screen (the column is hidden at this width): no glow around it either.
 				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				gl.viewport(0, 0, cw, ch);
 				gl.clearColor(0, 0, 0, 0);
 				gl.clear(gl.COLOR_BUFFER_BIT);
 				return;
 			}
-			if (!srcW) return;
-			const cw = canvas.width;
-			const ch = canvas.height;
+			if (!srcW || !srcH) return;
 			const cell = (pic.h * BLUR) / CELLS;
 			const gw = Math.max(2, Math.ceil(cw / cell));
 			const gh = Math.max(2, Math.ceil(ch / cell));
@@ -391,7 +432,17 @@ export function createGlow(canvas: HTMLCanvasElement) {
 
 		/** Give the GPU memory back now rather than whenever the canvas is collected. */
 		destroy() {
-			gl.getExtension('WEBGL_lose_context')?.loseContext();
+			if (disposed) return;
+			disposed = true;
+			freeCells();
+			if (!gl.isContextLost()) {
+				gl.deleteTexture(src);
+				if (vao) gl.deleteVertexArray(vao);
+				gl.deleteProgram(project.p);
+				gl.deleteProgram(blur.p);
+				gl.deleteProgram(final.p);
+				gl.getExtension('WEBGL_lose_context')?.loseContext();
+			}
 		}
 	};
 }

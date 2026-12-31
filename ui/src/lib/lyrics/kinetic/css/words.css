@@ -1,10 +1,10 @@
-/* Flying letters. */
+/* Flying letters, reel, turn/rotor, paragraph, and pop. */
 .kx .kx-ch {
 	display: inline-block;
 	white-space: pre;
 }
 .kx .kx-letters .kx-odd {
-	color: var(--primary);
+	color: oklch(0.84 0.14 var(--kx-h));
 }
 
 /* Reel */
@@ -21,8 +21,6 @@
 	background: var(--kx-box);
 	rotate: -1.5deg;
 }
-
-/* A new verse, a new face. */
 .kx .kx-reel.kx-face-1 {
 	font: var(--kx-weight, 400) min(20cqw, 38cqh) / 1.08 var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
 	letter-spacing: 0;
@@ -33,7 +31,7 @@
 	letter-spacing: -0.01em;
 }
 
-/* Turn */
+/* Turn / Rotor (level-up: 6 variasi tipografi responsif) */
 .kx .kx-world {
 	position: absolute;
 	top: 50%;
@@ -51,6 +49,7 @@
 	font: 800 min(7cqw, 14cqh) / 1 var(--kx-lyric, 'Kx Grot', var(--font-heading));
 	letter-spacing: -0.035em;
 	color: var(--foreground);
+	text-shadow: 0 0.06em 0.24em rgb(0 0 0 / 0.35);
 }
 .kx .kx-turn.kx-second {
 	color: var(--primary);
@@ -63,8 +62,29 @@
 .kx .kx-turn.kx-accent {
 	font-family: var(--kx-lyric, 'Kx Fat', var(--kx-display));
 	font-weight: var(--kx-weight, 400);
+	font-style: italic;
 	font-size: min(10cqw, 20cqh);
 	color: var(--primary);
+}
+.kx .kx-turn.kx-outline {
+	font: 900 min(9.5cqw, 19cqh) / 0.96 var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
+	text-transform: uppercase;
+	color: transparent;
+	-webkit-text-stroke: 0.03em var(--foreground);
+	text-shadow: none;
+}
+.kx .kx-turn.kx-tag .kx-face {
+	padding: 0.06em 0.28em;
+	border-radius: 0.14em;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	text-shadow: none;
+}
+.kx .kx-turn.kx-wide {
+	font: 900 min(8.2cqw, 16cqh) / 0.98 var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
+	font-stretch: 122%;
+	text-transform: uppercase;
+	letter-spacing: -0.02em;
 }
 
 /* Paragraph */
@@ -105,7 +125,13 @@
 	background: var(--primary);
 }
 
-/* Pop */
+/* Pop (natural elevation, scrim kontras tinggi di semua thumbnail lagu, nol neon generik) */
+.kx .kx-pop-scrim {
+	position: absolute;
+	inset: -15%;
+	pointer-events: none;
+	background: radial-gradient(66% 60% at 50% 50%, rgb(10 9 14 / 0.52), rgb(10 9 14 / 0.22) 60%, transparent 90%);
+}
 .kx .kx-mid {
 	position: absolute;
 	inset: 0;
@@ -121,13 +147,12 @@
 	font-weight: 800;
 	letter-spacing: -0.03em;
 	line-height: 1.1;
-	color: var(--foreground);
+	color: #f8f6f2;
+	text-shadow: 0 0.07em 0.3em rgb(0 0 0 / 0.48);
 }
 .kx .kx-solid > span {
-	font-size: min(24cqw, 52cqh);
-	color: var(--primary);
-}
-.kx .kx-solid > span {
+	font-size: min(23cqw, 50cqh);
+	color: oklch(0.86 0.12 var(--kx-h));
 	font-family: var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
 	font-weight: var(--kx-weight, 400);
 	letter-spacing: 0;
@@ -149,32 +174,31 @@
 	width: 100%;
 	translate: 0 -50%;
 	font-family: var(--kx-lyric, 'Kx Grot', var(--font-heading));
-	/* Short of the height, with the camera's push and slant still to come. */
 	font-size: min(11cqw, calc(56cqh / var(--rows, 1)));
 	font-weight: 800;
 	letter-spacing: -0.03em;
 	line-height: 1.08;
 	text-transform: uppercase;
-	color: var(--foreground);
+	color: #f8f6f2;
+	text-shadow: 0 0.06em 0.28em rgb(0 0 0 / 0.46);
 }
 .kx .kx-phrase {
 	width: max-content;
 	margin-inline: auto;
 	white-space: nowrap;
-	font-size: 1.28em;
+	font-size: 1.24em;
 }
 .kx .kx-phrase:nth-child(even) {
-	translate: 0.5em 0;
-	font-size: 0.82em;
+	translate: 0.45em 0;
+	font-size: 0.84em;
 	font-family: var(--kx-lyric, 'Kx Fat', var(--kx-display));
 	font-weight: var(--kx-weight, 400);
-	color: var(--primary);
+	color: oklch(0.86 0.12 var(--kx-h));
 }
 .kx .kx-phrase span {
 	display: inline-block;
 	opacity: 0;
 }
-/* Each phrase on its own torn strip, slapped down askew. */
 .kx .kx-strips {
 	font-family: var(--kx-lyric, 'Kx Poster', 'Kx Grot', var(--font-heading));
 	font-weight: var(--kx-weight, 400);
@@ -183,18 +207,20 @@
 	line-height: 1.2;
 }
 .kx .kx-strips .kx-phrase {
-	padding: 0 0.1em 0 0.3em;
-	rotate: -2.5deg;
+	padding: 0 0.16em 0 0.3em;
+	rotate: -2deg;
 	clip-path: polygon(0 4%, 100% 0, 98.5% 96%, 1% 100%);
+	text-shadow: none;
 }
 .kx .kx-strips .kx-phrase.kx-on {
-	background: var(--primary);
-	color: var(--primary-foreground);
+	background: oklch(0.82 0.13 var(--kx-h));
+	color: #121014;
+	box-shadow: 0 0.14em 0.4em rgb(0 0 0 / 0.35);
 }
 .kx .kx-strips .kx-phrase.kx-on:nth-child(even) {
-	rotate: 3deg;
-	background: var(--foreground);
-	color: var(--kx-bg);
+	rotate: 2.4deg;
+	background: #f5f2eb;
+	color: #141216;
 }
 .kx .kx-tall {
 	display: inline-block;

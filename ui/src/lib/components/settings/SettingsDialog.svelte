@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	import { tick, untrack, onDestroy, type Snippet } from 'svelte';
 	import { save } from '@tauri-apps/plugin-dialog';
@@ -996,7 +997,7 @@
 <!-- A result's title with the first word of the query marked. Only where lowercasing kept the
      length, or the slice would land off by a letter. -->
 {#snippet marked(text: string)}
-	{@const i = text.length === text.toLowerCase().length ? text.toLowerCase().indexOf(firstTerm) : -1}
+	{const i = $derived(text.length === text.toLowerCase().length ? text.toLowerCase().indexOf(firstTerm) : -1)}
 	{#if i < 0}{text}{:else}{text.slice(0, i)}<mark class="rounded-[3px] bg-primary/25 text-foreground"
 			>{text.slice(i, i + firstTerm.length)}</mark
 		>{text.slice(i + firstTerm.length)}{/if}
@@ -1071,12 +1072,12 @@
 				</div>
 				<nav
 					class="min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [--mark-bg:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
-					use:slideMark
+					{@attach fromAction(slideMark)}
 				>
 					{#each GROUPS as g (g.id)}
 						<h3 class="px-2.5 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">{g.label}</h3>
 						{#each g.tabs as tb (tb.id)}
-							{@const active = !searching && tab === tb.id}
+							{const active = $derived(!searching && tab === tb.id)}
 							<button
 								onclick={() => {
 									tab = tb.id;
@@ -1209,7 +1210,7 @@
 				     be laid out against the dialog, outside this pane, and make the overflow-hidden dialog
 				     scrollable. scrollIntoView then scrolls the dialog too and clips its rail (#406). -->
 				<div class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-4">
-					<div use:staggerOnce class="{tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}">
+					<div {@attach fromAction(staggerOnce)} class="{tab === 'hotkeys' ? '' : 'mx-auto max-w-2xl'}">
 					{#if !loaded}
 						<p class="text-sm text-muted-foreground">{t('common.loading')}</p>
 						{:else if tab === 'account'}
@@ -2248,13 +2249,13 @@
 {/snippet}
 
 {#snippet karaokeModelBelow()}
-	{@const currentModelSt = karaokeModels[karaokeSelection.model] ?? karaokeModels.light}
-	{@const sizeStr = tierMB(karaokeSelection.model)}
-	{@const downloadedStr = (currentModelSt.downloaded / 1048576).toFixed(1)}
-	{@const totalStr = (currentModelSt.total / 1048576).toFixed(1)}
-	{@const anyDownloading = Object.values(karaokeModels).some((m) => m.downloading)}
-	{@const isDisabled = playback.karaoke || anyDownloading}
-	{@const disableReason = playback.karaoke ? t('karaoke.settings.delete_in_use') : anyDownloading ? t('karaoke.settings.delete_in_use') : ''}
+	{const currentModelSt = $derived(karaokeModels[karaokeSelection.model] ?? karaokeModels.light)}
+	{const sizeStr = $derived(tierMB(karaokeSelection.model))}
+	{const downloadedStr = $derived((currentModelSt.downloaded / 1048576).toFixed(1))}
+	{const totalStr = $derived((currentModelSt.total / 1048576).toFixed(1))}
+	{const anyDownloading = $derived(Object.values(karaokeModels).some((m) => m.downloading))}
+	{const isDisabled = $derived(playback.karaoke || anyDownloading)}
+	{const disableReason = $derived(playback.karaoke ? t('karaoke.settings.delete_in_use') : anyDownloading ? t('karaoke.settings.delete_in_use') : '')}
 	<div class="flex items-center justify-between pt-1">
 		<span class="text-xs text-muted-foreground flex items-center gap-2">
 			{#if currentModelSt.installed}

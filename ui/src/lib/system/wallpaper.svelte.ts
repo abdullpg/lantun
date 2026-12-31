@@ -23,6 +23,8 @@ const INK = [
 	'--font-sans'
 ];
 
+let coverScratch: HTMLCanvasElement | null = null;
+
 async function carried(url: string): Promise<string> {
 	const src = thumb(url, 600);
 	if (!src) return url;
@@ -31,12 +33,18 @@ async function carried(url: string): Promise<string> {
 		img.crossOrigin = 'anonymous';
 		img.src = src;
 		await img.decode();
+		if (!img.naturalWidth || !img.naturalHeight) return url;
 		const k = Math.min(1, 720 / img.naturalWidth);
-		const canvas = document.createElement('canvas');
-		canvas.width = Math.round(img.naturalWidth * k);
-		canvas.height = Math.round(img.naturalHeight * k);
-		canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-		return canvas.toDataURL('image/jpeg', 0.86);
+		const w = Math.max(1, Math.round(img.naturalWidth * k));
+		const h = Math.max(1, Math.round(img.naturalHeight * k));
+		coverScratch ??= document.createElement('canvas');
+		coverScratch.width = w;
+		coverScratch.height = h;
+		const ctx = coverScratch.getContext('2d');
+		if (!ctx) return url;
+		ctx.clearRect(0, 0, w, h);
+		ctx.drawImage(img, 0, 0, w, h);
+		return coverScratch.toDataURL('image/jpeg', 0.86);
 	} catch {
 		return url;
 	}
@@ -50,12 +58,12 @@ export function serveWallpaper(): () => void {
 		$effect(() => {
 			if (!on) return;
 			wallStart(appearance.wallKey).catch((e) => toast.error(String(e)));
-			return () => void wallStop();
+			return () => void wallStop().catch(() => {});
 		});
 		$effect(() => {
 			if (!on || !appearance.wallDesktop) return;
 			wallDesktop(appearance.wallKey).catch((e) => toast.error(String(e)));
-			return () => void wallDesktop(null);
+			return () => void wallDesktop(null).catch(() => {});
 		});
 		// Kirim spektrum juga saat `theaterEffects` aktif agar aurora & bass bloom ikut berdenyut di wallpaper.
 		const audible = $derived(
@@ -71,7 +79,7 @@ export function serveWallpaper(): () => void {
 			const ask = () =>
 				wallWatchers().then(
 					(n) => {
-						if (alive && n > 0 !== sending) void wallListen((sending = n > 0));
+						if (alive && n > 0 !== sending) void wallListen((sending = n > 0)).catch(() => {});
 					},
 					() => {}
 				);
@@ -80,21 +88,29 @@ export function serveWallpaper(): () => void {
 			return () => {
 				alive = false;
 				clearInterval(timer);
-				if (sending) void wallListen(false);
+				if (sending) void wallListen(false).catch(() => {});
 			};
 		});
 		$effect(() => {
 			const now = playback.now;
 			if (!on || !now || nowLyrics.id === now.videoId) return;
+			let alive = true;
+			const videoId = now.videoId;
 			lyricsFor(now).then(
-				(l) => setNowLyrics(now.videoId, l),
-				() => setNowLyrics(now.videoId, null)
+				(l) => alive && playback.now?.videoId === videoId && setNowLyrics(videoId, l),
+				() => alive && playback.now?.videoId === videoId && setNowLyrics(videoId, null)
 			);
+			return () => {
+				alive = false;
+			};
 		});
 		let cover = $state<{ from: string; data: string } | null>(null);
 		$effect(() => {
 			const url = on ? playback.now?.thumbnail : undefined;
-			if (!url) return;
+			if (!url) {
+				cover = null;
+				return;
+			}
 			let alive = true;
 			carried(url).then((data) => alive && (cover = { from: url, data }));
 			return () => {
@@ -112,16 +128,20 @@ export function serveWallpaper(): () => void {
 			return () => seen.disconnect();
 		});
 		$effect(() => {
-			if (!on) return;
+			if (!on) {
+				sent = '';
+				return;
+			}
 			void themed;
 			const now = playback.now;
 			const root = getComputedStyle(document.documentElement);
 			const { className, dataset } = document.documentElement;
 			const above = (screen as Screen & { availTop?: number }).availTop ?? 0;
+			const screenH = screen.height || 1;
 			const state = {
 				covered: {
-					top: above / screen.height,
-					bottom: Math.max(0, screen.height - screen.availHeight - above) / screen.height
+					top: above / screenH,
+					bottom: Math.max(0, screenH - screen.availHeight - above) / screenH
 				},
 				root: {
 					className,
@@ -174,12 +194,12 @@ export function serveWallpaper(): () => void {
 			const frame = JSON.stringify(state);
 			if (frame === sent) return;
 			sent = frame;
-			void wallPublish('state', frame);
+			void wallPublish('state', frame).catch(() => {});
 		});
 		$effect(() => {
 			if (!on) return;
 			const { paused, position, speed, duration } = playback;
-			void wallPublish('clock', JSON.stringify({ paused, position, speed, duration }));
+			void wallPublish('clock', JSON.stringify({ paused, position, speed, duration })).catch(() => {});
 		});
 	});
 }

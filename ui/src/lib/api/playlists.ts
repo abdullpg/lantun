@@ -62,7 +62,7 @@ export const subscribe = (channelId: string, subscribed: boolean) =>
 	online<void>('subscribe', { channelId, subscribed });
 /** Add a song to Library ▸ Songs, or take it out. `token` is `SongItem.library.add_token` /
  *  `.remove_token`; YouTube mints them per row, so they come from the list the song was shown in. */
-export const setSongSaved = (token: string) => invoke<void>('set_song_saved', { token });
+export const setSongSaved = (token: string) => online<void>('set_song_saved', { token }, false);
 /** Save an album to the library (or remove it). `playlistId` is `AlbumPage.playlistId`. */
 export const setAlbumSaved = (playlistId: string, saved: boolean) =>
-	invoke<void>('set_album_saved', { playlistId, saved });
+	online<void>('set_album_saved', { playlistId, saved }, false);

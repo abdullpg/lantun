@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { view as view_ } from '$lib/system/video.svelte';
 	import { spin, tuck } from '$lib/motion/spin';
 	import { onMount, untrack } from 'svelte';
@@ -623,7 +624,7 @@
 				<!-- The Song/Video switch. The way out is the player bar's chevron, E or Esc. -->
 				{#if canSwitch()}
 					<div data-reveal="0" class="flex h-9 shrink-0 items-center justify-center">
-						<div use:slideMark class="seg flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
+						<div {@attach fromAction(slideMark)} class="seg flex rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" data-np-keep>
 							{@render mode(false, t('player.song'))}
 							{@render mode(true, t('player.video'))}
 						</div>
@@ -658,7 +659,7 @@
 								></div>
 							{/if}
 							{#if appearance.vinyl && !showVideo()}
-								<div aria-hidden="true" use:spin={!playback.paused && view_.visible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
+								<div aria-hidden="true" {@attach fromAction(spin, () => !playback.paused && view_.visible)} {@attach fromAction(tuck, () => playback.now?.videoId)} data-spinning={!playback.paused || undefined} class="stage-vinyl pointer-events-none absolute top-2 -right-[22%] -z-[5] rounded-full"></div>
 							{/if}
 							{#if volFlash}{@render volPlate()}{/if}
 							{@render picture()}
@@ -752,8 +753,7 @@
 										aria-pressed={playback.rating === 'like'}
 									>
 										<span
-											class="inline-flex"
-											class:animate-heart-pop={justLiked}
+											class={['inline-flex', { 'animate-heart-pop': justLiked }]}
 											onanimationend={() => (justLiked = false)}
 										>
 											<HugeiconsIcon

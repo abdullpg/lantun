@@ -4,7 +4,7 @@ import * as api from '../../api';
 import type { Rating, SongItem } from '../../api';
 import { t } from '../../i18n.svelte';
 import { LIBRARY_SONGS_KEY, invalidateCached } from '../../library/pagecache';
-import { library, noteSavedIn, noteUnsavedFrom, savedIn } from './library.svelte';
+import { noteSavedIn, noteUnsavedFrom, savedIn } from './library.svelte';
 import { playback } from './now.svelte';
 import { auth } from './session.svelte';
 import { toast } from './toasts.svelte';
@@ -101,11 +101,11 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
  *  every upcoming copy of it from the queue (back to front, so the indices stay valid).
  *  Already-played entries stay: the history is what happened, not what you'd pick again. */
 async function dropDisliked(videoId: string) {
-	const { items, currentIndex } = playback.queue;
 	// Removals first, and only above the playing row, so `currentIndex` never shifts under us and
 	// the skip lands on a track that survived. Sequential: each one renumbers the backend's queue.
-	for (let i = items.length - 1; i > currentIndex; i--) {
-		if (items[i]?.video_id === videoId) await api.removeFromQueue(i).catch(() => {});
+	// The queue is read again at every step: a skip or a reorder can land during an await.
+	for (let i = playback.queue.items.length - 1; i > playback.queue.currentIndex; i--) {
+		if (playback.queue.items[i]?.video_id === videoId) await api.removeFromQueue(i).catch(() => {});
 	}
 	if (playback.now?.videoId === videoId) api.nextTrack().catch((e) => toast.error(String(e)));
 }
@@ -229,4 +229,13 @@ export async function toggleSongLibrary(song: SongItem): Promise<void> {
  *  One call either way: YouTube's states are exclusive, so a dislike un-likes on its own. */
 export function toggleRating(song: SongItem, want: 'like' | 'dislike') {
 	return rate(song, ratingOf(song) === want ? 'indifferent' : want);
+}
+
+/** Drop every account-scoped rating and song-library override on sign-out or account switch. */
+export function resetRatingsForAccount(): void {
+	for (const k in ratings) delete ratings[k];
+	for (const k in songLibrary) delete songLibrary[k];
+	for (const k in lookedUp) delete lookedUp[k];
+	for (const k in lookingUp) delete lookingUp[k];
+	playback.rating = 'indifferent';
 }

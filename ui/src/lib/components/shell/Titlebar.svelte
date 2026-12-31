@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { slideMark } from '$lib/motion/slidemark';
 	// The top capsule: the window's title bar and the app's navigation in one. The window runs
 	// undecorated by default (tauri.conf `decorations: false`); with a system frame (`win.chrome`,
@@ -250,7 +251,7 @@
 			<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} class="ico-fwd size-4" />
 		</button>
 
-		<nav use:slideMark data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
+		<nav {@attach fromAction(slideMark)} data-tauri-drag-region class="ml-1 flex shrink-0 items-center gap-0.5 [--mark-bg:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--mark-shadow:inset_0_1px_0_rgb(255_255_255/0.18)]">
 			{#each nav as n (n.href)}
 				<a
 					href={n.href}

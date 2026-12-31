@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -37,14 +37,19 @@
 	let confirmDelete = $state<DraftSummary | null>(null);
 	let pageIndex = $state(0);
 	let loadSeq = 0;
+	let refreshSeq = 0;
 	let wasOpen = false;
+
+	onDestroy(() => {
+		loadSeq++;
+		refreshSeq++;
+	});
 
 	const totalPages = $derived(Math.max(1, Math.ceil(drafts.length / PAGE_SIZE)));
 	const pageDrafts = $derived(
 		drafts.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE)
 	);
 
-	/** "3:21" / "1:02:03" in seconds. */
 	function clockSecs(d?: string): number {
 		const parts = (d ?? '').split(':').map(Number);
 		return parts.length && !parts.some(Number.isNaN) ? parts.reduce((a, b) => a * 60 + b, 0) : 0;
@@ -66,7 +71,9 @@
 	}
 
 	async function refreshDrafts() {
+		const seq = ++refreshSeq;
 		const list = listDrafts(await api.lyricDrafts().catch(() => []));
+		if (seq !== refreshSeq) return;
 		drafts = list;
 		pageIndex = Math.min(pageIndex, Math.max(0, Math.ceil(list.length / PAGE_SIZE) - 1));
 	}
@@ -78,11 +85,13 @@
 					wasOpen = true;
 					pageIndex = 0;
 				}
-				refreshDrafts();
+				void refreshDrafts();
 			});
 		} else {
 			wasOpen = false;
 			confirmDelete = null;
+			loadSeq++;
+			refreshSeq++;
 		}
 	});
 
@@ -159,7 +168,7 @@
 			epoch: limusic.deletedDraft.epoch + 1
 		};
 		confirmDelete = null;
-		refreshDrafts();
+		void refreshDrafts();
 		onchange?.();
 		toast.success(t('toasts.draft_deleted'));
 	}
@@ -188,12 +197,12 @@
 		{:else}
 			<div class="max-h-[60vh] divide-y divide-border/60 overflow-y-auto rounded-xl border">
 				{#each pageDrafts as d (d.videoId)}
-					{@const art = displayThumb(d)}
-					{@const artistText = displayArtists(d)}
-					{@const progress = t('limusic.drafts.progress', {
+					{const art = $derived(displayThumb(d))}
+					{const artistText = $derived(displayArtists(d))}
+					{const progress = $derived(t('limusic.drafts.progress', {
 						timed: String(d.timedLines),
 						total: String(d.totalLines)
-					})}
+					}))}
 					<div class="flex items-center justify-between gap-3 px-4 py-3">
 						<div class="flex min-w-0 flex-1 items-center gap-3">
 							<div class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
@@ -211,7 +220,6 @@
 							</div>
 						</div>
 						<div class="flex shrink-0 items-center gap-1.5">
-							<!-- Status hues, not theme tokens: green is lyrics already approved, blue is new ones. -->
 							<span
 								class="mr-1.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium {d.improving
 									? 'bg-emerald-500/15 text-emerald-500'

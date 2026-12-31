@@ -1,5 +1,5 @@
 <script lang="ts" generics="V extends string">
-	import { slideMark } from '$lib/motion/slidemark';
+	import { fromAction } from 'svelte/attachments'; import { slideMark } from '$lib/motion/slidemark';
 	// One exclusive choice among a few, shown side by side.
 	let {
 		value,
@@ -15,7 +15,7 @@
 </script>
 
 <div
-	use:slideMark
+	{@attach fromAction(slideMark)}
 	role="group"
 	aria-label={label}
 	class="seg inline-flex max-w-full flex-wrap rounded-full bg-muted p-0.5 [--mark-bg:var(--background)] [--mark-shadow:0_1px_4px_rgb(0_0_0/0.25)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)]"

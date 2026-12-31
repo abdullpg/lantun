@@ -311,7 +311,7 @@
 			: 'text-[2.375rem]'}"
 	>
 		{#each words as w, k (k)}
-			{@const p = tapped > 0 ? pass.indexOf(k) : -1}
+			{const p = $derived(tapped > 0 ? pass.indexOf(k) : -1)}
 			<button
 				type="button"
 				onclick={() => (bgMode ? onbg(k) : w.start !== undefined && onseek(w.start))}
@@ -396,8 +396,8 @@
 					<!-- Each timed word: one voice can be timed while the other waits for its pass. -->
 					{#each words as w, k (k)}
 						{#if w.start !== undefined && w.end !== undefined}
-							{@const left = pct(w.start!)}
-							{@const width = Math.max(0.2, pct(w.end!) - left)}
+							{const left = $derived(pct(w.start!))}
+							{const width = $derived(Math.max(0.2, pct(w.end!) - left))}
 							<div
 								class="absolute {lane(!!w.bg)} flex items-center justify-center overflow-hidden rounded-[7px] border text-xs font-semibold {w.bg
 									? 'border-dashed border-foreground/40 bg-foreground/5 text-muted-foreground italic'

@@ -9,6 +9,15 @@ import { clampSidebar } from '../../system/sidebar';
 import { setWebPref } from '../../system/webprefs';
 import { library, loadLibrary, loadLibraryExtras, loadUploadAlbums } from './library.svelte';
 
+function readStorage(key: string): string | null {
+	if (!browser) return null;
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
 // Transient UI state for write actions.
 export const ui = $state({
 	addSongs: null as SongItem[] | null, // add-to-playlist picker target(s), full items for optimistic appends
@@ -45,8 +54,8 @@ export const ui = $state({
 	// breakpoint). Here rather than in Sidebar because the now-playing view and the fullscreen
 	// lyrics panel are overlays that offset themselves by the sidebar's width.
 	// The icon rail is the default look; widened only by choice.
-	sidebarCollapsed: !browser || localStorage.getItem('sidebar_collapsed') !== '0',
-	sidebarWidth: clampSidebar(Number(browser ? localStorage.getItem('sidebar_width') : 0))
+	sidebarCollapsed: !browser || readStorage('sidebar_collapsed') !== '0',
+	sidebarWidth: clampSidebar(Number(readStorage('sidebar_width')))
 });
 
 // One promise chain, so the hold and release calls reach Rust in the order they were decided.

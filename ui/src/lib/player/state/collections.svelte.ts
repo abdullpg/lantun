@@ -6,7 +6,7 @@ import { isCountOnly } from '../../library/trackcount';
 import type { BrowseItem } from '../../api';
 import { t } from '../../i18n.svelte';
 import { personal, savePersonal } from './home.svelte';
-import { library, loadLibrary } from './library.svelte';
+import { library, libraryGen, loadLibrary } from './library.svelte';
 import { auth } from './session.svelte';
 import { toast } from './toasts.svelte';
 
@@ -129,10 +129,12 @@ export async function removeFromLibrary(item: BrowseItem): Promise<void> {
 	}
 	if (!auth.account?.signedIn) return;
 	// Not `library.artists`: an unsubscribe doesn't take an artist's songs out of the library.
-	const { items, albums, subscriptions } = library;
-	library.items = items.filter((i) => i.id !== item.id);
-	library.albums = albums.filter((i) => i.id !== item.id);
-	library.subscriptions = subscriptions.filter((i) => i.id !== item.id);
+	const generation = libraryGen();
+	const removed = (['items', 'albums', 'subscriptions'] as const).map((key) => {
+		const at = library[key].findIndex((i) => i.id === item.id);
+		return { key, at, row: library[key][at] };
+	});
+	for (const { key } of removed) library[key] = library[key].filter((i) => i.id !== item.id);
 	try {
 		if (item.kind === 'album') {
 			// The like sits on the album's audio playlist, which only its page carries.
@@ -147,9 +149,11 @@ export async function removeFromLibrary(item: BrowseItem): Promise<void> {
 			await api.setAlbumSaved(item.id, false);
 		}
 	} catch (e) {
-		library.items = items;
-		library.albums = albums;
-		library.subscriptions = subscriptions;
+		// Put back only this row: the lists may have changed, or be another account's by now.
+		for (const { key, at, row } of generation === libraryGen() ? removed : []) {
+			if (!row || library[key].some((i) => i.id === item.id)) continue;
+			library[key] = [...library[key].slice(0, at), row, ...library[key].slice(at)];
+		}
 		if (wasSaved) {
 			pl.toggleSaved(personal, item);
 			savePersonal();

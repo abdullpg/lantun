@@ -218,7 +218,7 @@ const MODES: [number, number][] = [[1, 2], [2, 3], [1, 4], [3, 4], [2, 5], [4, 5
 /** Sand on a vibrating plate (Chladni's figures): grains are thrown where the plate moves and come
  *  to rest on its still lines. The dominant note picks the figure. */
 function sand({ ctx, w, h, t, palette, bands, bass, size, intensity, state }: SceneArgs) {
-	const wide = w / h;
+	const wide = h > 0 ? w / h : 1;
 	const shake = (steps: number, force: number) => {
 		const [n, m] = MODES[state.mode];
 		const g = state.grains!;
@@ -240,8 +240,8 @@ function sand({ ctx, w, h, t, palette, bands, bass, size, intensity, state }: Sc
 			state.grains[i + 1] = Math.random();
 		}
 		state.modeAt = t;
-		// Settled from the start, so a still picture (motion off) shows a figure and not noise.
-		shake(160, 0.03);
+		// Annealing cepat (40 langkah) agar pola sudah terbentuk pada frame pertama tanpa stutter panjang.
+		for (let i = 0; i < 40; i++) shake(1, 0.11 * (0.18 / 0.11) ** (i / 39));
 	}
 	// A new figure needs a moment to form: no sooner than every 5 s, and every 9 s with no sound.
 	if (t - state.modeAt > (bands?.length ? 5 : 9)) {
@@ -265,6 +265,7 @@ function sand({ ctx, w, h, t, palette, bands, bass, size, intensity, state }: Sc
 const SCENES: Record<SceneId, (a: SceneArgs) => void> = { ridges, halftone, groove, sand };
 
 export function drawScene(scene: SceneId, args: SceneArgs): void {
+	if (args.w < 1 || args.h < 1) return;
 	args.ctx.clearRect(0, 0, args.w, args.h);
 	args.ctx.globalCompositeOperation = 'source-over';
 	const bands = args.bands?.length ? fit(args.bands, args.state) : null;

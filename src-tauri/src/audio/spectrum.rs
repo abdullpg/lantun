@@ -71,10 +71,16 @@ pub fn set(
                 if listen(&state, &feeds, gen, fine) {
                     return;
                 }
-                // `pw-record` would not run: measure inside mpv after all.
+                // `pw-record` would not run: measure inside mpv after all. Under the lock and only
+                // while still current, or a switch-off that just landed would be undone.
+                let _held = FEEDS.lock().unwrap_or_else(|e| e.into_inner());
+                if GEN.load(Ordering::SeqCst) != gen {
+                    return;
+                }
                 if let Err(e) = state.player.set_spectrum_bands(true, fine) {
                     tracing::warn!("spectrum: {e}");
                 }
+                drop(_held);
             }
             let mut pacer = Pacer::new(player::viz_bands(fine).len());
             let mut sent = Vec::new();

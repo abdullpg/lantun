@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
 	// The Library page's Local tab: music that lives on this machine. Works signed out and offline,
 	// because nothing here goes near YouTube (Rust `local.rs`). Albums open the normal album page
@@ -154,7 +155,7 @@
 	{#if local.error}
 		<ErrorState message={local.error} onRetry={() => scanLocal()} />
 	{:else if local.loading && !local.scanned}
-		<div use:scrollReveal class="card-grid">
+		<div {@attach fromAction(scrollReveal)} class="card-grid">
 			{#each Array(6) as _, i (i)}
 				<MediaCardSkeleton />
 			{/each}
@@ -197,7 +198,7 @@
 			     views of the same collection would be built on every visit. -->
 			<Tabs.Content value="albums">
 				{#if view === 'albums'}
-					<div use:scrollReveal class="card-grid content-in">
+					<div {@attach fromAction(scrollReveal)} class="card-grid content-in">
 						{#each albums as album (album.id)}
 							<MediaCard item={album} />
 						{/each}
@@ -206,7 +207,7 @@
 			</Tabs.Content>
 			<Tabs.Content value="artists">
 				{#if view === 'artists'}
-					<div use:scrollReveal class="card-grid content-in">
+					<div {@attach fromAction(scrollReveal)} class="card-grid content-in">
 						{#each artists as artist (artist.id)}
 							<MediaCard item={artist} />
 						{/each}

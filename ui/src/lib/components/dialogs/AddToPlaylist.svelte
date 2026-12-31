@@ -58,8 +58,11 @@
 		skipBtn?.focus();
 	});
 	// The songs being added, kept while the dialog fades out: closing clears `ui.addSongs` first.
-	let last: api.SongItem[] = [];
-	const songs = $derived((last = ui.addSongs ?? last));
+	let kept = $state.raw<api.SongItem[]>([]);
+	$effect(() => {
+		if (ui.addSongs) kept = ui.addSongs;
+	});
+	const songs = $derived(ui.addSongs ?? kept);
 	// A file on disk has no YouTube identity, so only a playlist on this machine can hold one.
 	const hasLocalFiles = $derived(songs.some((s) => api.isLocalId(s.video_id)));
 	const targets = $derived(
@@ -196,6 +199,7 @@
 					bind:this={box}
 					bind:value={filter}
 					placeholder={t('library.search_playlists')}
+					aria-label={t('library.search_playlists')}
 					onkeydown={(e) => {
 						if (e.key === 'Enter' && matches[0]) {
 							toggleSelect(matches[0].id);

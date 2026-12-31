@@ -93,8 +93,7 @@
 	<div class="relative shrink-0 {single ? 'h-14 w-14' : 'h-12 w-[4.5rem]'}">
 		{#each shown as pl, i (pl.id)}
 			<div
-				class="sleeve absolute overflow-hidden {single ? 'inset-0' : 'left-4 top-1 h-10 w-10'} rounded-md bg-muted shadow-md ring-2 ring-popover"
-				class:lifted={lifted === i}
+				class={[['sleeve absolute overflow-hidden ', single ? 'inset-0' : 'left-4 top-1 h-10 w-10', ' rounded-md bg-muted shadow-md ring-2 ring-popover'].join(''), { lifted: lifted === i }]}
 				style="--x:{fan[i][0]}px;--r:{fan[i][1]}deg;--i:{i};z-index:{lifted === i ? 9 : 3 - i}"
 			>
 				{#if pl.thumbnail}

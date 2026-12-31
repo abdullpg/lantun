@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
@@ -156,7 +157,7 @@
 {#snippet grid(items: BrowseItem[], empty: string, rv: ReturnType<typeof reveal>, nudge = false, trailing?: Snippet)}
 	{#if items.length}
 		<Deferred>
-			<div use:scrollReveal class="card-grid content-in">
+			<div {@attach fromAction(scrollReveal)} class="card-grid content-in">
 				{#each items.slice(0, rv.count(items.length)) as item (item.kind + item.id)}
 					<MediaCard {item} />
 				{/each}
@@ -368,7 +369,7 @@
 						<Tabs.Content value="albums">
 							{#if uploadTab === 'albums'}
 								{#if library.uploadAlbumsLoading && !library.uploadAlbums.length}
-									<div use:scrollReveal class="card-grid">
+									<div {@attach fromAction(scrollReveal)} class="card-grid">
 										{#each Array(6) as _, i (i)}
 											<MediaCardSkeleton />
 										{/each}
@@ -404,7 +405,7 @@
 		{#if tab === 'local' || tab === 'songs' || tab === 'uploads' || tab === 'downloads' || tab === 'lines'}
 			<!-- nothing else: the grid states below have no bearing on these five -->
 		{:else if loading}
-			<div use:scrollReveal class="card-grid">
+			<div {@attach fromAction(scrollReveal)} class="card-grid">
 				{#each Array(12) as _, i (i)}
 					<MediaCardSkeleton />
 				{/each}

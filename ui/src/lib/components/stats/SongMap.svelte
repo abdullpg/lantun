@@ -157,7 +157,7 @@
 				<div class="absolute left-0 rounded-md bg-muted/45" style="top:{r * rowH + 2}px;height:{rowH - 4}px;width:{r === rows - 1 ? lastW : 100}%"></div>
 			{/each}
 			{#each drawn.segs as s (`${s.i}:${s.row}`)}
-				{@const l = lines[s.i]}
+				{const l = $derived(lines[s.i])}
 				{#if l.gap}
 					<button
 						type="button"

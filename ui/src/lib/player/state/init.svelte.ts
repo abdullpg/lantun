@@ -19,7 +19,7 @@ import { bumpLibraryTrackCount, loadLibrary, loadLibraryExtras, loadSavedIndex, 
 import { forgetLocal, loadBlocked, scanLocal } from './local.svelte';
 import { clearPendingPlay, net, playback, refreshDownloadedIds } from './now.svelte';
 import { notePlaylistAdd, notePlaylistRemove } from './playlists.svelte';
-import { capOverrides, ratings } from './rating.svelte';
+import { capOverrides, ratings, resetRatingsForAccount } from './rating.svelte';
 import { auth, prefs, videoReady, videoUrlFor } from './session.svelte';
 import { landRecent } from './starting.svelte';
 import { toast } from './toasts.svelte';
@@ -51,13 +51,16 @@ if (typeof window !== 'undefined' && !onlineListenerRegistered) {
 export function initApp(mini = false): () => void {
 	if (started) return () => {};
 	started = true;
-	let receivedEffects = false;
+	let disposed = false;
+	let receivedEffects = false, receivedQueue = false;
 	const subs = [
 		api.onPlaybackParams((p) => {
+			if (disposed) return;
 			receivedEffects = true;
 			Object.assign(playback, p);
 		}),
 		api.onNowPlaying((n) => {
+			if (disposed) return;
 			clearPendingPlay();
 			playback.now = n;
 			// Nothing of its own to show after a linked device's playback (devicelink).
@@ -82,13 +85,18 @@ export function initApp(mini = false): () => void {
 		// YouTube's own answer for a track whose row never stated one (issue #93). Into the
 		// override map as well as the player bar: the same song is on screen as a list row too,
 		// and `ratingOf` reads that map for every row that is not the playing one.
-		api.onVideoReady((videoId) => (videoReady[videoId] = true)),
+		api.onVideoReady((videoId) => {
+			if (!disposed) videoReady[videoId] = true;
+		}),
 		api.onRating((videoId, rating) => {
+			if (disposed) return;
 			ratings[videoId] = rating;
 			capOverrides(ratings);
 			if (playback.now?.videoId === videoId) playback.rating = rating;
 		}),
 		api.onQueueChanged((q) => {
+			if (disposed) return;
+			receivedQueue = true;
 			playback.queue = q;
 			landRecent(q.sourceId);
 		}),
@@ -96,6 +104,7 @@ export function initApp(mini = false): () => void {
 		// the playing row back in: `start_current` backfills its duration and artists after the
 		// stream resolves, and that repair rides on this event rather than a whole new queue.
 		api.onQueueIndex((q) => {
+			if (disposed) return;
 			const items = playback.queue.items;
 			if (q.current && items[q.currentIndex]) items[q.currentIndex] = q.current;
 			playback.queue = {
@@ -113,11 +122,14 @@ export function initApp(mini = false): () => void {
 			landRecent(q.sourceId);
 		}),
 		api.onQueueAppended((q) => {
+			if (disposed) return;
 			const items = [...playback.queue.items, ...q.items];
 			if (items.length !== q.len) {
 				// Missed an event. Cheaper to refetch once than to guess at what we are missing.
 				api.getQueue()
-					.then((full) => (playback.queue = full))
+					.then((full) => {
+						if (!disposed) playback.queue = full;
+					})
 					.catch(() => {});
 				return;
 			}
@@ -128,12 +140,18 @@ export function initApp(mini = false): () => void {
 			};
 		}),
 		api.onPosition((p) => {
+			if (disposed) return;
 			playback.position = p;
 			playback.positionAt = performance.now();
 		}),
-		api.onDuration((d) => (playback.duration = d)),
-		api.onPlaybackState((s) => (playback.paused = s === 'paused')),
+		api.onDuration((d) => {
+			if (!disposed) playback.duration = d;
+		}),
+		api.onPlaybackState((s) => {
+			if (!disposed) playback.paused = s === 'paused';
+		}),
 		api.onVolume((v) => {
+			if (disposed) return;
 			// Not while our own drag is in flight: the echo is a value the pointer has already
 			// moved past, and applying it would yank the thumb backwards mid-drag.
 			if (volFrame !== null) return;
@@ -142,6 +160,7 @@ export function initApp(mini = false): () => void {
 			playback.volume = v;
 		}),
 		api.onKaraoke((enabled) => {
+			if (disposed) return;
 			playback.karaoke = enabled;
 			if (!enabled) {
 				for (const k in karaokeByTrack) delete karaokeByTrack[k];
@@ -151,26 +170,32 @@ export function initApp(mini = false): () => void {
 			}
 		}),
 		api.onKaraokeQueue((e) => {
-			karaokeQueue.slots = e.slots;
+			if (!disposed) karaokeQueue.slots = e.slots;
 		}),
 		api.onKaraokeStreaming((e) => {
+			if (disposed) return;
 			if (e.on) karaokeStreaming[e.videoId] = true;
 			else delete karaokeStreaming[e.videoId];
 			if (playback.now?.videoId === e.videoId) syncKaraokeStatus();
 		}),
 		api.onKaraokeStatus((e) => {
+			if (disposed) return;
 			const code: api.KaraokeErrorCode | undefined = e.code === 'incomplete_download' ? 'incomplete_download' : e.code ? 'failed' : undefined;
 			// An error for no track in particular (karaoke itself stopped): fetch the reason.
 			if (e.state === 'error' && !e.videoId) void refreshKaraokeAvailability();
 			if (e.state === 'needs-model') {
 				const m = e.model ?? karaokeSelection.model;
 				if (karaokeModels[m]?.installed) {
-					api.karaokeModelGet().then((sel) => {
-						if (sel) karaokeSelection.model = sel;
-					}).catch(() => {});
-					api.karaokeModelStatus(m).then((st) => {
-						if (st) karaokeModels[m].installed = st.installed;
-					}).catch(() => {});
+					api.karaokeModelGet()
+						.then((sel) => {
+							if (!disposed && sel) karaokeSelection.model = sel;
+						})
+						.catch(() => {});
+					api.karaokeModelStatus(m)
+						.then((st) => {
+							if (!disposed && st) karaokeModels[m].installed = st.installed;
+						})
+						.catch(() => {});
 				} else {
 					karaokeConsent.model = m;
 					karaokeConsent.enableAfter = true;
@@ -204,6 +229,7 @@ export function initApp(mini = false): () => void {
 			}
 		}),
 		api.onKaraokeModel((e) => {
+			if (disposed) return;
 			const m = e.model ?? karaokeConsent.model ?? karaokeSelection.model;
 			const st = karaokeModels[m];
 			if (!st) return;
@@ -221,18 +247,20 @@ export function initApp(mini = false): () => void {
 				void (async () => {
 					try {
 						await api.karaokeModelSet(m);
+						if (disposed) return;
 						karaokeSelection.model = m;
 						const status = await api.karaokeEngineStatus();
+						if (disposed) return;
 						applyKaraokeStatus(status);
 						if (enable) {
 							playback.karaoke = true;
 							await api.setKaraoke(true);
 						}
 					} catch (err) {
-						if (enable) {
+						if (enable && !disposed) {
 							playback.karaoke = false;
 						}
-						toast.error(String(err));
+						if (!disposed) toast.error(String(err));
 					}
 					karaokeConsent.enableAfter = false;
 				})();
@@ -240,17 +268,21 @@ export function initApp(mini = false): () => void {
 				st.downloading = false;
 				st.error = e.code;
 			} else if (e.state === 'cancelled') {
+				st.installed = false;
 				st.downloading = false;
+				st.downloaded = 0;
 				st.error = undefined;
 				karaokeConsent.open = false;
 				karaokeConsent.enableAfter = false;
+			} else if (e.state === 'deleted') {
 				st.installed = false;
-				st.downloaded = 0;
 				st.downloading = false;
+				st.downloaded = 0;
 				st.error = undefined;
 			}
 		}),
 		listen<CodedMessage>('playback-error', ({ payload }) => {
+			if (disposed) return;
 			toast.error(eventText(payload, t));
 			// No `now-playing` follows a failed load: without this the track stays "loading", its play
 			// button spinning and its lyrics waiting (nowlyrics) until another song starts.
@@ -258,10 +290,15 @@ export function initApp(mini = false): () => void {
 				playback.now.streamClient = 'failed';
 		}),
 		// auto-skipped an unplayable track
-		listen<CodedMessage>('playback-notice', ({ payload }) => toast(eventText(payload, t))),
+		listen<CodedMessage>('playback-notice', ({ payload }) => {
+			if (!disposed) toast(eventText(payload, t));
+		}),
 		// playlist artwork YouTube wouldn't take
-		listen<CodedMessage>('cover-error', ({ payload }) => toast.error(eventText(payload, t))),
+		listen<CodedMessage>('cover-error', ({ payload }) => {
+			if (!disposed) toast.error(eventText(payload, t));
+		}),
 		api.onPlaylistToggled((e) => {
+			if (disposed) return;
 			if (e.added) {
 				noteSavedIn(e.playlistId, [e.song.video_id]);
 				if (!mini && e.playlistId !== api.LIKED_MUSIC_ID) {
@@ -279,8 +316,11 @@ export function initApp(mini = false): () => void {
 				invalidateCached(LIBRARY_SONGS_KEY);
 			}
 		}),
-		api.onLocalChanged(forgetLocal), // a local file turned out to be gone — drop it everywhere
+		api.onLocalChanged((removed) => {
+			if (!disposed) forgetLocal(removed);
+		}), // a local file turned out to be gone — drop it everywhere
 		api.onAuthChanged((a) => {
+			if (disposed) return;
 			// A session re-minted behind the user's back (session.rs `refresh_session`, as often as
 			// every few minutes) reports the same account. Wiping the library and remounting the page
 			// for that blinks the whole window.
@@ -293,6 +333,7 @@ export function initApp(mini = false): () => void {
 				return;
 			}
 			resetLibraryForAccount();
+			resetRatingsForAccount();
 			// Signing out doesn't empty the library: On Repeat and anything saved on this machine
 			// are still there, and the backend answers both without touching YouTube.
 			if (!mini) {
@@ -308,27 +349,47 @@ export function initApp(mini = false): () => void {
 			clearCached();
 			auth.epoch++;
 		}),
-		api.onAccountSelectionRequired(() => openChannelPicker(true)),
-		api.onLoginError((msg) => toast.error(msg)),
+		api.onAccountSelectionRequired(() => {
+			if (!disposed) openChannelPicker(true);
+		}),
+		api.onLoginError((msg) => {
+			if (!disposed) toast.error(msg);
+		}),
 		api.onLoginDone(() => {
+			if (disposed) return;
 			toast.success(t('toasts.signed_in'));
 			// Signing in again by hand to the same account still reloads what is on screen.
 			if (!mini) refreshLanguage();
 		}),
 		// Listen Together (context/19): mirror the Rust session state; surface notices as toasts.
 		// Rust restores the shared clock before applying room playback, even with no UI open.
-		api.onLtState(applyLtState),
-		api.onLtNotice((msg) => toast(msg)),
-		api.onLtJoined((user) => toast(t('dialogs.listen_together.user_joined', { user }))),
-		api.onLinkState(applyLinkState)
+		api.onLtState((s) => {
+			if (!disposed) applyLtState(s);
+		}),
+		api.onLtNotice((msg) => {
+			if (!disposed) toast(msg);
+		}),
+		api.onLtJoined((user) => {
+			if (!disposed) toast(t('dialogs.listen_together.user_joined', { user }));
+		}),
+		api.onLinkState((s) => {
+			if (!disposed) applyLinkState(s);
+		})
 	];
-	const teardown = () => subs.forEach((u) => u.then((f) => f()));
+	const teardown = () => {
+		disposed = true;
+		started = false;
+		subs.forEach((u) => u.then((f) => f()).catch(() => {}));
+	};
 	api.getQueue()
-		.then((q) => (playback.queue = q))
+		.then((q) => {
+			// A queue event that beat this snapshot is newer than it.
+			if (!disposed && !receivedQueue) playback.queue = q;
+		})
 		.catch(() => {});
 	api.karaokeModelGet()
 		.then((sel) => {
-			if (sel) karaokeSelection.model = sel;
+			if (!disposed && sel) karaokeSelection.model = sel;
 		})
 		.catch(() => {});
 	void refreshKaraokeModels();
@@ -337,6 +398,7 @@ export function initApp(mini = false): () => void {
 	// is created mid-song. Ask for the current state once rather than guessing at it.
 	api.getPlayback()
 		.then((s) => {
+			if (disposed) return;
 			if (!receivedEffects) {
 				Object.assign(playback, { speed: s.speed, semitones: s.semitones, reverb: s.reverb });
 			}
@@ -352,16 +414,18 @@ export function initApp(mini = false): () => void {
 		.catch(() => {});
 	if (mini) return teardown;
 	refreshDownloadedIds();
-	subs.push(api.onDownloadsChanged(refreshDownloadedIds));
+	subs.push(api.onDownloadsChanged(() => !disposed && refreshDownloadedIds()));
 	// Searches and the look shared with linked devices (src-tauri/src/services/devicelink/sync.rs). Main
 	// window only: it owns both, and the mini player would apply each twice.
 	subs.push(
 		api.onLinkSyncSearches((s) => {
-			if (!pl.mergeSearches(personal, s)) return;
+			if (disposed || !pl.mergeSearches(personal, s)) return;
 			savePersonal();
 			pushSearches();
 		}),
-		api.onLinkSyncTheme(applyLinkedLook)
+		api.onLinkSyncTheme((look) => {
+			if (!disposed) applyLinkedLook(look);
+		})
 	);
 	pushSearches(true);
 	pushLook();
@@ -372,13 +436,14 @@ export function initApp(mini = false): () => void {
 		api
 			.takeWebRecovery()
 			.then((r) => {
-				if (r) ui.webRecovery = r;
+				if (!disposed && r) ui.webRecovery = r;
 			})
 			.catch(() => {});
 	subs.push(api.onWebRecovered(takeRecovery));
 	takeRecovery();
 	api.getSettings()
 		.then((s) => {
+			if (disposed) return;
 			prefs.musicVideos = s.music_videos === 'true';
 			prefs.nativeVideo = s.native_video === 'true';
 			prefs.ambient = s.ambient_light === 'true';
@@ -393,7 +458,7 @@ export function initApp(mini = false): () => void {
 			// system, and on the first launch after this shipped. Put it right and refetch: the pages
 			// already on screen were painted in the stale language.
 			if (s.locale !== currentLocale.id) {
-				pushLocaleToRust(currentLocale.id).then(refreshLanguage);
+				pushLocaleToRust(currentLocale.id).then(() => !disposed && refreshLanguage());
 			}
 		})
 		.catch(() => {});
@@ -401,26 +466,27 @@ export function initApp(mini = false): () => void {
 	// Rust says when YouTube stops and starts answering (`network`): while it doesn't, the reconnect
 	// ladder probes, and that probe is what tells Rust it is back. Then the library and the page on
 	// screen are fetched again.
-	if (!mini) {
-		const refresh = () => {
-			loadLibrary(true);
-			if (auth.account?.signedIn) loadLibraryExtras(true);
-		};
-		window.addEventListener('online', refresh);
-		subs.push(Promise.resolve(() => window.removeEventListener('online', refresh)));
-		subs.push(
-			api.onNetwork((up) => {
-				net.online = up;
-				if (!up) return void whenBackOnline(() => {});
-				// YouTube's pages only: remounting another (the lyrics editor) could drop unsaved work.
-				if (/^\/(?:$|library|playlist\/|album\/|artist\/|search|list|history)/.test(location.pathname))
-					refreshView();
-				refresh();
-			})
-		);
-	}
+	const refresh = () => {
+		if (disposed) return;
+		loadLibrary(true);
+		if (auth.account?.signedIn) loadLibraryExtras(true);
+	};
+	window.addEventListener('online', refresh);
+	subs.push(Promise.resolve(() => window.removeEventListener('online', refresh)));
+	subs.push(
+		api.onNetwork((up) => {
+			if (disposed) return;
+			net.online = up;
+			if (!up) return void whenBackOnline(() => {});
+			// YouTube's pages only: remounting another (the lyrics editor) could drop unsaved work.
+			if (/^\/(?:$|library|playlist\/|album\/|artist\/|search|list|history)/.test(location.pathname))
+				refreshView();
+			refresh();
+		})
+	);
 	api.getAccount()
 		.then((a) => {
+			if (disposed) return;
 			auth.account = a;
 			if (a.signedIn && a.selectionRequired) {
 				openChannelPicker(true);
@@ -443,7 +509,7 @@ export function initApp(mini = false): () => void {
 	scanLocal();
 	loadBlocked();
 	// Seed the Listen Together state (server URL, any active room after a UI reload).
-	api.ltGetState().then(applyLtState).catch(() => {});
-	api.linkState().then(applyLinkState).catch(() => {});
+	api.ltGetState().then((s) => !disposed && applyLtState(s)).catch(() => {});
+	api.linkState().then((s) => !disposed && applyLinkState(s)).catch(() => {});
 	return teardown;
 }

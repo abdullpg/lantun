@@ -11,7 +11,10 @@
 let restoreRaf = 0;
 
 export const cancelRestore = () => {
-	cancelAnimationFrame(restoreRaf);
+	if (restoreRaf) {
+		cancelAnimationFrame(restoreRaf);
+		restoreRaf = 0;
+	}
 	removeEventListener('wheel', cancelRestore, { capture: true });
 	removeEventListener('touchstart', cancelRestore, { capture: true });
 	removeEventListener('pointerdown', cancelRestore, { capture: true });
@@ -21,6 +24,10 @@ export const cancelRestore = () => {
 
 export const restoreTo = (el: HTMLElement, y: number) => {
 	cancelRestore();
+	if (!el.isConnected || !Number.isFinite(y) || y <= 0) {
+		if (el.isConnected) el.scrollTop = 0;
+		return;
+	}
 	// The settle loop writes `y` every frame, so any input that changes the scroll while it
 	// runs has to abort it. wheel/touchstart cover a wheel and a touchscreen; a scrollbar
 	// drag and the keyboard fire pointerdown/keydown instead; dragScroll on `<main>` runs off
@@ -34,6 +41,8 @@ export const restoreTo = (el: HTMLElement, y: number) => {
 	let quiet = 0;
 	let budget = 0;
 	const settle = () => {
+		restoreRaf = 0;
+		if (!el.isConnected) return cancelRestore();
 		el.scrollTop = y;
 		const grown = el.scrollHeight > lastHeight;
 		lastHeight = el.scrollHeight;

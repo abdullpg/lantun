@@ -39,9 +39,7 @@
 			{#each arcs as a (a.id)}
 				<!-- svelte-ignore a11y_no_static_element_interactions -- the legend rows say the same -->
 				<circle
-					class="donut-arc"
-					class:lit={hovered === a.id}
-					class:dim={hovered !== null && hovered !== a.id}
+					class={['donut-arc', { lit: hovered === a.id, dim: hovered !== null && hovered !== a.id }]}
 					cx="60"
 					cy="60"
 					r="48"

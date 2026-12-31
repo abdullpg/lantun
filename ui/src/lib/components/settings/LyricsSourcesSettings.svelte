@@ -99,7 +99,7 @@
 
 	<div bind:this={list} role="list" class="divide-y divide-border/60 border-t border-border/60">
 		{#each rows as row, i (row.id)}
-			{@const kind = SOURCE_KIND[row.id] ?? 'synced'}
+			{const kind = $derived(SOURCE_KIND[row.id] ?? 'synced')}
 			<!-- The whole row drags, the grip says where to grab it. No `animate:flip`, for the reason
 			     HomeLayoutDialog gives: a moving hit box makes the list ping-pong under the pointer. -->
 			<div

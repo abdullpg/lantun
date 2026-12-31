@@ -6,6 +6,15 @@ import type { NowPlaying, QueueState, Rating } from '../../api';
 import { t } from '../../i18n.svelte';
 import { setWebPref } from '../../system/webprefs';
 
+function readStorage(key: string): string | null {
+	if (!browser) return null;
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
 export const playback = $state({
 	now: null as NowPlaying | null,
 	queue: { items: [], currentIndex: 0 } as QueueState,
@@ -39,7 +48,7 @@ export const np = $state({
 	open: false,
 	tab: 'queue' as 'queue' | 'lyrics' | 'comments',
 	/** The player view's right column, folded away to a thin rail. Remembered. */
-	sideHidden: browser && localStorage.getItem('np_side_hidden') === '1'
+	sideHidden: readStorage('np_side_hidden') === '1'
 });
 export function hideNpSide(hidden: boolean): void {
 	np.sideHidden = hidden;
@@ -89,11 +98,15 @@ api.setOfflineReason(() => (net.online ? null : t('errors.offline_write')));
  *  of IPC calls just to paint a small thumbnail badge (`TrackRow.svelte`). */
 export const downloadedIds = $state({ ids: new Set<string>(), cached: new Set<string>() });
 
+let downloadedSeq = 0;
+
 export async function refreshDownloadedIds() {
+	const seq = ++downloadedSeq;
 	try {
-		const rows = await api.listDownloads();
+		const [rows, cached] = await Promise.all([api.listDownloads(), api.cachedIds()]);
+		if (seq !== downloadedSeq) return;
 		downloadedIds.ids = new Set(rows.filter((r) => r.state === 'done').map((r) => r.videoId));
-		downloadedIds.cached = new Set(await api.cachedIds());
+		downloadedIds.cached = new Set(cached);
 	} catch {
 		// Left as it was: a stale badge is harmless, unlike clearing it out from under a real download.
 	}

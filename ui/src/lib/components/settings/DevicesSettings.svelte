@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The Devices tab: link Limusic on a phone so the two control each other and move the music
 	// between them (src-tauri/src/services/devicelink.rs). Three states: nothing linked, pairing (steps and
@@ -143,7 +144,7 @@
 	</div>
 {/snippet}
 
-<div use:staggerOnce class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
+<div {@attach fromAction(staggerOnce)} class="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
 	<header class="mb-7 flex items-center gap-4">
 		<div class="flex shrink-0 items-center" aria-hidden="true">
 			<span class="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -185,7 +186,7 @@
 									     the same key are never written back (Svelte 5 compiles them fixed), so tiles
 									     drawn before the code arrived stayed empty. -->
 									{#each [0, 1, 2, 3, 4, 5] as i (i)}
-										{@const ch = link.pairing?.code[i] ?? ''}
+										{const ch = $derived(link.pairing?.code[i] ?? '')}
 										<span
 											class="flex h-14 w-11 items-center justify-center rounded-lg border bg-muted/40 font-mono text-2xl font-semibold {ch
 												? ''

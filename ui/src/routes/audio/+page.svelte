@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The effects rack (rack.ts, player/src/rack.rs). A kind may be in it more than once, so modules
 	// are told apart by id. This page owns the state; every change goes to
@@ -137,20 +138,30 @@
 	}
 
 	// The analyzer and the meters run only while the page can be seen.
-	let documentVisible = $state(document.visibilityState === 'visible');
+	let documentVisible = $state(typeof document === 'undefined' || document.visibilityState === 'visible');
 	const active = $derived(documentVisible && view.visible && !np.open);
 
+	let loadSeq = 0;
 	async function load() {
+		const seq = ++loadSeq;
+		cancelPending();
 		error = null;
 		try {
 			const [state, list] = await Promise.all([api.getRack(), api.listEqPresets()]);
+			if (seq !== loadSeq) return;
 			presets = with31(list);
 			rack = normalize(state);
 		} catch (e) {
-			error = String(e);
+			if (seq === loadSeq) error = String(e);
 		}
 	}
-	onMount(() => void load());
+	onMount(() => {
+		void load();
+		return () => {
+			loadSeq++;
+			cancelPending();
+		};
+	});
 	$effect(() => {
 		if (rackEdited.n) untrack(() => void load());
 	});
@@ -163,6 +174,10 @@
 	const send = throttleLatest(push, 30);
 	// For the effects that rebuild the player's graph on every change: a drag must not stutter.
 	const sendSlow = throttleLatest(push, 300);
+	const cancelPending = () => {
+		send.cancel();
+		sendSlow.cancel();
+	};
 
 	const module = $derived<RackModule | undefined>(rack?.modules.find((m) => m.id === picked) ?? rack?.modules[0]);
 	// The equalizer the bands, gains, presets and files are about: the one on screen, else the first.
@@ -251,6 +266,7 @@
 	function compare(on: boolean) {
 		if (!rack || comparing === on) return;
 		comparing = on;
+		cancelPending();
 		if (!on) return void apply().catch(failed);
 		const dry = $state.snapshot(rack) as Rack;
 		dry.loud = false;
@@ -374,6 +390,7 @@
 	function pick(id: string) {
 		const p = presets.find((x) => presetId(x) === id);
 		if (!p || !rack) return;
+		cancelPending();
 		lastPicked = id;
 		band = -1;
 		rack = applyPreset(rack, p, eqModule?.id);
@@ -389,7 +406,8 @@
 	let naming = $state<'save_as' | 'rename' | 'duplicate'>('save_as');
 	let source = '';
 	function openCopy(how: 'rename' | 'duplicate') {
-		source = current!.name;
+		if (!current || current.builtin) return;
+		source = current.name;
 		name = how === 'rename' ? source : `${source.slice(0, 62)} 2`;
 		naming = how;
 		saveOpen = true;
@@ -406,6 +424,7 @@
 		try {
 			if (naming === 'save_as') {
 				// The player's rack is what gets saved: make sure it has the last change.
+				cancelPending();
 				await apply();
 				await api.saveEqPreset(name.trim());
 			} else {
@@ -450,7 +469,8 @@
 	// ---- headphone profiles ----
 	let headphoneOpen = $state(false);
 	async function applyHeadphone(path: string, profile: string) {
-		// A drag still in the throttle goes first, so it cannot land on top of the profile.
+		// Drop any trailing drag timer before sending so it cannot land on top of the profile.
+		cancelPending();
 		await apply();
 		const id = eqModule?.id;
 		rack = normalize(await api.autoeqApply(path, profile, id));
@@ -466,6 +486,7 @@
 	// ---- Equalizer APO files ----
 	async function importApo() {
 		try {
+			cancelPending();
 			await apply();
 			const id = eqModule?.id;
 			const next = await api.importEqApo(t('audio.apo_filter'), id);
@@ -479,6 +500,7 @@
 	}
 	async function exportApo(graphic: boolean) {
 		try {
+			cancelPending();
 			await apply();
 			if (await api.exportEqApo(graphic, graphic ? 'GraphicEQ.txt' : 'ParametricEQ.txt', t('audio.apo_filter'), eqModule?.id)) toast.success(t('audio.exported'));
 		} catch (e) {
@@ -507,7 +529,7 @@
 {/snippet}
 
 {#snippet knobs(m: RackModule, list: Param[])}
-	{@const values = m.params as unknown as Record<string, number>}
+	{const values = $derived(m.params as unknown as Record<string, number>)}
 	{#each list.filter((p) => !p.toggle) as p (`${m.id}.${p.key}`)}
 		<Knob {p} bar={p.bar} label={t(`audio.params.${p.label}` as TranslationKey)} value={values[p.key]} onChange={(v) => editParam(p.key, v)} />
 	{/each}
@@ -526,13 +548,13 @@
 
 <!-- One band of a multiband effect: its Solo and Mute, its curve, its dials. -->
 {#snippet column(m: RackModule, name: BandName, list: Param[])}
-	{@const values = m.params as unknown as Record<string, number>}
-	{@const silent = BANDS.some((b) => values[`${b}_solo`]) ? !values[`${name}_solo`] : !!values[`${name}_mute`]}
+	{const values = $derived(m.params as unknown as Record<string, number>)}
+	{const silent = $derived(BANDS.some((b) => values[`${b}_solo`]) ? !values[`${name}_solo`] : !!values[`${name}_mute`])}
 	<section class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3" aria-label={t(`audio.sections.${name}`)}>
 		<div class="flex items-center gap-1">
 			<h3 class="mr-auto text-sm font-semibold">{t(`audio.sections.${name}`)}</h3>
 			{#each ['solo', 'mute', 'bypass'] as const as key (key)}
-				{@const on = !!values[`${name}_${key}`]}
+				{const on = $derived(!!values[`${name}_${key}`])}
 				<button
 					type="button"
 					class="h-7 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring {on
@@ -654,8 +676,9 @@
 						checked={rack.loud ?? false}
 						onCheckedChange={(on) => {
 							if (!rack) return;
+							cancelPending();
 							rack.loud = on;
-							apply();
+							apply().catch(failed);
 						}}
 					/>
 				</label>
@@ -692,10 +715,10 @@
 							{/if}
 						</h2>
 					{#if module.kind === 'equalizer'}
-						{@const graphic = isGraphic(module.params.mode)}
+						{const graphic = $derived(isGraphic(module.params.mode))}
 							{#if !isHeadphone(module) && eqShown !== 'simple'}
 							<div class="flex flex-col gap-1">
-								<div use:slideMark class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
+								<div {@attach fromAction(slideMark)} class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.mode_label')}>
 									{#each [false, true] as g (g)}
 										<button type="button" class={seg(graphic === g)} title={t(g ? 'audio.graphic_hint' : 'audio.parametric_hint')} aria-pressed={graphic === g} onclick={() => rebuild((eq) => setEqMode(eq, g))}>
 											{t(g ? 'audio.graphic' : 'audio.parametric')}
@@ -714,7 +737,7 @@
 								/>
 							{/if}
 							<div class="flex flex-col gap-1">
-								<div use:slideMark class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
+								<div {@attach fromAction(slideMark)} class="seg flex h-8 items-center rounded-full bg-foreground/[0.07] p-1 [--mark-shadow:var(--shadow-sm)]" role="group" aria-label={t('audio.view')}>
 									{#each isHeadphone(module) ? EQ_VIEWS.slice(1) : EQ_VIEWS as v (v)}
 										<button type="button" class={seg(eqShown === v)} aria-pressed={eqShown === v} onclick={() => showEq(v)}>
 											{t(`audio.views.${v}`)}
@@ -775,7 +798,8 @@
 											'audio.delete_preset',
 											Delete02Icon,
 											() => {
-												deleteName = current!.name;
+												if (!current || current.builtin) return;
+												deleteName = current.name;
 												deleteOpen = true;
 											},
 											!current || current.builtin
@@ -794,7 +818,7 @@
 					{#key `${module.id}:${eqShown}:${module.kind === 'equalizer' && isGraphic(module.params.mode)}`}
 				<div class="tab-in flex flex-[1_0_auto] flex-col px-4 py-3">
 						{#if module.kind === 'equalizer'}
-							{@const eq = { ...module.params, on: module.on }}
+							{const eq = $derived({ ...module.params, on: module.on })}
 							{#snippet tone()}
 								<Knob p={BALANCE} label={t('audio.params.balance')} value={module.params.balance ?? 0} onChange={(balance) => editEq(() => ({ balance }))} />
 								{#if !isHeadphone(module)}
@@ -807,7 +831,7 @@
 									<p class="text-sm text-muted-foreground">{t('audio.simple_hint')}</p>
 									<div class="flex flex-wrap gap-2" role="group" aria-label={t('audio.preset_label')}>
 										{#each presets.filter((p) => !p.builtin || p.mode !== 'graphic31') as p (presetId(p))}
-											{@const on = !!current && presetId(current) === presetId(p)}
+											{const on = $derived(!!current && presetId(current) === presetId(p))}
 											<button
 												type="button"
 												class="h-9 max-w-64 cursor-pointer truncate rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring {on
@@ -829,10 +853,10 @@
 								<div class="mt-3 flex shrink-0 justify-end gap-1" data-keeps-focus>{@render tone()}</div>
 							{/if}
 						{:else}
-							{@const groups = sections(PARAMS[module.kind])}
-							{@const banded = module.kind === 'multiclipper'}
+							{const groups = $derived(sections(PARAMS[module.kind]))}
+							{const banded = $derived(module.kind === 'multiclipper')}
 							<div class="flex-1 transition-opacity {module.on ? '' : 'opacity-60'}" data-keeps-focus>
-								<div use:staggerOnce class="mx-auto flex max-w-4xl flex-col gap-3">
+								<div {@attach fromAction(staggerOnce)} class="mx-auto flex max-w-4xl flex-col gap-3">
 									<div class="flex flex-wrap items-center justify-between gap-3">
 										<p class="min-w-0 flex-1 text-sm text-muted-foreground">{t(`audio.hints.${module.kind}`)}</p>
 										{#if module.kind === 'room'}

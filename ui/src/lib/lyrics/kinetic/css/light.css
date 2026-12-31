@@ -1,6 +1,5 @@
 /* The light over the whole picture (`../light.ts`).
-   container-type: size dipasang langsung di .kx-light agar cqmax/cqw/cqh pada .kx-spot
-   selalu akurat terhadap layar penuh dan tidak pernah bergeser atau terpotong. */
+   Dikalibrasi ulang: cahaya ambient & halation natural tanpa neon generik atau chromatic split murah. */
 .kx-light {
 	position: absolute;
 	inset: 0;
@@ -13,7 +12,7 @@
 	position: absolute;
 	display: block;
 }
-/* Lampu sorot & bayangan tepi penuh layar yang meluncur ke kata yang sedang dinyanyikan. */
+/* Key-light ambient halus dan lembut (respons cepat 0.28s, radius lebar agar tidak terasa seperti senter sempit). */
 .kx-light > .kx-spot {
 	top: -140cqmax;
 	left: -140cqmax;
@@ -21,91 +20,82 @@
 	height: 280cqmax;
 	background: radial-gradient(
 		closest-side,
-		rgb(255 242 214 / calc(0.24 + var(--kx-bloom, 0) * 0.14)),
-		rgb(255 226 180 / calc(0.09 + var(--kx-bloom, 0) * 0.08)) 10%,
-		transparent 21%,
-		rgb(8 4 14 / 0.18) 36%,
-		rgb(8 4 14 / 0.44) 60%
+		rgb(255 244 224 / calc(0.14 + var(--kx-bloom, 0) * 0.09)),
+		rgb(255 228 190 / calc(0.05 + var(--kx-bloom, 0) * 0.05)) 16%,
+		transparent 30%,
+		rgb(8 5 12 / 0.14) 44%,
+		rgb(8 5 12 / 0.38) 66%
 	);
 	translate: 50cqw 50cqh;
 	will-change: translate, scale;
 	transition:
-		translate 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-		scale 0.5s cubic-bezier(0.34, 1.4, 0.64, 1),
-		opacity 0.55s ease;
+		translate 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+		scale 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 0.45s ease;
 }
-/* Lens flare & bloom optik: animasi hanya memindahkan transform agar opacity chorus/bloom
-   (--kx-bloom) tidak tertimpa oleh keyframes. */
+/* Optical glare / lens bloom halus pada scene sinematik. */
 .kx-light > .kx-glare {
 	inset: -2%;
 	opacity: 0;
 	will-change: transform, opacity;
-	transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+	transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 	background:
-		radial-gradient(16% 11% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 248 226 / 0.72), transparent 70%),
-		radial-gradient(62% 1.6% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 224 176 / 0.52), transparent 72%),
-		radial-gradient(62% 0.8% at var(--kx-lx, 24%) calc(var(--kx-ly, 8%) + 0.6%), rgb(140 190 255 / 0.32), transparent 72%),
-		radial-gradient(6% 8% at calc(var(--kx-lx, 24%) + 14%) calc(var(--kx-ly, 8%) + 16%), rgb(255 214 160 / 0.26), transparent 70%),
-		radial-gradient(3.6% 5% at calc(var(--kx-lx, 24%) + 26%) calc(var(--kx-ly, 8%) + 30%), rgb(160 200 255 / 0.2), transparent 70%),
-		radial-gradient(8% 11% at calc(var(--kx-lx, 24%) + 40%) calc(var(--kx-ly, 8%) + 46%), rgb(255 190 140 / 0.14), transparent 70%),
-		radial-gradient(2.6% 3.6% at calc(var(--kx-lx, 24%) + 52%) calc(var(--kx-ly, 8%) + 60%), rgb(150 220 200 / 0.14), transparent 70%);
+		radial-gradient(22% 16% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 246 226 / 0.42), transparent 72%),
+		radial-gradient(56% 1.4% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 228 186 / 0.28), transparent 72%),
+		radial-gradient(7% 9% at calc(var(--kx-lx, 24%) + 16%) calc(var(--kx-ly, 8%) + 18%), rgb(255 220 176 / 0.14), transparent 70%),
+		radial-gradient(4% 6% at calc(var(--kx-lx, 24%) + 32%) calc(var(--kx-ly, 8%) + 36%), rgb(190 214 255 / 0.1), transparent 70%);
 }
-.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
-	opacity: calc(0.46 + var(--kx-bloom, 0) * 0.26);
-	animation: kx-flare 9s ease-in-out infinite alternate;
+.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='cd'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
+	opacity: calc(0.36 + var(--kx-bloom, 0) * 0.22);
+	animation: kx-flare 11s ease-in-out infinite alternate;
 }
-/* Chorus bloom: buka cahaya lebih hangat dan penuh saat reffrein tiba. */
-.kx-stage[data-chorus]:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
-	opacity: calc(0.74 + var(--kx-bloom, 0) * 0.22);
+.kx-stage[data-chorus]:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='cd'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
+	opacity: calc(0.56 + var(--kx-bloom, 0) * 0.22);
 }
 @keyframes kx-flare {
 	from {
-		transform: translate3d(-0.6%, 0, 0) scale(0.985);
+		transform: translate3d(-0.5%, 0, 0) scale(0.99);
 	}
 	to {
-		transform: translate3d(0.6%, 0.4%, 0) scale(1.03);
+		transform: translate3d(0.5%, 0.35%, 0) scale(1.025);
 	}
 }
-/* Rim bloom lembut pada kata aktif (hanya di tipografi terbuka). */
+/* Halation natural tipis pada kata aktif — tanpa glow neon tajam atau chromatic aberration generik. */
 .kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
-	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='gugus'], [data-look='lensa'])
+	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf'])
 	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
 	text-shadow:
-		0 0 0.12em color-mix(in oklab, var(--kx-feel, #fff4d6) 38%, transparent),
-		0 0 0.42em color-mix(in oklab, var(--kx-feel, #ffd9a0) calc(12% + var(--kx-bloom, 0) * 20%), transparent);
+		0 0.04em 0.2em rgb(0 0 0 / 0.36),
+		0 0 0.36em color-mix(in oklab, var(--kx-feel, #fff6e6) calc(12% + var(--kx-bloom, 0) * 14%), transparent);
 }
-/* Chorus bloom multi-lapis yang terkalibrasi (warm halation + chromatic fringe tipis). */
 .kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
-	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='gugus'], [data-look='lensa'])
+	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf'])
 	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
 	text-shadow:
-		-0.012em 0 rgb(255 120 100 / 0.28),
-		0.012em 0 rgb(110 170 255 / 0.28),
-		0 0 0.14em color-mix(in oklab, var(--kx-feel, #fff4d6) 46%, transparent),
-		0 0 0.52em color-mix(in oklab, var(--kx-feel, #ffd9a0) 36%, transparent),
-		0 0 1.35em color-mix(in oklab, var(--kx-feel, #ffd9a0) 24%, transparent);
+		0 0.04em 0.22em rgb(0 0 0 / 0.4),
+		0 0 0.48em color-mix(in oklab, var(--kx-feel, #fff2d8) 24%, transparent),
+		0 0 1.15em color-mix(in oklab, var(--kx-feel, #ffe0b2) 14%, transparent);
 }
 /* Vignette lensa penuh layar. */
 .kx-light > .kx-vignette {
 	display: none;
 }
-.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-vignette {
+.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa'], [data-look='gugus']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-vignette {
 	display: block;
 	inset: 0;
-	background: radial-gradient(122% 112% at var(--kx-lx, 50%) var(--kx-ly, 46%), transparent 50%, rgb(7 4 9 / 0.3) 76%, rgb(7 4 9 / 0.6));
+	background: radial-gradient(122% 112% at var(--kx-lx, 50%) var(--kx-ly, 46%), transparent 52%, rgb(7 4 9 / 0.26) 78%, rgb(7 4 9 / 0.56));
 }
 .kx-stage[data-still] .kx-light > i {
 	animation-play-state: paused;
 }
-.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa'], [data-look='lorong']) .kx-light > :is(.kx-spot, .kx-shafts) {
+.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa'], [data-look='lorong'], [data-look='sinema'], [data-look='gelombang'], [data-look='gugus'], [data-look='senja']) .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }
-/* Bayangan ruangan (jendela, kerai, daun, lemari): bleed diperlebar ke -8% agar gerakan
-   kx-window tidak pernah membuka tepi/celah yang terputus di pinggir layar. */
+/* Bayangan ruangan (jendela, kerai, daun, lemari) dengan bleed lebar -8%..-10%. */
 .kx-light > .kx-shafts {
 	display: none;
 }
-.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='kolase'], [data-look='cd'], [data-look='senja'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf']):not([data-mode='light'], [data-intro], [data-scene]) .kx-light > .kx-shafts {
+.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='kolase'], [data-look='cd'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf']):not([data-mode='light'], [data-intro], [data-scene]) .kx-light > .kx-shafts {
 	display: block;
 	inset: -8% -10%;
 	background: var(--kx-shadow, url('/bahan/bayang-jendela.webp')) center / cover no-repeat;
@@ -122,7 +112,7 @@
 	--kx-shadow: url('/bahan/bayang-lemari.webp');
 }
 .kx-stage:is([data-field='polos'], [data-field='manila'], [data-field='cokelat'], [data-field='kertas']) .kx-light > .kx-shafts {
-	opacity: 0.6;
+	opacity: 0.58;
 }
 @keyframes kx-window {
 	from {
@@ -139,8 +129,8 @@
 	inset: -30%;
 	content: '';
 	background:
-		radial-gradient(38% 44% at 24% 72%, oklch(0.62 0.21 calc(var(--kx-h) + var(--kx-turned, 0)) / 0.8), transparent 100%),
-		radial-gradient(34% 40% at 76% 28%, oklch(0.74 0.18 calc(var(--kx-h) + var(--kx-turned, 0) + 140) / 0.7), transparent 100%),
+		radial-gradient(38% 44% at 24% 72%, oklch(0.56 0.16 calc(var(--kx-h) + var(--kx-turned, 0)) / 0.55), transparent 100%),
+		radial-gradient(34% 40% at 76% 28%, oklch(0.66 0.14 calc(var(--kx-h) + var(--kx-turned, 0) + 140) / 0.45), transparent 100%),
 		linear-gradient(160deg, rgb(10 6 30 / 0.35), transparent 40%, transparent 55%, rgb(6 3 14 / 0.72) 82%);
 	mix-blend-mode: normal;
 	animation: kx-wash 17s ease-in-out infinite alternate;
@@ -164,7 +154,7 @@
 }
 
 .kx-stage:is([data-field='putih'], [data-field='abu'], [data-field='kertas'], [data-field='polos'], [data-field='manila'], [data-field='ungu']) .kx-light > .kx-spot {
-	opacity: 0.35;
+	opacity: 0.28;
 }
 
 .kx-stage {
@@ -173,7 +163,7 @@
 }
 .kx-stage[data-look='sinema'] {
 	--kx-lx: 78%;
-	--kx-ly: 30%;
+	--kx-ly: 28%;
 }
 .kx-stage[data-look='retro'] {
 	--kx-lx: 30%;
@@ -188,12 +178,12 @@
 	--kx-ly: 20%;
 }
 .kx-stage[data-look='gelombang'] {
-	--kx-lx: 70%;
-	--kx-ly: 26%;
+	--kx-lx: 50%;
+	--kx-ly: 24%;
 }
 .kx-stage[data-look='senja'] {
-	--kx-lx: 76%;
-	--kx-ly: 60%;
+	--kx-lx: 50%;
+	--kx-ly: 36%;
 }
 .kx-stage[data-look='angkasa'] {
 	--kx-lx: 50%;
@@ -202,20 +192,4 @@
 .kx-stage:is([data-look='kolase'], [data-look='cd'], [data-look='halaman'], [data-look='tulisan']) {
 	--kx-lx: 22%;
 	--kx-ly: 16%;
-}
-
-/* Depth-of-field hanya pada lapisan latar belakang, bukan kontainer induk agar teks lirik (.kx-caption, .kx-tiers) tetap tajam. */
-.kx-stage:not([data-mode='light'], [data-follow]) .kx .kx-film > .kx-shot {
-	filter: blur(2px) saturate(1.06);
-	transition: filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.kx-stage[data-chorus]:not([data-mode='light'], [data-follow]) .kx .kx-film > .kx-shot {
-	filter: blur(2.8px) saturate(1.1);
-}
-.kx-stage:not([data-mode='light'], [data-follow]) .kx .kx-scope > .kx-sharp {
-	filter: blur(2px) brightness(1.28) saturate(0.92);
-	transition: filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.kx-stage[data-chorus]:not([data-mode='light'], [data-follow]) .kx .kx-scope > .kx-sharp {
-	filter: blur(2.8px) brightness(1.28) saturate(0.98);
 }

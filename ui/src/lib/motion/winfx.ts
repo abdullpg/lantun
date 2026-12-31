@@ -10,16 +10,29 @@ let away = false;
 let leaving = false;
 // The exit, held until the window is back: it returns already faded, so entering never flashes.
 let held: Animation | undefined;
+let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+const WAKE_EVENTS = ['focus', 'pointermove', 'keydown'] as const;
 const shell = () => document.querySelector<HTMLElement>('[data-app-shell]');
 /** `taskbar`: the desktop's own minimize. `corner`: the mini player takes over. `away`: closed. */
 export type Way = 'taskbar' | 'corner' | 'away';
 const GONE: Keyframe = { opacity: 0, transform: 'scale(0.97)' };
 const HERE: Keyframe = { opacity: 1, transform: 'none' };
 
+function listenWake(on: boolean): void {
+	if (typeof window === 'undefined') return;
+	for (const type of WAKE_EVENTS) {
+		if (on) window.addEventListener(type, returnWindow, { passive: true });
+		else window.removeEventListener(type, returnWindow);
+	}
+}
+
 /** The window has been shown again after one of our exits: fade back in. */
 export function enterWindow(): void {
 	if (!away) return;
 	away = false;
+	clearTimeout(fallbackTimer);
+	fallbackTimer = undefined;
+	listenWake(false);
 	held?.cancel();
 	held = undefined;
 	const ms = motionMs(200);
@@ -48,13 +61,14 @@ export async function leaveWindow(act: () => unknown, to: Way = 'taskbar'): Prom
 	away = true;
 	held?.cancel();
 	held = out;
+	listenWake(true);
 	// Still here and in front a second later: the act did not hide us, so come back.
-	setTimeout(() => held === out && !document.hidden && document.hasFocus() && enterWindow(), 1000);
+	clearTimeout(fallbackTimer);
+	fallbackTimer = setTimeout(() => {
+		fallbackTimer = undefined;
+		if (held === out && !document.hidden && document.hasFocus()) enterWindow();
+	}, 1000);
 }
 
 /** The window may be back. Enters once, and only after `leaveWindow`. */
 export const returnWindow = enterWindow;
-
-// Whichever comes first; the pointer is the last resort against a shell left invisible.
-if (typeof window !== 'undefined')
-	for (const type of ['focus', 'pointermove', 'keydown']) window.addEventListener(type, returnWindow);

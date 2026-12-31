@@ -110,7 +110,7 @@
 					aria-label={t('dialogs.new_playlist.where')}
 				>
 					{#each options as o (o.value)}
-						{@const off = o.value === 'account' && hasLocalFiles}
+						{const off = $derived(o.value === 'account' && hasLocalFiles)}
 						<label
 							class="flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 {off
 								? 'cursor-not-allowed opacity-50'

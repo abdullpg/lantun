@@ -7,7 +7,6 @@ import { t } from '../../i18n.svelte';
 import { isUnreachable } from '../../system/neterr';
 import { whenBackOnline } from '../../system/reconnect';
 import { personal, savePersonal } from './home.svelte';
-import { local } from './local.svelte';
 import { auth } from './session.svelte';
 
 // The signed-in user's library (playlists + liked), shared by the sidebar list and the Library page
@@ -37,6 +36,7 @@ export const library = $state({
 // Account switches can happen while a library request is still in flight. A generation lets the
 // old response finish harmlessly instead of overwriting the newly selected channel's data.
 let libraryGeneration = 0;
+export const libraryGen = () => libraryGeneration;
 
 export function resetLibraryForAccount() {
 	libraryGeneration++;
@@ -70,14 +70,15 @@ export async function loadLibrary(force = false) {
 		library.items = items;
 		library.loaded = true;
 	} catch (e) {
-		if (generation === libraryGeneration) library.error = String(e);
+		if (generation !== libraryGeneration) return;
+		library.error = String(e);
 		// Run at startup, often before the network is up: without this the sidebar keeps only the
 		// local playlists until something else asks again (#483).
 		if (isUnreachable(String(e)))
 			whenBackOnline(() => generation === libraryGeneration && loadLibrary());
 		// The account's half failed (offline, most likely), and the playlists on this machine need
 		// no network: show them anyway rather than an empty sidebar.
-		refreshLocalPlaylists();
+		void refreshLocalPlaylists();
 	} finally {
 		if (generation === libraryGeneration) library.loading = false;
 	}
@@ -101,7 +102,8 @@ export async function loadLibraryExtras(force = false) {
 		library.subscriptions = subscriptions;
 		library.extrasLoaded = true;
 	} catch (e) {
-		if (generation === libraryGeneration) library.extrasError = String(e);
+		if (generation !== libraryGeneration) return;
+		library.extrasError = String(e);
 		if (isUnreachable(String(e)))
 			whenBackOnline(() => generation === libraryGeneration && loadLibraryExtras());
 	} finally {
@@ -197,7 +199,7 @@ export function forgetPlaylist(playlistId: string) {
 export function bumpLibraryTrackCount(playlistId: string, delta: number) {
 	// Ours to count exactly, in the UI's own words: re-read it rather than edit YouTube's text.
 	if (api.isLocalPlaylist(playlistId)) {
-		refreshLocalPlaylists();
+		void refreshLocalPlaylists();
 		return;
 	}
 	library.items = library.items.map((it) => {

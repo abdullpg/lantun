@@ -43,7 +43,7 @@
 			{t('recap.song_fact', { plays: plays(topSong.plays), time: listened(topSong.secs, tag) })}
 		</p>
 		{#if songGrid}
-			{@const cols = `repeat(${songGrid.weeks.length},minmax(0,1fr))`}
+			{const cols = $derived(`repeat(${songGrid.weeks.length},minmax(0,1fr))`)}
 			<div class="rise plate mt-4 w-fit max-w-full rounded-3xl px-5 py-3" style="--d:7">
 				<p class="text-sm opacity-65">{t('recap.song_grid')}</p>
 				<!-- 18px a week at most, so a short history doesn't blow up into big squares. -->

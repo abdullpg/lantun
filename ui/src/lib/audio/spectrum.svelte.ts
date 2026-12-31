@@ -7,17 +7,26 @@ import { t } from '../i18n.svelte';
 import { readViz } from './viz';
 import { toast } from '../player/player.svelte';
 
+function readLocal(key: string): string | null {
+	if (typeof localStorage === 'undefined') return null;
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
 const listeners = new Set<(db: number[]) => void>();
 /** The analyzer's settings on the Audio page. Every set of bars takes its floor and fall from here. */
 export const VIZ_KEY = 'limusic:audio-viz';
-export const viz = $state(readViz(typeof localStorage !== 'undefined' ? localStorage.getItem(VIZ_KEY) : null));
+export const viz = $state(readViz(readLocal(VIZ_KEY)));
 const FINE = 'limusic:spectrum-fine';
 let on = false;
 // One switch at a time, so a quick off-then-on reaches Rust in that order.
 let switching = Promise.resolve();
 
 const linux = typeof navigator !== 'undefined' && navigator.userAgent.includes('Linux');
-const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(FINE) : null;
+const saved = readLocal(FINE);
 
 /** 120 bands instead of 31. On by default on Linux, where an FFT makes them free (pwtap.rs);
  *  elsewhere each band is a filter in mpv, so it costs much more CPU and is the user's choice. */
@@ -25,13 +34,13 @@ export const detail = $state({ fine: saved === null ? linux : saved === '1' });
 
 const RATE = 'limusic:anim-rate';
 export const RATES = [30, 15, 0] as const;
-const storedRate = typeof localStorage !== 'undefined' ? localStorage.getItem(RATE) : null;
+const storedRate = readLocal(RATE);
 /** How often the Audio page's moving parts redraw, a second; 0 stops them. Each redraw costs CPU. */
 export const anim = $state({ rate: RATES.find((r) => String(r) === storedRate) ?? 30 });
 
 // One byte per band: 0..255 is -90..0 dBFS.
 /** The least time between two redraws, in ms. */
-export const redrawGap = () => 1000 / anim.rate - 4;
+export const redrawGap = () => (anim.rate > 0 ? 1000 / anim.rate - 4 : Infinity);
 
 let drawn = 0;
 function receive(bytes: ArrayBuffer) {

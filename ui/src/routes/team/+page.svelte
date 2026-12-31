@@ -103,7 +103,7 @@
 	const staff = $derived(q.trim() ? [] : members.filter((m) => m.role !== 'user'));
 	const others = $derived(q.trim() ? members : members.filter((m) => m.role === 'user'));
 	const joined = (secs: number) =>
-		new Intl.DateTimeFormat(currentLocale.id, { month: 'short', year: 'numeric' }).format(new Date(secs * 1000));
+		new Intl.DateTimeFormat(currentLocale.tag, { month: 'short', year: 'numeric' }).format(new Date(secs * 1000));
 	const LABEL = 'mb-2 ml-1 text-[11.5px] font-bold text-muted-foreground';
 </script>
 
@@ -208,7 +208,7 @@
 		{@render stat(t('team.stat_rejected'), r.rejected)}
 		{@render stat(t('team.stat_taken_down'), r.taken_down)}
 		{@render stat(t('team.stat_overturned'), r.overturned, r.overturned ? 'text-destructive' : '', t('team.stat_overturned_hint'))}
-		{@render stat(t('team.stat_last'), r.last_at ? ago(r.last_at, now, currentLocale.id) : t('team.stat_never'))}
+		{@render stat(t('team.stat_last'), r.last_at ? ago(r.last_at, now, currentLocale.tag) : t('team.stat_never'))}
 	</div>
 {/snippet}
 

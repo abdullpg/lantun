@@ -155,11 +155,11 @@
 		{:else}
 			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2 {picks.length > 2 ? 'xl:grid-cols-[1.5fr_1fr_1fr]' : ''}">
 				{#each picks as item, i (item.id)}
-					{@const big = i === 0 && picks.length > 2}
-					{@const round = item.kind === 'artist'}
-					{@const onRepeat = item.id === ON_REPEAT_ID}
+					{const big = $derived(i === 0 && picks.length > 2)}
+					{const round = $derived(item.kind === 'artist')}
+					{const onRepeat = $derived(item.id === ON_REPEAT_ID)}
 					<!-- The suggested tile was stored with English words: said in the reader's language here. -->
-					{@const subtitle = item.subtitle === 'Your most played' ? t('library.on_repeat_blurb') : item.subtitle}
+					{const subtitle = $derived(item.subtitle === 'Your most played' ? t('library.on_repeat_blurb') : item.subtitle)}
 					<!-- group/pick, not `group`: nested unnamed groups would fire each other's hovers. -->
 					<div class="group/pick relative {big ? 'xl:row-span-2' : ''}" data-ctx data-pick={item.id} animate:flip={{ duration: motionMs(200) }}>
 						<!-- Where the drop lands: a bar down the leading edge of the tile it goes in front of. -->

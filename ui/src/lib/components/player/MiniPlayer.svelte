@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import PlayPauseIcon from './PlayPauseIcon.svelte';
 	// The whole UI of the mini-player window (Rust `mini.rs`). It is the same SPA as the main
 	// window — the root layout picks this instead of the app chrome when the window label is
@@ -542,7 +543,7 @@
 <!-- The open island's position: the player's own water line, small, with macOS's two times (run and
      left) at its ends. The pointer ripples it. -->
 {#snippet islandSeek()}
-	{@const pct = shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
+	{const pct = $derived(shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0)}
 	<span class="min-w-[4ch] text-right">{fmtClock(shownPosition)}</span>
 	<div class="m3-seek wavy relative flex h-full min-w-0 flex-1 items-center" style="--pct:{pct * 100}%">
 		<M3SeekWave
@@ -599,7 +600,7 @@
 
 {#snippet like()}
 	{#if likeable}
-		{@const label = playback.rating === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked')}
+		{const label = $derived(playback.rating === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked'))}
 		<button
 			class="{iconBtn} aria-pressed:text-primary"
 			onclick={toggleLike}
@@ -607,7 +608,7 @@
 			title={hint(label, `${MOD}L`)}
 			aria-pressed={playback.rating === 'like'}
 		>
-			<span class="flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
+			<span class={['flex', { 'animate-heart-pop': justLiked }]} onanimationend={() => (justLiked = false)}>
 				<HugeiconsIcon icon={FavouriteIcon} class="ico-like h-4 w-4 {playback.rating === 'like' ? 'fill-current' : ''}" />
 			</span>
 		</button>
@@ -648,9 +649,9 @@
 			<HugeiconsIcon icon={GoForward15SecIcon} class="ico-fwd h-4 w-4" />
 		</button>
 	{:else}
-		{@const label = t('player.repeat_state', {
+		{const label = $derived(t('player.repeat_state', {
 			state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all')
-		})}
+		}))}
 		<button
 			class={toggleBtn}
 			onclick={cycleRepeat}
@@ -929,7 +930,7 @@
 			<div class="enter flex w-56 shrink-0 flex-col gap-1 border-s border-foreground/15 pt-3 ps-3 pe-3" style="--i:3">
 				<div class="flex items-center justify-between gap-2">
 					<div
-						use:slideMark
+						{@attach fromAction(slideMark)}
 						role="tablist"
 						class="flex min-w-0 items-center gap-0.5 rounded-full bg-foreground/5 p-0.5"
 						style="--mark-bg:color-mix(in oklab, var(--foreground) 14%, transparent)"

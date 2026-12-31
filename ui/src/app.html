@@ -113,8 +113,10 @@
 				// The mini player is this same page in a small window: no loading screen there.
 				if (tauri && tauri.metadata.currentWindow.label !== 'main') return el.remove();
 				try {
-					const glow = localStorage.getItem('splash_glow');
-					if (glow) el.style.setProperty('--glow', glow);
+					const glow = localStorage.getItem('splash_glow')?.trim();
+					if (glow && /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl|oklch|oklab)a?\([^;{}]+\))$/i.test(glow)) {
+						el.style.setProperty('--glow', glow);
+					}
 				} catch {}
 				// Called once the app is mounted and the backend has answered, so nothing here holds
 				// it back: the way out plays over an app that already takes clicks.
@@ -129,6 +131,7 @@
 					// The mark flies to the title bar's corner, where it lives, over an app that is
 					// being put together under it (win.svelte.ts).
 					const logo = el.querySelector('svg');
+					if (!logo) return el.remove();
 					const r = logo.getBoundingClientRect();
 					const icon = document.querySelector('[data-app-mark]');
 					const home = icon?.getBoundingClientRect();

@@ -1,11 +1,10 @@
 // One job: turn the playing track's cover into an accent colour the rest of the theme can use.
 // Used only when "Adapt colors to artwork" is on (theme.svelte.ts).
 //
-// The picking is deliberately crude — 32x32, buckets, one winner. A cover has one or two colours
-// that read as "its" colour, and a 3-bit-per-channel histogram finds them; anything smarter
-// (k-means, palette libraries) is a dependency and a frame budget for a result nobody can tell
-// apart at accent size.
+// The cover is read at 32x32 and ranked by Material's quantizer and scorer, the same pair Android
+// uses on wallpapers.
 
+import { QuantizerCelebi, Score, argbFromRgb, hexFromArgb } from '@material/material-color-utilities';
 import { brightness, hexToHsv, hsvToHex } from './color.ts';
 
 const SIZE = 32;
@@ -62,35 +61,20 @@ export function toAccent(hex: string, dark: boolean): string {
  * the user flips to light.
  */
 export function pickAccent(data: Uint8ClampedArray): string | null {
-	// key = 3 bits per channel. score favours saturated, mid-value pixels: the near-black and
-	// near-white that dominate most covers must not win just by area.
-	const buckets = new Map<number, { n: number; r: number; g: number; b: number; score: number }>();
+	const pixels: number[] = [];
 	for (let i = 0; i < data.length; i += 4) {
-		if (data[i + 3] < 128) continue; // transparent
-		const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-		const max = Math.max(r, g, b) / 255;
-		const min = Math.min(r, g, b) / 255;
-		const sat = max ? (max - min) / max : 0;
-		const score = sat * (1 - Math.abs(max - 0.65));
-		const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
-		const cur = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0, score: 0 };
-		buckets.set(key, {
-			n: cur.n + 1,
-			r: cur.r + r,
-			g: cur.g + g,
-			b: cur.b + b,
-			score: cur.score + score
-		});
+		if (data[i + 3] >= 128) pixels.push(argbFromRgb(data[i], data[i + 1], data[i + 2]));
 	}
-	let best: { n: number; r: number; g: number; b: number; score: number } | null = null;
-	for (const bucket of buckets.values()) if (!best || bucket.score > best.score) best = bucket;
+	if (!pixels.length) return null;
+	// The filter drops greys and one-off specks; 0 marks "nothing left" instead of the stock blue.
+	const [best] = Score.score(QuantizerCelebi.quantize(pixels, 64), {
+		desired: 1,
+		fallbackColorARGB: 0,
+		filter: true
+	});
 	if (!best) return null;
 
-	const hex =
-		'#' +
-		[best.r, best.g, best.b]
-			.map((c) => Math.round(c / best!.n).toString(16).padStart(2, '0'))
-			.join('');
+	const hex = hexFromArgb(best);
 	const hsv = hexToHsv(hex);
 	if (!hsv || hsv.s < 0.15) return null; // greyscale cover: leave the user's theme alone
 	return hex;

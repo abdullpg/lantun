@@ -2,7 +2,7 @@
 	// Plugins: what is installed and whether it runs, what the lists offer, and the lists. Nothing
 	// is fetched until the listener asks, and nothing is installed or switched on without reading
 	// what it may do (PluginDialog.svelte).
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Copy01Icon, Delete02Icon, Download04Icon, ReloadIcon, Upload04Icon } from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
@@ -30,8 +30,20 @@
 	let inside = $state<{ id: string; report: api.PluginReport } | null>(null);
 	let log = $state<api.PluginLogEntry[]>([]);
 
+	let alive = true;
+	let browseSeq = 0;
+	let sourcesSeq = 0;
+	let logSeq = 0;
+	let inspectSeq = 0;
+	let askSeq = 0;
+	onDestroy(() => {
+		alive = false;
+	});
+
 	const fail = (e: unknown) => toast.error(String(e));
-	onMount(loadPlugins);
+	onMount(() => {
+		void loadPlugins();
+	});
 	// No plugin styles the window while consent is being asked for.
 	$effect(() => {
 		plugins.guard = !!consent;
@@ -39,22 +51,43 @@
 	});
 
 	async function browse() {
+		const seq = ++browseSeq;
 		loading = true;
 		try {
-			catalogs = await api.pluginBrowse();
+			const next = await api.pluginBrowse();
+			if (!alive || seq !== browseSeq) return;
+			catalogs = next;
 			await loadPlugins();
 		} catch (e) {
-			fail(e);
+			if (alive && seq === browseSeq) fail(e);
+		} finally {
+			if (alive && seq === browseSeq) loading = false;
 		}
-		loading = false;
 	}
-	const loadSources = () => api.pluginSources().then((s) => (sources = s), fail);
+	async function loadSources() {
+		const seq = ++sourcesSeq;
+		try {
+			const next = await api.pluginSources();
+			if (alive && seq === sourcesSeq) sources = next;
+		} catch (e) {
+			if (alive && seq === sourcesSeq) fail(e);
+		}
+	}
+	async function loadLog() {
+		const seq = ++logSeq;
+		try {
+			const next = await api.pluginLog();
+			if (alive && seq === logSeq) log = [...next].reverse();
+		} catch (e) {
+			if (alive && seq === logSeq) fail(e);
+		}
+	}
 
 	function show(next: Tab) {
 		tab = next;
 		if (next === 'browse' && !catalogs && !loading) void browse();
 		if (next === 'sources') void loadSources();
-		if (next === 'activity') api.pluginLog().then((l) => (log = l.reverse()), fail);
+		if (next === 'activity') void loadLog();
 	}
 
 	/** The list a later version of an installed plugin can be had from. */
@@ -74,22 +107,26 @@
 	});
 
 	async function fromZip() {
+		const seq = ++askSeq;
 		try {
 			const review = await api.pluginPick(t('settings.plugins.zip_filter'));
-			if (review) consent = { kind: 'install', ...review };
+			if (alive && seq === askSeq && review) consent = { kind: 'install', ...review };
 		} catch (e) {
-			fail(e);
+			if (alive && seq === askSeq) fail(e);
 		}
 	}
 
 	async function fromList(source: string, id: string) {
+		const seq = ++askSeq;
 		loading = true;
 		try {
-			consent = { kind: 'install', ...(await api.pluginFetch(source, id)) };
+			const review = await api.pluginFetch(source, id);
+			if (alive && seq === askSeq) consent = { kind: 'install', ...review };
 		} catch (e) {
-			fail(e);
+			if (alive && seq === askSeq) fail(e);
+		} finally {
+			if (alive && seq === askSeq) loading = false;
 		}
-		loading = false;
 	}
 
 	async function accept(enable: boolean) {
@@ -98,11 +135,12 @@
 		if (!asked) return;
 		if (asked.kind === 'enable') return setPlugin(asked.id, true);
 		try {
-			await api.pluginInstall(asked.sha256 ?? '');
+			await api.pluginInstall(asked.sha256);
 			delete plugins.panels[asked.id];
 			if (enable) await setPlugin(asked.id, true);
 			else await loadPlugins();
 			toast.success(t('settings.plugins.installed_toast', { name: asked.name }));
+			if (!alive) return;
 			tab = 'installed';
 			if (catalogs) await browse();
 		} catch (e) {
@@ -115,8 +153,9 @@
 		try {
 			await api.pluginRemove(id);
 			delete plugins.panels[id];
+			if (inside?.id === id) inside = null;
 			await loadPlugins();
-			if (catalogs) await browse();
+			if (alive && catalogs) await browse();
 		} catch (e) {
 			fail(e);
 		}
@@ -125,7 +164,8 @@
 	async function addSource() {
 		if (!address.trim()) return;
 		try {
-			await api.pluginSourceAdd(address);
+			await api.pluginSourceAdd(address.trim());
+			if (!alive) return;
 			address = '';
 			catalogs = null;
 			await loadSources();
@@ -133,27 +173,40 @@
 			fail(e);
 		}
 	}
-	const removeSource = (url: string) => api.pluginSourceRemove(url).then(() => ((catalogs = null), loadSources()), fail);
+	const removeSource = (url: string) =>
+		api.pluginSourceRemove(url).then(() => {
+			if (!alive) return;
+			catalogs = null;
+			return loadSources();
+		}, fail);
 
-	const when = (at: number) => new Date(at * 1000).toLocaleString(currentLocale.id.replace('_', '-'));
+	const when = (at: number) => new Date(at * 1000).toLocaleString(currentLocale.tag);
 
 	/** Read before agreeing: the question carries what is inside. */
 	async function ask(p: api.PluginInfo) {
+		const seq = ++askSeq;
 		try {
-			consent = { kind: 'enable', ...p, report: await api.pluginInspect(p.id) };
+			const report = await api.pluginInspect(p.id);
+			if (alive && seq === askSeq) consent = { kind: 'enable', ...p, report };
 		} catch (e) {
-			fail(e);
+			if (alive && seq === askSeq) fail(e);
 		}
 	}
 	async function inspect(id: string) {
-		if (inside?.id === id) return void (inside = null);
+		if (inside?.id === id) {
+			inspectSeq++;
+			inside = null;
+			return;
+		}
+		const seq = ++inspectSeq;
 		try {
-			inside = { id, report: await api.pluginInspect(id) };
+			const report = await api.pluginInspect(id);
+			if (alive && seq === inspectSeq) inside = { id, report };
 		} catch (e) {
-			fail(e);
+			if (alive && seq === inspectSeq) fail(e);
 		}
 	}
-	const clearLog = () => api.pluginLogClear().then(() => (log = []), fail);
+	const clearLog = () => api.pluginLogClear().then(() => alive && (log = []), fail);
 	/** Who made it and how much it asks, in one line; what reaches outside is named. */
 	const byline = (p: { author: string; permissions: string[]; hosts: string[] }) =>
 		[p.author, t('settings.plugins.permission_count', { count: p.permissions.length }), p.hosts.join(', ')].filter(Boolean).join(' · ');
@@ -186,8 +239,8 @@
 			{/if}
 
 			{#each plugins.list as p (p.id)}
-				{@const update = newer(p.id)}
-				{@const trouble = p.revoked ? 'revoked' : p.error ? 'error' : p.changed ? 'changed' : ''}
+				{const update = $derived(newer(p.id))}
+				{const trouble = $derived(p.revoked ? 'revoked' : p.error ? 'error' : p.changed ? 'changed' : '')}
 				<div data-settings-card class="overflow-hidden rounded-xl border bg-card">
 					<div class="flex items-start justify-between gap-4 px-4 pt-3">
 						<div class="min-w-0">

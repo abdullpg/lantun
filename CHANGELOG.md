@@ -2,6 +2,28 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## Belum dirilis
+
+**Warna dari sampul, mesin Tauri dan Svelte yang lebih baru, dan sederet bug yang dibereskan**
+
+### Tampilan
+- Warna sampul dipilih dengan algoritma Material. Tema Material memakai peran warna M3 asli, dan di tema lain kartu serta sidebar ikut bernuansa sampul.
+- Setelan "latar sendiri" untuk lirik kinetik dihapus karena sudah tidak berpengaruh; "latar hidup" sekarang selalu terlihat.
+
+### Perbaikan
+- Gagal menghapus dari pustaka tidak lagi menimpa daftar dengan data lama.
+- Dislike tidak lagi bisa menghapus lagu lain dari antrean, dan antrean awal tidak menimpa antrean yang lebih baru.
+- Mengubah volume lalu menahan Next tidak lagi membatalkan fade.
+- Mute dan solo di EQ terhitung sebagai perubahan preset.
+- Mengganti sampul playlist dua kali berturut-turut tidak lagi menghapus berkas barunya.
+- Linux: filter spektrum tidak tertinggal menyala saat dimatikan bersamaan dengan gagalnya `pw-record`.
+
+### Di balik layar
+- Tauri 2.12 (wry 0.57, tao 0.37, `windows` 0.62, WebView2 0.39). Build sekarang butuh Rust 1.92 atau lebih baru, dan Windows 7 tidak lagi didukung pustaka tersebut.
+- Updater: `allowDowngrades` pindah dari kode web ke `tauri.conf.json`, mengikuti plugin updater 2.14.
+- Svelte 5.64, Fontsource 6, tailwind-variants 4, `cargo update` untuk semua crate. Sintaks usang (`{@const}`, `class:`, `use:`) sudah dimigrasi.
+- `ui/code-sync.mjs`: `--include` bisa bertingkat dan diulang, blok terpotong tidak lagi menimpa berkas utuh.
+
 ## 2.2912.230122 (2026-12-29)
 
 **Motion blur di semua transisi, stack lensa sinematik per scene, Angkasa WebGL**

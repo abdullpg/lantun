@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { hoverPill } from '$lib/motion/hoverpill';
-	import { backOut } from 'svelte/easing';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { ModeWatcher, mode } from 'mode-watcher';
@@ -100,6 +100,26 @@
 	} from '$lib/system/updater.svelte';
 	import { serveIsland } from '$lib/system/islandlink.svelte';
 
+	function windowLabel(): string {
+		if (!browser) return '';
+		try {
+			return getCurrentWindow().label;
+		} catch {
+			return location.pathname.startsWith('/wall') ? 'wall' : 'main';
+		}
+	}
+
+	// The mini player runs this same SPA in a second window (Rust `mini.rs`), so the window label is
+	// what tells the two apart: `mini` gets the widget instead of the app chrome, and none of the
+	// routes below it are ever rendered. Constant for the window's lifetime.
+	const label = windowLabel();
+	const isMini = label === 'mini';
+	// The floating lyrics window (Rust `lyricswindow.rs`) branches the same way.
+	const isLyrics = label === 'lyrics';
+	// The wallpaper page: this SPA in a browser, served by `services/wallpaper.rs`.
+	const isWall = label === 'wall';
+	const isMain = !isMini && !isLyrics && !isWall;
+
 	// SvelteKit's `snapshot` keys a saved scroll to the *history entry*: two visits to the same URL
 	// each restore the position they left at, where a URL→scroll Map would collapse both onto the
 	// last save. Kit 2.69 reads `.snapshot` off the bound component *instance* (the generated
@@ -198,10 +218,13 @@
 		prewarmArtworkAccent(thumb(q.items[q.currentIndex + 1]?.thumbnail, 120));
 	});
 
-	// Plugins hear of each new song.
-	onMount(() => void loadPlugins());
+	// Plugins hear of each new song (main window only so mini/lyrics windows never emit twice).
+	onMount(() => {
+		if (isMain) void loadPlugins();
+	});
 	let heard = '';
 	$effect(() => {
+		if (!isMain) return;
 		const now = playback.now;
 		if (!now || now.videoId === heard) return;
 		heard = now.videoId;
@@ -211,36 +234,29 @@
 	// The recovery notice's copy button (#807): the same report as Settings > About. The reload
 	// kept the Rust process, so the log in it still holds the crash or the hang.
 	let recoveryCopy = $state<'idle' | 'busy' | 'copied'>('idle');
+	let recoveryCopyTimer: ReturnType<typeof setTimeout> | undefined;
 	async function copyRecoveryDiagnostics() {
 		recoveryCopy = 'busy';
 		try {
 			await copyText(await diagnostics());
 			recoveryCopy = 'copied';
-			setTimeout(() => (recoveryCopy = 'idle'), 2500);
+			clearTimeout(recoveryCopyTimer);
+			recoveryCopyTimer = setTimeout(() => (recoveryCopy = 'idle'), 2500);
 		} catch (e) {
 			recoveryCopy = 'idle';
 			toast.error(String(e));
 		}
 	}
 
-	// The mini player runs this same SPA in a second window (Rust `mini.rs`), so the window label is
-	// what tells the two apart: `mini` gets the widget instead of the app chrome, and none of the
-	// routes below it are ever rendered. Constant for the window's lifetime.
 	// Theater mode or a music video playing: the screen is being watched, so it does not sleep.
 	$effect(() => {
-		if (!playback.paused && (ui.theaterOpen || showVideo())) return keepAwake();
+		if (isMain && !playback.paused && (ui.theaterOpen || showVideo())) return keepAwake();
 	});
-
-	const isMini = browser && getCurrentWindow().label === 'mini';
-	// The floating lyrics window (Rust `lyricswindow.rs`) branches the same way.
-	const isLyrics = browser && getCurrentWindow().label === 'lyrics';
-	// The wallpaper page: this SPA in a browser, served by `services/wallpaper.rs`.
-	const isWall = browser && getCurrentWindow().label === 'wall';
 
 	// Apply the saved accent color before the first paint (ssr=false → nothing renders until now).
 	if (browser) initTheme();
 	// The custom app icon (#173) is a file on disk, so the titlebar has to ask Rust for it.
-	if (browser) loadAppIcon();
+	if (browser && isMain) void loadAppIcon();
 
 	// Wire the Tauri event bridge once for the whole app; teardown on destroy. Check for an update
 	// on every app open (silent unless one exists).
@@ -253,9 +269,9 @@
 		// Not a window of ours: it has no backend to report to or listen to.
 		if (isWall) return;
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
-		initErrorLog();
+		const teardownErrorLog = initErrorLog();
 		installImgFallback(); // lives as long as the window: no teardown
-		installPressFx();
+		const teardownPressFx = installPressFx();
 		if (isMini) {
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);
@@ -264,10 +280,19 @@
 			return () => {
 				teardownMiniApp();
 				teardownMiniKeys();
+				teardownPressFx();
+				teardownErrorLog();
 			};
 		}
 		// Playback state only: no keys (it is a display, it rarely has focus) and none of the rest.
-		if (isLyrics) return initApp(true);
+		if (isLyrics) {
+			const teardownLyricsApp = initApp(true);
+			return () => {
+				teardownLyricsApp();
+				teardownPressFx();
+				teardownErrorLog();
+			};
+		}
 		// First: it reveals the window (see initWin).
 		const teardownWin = initWin();
 		checkForUpdatesQuiet();
@@ -321,6 +346,7 @@
 		void syncPrefs();
 		return () => {
 			mounted = false;
+			clearTimeout(recoveryCopyTimer);
 			stopWatchingPrefs();
 			window.removeEventListener('storage', syncPrefs);
 			void backupListener.then((unlisten) => unlisten?.());
@@ -333,12 +359,14 @@
 			teardownZoom();
 			teardownShortcuts();
 			teardownIsland();
+			teardownPressFx();
+			teardownErrorLog();
 		};
 	});
 
-	$effect(hoverPill);
-	$effect(cardTilt);
-	$effect(tooltips);
+	$effect(() => (isMain || isMini ? hoverPill() : undefined));
+	$effect(() => (isMain ? cardTilt() : undefined));
+	$effect(() => (isMain || isMini ? tooltips() : undefined));
 
 	/** The notice drops and widens like the Dynamic Island: a spring with a little overshoot. */
 	const island = (_: Element, { ms }: { ms: number }) => ({
@@ -593,7 +621,7 @@
 		>
 			<div
 				role="group"
-				use:swipeAway={() => dismissToast(t.id)}
+				{@attach fromAction(swipeAway, () => (() => dismissToast(t.id)))}
 				onpointerenter={() => holdToasts(t.id, true)}
 				onpointerleave={() => holdToasts(t.id, false)}
 				class="toast-island pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-medium"
@@ -614,7 +642,7 @@
 				{/if}
 				<button type="button" class="cursor-pointer text-left" onclick={() => dismissToast(t.id)}>{t.msg}</button>
 				{#if t.action}
-					{@const action = t.action}
+					{const action = $derived(t.action)}
 					<Button
 						size="sm"
 						variant="outline"

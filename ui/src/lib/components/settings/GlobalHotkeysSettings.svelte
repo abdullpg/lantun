@@ -255,9 +255,9 @@
 </div>
 
 {#snippet hotkeyRow(action: HotkeyActionDef)}
-	{@const combo = hotkeys.bindings[action.id]}
-	{@const isRecording = hotkeys.recordingAction === action.id}
-	{@const error = hotkeys.errors[action.id]}
+	{const combo = $derived(hotkeys.bindings[action.id])}
+	{const isRecording = $derived(hotkeys.recordingAction === action.id)}
+	{const error = $derived(hotkeys.errors[action.id])}
 
 	<div data-setting-row class="px-4 py-3 sm:py-3.5 transition-colors">
 		<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -311,7 +311,7 @@
 						</Button>
 
 						{#if hotkeys.wayland}
-							{@const desktop = hotkeys.wayland}
+							{const desktop = $derived(hotkeys.wayland)}
 							<button
 								type="button"
 								class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

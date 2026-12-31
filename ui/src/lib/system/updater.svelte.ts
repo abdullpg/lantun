@@ -33,24 +33,40 @@ export const updateState = $state({
 
 // The resolved handle to download; kept out of reactive state (it's not serializable/renderable).
 let pending: Update | null = null;
+let inflightLook: Promise<boolean> | null = null;
+
+function releaseUpdate(u: Update | null) {
+	if (!u) return;
+	(u as Update & { close?: () => Promise<void> }).close?.().catch(() => {});
+}
 
 async function look(): Promise<boolean> {
 	if (!UPDATES_ENABLED) return false;
-	// The version is day-month-time, so it does not only go up (1 January sorts below 27 December):
-	// any different version counts, then the publish date decides. That also keeps a local build
-	// that is ahead of the last release from being offered the older one.
-	const u: Update | null = await check({ allowDowngrades: true });
-	const published = Date.parse(String(u?.rawJson.pub_date ?? ''));
-	if (u && published > __BUILD_TIME__) {
-		pending = u;
-		// Before `available`, so the banner never renders with the wrong button for a frame. On the
-		// (unlikely) IPC failure, fall back to the download link: it works everywhere, while
-		// "Update now" on a packaged build does not.
-		updateState.canInstall = await canSelfUpdate().catch(() => false);
-		updateState.available = { version: u.version, notes: (u.body ?? '').trim() };
-		return true;
-	}
-	return false;
+	if (inflightLook) return inflightLook;
+	const run = (async () => {
+		// The version is day-month-time, so it does not only go up (1 January sorts below 27 December):
+		// any different version counts (allowDowngrades in tauri.conf.json), then the publish date decides. That also keeps a local build
+		// that is ahead of the last release from being offered the older one.
+		const u: Update | null = await check();
+		const published = Date.parse(String(u?.rawJson.pub_date ?? ''));
+		if (u && Number.isFinite(published) && published > __BUILD_TIME__) {
+			const old = pending;
+			pending = u;
+			if (old && old !== u) releaseUpdate(old);
+			// Before `available`, so the banner never renders with the wrong button for a frame. On the
+			// (unlikely) IPC failure, fall back to the download link: it works everywhere, while
+			// "Update now" on a packaged build does not.
+			updateState.canInstall = await canSelfUpdate().catch(() => false);
+			updateState.available = { version: u.version, notes: (u.body ?? '').trim() };
+			return true;
+		}
+		releaseUpdate(u);
+		return false;
+	})().finally(() => {
+		if (inflightLook === run) inflightLook = null;
+	});
+	inflightLook = run;
+	return run;
 }
 
 export function availableMessage(a: { version: string }): string {
@@ -71,7 +87,7 @@ export function installLabel(): string {
  *  leaving Settings > About > Check for updates as the only way to find one. */
 export async function checkForUpdatesQuiet() {
 	try {
-		if (updateState.available) return; // one is already on screen; don't re-fetch behind it
+		if (updateState.available || updateState.installing) return; // one is already on screen; don't re-fetch behind it
 		if ((await getSettings()).update_banner === 'false') return;
 		await look();
 	} catch (e) {
@@ -81,6 +97,8 @@ export async function checkForUpdatesQuiet() {
 
 /** After the update channel changes: drop what the old channel offered and ask the new one. */
 export async function recheckForUpdates() {
+	if (updateState.installing) return;
+	releaseUpdate(pending);
 	pending = null;
 	updateState.available = null;
 	await checkForUpdatesQuiet();
@@ -122,13 +140,15 @@ export function openDownloadPage() {
 
 /** Download + install the pending update, then relaunch into the new version. */
 export async function installUpdate() {
-	if (!pending) return;
+	if (!pending || updateState.installing) return;
 	updateState.installing = true;
 	try {
 		// Re-read the manifest first. A banner can sit on screen for hours, and an installer replaced
 		// in place since then no longer matches the signature it was offered with, so the plugin
 		// refuses it (#436, 1.2.0's Windows swap). `look` swaps `pending` for the current one.
-		if (!(await look())) {
+		if (!(await look()) || !pending) {
+			releaseUpdate(pending);
+			pending = null;
 			updateState.available = null;
 			updateState.installing = false;
 			return;

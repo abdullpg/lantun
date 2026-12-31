@@ -98,10 +98,11 @@ pub(crate) fn store_cover(
     // file this command goes on to refuse (wrong format, too big, unreadable) takes the artwork
     // already on screen down with it, and the toast talks about the new file while the old one is
     // the thing that just disappeared.
-    if let Some(old) = stored {
+    let dest = dest.to_string_lossy().to_string();
+    // Two picks within a second share a name: don't unlink the file just written.
+    if let Some(old) = stored.filter(|old| *old != dest) {
         let _ = std::fs::remove_file(old);
     }
-    let dest = dest.to_string_lossy().to_string();
     // The covers directory is allowed recursively at startup, but the first cover on a fresh
     // install is written after that ran, so name this file explicitly too.
     let _ = app.asset_protocol_scope().allow_file(&dest);

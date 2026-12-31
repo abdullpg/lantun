@@ -19,8 +19,11 @@ export function lorong(room: Room): Scene {
 	let last = 1 / 60;
 	let smoothBloom = 0;
 	let open = false;
+	let drawRaf = 0;
 	const draw = () => {
-		if (!open) world?.draw(z, turn, last, smoothBloom);
+		if (!open && on.field.isConnected && world?.canvas.parentElement === on.field) {
+			world.draw(z, turn, last, smoothBloom);
+		}
 	};
 	let back: HTMLElement | undefined;
 	const fallback = () => {
@@ -63,6 +66,10 @@ export function lorong(room: Room): Scene {
 			}
 			world = light ? null : hall();
 			open = !!on.field.closest('.kx-stage')?.hasAttribute('data-glass');
+			if (drawRaf) {
+				cancelAnimationFrame(drawRaf);
+				drawRaf = 0;
+			}
 			if (open) {
 				world?.canvas.remove();
 				back?.remove();
@@ -76,10 +83,13 @@ export function lorong(room: Room): Scene {
 				on.field.removeAttribute('data-open');
 				if (world.canvas.parentElement !== on.field) {
 					on.field.prepend(world.canvas);
-					if (!calm) world.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
-					// Pastikan kanvas digambar ulang setelah layout memberi ukuran nyata (penting di mode calm/paused).
-					requestAnimationFrame(draw);
+					if (!calm) world.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 550, easing: 'ease-out' });
 				}
+				// Pastikan kanvas digambar ulang setelah layout stabil (penting saat buka ulang Theater / mode paused).
+				drawRaf = requestAnimationFrame(() => {
+					drawRaf = 0;
+					draw();
+				});
 			} else {
 				on.field.removeAttribute('data-open');
 				fallback();
@@ -91,7 +101,7 @@ export function lorong(room: Room): Scene {
 			const set = line.appendChild(make('div', '', 'kx-lorong-set'));
 			const spans = texts.map((t) => make('span', t));
 			const k = peak(texts);
-			spans[k].dataset.hero = '';
+			if (spans[k]) spans[k].dataset.hero = '';
 			const [rw, rh] = on.room();
 			const portrait = rw < rh;
 			const wide = rw * (portrait ? 0.92 : world && !open ? 0.5 : 0.62);
@@ -126,14 +136,25 @@ export function lorong(room: Room): Scene {
 			words.show(i);
 			return i < 0 ? undefined : now;
 		},
-		frame(dt, bloom = 0) {
-			if (still) return;
+		frame(dt, bloom = 0, speed = 1) {
+			if (still) {
+				if (!open) draw();
+				return;
+			}
 			last = dt;
-			z += (goal - z) * Math.min(1, dt * 3);
-			goal += dt * 0.28;
-			turn += (face - turn) * Math.min(1, dt * 1.5);
+			const sdt = dt * Math.max(0.5, Math.min(2, speed));
+			z += (goal - z) * Math.min(1, sdt * 3);
+			goal += sdt * 0.28;
+			turn += (face - turn) * Math.min(1, sdt * 1.5);
 			smoothBloom += (bloom - smoothBloom) * Math.min(1, dt * 6);
 			if (!open) draw();
+		},
+		destroy() {
+			if (drawRaf) {
+				cancelAnimationFrame(drawRaf);
+				drawRaf = 0;
+			}
+			if (world && world.canvas.parentElement === on.field) world.canvas.remove();
 		}
 	};
 }

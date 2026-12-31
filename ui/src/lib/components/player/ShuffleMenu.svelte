@@ -123,7 +123,7 @@
 		{@attach focusFirst}
 	>
 		{#each options as o (o.mode)}
-			{@const checked = active === o.mode}
+			{const checked = $derived(active === o.mode)}
 			<button
 				role="menuitemradio"
 				tabindex="-1"

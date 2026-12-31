@@ -8,22 +8,13 @@
 </script>
 
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
+	import { onDestroy, untrack } from 'svelte';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
-	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import {
-		Cancel01Icon,
-		Clock01Icon,
-		GuitarIcon,
-		MusicNote01Icon,
-		Search01Icon,
-		SmileIcon,
-		SparklesIcon,
-		StarAward02Icon,
-		Video01Icon,
-	} from '@hugeicons/core-free-icons';
+	import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import Deferred from '$lib/components/shell/Deferred.svelte';
 	import ErrorState from '$lib/components/shell/ErrorState.svelte';
@@ -54,11 +45,14 @@
 	} from '$lib/player/player.svelte';
 	import { asSong } from '$lib/library/browse';
 	import { thumb } from '$lib/library/thumb';
-import { slideMark } from '$lib/motion/slidemark';
+	import { slideMark } from '$lib/motion/slidemark';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };
 	type CardCat = 'albums' | 'artists' | 'playlists';
+
+	let alive = true;
+	onDestroy(() => (alive = false));
 
 	let query = $state(lastQuery);
 	let res = $state<SearchResults | null>(null);
@@ -106,7 +100,7 @@ import { slideMark } from '$lib/motion/slidemark';
 		api
 			.searchLyrics(q, false)
 			.then((found) => {
-				if (latest !== q || fellBack) return;
+				if (!alive || latest !== q || fellBack) return;
 				lyricHits = found;
 			})
 			.catch(() => {}); // the section just doesn't show
@@ -122,14 +116,14 @@ import { slideMark } from '$lib/motion/slidemark';
 				api.search(q, false).catch(() => [] as SongItem[]),
 				api.searchVideos(q).catch(() => [] as SongItem[])
 			]);
-			if (latest !== q) return; // a newer search superseded this one
+			if (!alive || latest !== q) return; // a newer search superseded this one
 			res = fresh;
 			songs = freshSongs;
 			videos = freshVideos;
 			searched = q;
 			putCached(key, { res: fresh, songs: freshSongs, videos: freshVideos });
 		} catch (e) {
-			if (latest !== q) return;
+			if (!alive || latest !== q) return;
 			// No network (or Offline Mode): answer from what is on this machine. With a cached
 			// page only the lyric hits are refetched, as those must be playable now.
 			fellBack = true;
@@ -138,13 +132,13 @@ import { slideMark } from '$lib/motion/slidemark';
 				hit ? [] : api.searchOffline(q).catch(() => [] as SongItem[]),
 				api.searchLyrics(q, true).catch(() => [] as api.LyricHit[])
 			]);
-			if (latest !== q) return;
+			if (!alive || latest !== q) return;
 			lyricHits = lines;
 			if (hit) return; // the cached page stays (finally still runs)
 			if (found.length || lines.length) offline = found;
 			else error = String(e);
 		} finally {
-			if (latest === q) searching = false;
+			if (alive && latest === q) searching = false;
 		}
 	}
 
@@ -220,7 +214,7 @@ import { slideMark } from '$lib/motion/slidemark';
 			return;
 		}
 		const c = page.url.searchParams.get('cat');
-		setCat(CATS.includes(c as Cat) ? c as Cat : 'all');
+		setCat(CATS.includes(c as Cat) ? (c as Cat) : 'all');
 		if (latest !== q) {
 			query = q;
 			runSearch();
@@ -240,13 +234,13 @@ import { slideMark } from '$lib/motion/slidemark';
 		cardsError = null;
 		try {
 			const fresh = await api.searchCards(q, c);
-			if (q !== searched || c !== cat) return; // the tab or the query moved on
+			if (!alive || q !== searched || c !== cat) return; // the tab or the query moved on
 			cards = fresh;
 			putCached(key, fresh);
 		} catch (e) {
-			if (q === searched && c === cat && !hit) cardsError = String(e);
+			if (alive && q === searched && c === cat && !hit) cardsError = String(e);
 		} finally {
-			if (q === searched && c === cat) cardsLoading = false;
+			if (alive && q === searched && c === cat) cardsLoading = false;
 		}
 	}
 
@@ -260,36 +254,54 @@ import { slideMark } from '$lib/motion/slidemark';
 
 	// --- Moods & Genres, the browse page under an empty field ---------------------------------------
 	// Keyed by language: YouTube names the tiles in the `hl` it was asked in.
-	const moodsKey = () => `moods:${currentLocale.id}`;
+	const moodsKey = (loc = currentLocale.id) => `moods:${loc}`;
 	let moods = $state<MoodSection[] | null>(getCached<MoodSection[]>(moodsKey()));
-	let moodsAsked = false;
+	let moodsAskedFor = untrack(() => moods) ? currentLocale.id : '';
 	$effect(() => {
+		const loc = currentLocale.id;
 		// Only once the browse page is actually on screen: a return to a search never needs them.
-		if (res || searching || moods || moodsAsked) return;
-		moodsAsked = true;
-		const key = moodsKey();
+		if (res || searching || moodsAskedFor === loc) return;
+		moodsAskedFor = loc;
+		const key = moodsKey(loc);
+		const hit = getCached<MoodSection[]>(key);
+		if (hit) {
+			moods = hit;
+			return;
+		}
 		api
 			.getMoods()
 			.then((m) => {
-				moods = m;
 				putCached(key, m);
+				if (alive && currentLocale.id === loc) moods = m;
 			})
-			.catch(() => (moods = [])); // the tiles just don't show; recent searches still do
+			.catch(() => {
+				if (alive && currentLocale.id === loc) moods = [];
+			}); // the tiles just don't show; recent searches still do
 	});
 
 	// The charts sit under the tiles. YouTube sends one short shelf signed out, more signed in.
-	const chartsKey = () => `charts:${currentLocale.id}`;
+	const chartsKey = (loc = currentLocale.id) => `charts:${loc}`;
 	let charts = $state.raw(getCached<api.HomePage>(chartsKey())?.sections ?? null);
+	let chartsAskedFor = untrack(() => charts) ? currentLocale.id : '';
 	$effect(() => {
-		if (res || searching || charts) return;
-		const key = chartsKey();
+		const loc = currentLocale.id;
+		if (res || searching || chartsAskedFor === loc) return;
+		chartsAskedFor = loc;
+		const key = chartsKey(loc);
+		const hit = getCached<api.HomePage>(key)?.sections ?? null;
+		if (hit) {
+			charts = hit;
+			return;
+		}
 		api
 			.getCharts()
 			.then((page) => {
-				charts = page.sections;
 				putCached(key, page);
+				if (alive && currentLocale.id === loc) charts = page.sections;
 			})
-			.catch(() => (charts = [])); // the page stands without them
+			.catch(() => {
+				if (alive && currentLocale.id === loc) charts = [];
+			}); // the page stands without them
 	});
 
 	// Which section is which, by position: the titles are in the user's language, and "For you"
@@ -307,7 +319,6 @@ import { slideMark } from '$lib/motion/slidemark';
 			.map((s) => (s.kind === 'for-you' ? s : { ...s, items: s.items.filter((m) => !mine.has(m.title.toLowerCase())) }))
 			.filter((s) => s.items.length);
 	});
-	const MOOD_ICON = { 'for-you': StarAward02Icon, moods: SmileIcon, genres: GuitarIcon };
 
 	// Tile covers. localStorage rather than SQLite, like `personal`: only the webview reads them.
 	// A category's first playlist changes over weeks, so a stale cover still shows while its
@@ -329,12 +340,14 @@ import { slideMark } from '$lib/motion/slidemark';
 		for (const [p, v] of Object.entries(store)) art[p] = v.url;
 		// A section at a time, top first, so the covers on screen land before the ones below.
 		for (const sec of sections) {
+			if (!alive) return;
 			const due = sec.items
 				.map((m) => m.params)
 				.filter((p) => !store[p] || now - store[p].at > ART_TTL_MS);
 			if (!due.length) continue;
 			try {
 				const got = await api.getMoodArt(due);
+				if (!alive) return;
 				for (const [p, url] of Object.entries(got)) {
 					art[p] = url;
 					store[p] = { url, at: now };
@@ -463,7 +476,7 @@ import { slideMark } from '$lib/motion/slidemark';
 {/snippet}
 
 {#snippet cover(params: string)}
-	{@const url = art[params]}
+	{const url = $derived(art[params])}
 	{#if url}
 		<!-- 200 for 1x and 400 for 2x, the two sizes MediaCard verified against the CDN. A cover that
 		     still fails is dropped for this visit, leaving the frame's tint. -->
@@ -484,7 +497,7 @@ import { slideMark } from '$lib/motion/slidemark';
      you were when you return from a result. isolate: the wash below sits at -z-10 inside it. -->
 <div class="relative isolate" bind:this={root}>
 	{#if !res && !searching && !error && !offline}
-				<div class="mx-auto w-full max-w-[1400px] px-6">
+		<div class="mx-auto w-full max-w-[1400px] px-6">
 			<h1 class="enter pt-10 pb-1 font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
 				{t('common.search')}
 			</h1>
@@ -537,7 +550,7 @@ import { slideMark } from '$lib/motion/slidemark';
 		</form>
 		{#if res || searching}
 			<div class="mt-2 flex items-center gap-2">
-				<div use:slideMark={{ pull: false }} class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
+				<div {@attach fromAction(slideMark, () => ({ pull: false }))} class="[--mark-bg:var(--primary)] rail flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
 						<!-- Hidden with music videos off: there is no such thing as a video search then. -->
 						{#if c !== 'videos' || videos.length}
@@ -620,7 +633,7 @@ import { slideMark } from '$lib/motion/slidemark';
 						{/if}
 					</div>
 				{/if}
-				<div use:scrollReveal class="flex flex-col gap-8">
+				<div {@attach fromAction(scrollReveal)} class="flex flex-col gap-8">
 				{#if res.albums.length}
 					<Shelf title={t('common.albums')} items={res.albums} onMore={() => pickCat('albums')} />
 				{/if}
@@ -652,7 +665,7 @@ import { slideMark } from '$lib/motion/slidemark';
 			<div class="content-in">{@render rows(videoList, videoSelection)}</div>
 		{:else if res}
 			{#if cardsLoading}
-				<div use:scrollReveal class="card-grid">
+				<div {@attach fromAction(scrollReveal)} class="card-grid">
 					{#each Array(12) as _, i (i)}
 						<MediaCardSkeleton />
 					{/each}
@@ -660,7 +673,7 @@ import { slideMark } from '$lib/motion/slidemark';
 			{:else if cardsError}
 				<ErrorState message={cardsError} onRetry={() => loadCards(searched, cat as CardCat)} />
 			{:else if cards.length}
-				<div use:scrollReveal class="card-grid content-in">
+				<div {@attach fromAction(scrollReveal)} class="card-grid content-in">
 					{#each cards as item (item.id + item.title)}
 						<MediaCard {item} />
 					{/each}
@@ -669,7 +682,7 @@ import { slideMark } from '$lib/motion/slidemark';
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div use:scrollReveal class="content-in flex flex-col gap-8 pt-3">
+			<div {@attach fromAction(scrollReveal)} class="content-in flex flex-col gap-8 pt-3">
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')}>
@@ -716,7 +729,7 @@ import { slideMark } from '$lib/motion/slidemark';
 					</section>
 				{:else}
 					{#each shownMoods ?? [] as sec (sec.title)}
-						{@const kind = sec.kind}
+						{const kind = $derived(sec.kind)}
 						<section>
 							<SectionHeading title={sec.title} />
 							<div class="mood-grid {kind}">

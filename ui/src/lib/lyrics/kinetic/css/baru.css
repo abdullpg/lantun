@@ -1,6 +1,6 @@
-/* Sorot, bunga, strip and cd. */
+/* Sorot, bunga, strip, cd (lighting/flare + smooth slide flip), tipo (anti-tumpuk), bentuk, dan sinema. */
 
-/* Sorot: one word, lit. */
+/* Sorot */
 .kx .kx-beam {
 	position: absolute;
 	inset: 0;
@@ -13,35 +13,25 @@
 	white-space: nowrap;
 	font: 400 min(22cqw, 46cqh) / 1.05 var(--kx-lyric, 'Kx Poster', sans-serif);
 	text-transform: uppercase;
-	/* A tight rim; the bloom is kept for the chorus. */
-	filter: drop-shadow(0 0 0.5cqh rgb(255 255 255 / 0.22));
+	filter: drop-shadow(0 0.08em 0.25em rgb(0 0 0 / 0.45));
 	will-change: transform, opacity;
 }
-/* The bloom of a lamp through a lens. */
 .kx[data-chorus] .kx-lit {
-	filter: drop-shadow(0 0 0.8cqh rgb(255 255 255 / 0.3)) drop-shadow(0 0 2.4cqh var(--kx-tint));
+	filter: drop-shadow(0 0.08em 0.28em rgb(0 0 0 / 0.5)) drop-shadow(0 0 1.4cqh color-mix(in oklab, var(--kx-tint) 55%, transparent));
 }
 .kx .kx-lit i {
 	font-style: normal;
 	color: transparent;
-	background: linear-gradient(100deg, #fff 32%, var(--kx-tint) 88%);
+	background: linear-gradient(100deg, #fff 36%, var(--kx-tint) 92%);
 	background-clip: text;
 	-webkit-background-clip: text;
 }
-.kx .kx-tint-0 {
-	--kx-tint: #f2ea35;
-}
-.kx .kx-tint-1 {
-	--kx-tint: #ff4a68;
-}
-.kx .kx-tint-2 {
-	--kx-tint: #6fa4ff;
-}
-.kx .kx-tint-3 {
-	--kx-tint: #ff8a1f;
-}
+.kx .kx-tint-0 { --kx-tint: #f2ea35; }
+.kx .kx-tint-1 { --kx-tint: #ff4a68; }
+.kx .kx-tint-2 { --kx-tint: #6fa4ff; }
+.kx .kx-tint-3 { --kx-tint: #ff8a1f; }
 
-/* Bunga: one photographed spray, light from the upper left, fine serif. */
+/* Bunga */
 .kx .kx-garden {
 	position: absolute;
 	inset: 0;
@@ -51,13 +41,11 @@
 	position: absolute;
 	right: -3cqw;
 	bottom: -6cqh;
-	/* On a squarer screen it keeps to its side, off the words. */
 	height: min(102cqh, 62cqw);
 	transform-origin: 70% 100%;
 	filter: brightness(0.96) saturate(0.9) sepia(0.12);
 	animation: kx-gust 7.5s cubic-bezier(0.45, 0, 0.4, 1) infinite;
 }
-/* One bloom right against the lens, too near to be sharp. */
 .kx .kx-near {
 	position: absolute;
 	bottom: -22cqh;
@@ -67,64 +55,31 @@
 	filter: blur(2.6cqh) sepia(0.2);
 	animation: kx-gust 5.5s cubic-bezier(0.45, 0, 0.4, 1) -2s infinite;
 }
-/* Wind: still, a gust that bends it over, the spring back past upright, a smaller one. */
 @keyframes kx-gust {
-	0%,
-	100% {
-		transform: rotate(0deg) skewX(0deg);
-	}
-	14% {
-		transform: rotate(-2.6deg) skewX(2.2deg);
-	}
-	24% {
-		transform: rotate(0.9deg) skewX(-1deg);
-	}
-	33% {
-		transform: rotate(-0.8deg) skewX(0.5deg);
-	}
-	52% {
-		transform: rotate(0.3deg) skewX(0deg);
-	}
-	66% {
-		transform: rotate(-3.8deg) skewX(3.4deg) scaleY(0.99);
-	}
-	78% {
-		transform: rotate(1.4deg) skewX(-1.6deg);
-	}
-	87% {
-		transform: rotate(-0.6deg) skewX(0.6deg);
-	}
+	0%, 100% { transform: rotate(0deg) skewX(0deg); }
+	14% { transform: rotate(-2.6deg) skewX(2.2deg); }
+	24% { transform: rotate(0.9deg) skewX(-1deg); }
+	33% { transform: rotate(-0.8deg) skewX(0.5deg); }
+	52% { transform: rotate(0.3deg) skewX(0deg); }
+	66% { transform: rotate(-3.8deg) skewX(3.4deg) scaleY(0.99); }
+	78% { transform: rotate(1.4deg) skewX(-1.6deg); }
+	87% { transform: rotate(-0.6deg) skewX(0.6deg); }
 }
 .kx .kx-petal {
 	position: absolute;
 	left: 104cqw;
 	width: calc(3.4cqh + var(--n) * 0.5cqh);
 	height: calc(2.6cqh + var(--n) * 0.36cqh);
-	/* A petal torn out of the spray itself (`bunga.ts` picks which): its own outline, no drawn shape. */
 	background: center / contain no-repeat;
 	filter: blur(calc(var(--n) * 0.12cqh)) brightness(1.05);
 	animation: kx-blown calc(7s + var(--n) * 1.3s) cubic-bezier(0.4, 0.1, 0.6, 0.9) calc(var(--n) * -2.7s) infinite;
 }
-/* A loose petal tumbles as it falls: it turns over, catches the air, turns back — not a spinning coin. */
 @keyframes kx-blown {
-	from {
-		translate: 0 0;
-		rotate: 0deg;
-	}
-	35% {
-		translate: -38cqw 9cqh;
-		rotate: 24deg;
-	}
-	62% {
-		translate: -66cqw 3cqh;
-		rotate: -38deg;
-	}
-	to {
-		translate: -120cqw 26cqh;
-		rotate: -150deg;
-	}
+	from { translate: 0 0; rotate: 0deg; }
+	35% { translate: -38cqw 9cqh; rotate: 24deg; }
+	62% { translate: -66cqw 3cqh; rotate: -38deg; }
+	to { translate: -120cqw 26cqh; rotate: -150deg; }
 }
-/* The light burning in at the corner, over flowers and ground alike. */
 .kx .kx-bloomlight {
 	position: absolute;
 	inset: -10%;
@@ -133,10 +88,7 @@
 	animation: kx-breathe 8s ease-in-out infinite alternate;
 }
 @keyframes kx-breathe {
-	to {
-		opacity: 0.6;
-		translate: 3cqw 1cqh;
-	}
+	to { opacity: 0.6; translate: 3cqw 1cqh; }
 }
 .kx-stage[data-still] .kx :is(.kx-spray, .kx-near, .kx-bloomlight, .kx-petal) {
 	animation-play-state: paused;
@@ -152,33 +104,19 @@
 	color: #f8eedd;
 	text-shadow: 0 0.04em 0.24em rgb(20 10 4 / 0.7);
 }
-.kx .kx-verse-1 {
-	top: 36cqh;
-}
-.kx .kx-verse p {
-	margin: 0;
-	text-wrap: balance;
-}
-.kx .kx-verse span {
-	display: inline-block;
-	opacity: 0;
-}
-.kx .kx-verse span.kx-hit {
-	opacity: 1;
-}
-.kx .kx-after {
-	padding-left: 1.4em;
-	color: #d9bfa8;
-}
+.kx .kx-verse-1 { top: 36cqh; }
+.kx .kx-verse p { margin: 0; text-wrap: balance; }
+.kx .kx-verse span { display: inline-block; opacity: 0; }
+.kx .kx-verse span.kx-hit { opacity: 1; }
+.kx .kx-after { padding-left: 1.4em; color: #d9bfa8; }
 
-/* Strip: paper bands on a dotted sheet. */
+/* Strip */
 .kx .kx-dots {
 	position: absolute;
 	inset: 0;
 	display: grid;
 	place-items: center;
 }
-/* A halftone swell in two corners. */
 .kx .kx-dots::before,
 .kx .kx-dots::after {
 	position: absolute;
@@ -189,14 +127,8 @@
 	mask-image: radial-gradient(closest-side, #000 10%, transparent);
 	opacity: 0.55;
 }
-.kx .kx-dots::before {
-	right: -14cqw;
-	bottom: -16cqh;
-}
-.kx .kx-dots::after {
-	top: -18cqh;
-	left: -16cqw;
-}
+.kx .kx-dots::before { right: -14cqw; bottom: -16cqh; }
+.kx .kx-dots::after { top: -18cqh; left: -16cqw; }
 .kx .kx-stack {
 	position: relative;
 	z-index: 1;
@@ -213,84 +145,64 @@
 	rotate: -2.6deg;
 	opacity: 0;
 }
-.kx .kx-band.kx-on {
-	opacity: 1;
-}
-.kx .kx-band:nth-child(even) {
-	rotate: 2.2deg;
-}
-.kx .kx-band-0 {
-	color: #fff;
-	background: #ee3347;
-}
-.kx .kx-band-1 {
-	color: #fff;
-	background: #2ea3dd;
-}
-.kx .kx-band-2 {
-	color: #d80f1f;
-	background: #fff;
-	box-shadow: 0.5cqh 0.9cqh 1.8cqh rgb(0 0 0 / 0.16);
-}
-.kx .kx-band-3 {
-	color: #fff;
-	background: #101010;
-}
-.kx .kx-band span {
-	display: inline-block;
-	opacity: 0;
-}
-.kx .kx-band span.kx-hit {
-	opacity: 1;
-}
-.kx .kx-wipe {
-	position: absolute;
-	inset: -10%;
-	z-index: 2;
-	translate: -101% 0;
-}
+.kx .kx-band.kx-on { opacity: 1; }
+.kx .kx-band:nth-child(even) { rotate: 2.2deg; }
+.kx .kx-band-0 { color: #fff; background: #ee3347; }
+.kx .kx-band-1 { color: #fff; background: #2ea3dd; }
+.kx .kx-band-2 { color: #d80f1f; background: #fff; box-shadow: 0.5cqh 0.9cqh 1.8cqh rgb(0 0 0 / 0.16); }
+.kx .kx-band-3 { color: #fff; background: #101010; }
+.kx .kx-band span { display: inline-block; opacity: 0; }
+.kx .kx-band span.kx-hit { opacity: 1; }
+.kx .kx-wipe { position: absolute; inset: -10%; z-index: 2; translate: -101% 0; }
 
-/* Cd: a burnt disc and the lyric sheet beside it. */
+/* Cd: lighting, flare, piringan berputar, dan perpindahan posisi mulus lewat transform */
 .kx .kx-table {
 	position: absolute;
 	inset: 0;
 	color: #161412;
+	will-change: transform;
 }
 .kx .kx-cd {
+	--cd-w: min(72cqh, 45cqw);
 	position: absolute;
-	top: 9cqh;
+	top: 10cqh;
 	left: 9cqw;
-	width: min(74cqh, 46cqw);
+	width: var(--cd-w);
 	aspect-ratio: 1;
 	border-radius: 50%;
+	background: conic-gradient(from 200deg, #d9cfc0, #f3ece0 60deg, #cfc4b4 130deg, #efe7da 210deg, #d3c9ba 290deg, #d9cfc0);
+	box-shadow:
+		0 0.6cqh 1.4cqh rgb(0 0 0 / 0.2),
+		1.8cqh 3cqh 5.5cqh rgb(0 0 0 / 0.36);
+	transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
+}
+.kx .kx-cd-rotor {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	animation: kx-spin 11s linear infinite;
+}
+.kx .kx-cd-grooves {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
 	background:
-		radial-gradient(closest-side, transparent 30%, rgb(255 255 255 / 0.6) 30.5% 32%, transparent 33% 97%, rgb(0 0 0 / 0.2) 98%),
-		conic-gradient(from 200deg, #d9cfc0, #f3ece0 60deg, #cfc4b4 130deg, #efe7da 210deg, #d3c9ba 290deg, #d9cfc0);
-	box-shadow: 1.4cqh 2.4cqh 4cqh rgb(0 0 0 / 0.32);
+		repeating-radial-gradient(circle, transparent 0 0.45cqh, rgb(0 0 0 / 0.035) 0.45cqh 0.6cqh),
+		radial-gradient(closest-side, transparent 30%, rgb(255 255 255 / 0.65) 30.5% 32%, transparent 33% 97%, rgb(0 0 0 / 0.22) 98%);
 }
 .kx .kx-cd-shine {
 	position: absolute;
 	inset: 0;
 	border-radius: 50%;
-	background: conic-gradient(from 300deg, transparent, rgb(190 214 255 / 0.4) 25deg, rgb(255 214 232 / 0.35) 45deg, transparent 80deg 185deg, rgb(255 255 255 / 0.45) 205deg, transparent 240deg);
-	/* The disc turns under the lamp: the glint goes round, what is written on it stays readable. */
-	animation: kx-glint 12s linear infinite;
+	background: conic-gradient(from 300deg, transparent, rgb(190 214 255 / 0.44) 25deg, rgb(255 214 232 / 0.38) 45deg, transparent 80deg 185deg, rgb(255 255 255 / 0.5) 205deg, transparent 240deg);
 }
-.kx-stage[data-calm] .kx .kx-cd-shine {
-	animation: none;
-}
-.kx-stage[data-still] .kx .kx-cd-shine {
-	animation-play-state: paused;
-}
-@keyframes kx-glint {
-	to {
-		rotate: 1turn;
-	}
-}
+.kx-stage[data-calm] .kx .kx-cd-rotor { animation: none; }
+.kx-stage[data-still] .kx .kx-cd-rotor { animation-play-state: paused; }
 .kx .kx-cd-art {
 	position: absolute;
-	inset: 36%;
-	border: 0.9cqh solid #e8e2d6;
+	inset: 35%;
+	border: 0.9cqh solid #ece5d8;
 	border-radius: 50%;
 	background: var(--kx-cover) center / cover;
 }
@@ -307,6 +219,7 @@
 	top: 8%;
 	right: 20%;
 	left: 20%;
+	z-index: 1;
 	overflow: hidden;
 	text-align: center;
 	text-overflow: ellipsis;
@@ -316,10 +229,10 @@
 }
 .kx .kx-scrawl {
 	position: absolute;
-	/* The disc is round: low on it there is little width. */
 	right: 17%;
 	bottom: 10%;
 	left: 17%;
+	z-index: 1;
 	margin: 0;
 	text-align: center;
 	text-wrap: balance;
@@ -328,22 +241,24 @@
 	text-transform: uppercase;
 }
 .kx .kx-scrawl span,
-.kx .kx-lines p {
-	opacity: 0;
-}
-.kx .kx-scrawl span {
-	display: inline-block;
-}
-.kx .kx-scrawl span.kx-hit {
-	opacity: 1;
-}
+.kx .kx-lines p { opacity: 0; }
+.kx .kx-scrawl span { display: inline-block; }
+.kx .kx-scrawl span.kx-hit { opacity: 1; }
 .kx .kx-sheet {
 	position: absolute;
-	top: 9cqh;
-	/* Clear of the edge even while the camera closes in. */
-	right: 8cqw;
+	top: 10cqh;
+	left: 64cqw;
 	width: 28cqw;
 	font: 500 min(2.7cqh, 1.75cqw) / 1.3 'Kx Grot', sans-serif;
+	transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
+}
+/* Flip bergeser mulus di atas meja (tidak pernah melompat seketika di mode manual maupun auto). */
+.kx .kx-table[data-flip] .kx-cd {
+	transform: translate3d(calc(82cqw - var(--cd-w)), 0, 0);
+}
+.kx .kx-table[data-flip] .kx-sheet {
+	transform: translate3d(-55cqw, 0, 0);
 }
 .kx .kx-sheet h4 {
 	margin: 0 0 1.6cqh;
@@ -353,29 +268,51 @@
 .kx .kx-lines p {
 	margin: 0 0 0.7cqh;
 	opacity: 0.55;
+	transition: opacity 0.28s ease, color 0.28s ease;
 }
 .kx .kx-lines p.kx-now {
 	opacity: 1;
 	font-weight: 700;
 	color: #9b1c24;
 }
-.kx .kx-by {
-	display: flex;
-	flex-direction: column;
-	margin-top: 3cqh;
-}
-.kx .kx-by b {
-	font: 700 5cqh / 1.1 'Kx Grot', sans-serif;
-	color: #9b1c24;
-}
+.kx .kx-by { display: flex; flex-direction: column; margin-top: 3cqh; }
+.kx .kx-by b { font: 700 5cqh / 1.1 'Kx Grot', sans-serif; color: #9b1c24; }
 
-/* Tipo: a composition in heavy type. */
+/* Key light hangat & lens flare diagonal di atas meja CD */
+.kx .kx-cd-light {
+	position: absolute;
+	inset: -10%;
+	pointer-events: none;
+	background:
+		radial-gradient(56% 52% at 24% 18%, rgb(255 246 226 / 0.42), rgb(255 224 180 / 0.14) 44%, transparent 72%),
+		radial-gradient(120% 105% at 48% 46%, transparent 56%, rgb(24 18 12 / 0.28) 100%);
+	mix-blend-mode: soft-light;
+}
+.kx .kx-cd-flare {
+	position: absolute;
+	inset: -6%;
+	pointer-events: none;
+	background:
+		linear-gradient(118deg, transparent 34%, rgb(255 244 218 / 0.26) 46%, rgb(255 220 176 / 0.12) 52%, transparent 64%),
+		radial-gradient(24% 14% at 24% 20%, rgb(255 250 235 / 0.5), transparent 72%);
+	mix-blend-mode: screen;
+	opacity: 0.72;
+	animation: kx-cd-flare-drift 10s ease-in-out infinite alternate;
+}
+@keyframes kx-cd-flare-drift {
+	from { transform: translate3d(-2%, -1%, 0); opacity: 0.58; }
+	to { transform: translate3d(2.5%, 1.5%, 0); opacity: 0.86; }
+}
+.kx-stage[data-still] .kx .kx-cd-flare { animation-play-state: paused; }
+
+/* Tipo: jarak proporsional anti-tumpuk */
 .kx .kx-type {
 	position: absolute;
 	inset: 0;
 	display: grid;
 	place-items: center;
 	color: #0d0d0d;
+	will-change: transform;
 }
 .kx .kx-compose {
 	grid-area: 1 / 1;
@@ -383,96 +320,52 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
-	gap: 0 0.22em;
-	max-width: 62cqw;
+	gap: 0.16em 0.3em;
+	max-width: 72cqw;
 	text-transform: uppercase;
-	font: 700 min(9cqw, 15cqh) / 1 var(--kx-lyric, 'Kx Grot', sans-serif);
-	letter-spacing: -0.03em;
+	font: 700 min(8.2cqw, 13.6cqh) / 1.08 var(--kx-lyric, 'Kx Grot', sans-serif);
+	letter-spacing: -0.025em;
 }
 .kx .kx-t {
 	position: relative;
 	display: inline-block;
 	opacity: 0;
+	will-change: transform, opacity;
 }
-.kx .kx-t.kx-hit {
-	opacity: 1;
-}
-.kx .kx-t-1 {
-	padding: 0.06em 0.3em;
-	color: #fff;
-	background: #0d0d0d;
-}
-.kx .kx-t-2 {
-	font: 400 1.7em / 0.95 'Kx Poster', sans-serif;
-	color: #e20613;
-}
-.kx .kx-t-3 {
-	font: 400 2em / 0.9 var(--kx-display);
-	color: transparent;
-	-webkit-text-stroke: 0.3cqh #0d0d0d;
-}
-.kx .kx-t-4 {
-	font-size: 0.66em;
-	text-transform: lowercase;
-}
-/* A red burst behind the word the singer leans on. */
+.kx .kx-t.kx-hit { opacity: 1; }
+.kx .kx-t-1 { padding: 0.08em 0.28em; color: #fff; background: #0d0d0d; }
+.kx .kx-t-2 { font: 400 1.48em / 0.96 'Kx Poster', sans-serif; color: #e20613; }
+.kx .kx-t-3 { font: 400 1.55em / 0.96 var(--kx-display); color: transparent; -webkit-text-stroke: 0.28cqh #0d0d0d; }
+.kx .kx-t-4 { font-size: 0.72em; text-transform: lowercase; }
 .kx .kx-burst::before {
 	position: absolute;
-	top: -0.45em;
-	left: -0.5em;
-	width: 0.9em;
-	height: 0.9em;
+	top: -0.42em;
+	left: -0.45em;
+	width: 0.85em;
+	height: 0.85em;
 	content: '';
 	background: #e20613;
 	clip-path: polygon(50% 0, 60% 32%, 85% 15%, 72% 43%, 100% 50%, 72% 58%, 85% 85%, 60% 69%, 50% 100%, 40% 69%, 15% 85%, 28% 58%, 0 50%, 28% 43%, 15% 15%, 40% 32%);
 }
 
-/* Bentuk: hand lettering among photographs of small things. */
-.kx .kx-shapes {
-	position: absolute;
-	inset: 0;
-}
-.kx .kx-shapes .kx-shape {
-	top: var(--y);
-	left: var(--x);
-	width: var(--s);
-	animation: kx-drift 9s ease-in-out infinite alternate;
-}
-/* The large ones float and are a little soft, so the words stay in front of them. */
+/* Bentuk */
+.kx .kx-shapes { position: absolute; inset: 0; }
+.kx .kx-shapes .kx-shape { top: var(--y); left: var(--x); width: var(--s); animation: kx-drift 9s ease-in-out infinite alternate; }
 .kx .kx-shapes .kx-shape:nth-of-type(-n + 2) {
 	animation: kx-float 13s ease-in-out infinite alternate;
 	filter: blur(0.3cqmin) drop-shadow(2cqmin 3cqmin 3cqmin rgb(10 8 20 / 0.35));
 }
-.kx .kx-shapes[data-flip] > .kx-shape {
-	left: calc(100% - var(--x) - var(--s));
-}
+.kx .kx-shapes[data-flip] > .kx-shape { left: calc(100% - var(--x) - var(--s)); }
 @keyframes kx-float {
-	from {
-		translate: -2cqw 2cqh;
-	}
-	to {
-		translate: 3cqw -4cqh;
-	}
+	from { translate: -2cqw 2cqh; }
+	to { translate: 3cqw -4cqh; }
 }
 @keyframes kx-drift {
-	from {
-		rotate: -14deg;
-		translate: 0 0;
-	}
-	to {
-		rotate: 22deg;
-		translate: 2cqw -1cqh;
-	}
+	from { rotate: -14deg; translate: 0 0; }
+	to { rotate: 22deg; translate: 2cqw -1cqh; }
 }
-.kx-stage[data-still] .kx .kx-shape {
-	animation-play-state: paused;
-}
-.kx .kx-shapes .kx-iris {
-	top: calc(50% - 6cqh);
-	left: calc(50% - 6cqh);
-	width: 12cqh;
-	opacity: 0;
-}
+.kx-stage[data-still] .kx .kx-shape { animation-play-state: paused; }
+.kx .kx-shapes .kx-iris { top: calc(50% - 6cqh); left: calc(50% - 6cqh); width: 12cqh; opacity: 0; }
 .kx .kx-letters-fly {
 	position: absolute;
 	top: 50%;
@@ -485,142 +378,119 @@
 	font: 400 min(10cqw, 17cqh) / 1.12 var(--kx-lyric, 'Kx Hand', cursive);
 	color: var(--foreground);
 }
-.kx .kx-letters-fly span {
-	display: inline-block;
-	opacity: 0;
-}
-.kx .kx-letters-fly span.kx-hit {
-	opacity: 1;
-}
-.kx .kx-letters-fly .kx-loud {
-	font-family: var(--kx-lyric, 'Kx Marker', cursive);
-	font-size: 1.3em;
-	color: var(--primary);
-}
+.kx .kx-letters-fly span { display: inline-block; opacity: 0; }
+.kx .kx-letters-fly span.kx-hit { opacity: 1; }
+.kx .kx-letters-fly .kx-loud { font-family: var(--kx-lyric, 'Kx Marker', cursive); font-size: 1.3em; color: var(--primary); }
 
-/* Sinema: the cover as a shot. */
+/* Sinema (Redesign Editorial Full-Bleed dari Batch 2 — dipertahankan penuh) */
 .kx .kx-film {
 	position: absolute;
-	inset: 0;
+	inset: -18cqh -18cqw;
 	overflow: hidden;
+	background: #100c11;
 }
 .kx .kx-shot {
 	position: absolute;
-	inset: 0;
-	/* The cover already blurred once a song (`artroom`) and dimmed by a flat sheet: no live filter. */
+	inset: -4%;
 	background:
-		linear-gradient(rgb(8 5 8 / 0.56), rgb(8 5 8 / 0.56)),
+		radial-gradient(85% 95% at 24% 48%, oklch(0.32 0.06 var(--kx-h) / 0.72), oklch(0.14 0.03 var(--kx-h) / 0.92) 72%, #0a080c),
 		var(--kx-wash) center / cover,
 		var(--kx-cover) center / cover,
-		#141012;
+		#120e14;
+	background-blend-mode: soft-light, normal, normal;
 	will-change: scale;
 }
-/* The picture itself, whole, its edges let into the dark. It breathes (a slow Ken Burns) so it is
-   never a nailed-down print, and it answers the key light: a sheen on the lit edge, a long soft
-   shadow falling away from it. */
-.kx .kx-still {
+.kx .kx-cinema-art {
 	position: absolute;
-	top: 14cqh;
-	left: 6cqw;
-	width: min(68cqh, 44cqw);
-	aspect-ratio: 1;
-	background: var(--kx-cover) center / cover;
-	box-shadow:
-		-2cqw 3cqh 8cqh rgb(0 0 0 / 0.65),
-		0 1cqh 3cqh rgb(0 0 0 / 0.5);
-	filter: contrast(1.06) saturate(1.05) sepia(0.12);
-	will-change: scale;
-	animation: kx-kenburns 16s ease-in-out infinite alternate;
+	top: 12cqh;
+	right: 12cqw;
+	bottom: 12cqh;
+	width: 68cqw;
 	overflow: hidden;
+	mask-image:
+		linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.14) 18%, rgb(0 0 0 / 0.78) 44%, #000 72%),
+		linear-gradient(to top, rgb(0 0 0 / 0.25) 0%, #000 26%, #000 88%, rgb(0 0 0 / 0.7) 100%);
+	mask-composite: intersect;
+	-webkit-mask-composite: source-in;
 }
-/* The lamp raking across the print from whichever side the scene's key light sits. */
-.kx .kx-still::after {
-	content: '';
+.kx .kx-cinema-photo {
+	position: absolute;
+	inset: -4%;
+	background: var(--kx-cover) 62% 38% / cover no-repeat;
+	filter: contrast(1.04) saturate(1.04);
+	will-change: transform;
+}
+.kx .kx-cinema-scrim {
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(
-		to left,
-		rgb(255 236 190 / 0.3),
-		transparent 42%,
-		rgb(0 0 0 / 0.24) 88%
-	);
-	mix-blend-mode: soft-light;
+	background:
+		linear-gradient(to right, oklch(0.14 0.03 var(--kx-h) / 0.88) 0%, oklch(0.16 0.03 var(--kx-h) / 0.62) 38%, transparent 68%),
+		linear-gradient(to top, rgb(8 6 10 / 0.72) 0%, transparent 32%),
+		linear-gradient(to bottom, rgb(8 6 10 / 0.42) 0%, transparent 22%);
+	pointer-events: none;
 }
-@keyframes kx-kenburns {
-	from {
-		scale: 1;
-		translate: 0 0;
-	}
-	to {
-		scale: 1.09;
-		translate: -1.4cqw 0;
-	}
-}
-.kx-stage[data-still] .kx .kx-still {
-	animation-play-state: paused;
-}
-/* In the chorus the print catches the lamp: a touch brighter, the lens holding it. */
-.kx-stage[data-chorus] .kx .kx-still {
-	filter: contrast(1.08) saturate(1.12) sepia(0.1) brightness(1.06);
-}
-.kx .kx-film[data-side='right'] .kx-still {
-	right: 6cqw;
-	left: auto;
-}
-.kx .kx-dip {
+.kx .kx-cinema-ui { position: absolute; inset: 18cqh 18cqw; }
+.kx .kx-cinema-col {
 	position: absolute;
-	inset: 0;
-	opacity: 0;
-	background: #000;
+	top: 0;
+	bottom: 0;
+	left: 5.5cqw;
+	width: 52cqw;
+	overflow: hidden;
+	mask-image: linear-gradient(transparent 4%, #000 20%, #000 80%, transparent 96%);
 }
-/* The sun coming in from the right. */
-.kx .kx-sun {
-	position: absolute;
-	inset: 0;
-	background: radial-gradient(70% 90% at var(--kx-lx, 96%) var(--kx-ly, 34%), rgb(255 232 170 / 0.5), rgb(255 176 80 / 0.2) 32%, transparent 70%);
-	mix-blend-mode: screen;
-	animation: kx-sun 9s ease-in-out infinite alternate;
-}
-@keyframes kx-sun {
-	to {
-		opacity: 0.6;
-		translate: -4cqw 2cqh;
-	}
-}
-.kx-stage[data-still] .kx .kx-sun {
-	animation-play-state: paused;
-}
-.kx .kx-bars {
-	position: absolute;
-	inset: 0;
-	border: solid #000;
-	border-width: 9cqh 0;
-}
-.kx .kx-caption {
-	position: absolute;
-	top: 50%;
-	right: 6cqw;
-	width: 40cqw;
-	margin: 0;
-	translate: 0 -50%;
+.kx .kx-cinema-track { position: absolute; top: 47%; right: 0; left: 0; will-change: transform; }
+.kx .kx-cinema-row {
+	margin: 0 0 0.55em;
+	font-family: var(--kx-lyric, 'Kx Grot', sans-serif);
+	font-weight: 700;
+	letter-spacing: -0.025em;
+	line-height: 1.14;
 	text-wrap: balance;
-	font: 400 min(4.8cqw, 8.6cqh) / 1.22 var(--kx-lyric, 'Kx Display', serif);
-	color: #f6efe2;
-	text-shadow: 0 0.4cqh 2cqh rgb(0 0 0 / 0.8);
-}
-.kx .kx-film[data-side='right'] .kx-caption {
-	right: auto;
-	left: 6cqw;
-}
-.kx .kx-caption span {
-	display: inline-block;
-	opacity: 0.22;
-	filter: blur(0.14em);
+	color: rgb(255 255 255 / 0.34);
+	transform-origin: 0 50%;
 	transition:
-		opacity 0.2s ease-out,
-		filter 0.3s ease-out;
+		font-size 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 0.4s ease,
+		filter 0.4s ease;
 }
-.kx .kx-caption span.kx-hit {
+.kx .kx-cinema-row[data-rel='now'] {
+	font-size: min(4.8cqw, 8.2cqh);
+	line-height: 1.08;
+	margin: 0.34em 0 0.42em;
 	opacity: 1;
 	filter: none;
+	text-shadow: 0 0.08em 0.4em rgb(0 0 0 / 0.45);
+}
+.kx .kx-cinema-row[data-rel='past'],
+.kx .kx-cinema-row[data-rel='next'] {
+	font-size: min(2.3cqw, 4cqh);
+	opacity: 0.62;
+	filter: blur(0.4px);
+}
+.kx .kx-cinema-row[data-rel='far-past'],
+.kx .kx-cinema-row[data-rel='far-next'] {
+	font-size: min(2cqw, 3.4cqh);
+	opacity: 0.28;
+	filter: blur(1.2px);
+}
+.kx .kx-cinema-row span {
+	display: inline-block;
+	color: rgb(255 255 255 / 0.34);
+	transition: color 0.18s ease-out, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kx .kx-cinema-row[data-rel='now'] span.kx-hit { color: #ffffff; }
+.kx .kx-cinema-row[data-rel='past'] span.kx-hit { color: rgb(255 255 255 / 0.56); }
+@media (max-aspect-ratio: 1/1) {
+	.kx .kx-cinema-art {
+		left: 12cqw;
+		right: 12cqw;
+		top: 12cqh;
+		bottom: 42cqh;
+		width: auto;
+		mask-image: linear-gradient(to bottom, #000 35%, transparent 98%);
+	}
+	.kx .kx-cinema-col { left: 7cqw; right: 7cqw; width: auto; }
+	.kx .kx-cinema-track { top: 58%; }
+	.kx .kx-cinema-row[data-rel='now'] { font-size: min(7.6cqw, 6.2cqh); }
 }

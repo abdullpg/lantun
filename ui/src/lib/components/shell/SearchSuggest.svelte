@@ -252,7 +252,7 @@
 					</div>
 				{/each}
 				{#each queries as q, i (q.text)}
-					{@const row = items.length + i}
+					{const row = $derived(items.length + i)}
 					<!-- A button, unlike the rows above: `ctxHost` leaves buttons alone, so right-clicking a
 					     completion doesn't open the last hovered item's menu. -->
 					<button

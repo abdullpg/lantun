@@ -1350,11 +1350,11 @@
 									<p class="px-2.5 pt-1 pb-2 text-xs text-muted-foreground">{t('lyrics_editor.start_sources_hint')}</p>
 									<div role="radiogroup" aria-label={t('lyrics_editor.start_sources')}>
 										{#each sources as p (p.id)}
-											{@const r = found[p.id]}
-											{@const hit = r?.status === 'done' ? r.lyrics : null}
-											{@const ls = hit ? fromLyrics(hit.lines) : []}
-											{@const on = start?.lyrics?.provider === p.id}
-											{@const dead = r?.status === 'done' && !ls.length}
+											{const r = $derived(found[p.id])}
+											{const hit = $derived(r?.status === 'done' ? r.lyrics : null)}
+											{const ls = $derived(hit ? fromLyrics(hit.lines) : [])}
+											{const on = $derived(start?.lyrics?.provider === p.id)}
+											{const dead = $derived(r?.status === 'done' && !ls.length)}
 											<button
 												type="button"
 												role="radio"
@@ -1382,7 +1382,7 @@
 														{t('lyrics.unreachable')} · <span class="font-medium text-primary">{t('lyrics.retry')}</span>
 													</span>
 												{:else if ls.length}
-													{@const kind = kindOf(ls)}
+													{const kind = $derived(kindOf(ls))}
 													<span class="shrink-0 text-[11px] font-normal text-muted-foreground tabular-nums">
 														{t('lyrics_editor.start_lines', { count: ls.length })}
 													</span>
@@ -1491,7 +1491,7 @@
 						{#if miss.tooMany}
 							<LimusicNotice icon={Alert02Icon} tone="error" title={t('lyrics_editor.too_many_title')} body={t('lyrics_editor.too_many')} />
 						{:else if miss.tooLong.length}
-							{@const n = lineNo(miss.tooLong[0])}
+							{const n = $derived(lineNo(miss.tooLong[0]))}
 							<LimusicNotice icon={ScissorIcon} tone="error" title={t('lyrics_editor.too_long_title', { n })} body={t('lyrics_editor.too_long')}>
 								{#snippet actions()}
 									<Button size="sm" variant="outline" onclick={() => select(n - 1)}>{t('lyrics_editor.too_long_go', { n })}</Button>
@@ -1565,7 +1565,7 @@
 								<Popover.Content align="end" class="w-56 gap-0 p-1.5">
 									<div role="radiogroup" aria-label={t('lyrics_editor.singer')}>
 										{#each [undefined, ...agents, 'v1000'] as a (a ?? '')}
-											{@const on = (line?.agent ?? undefined) === a}
+											{const on = $derived((line?.agent ?? undefined) === a)}
 											<button
 												type="button"
 												role="radio"

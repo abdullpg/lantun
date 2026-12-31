@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	// The player on the left: a full panel, or a narrow rail on pages that want the room.
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
@@ -19,7 +20,7 @@
 	} from '@hugeicons/core-free-icons';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import { Button } from '$lib/components/ui/button';
-	import { np, openMiniPlayer, playback, toggleMute, toggleNowPlayingRating, wheelVolume } from '$lib/player/player.svelte';
+	import { np, openMiniPlayer, playback, toggleMute, toggleNowPlayingRating, ui, wheelVolume } from '$lib/player/player.svelte';
 	import { fmtClock } from '$lib/player/clock';
 	import { MOD } from '$lib/system/shortcuts';
 	import ArtistLine from '../library/ArtistLine.svelte';
@@ -62,7 +63,6 @@
 		np.tab = tab;
 		np.open = true;
 	}
-	// Measured before the DOM changes, played after: covers the buttons, page changes and resizes.
 	let before: StageBox | null = null;
 	$effect.pre(() => {
 		size;
@@ -73,15 +73,12 @@
 		untrack(() => animateStage(before, motionMs(420)));
 	});
 
-	// Building the full panel (lyrics, queue) costs hundreds of milliseconds, so once built it
-	// stays: changing size only shows one shape and skips the other.
 	let builtFull = $state(false);
 	$effect.pre(() => {
 		if (size === 'full') builtFull = true;
 	});
 	const off = 'pointer-events-none invisible absolute [content-visibility:hidden]';
 
-	/** The rail's open button: the full stage where it fits, else straight to the player view. */
 	const openRail = () => (narrow ? expand() : rememberStage(path, 'full'));
 
 	let starting = $state(false);
@@ -98,16 +95,13 @@
 
 	$effect(() => watchCoverPress());
 
-	// The new cover flies in from wherever it was pressed.
 	let lastId: string | undefined;
 	$effect(() => {
 		const id = playback.now?.videoId;
-		// A frame later: on the first play the sleeve is only just being drawn.
 		if (id && id !== lastId) requestAnimationFrame(flyCover);
 		lastId = id;
 	});
 
-	// A cover that fails to load leaves the logo tile, not a broken-image glyph.
 	let artFailed = $state(false);
 	$effect(() => {
 		playback.now?.thumbnail;
@@ -133,8 +127,6 @@
 			{@render cover(160)}
 		</button>
 		{#if playback.now}
-			<!-- The whole song, for the rail that only has room for a sideways title. Shown from the
-			     cover or the title (layout.css); the padding bridges the way over to it. -->
 			<div data-rail-card class="absolute top-3 left-full z-10 pl-3">
 				<div class="bg-popover text-popover-foreground flex w-64 items-center gap-2 p-3">
 					<div class="min-w-0 flex-1">
@@ -170,7 +162,6 @@
 				<HugeiconsIcon icon={PlayIcon} class="size-5" />
 			</Button>
 		{/if}
-		<!-- Apart from the transport, so a hurried Next doesn't open the panel. -->
 		<span class="my-1 h-px w-10 shrink-0 bg-foreground/15" aria-hidden="true"></span>
 		<Button variant="ghost" size="icon-sm" onclick={openRail} aria-label={t('player.show_stage')} title={t('player.show_stage')}>
 			<HugeiconsIcon icon={ArrowRight01Icon} class="ico-fwd size-4" />
@@ -192,7 +183,6 @@
 			</div>
 		{/if}
 		{#if stageGroup(path) !== 'seek'}
-			<!-- Out of the way until the pointer or the keyboard is on the stage. -->
 			<Button variant="ghost" size="icon-sm" class="absolute top-5 left-3 opacity-0 group-hover/stage:opacity-100 focus-visible:opacity-100" onclick={() => rememberStage(path, 'rail')} aria-label={t('player.hide_stage')} title={t('player.hide_stage')}>
 				<HugeiconsIcon icon={ArrowLeft01Icon} class="ico-back size-4" />
 			</Button>
@@ -211,16 +201,13 @@
 			</div>
 		{:else}
 			{#if tab === 'lyrics'}
-				<!-- Cover and record together are centred; the record shows a fifth of itself past the edge. -->
 				<div class="stage-sleeve relative shrink-0 {appearance.vinyl ? 'with-vinyl' : ''}" data-ctx>
 					{#if appearance.vinyl}
-						<!-- Turns only while music plays and the window is on screen. -->
-						<div aria-hidden="true" use:spin={!playback.paused && view.visible} use:tuck={playback.now?.videoId} data-spinning={!playback.paused || undefined} class="stage-vinyl absolute top-2 right-0 rounded-full">
+						<div aria-hidden="true" {@attach fromAction(spin, () => on && !covered && !ui.theaterOpen && !playback.paused && view.visible)} {@attach fromAction(tuck, () => playback.now?.videoId)} data-spinning={!playback.paused || undefined} class="stage-vinyl absolute top-2 right-0 rounded-full">
 							<span class="absolute inset-[34%] overflow-hidden rounded-full">{@render cover(120)}</span>
 						</div>
 					{/if}
 					<button data-stage-cover={on || undefined} class="stage-cover absolute top-0 left-0 block cursor-pointer overflow-hidden rounded-2xl" data-paused={playback.paused || undefined} onclick={expand} aria-label={t('player.open_player')}>
-						<!-- The old sleeve leaves to the left, the new one comes in from the right. -->
 						{#key playback.now.videoId}
 							<span class="absolute inset-0" in:fly={{ x: api.cameBack() ? -56 : 56, delay: motionMs(150), duration: motionMs(450), easing: backOut }} out:fly={{ x: api.cameBack() ? 24 : -24, duration: motionMs(450) }}>
 								{@render cover(544)}
@@ -242,9 +229,8 @@
 			</div>
 
 			{#if tab === 'lyrics'}
-				<!-- Short windows keep the cover and the controls; the lyrics are one click away. -->
 				<div class="tab-in stage-lyrics flex min-h-0 flex-1 flex-col self-stretch [@media(max-height:699px)]:invisible">
-					<LyricsView />
+					<LyricsView active={on && !covered && !ui.theaterOpen} />
 				</div>
 			{:else}
 				<div class="tab-in relative flex min-h-0 flex-1 flex-col self-stretch">
@@ -255,7 +241,6 @@
 			<div data-stage-foot={on || undefined} data-deck class="flex shrink-0 flex-col items-center gap-4 self-stretch [@media(max-height:699px)]:gap-2">
 				<SeekBar />
 				<Transport />
-				<!-- -mx-2: the glyphs, not the buttons' padding, line up with the seek row's ends. -->
 				<div class="-mx-2 flex items-center justify-between self-stretch">
 					<div class="flex items-center gap-1">
 						<EffectsButton />
@@ -279,4 +264,3 @@
 
 {@render rail(size === 'rail')}
 {#if builtFull}{@render full(size === 'full')}{/if}
-

@@ -79,7 +79,7 @@
 	     column itself, and needs no row count per breakpoint. -->
 	<div class="columns-1 gap-x-6 {single ? '' : 'md:columns-2 xl:columns-3'}">
 		{#each items as item (item.id)}
-			{@const round = item.kind === 'artist'}
+			{const round = $derived(item.kind === 'artist')}
 			<div
 				class="group/row flex break-inside-avoid cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-accent/10"
 				data-ctx
@@ -114,7 +114,7 @@
 							onerror={() => miss(item.thumbnail!)}
 						/>
 					{:else}
-						{@const onRepeat = item.id === ON_REPEAT_ID}
+						{const onRepeat = $derived(item.id === ON_REPEAT_ID)}
 						<div
 							class="flex h-full w-full items-center justify-center {onRepeat
 								? 'bg-primary/10 text-primary'

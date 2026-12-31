@@ -45,7 +45,7 @@
 		el.focus({ preventScroll: true });
 		el.setPointerCapture(e.pointerId);
 		// A fader's cap stays under the pointer; a dial takes 160 px for its whole sweep.
-		drag = { y: e.clientY, pos, span: fader ? el.clientHeight : 160 };
+		drag = { y: e.clientY, pos, span: fader ? Math.max(1, el.clientHeight) : 160 };
 	}
 	function move(e: PointerEvent) {
 		if (drag) set(drag.pos + ((drag.y - e.clientY) / (drag.span * (e.shiftKey ? 5 : 1))) * 1000);

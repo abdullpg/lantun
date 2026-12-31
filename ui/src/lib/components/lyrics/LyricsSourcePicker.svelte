@@ -2,7 +2,7 @@
 	// The lyrics footer's source switch (#23): every provider's answer for this song side by side,
 	// one click to keep one, a timing nudge, and a search for when YouTube's title is what went
 	// wrong. A pick lands on the lyrics behind the popover straight away, so they're the preview.
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ArrowRight01Icon,
@@ -48,11 +48,9 @@
 		lyrics: api.Lyrics | null;
 		track: api.LyricsTrack;
 		open?: boolean;
-		/** New lyrics for `videoId`; the view drops them if the song has moved on. */
 		onchange: (lyrics: api.Lyrics | null, videoId: string) => void;
 	} = $props();
 
-	/** One step of the timing nudge. A quarter second is under what anyone hears as early. */
 	const STEP_MS = 250;
 	const MAX_OFFSET_MS = 60_000;
 
@@ -62,35 +60,29 @@
 
 	let providers = $state<api.LyricsProvider[]>([]);
 	let results = $state<Record<string, Result>>({});
-	/** Which song and query `results` belong to. A late answer for another one is dropped. */
 	let resultsFor = '';
-	/** A title and artist typed by hand, in place of the song's own. */
 	let query = $state<{ title: string; artists: string } | null>(null);
 	let searchOpen = $state(false);
 	let draftTitle = $state('');
 	let draftArtists = $state('');
 	let titleInput = $state<HTMLInputElement | null>(null);
-	/** The row being kept ('auto' for Automatic) while Rust stores the choice. */
 	let busy = $state<string | null>(null);
 
 	const pinned = $derived(!!lyrics?.pinned);
 	const offset = $derived(lyrics?.offset_ms ?? 0);
-	// A typed title is a different song as far as the providers know, so the album goes; the length
-	// stays, it's still the recording that's playing.
 	const request = $derived(query ? { ...track, ...query, album: undefined, searched: true } : track);
-	/** A community lyric is credited to the people who synced it; anything else to its source. */
 	const attribution = $derived(
 		!lyrics
 			? t('lyrics.find')
 			: lyrics.authors?.length
-				? t('lyrics.synced_by', { names: creditNames(lyrics.authors, currentLocale.id) })
+				? t('lyrics.synced_by', { names: creditNames(lyrics.authors, currentLocale.tag) })
 				: lyrics.source.startsWith('Source:')
 					? lyrics.source
 					: t('lyrics.source', { source: lyrics.source })
 	);
 	const offsetLabel = $derived(
 		t('lyrics.timing_value', {
-			value: new Intl.NumberFormat(currentLocale.id, {
+			value: new Intl.NumberFormat(currentLocale.tag, {
 				minimumFractionDigits: 2,
 				maximumFractionDigits: 2,
 				signDisplay: 'exceptZero'
@@ -98,7 +90,6 @@
 		})
 	);
 
-	// A new song closes the picker and forgets the last one's answers and search.
 	let shownFor = '';
 	$effect(() => {
 		const id = track.videoId;
@@ -112,8 +103,6 @@
 		rating = null;
 	});
 
-	// Why the lyrics on screen: measured once every source has answered, since each answer is one
-	// more to compare against.
 	let facts = $state<api.LyricsFacts | null>(null);
 	const answered = $derived(Object.values(results).every((r) => r.status !== 'loading'));
 	$effect(() => {
@@ -136,8 +125,6 @@
 		return parts.join(' · ');
 	});
 
-	// Opened on a song nothing was found for, every provider has already said no: the title
-	// search is the useful part, so it opens with it.
 	$effect(() => {
 		if (!open) return;
 		untrack(() => {
@@ -147,7 +134,6 @@
 		});
 	});
 
-	/** Ask every provider that's on, once per song and query. The one on screen already answered. */
 	async function refresh() {
 		providers = await api.lyricsProviders();
 		const key = `${request.videoId}\n${query?.title ?? ''}\n${query?.artists ?? ''}`;
@@ -170,45 +156,46 @@
 				if (resultsFor === key) results[id] = { status: 'done', lyrics: l };
 			})
 			.catch((e) => {
-				// `not_saved`: no network, and this source's answer was never kept for the song.
 				if (resultsFor === key)
 					results[id] = { status: String(e) === 'not_saved' ? 'unsaved' : 'error' };
 			});
 	}
 
-	/** Keep a provider's lyrics for this song (`null`: back to Automatic). Shown before Rust has
-	 *  stored it: the preview already is those lyrics. */
 	async function choose(id: string | null) {
+		if (busy) return;
 		const videoId = track.videoId;
+		const prev = lyrics;
 		const r = id ? results[id] : undefined;
 		if (id && (r?.status !== 'done' || !r.lyrics)) return;
-		// A nudge still waiting to be saved belongs to the lyrics being replaced.
 		clearTimeout(offsetTimer);
 		if (r?.status === 'done' && r.lyrics) {
 			onchange({ ...r.lyrics, pinned: true, offset_ms: 0 }, videoId);
 		}
 		busy = id ?? 'auto';
 		try {
-			// Automatic is the song's own details; a pick is refetched with what found it.
 			const l = await api.chooseLyricsSource({ ...(id ? request : track), source: id });
 			if (l || !id) onchange(l, videoId);
-			// Shown from the preview but not stored: say so, or it is back to Automatic next time.
 			else toast.error(t('lyrics.pick_not_saved'));
+		} catch (e) {
+			onchange(prev, videoId);
+			toast.error(String(e));
 		} finally {
 			busy = null;
 		}
 	}
 
 	let offsetTimer: ReturnType<typeof setTimeout> | undefined;
-	/** Nudge the timing (`by = 0` resets it). Saved once the clicking stops. Not while a pick is
-	 *  being stored: that write would land after this one and put the timing back. */
+	onDestroy(() => clearTimeout(offsetTimer));
+
 	function nudge(by: number) {
 		if (!lyrics || busy) return;
 		const ms = by === 0 ? 0 : Math.max(-MAX_OFFSET_MS, Math.min(MAX_OFFSET_MS, offset + by));
 		const videoId = track.videoId;
 		onchange({ ...lyrics, offset_ms: ms, pinned: true, synced: true, unaligned: false }, videoId);
 		clearTimeout(offsetTimer);
-		offsetTimer = setTimeout(() => api.setLyricsOffset(videoId, ms), 400);
+		offsetTimer = setTimeout(() => {
+			api.setLyricsOffset(videoId, ms).catch((e) => toast.error(String(e)));
+		}, 400);
 	}
 
 	async function openSearch() {
@@ -234,11 +221,6 @@
 		refresh();
 	}
 
-	/** The lyric editor, for songs the service can file: not a local file or a broadcast, and not
-	 *  while the bar controls another device. Offered during a typed search too: the editor starts
-	 *  from the playing song, never the search, and a song nothing was found for reaches it after
-	 *  the search this picker opens with. Navigating closes the player view and theater mode by
-	 *  themselves. */
 	const canEdit = $derived(
 		limusic.available &&
 			!api.isLocalId(track.videoId) &&
@@ -246,7 +228,6 @@
 			!link.remote
 	);
 	const improving = $derived(!!lyrics && lyricsKind(lyrics) === 'words');
-	/** A draft of this song left in the editor: how far it got. Read when the picker opens. */
 	let draft = $state<{ done: number; total: number } | null>(null);
 	async function readDraft() {
 		const videoId = track.videoId;
@@ -261,17 +242,11 @@
 		goto('/lyrics-editor');
 	}
 
-	// --- Votes and reports ------------------------------------------------------------------------
-	// For the lyric Limusic has live, when that is the one on screen. No sign-in: the first vote or
-	// report makes an anonymous account, silently, as the first submit does.
 	const rateable = $derived(
 		lyrics?.provider === 'limusic' && (limusic.available || limusic.signedIn) && !api.isLocalId(track.videoId)
 	);
-	/** The votes, mine among them. Null while they load, and when there is nothing to vote on. */
 	let rating = $state<api.LimusicLyricState | null>(null);
 	let ratingLoading = $state(false);
-	/** The song, revision and account `rating` belongs to. A late answer for another is dropped,
-	 *  and '' asks again on the next open. */
 	let ratingFor = '';
 	let voting = false;
 	let reportOpen = $state(false);
@@ -283,13 +258,10 @@
 		if (!open || !rateable) return;
 		const videoId = track.videoId;
 		const shown = lyrics?.revision;
-		// A link or a rename changes the handle; a sign-out is caught below.
 		const key = `${videoId} ${shown ?? ''} ${limusic.handle ?? ''}`;
 		untrack(() => loadRating(key, videoId, shown));
 	});
 
-	// `my_vote` and `own` are the account's: after a sign-out they are someone else's. An
-	// anonymous account made by a first vote is no change, it has nothing yet.
 	$effect(() => {
 		if (!limusic.signedIn) untrack(() => (ratingFor = ''));
 	});
@@ -306,21 +278,15 @@
 		try {
 			const s = await api.limusicLyricState(videoId);
 			if (ratingFor !== key) return;
-			// Votes and reports go to the live revision. When the lyric on screen is an older one (a
-			// pick kept by hand, or a cached copy the daily check hasn't caught up with), they would
-			// land on words this user hasn't seen, so none are offered until the screen has the live
-			// one. A copy cached before revisions were kept can't be compared, and counts as live.
 			rating = s && (shown === undefined || s.revision === shown) ? s : null;
 			ratingLoading = false;
 		} catch {
-			// The service is away: nothing to offer now, and the next open asks again.
 			if (ratingFor !== key) return;
 			ratingFor = '';
 			ratingLoading = false;
 		}
 	}
 
-	/** The thumb shows pressed and the count moves at once; a refusal puts both back and says why. */
 	async function vote(clicked: -1 | 1) {
 		if (!rating || voting) return;
 		const before = rating;
@@ -332,7 +298,6 @@
 			const r = await api.limusicVote(track.videoId, value);
 			if (ratingFor === key) rating = { ...before, ...r };
 		} catch (e) {
-			// The service knows better than the picker whose lyric this is: then the row goes.
 			if (ratingFor === key) rating = String(e) === 'own' ? { ...before, own: true } : before;
 			toast.error(t(feedbackErrorKey(String(e))));
 		} finally {
@@ -340,8 +305,6 @@
 		}
 	}
 
-	// ponytail: "reported" lasts as long as the picker has this lyric. The service keeps one report
-	// per account and revision and accepts a repeat silently, so nothing needs remembering here.
 	async function sendReport(e: SubmitEvent) {
 		e.preventDefault();
 		if (!reportReason) return;
@@ -464,12 +427,12 @@
 
 			<div>
 				{#each providers as p (p.id)}
-					{@const r = results[p.id] ?? { status: 'idle' }}
-					{@const hit = r.status === 'done' ? r.lyrics : null}
-					{@const showing = lyrics?.provider === p.id}
-					{@const chosen = showing && pinned}
-					{@const dead = r.status === 'done' && !hit}
-					{@const via = hit?.via ?? (showing ? lyrics?.via : undefined)}
+					{const r = $derived(results[p.id] ?? { status: 'idle' })}
+					{const hit = $derived(r.status === 'done' ? r.lyrics : null)}
+					{const showing = $derived(lyrics?.provider === p.id)}
+					{const chosen = $derived(showing && pinned)}
+					{const dead = $derived(r.status === 'done' && !hit)}
+					{const via = $derived(hit?.via ?? (showing ? lyrics?.via : undefined))}
 					<button
 						role="radio"
 						aria-checked={chosen}
@@ -483,7 +446,6 @@
 							? 'cursor-default'
 							: 'cursor-pointer hover:bg-muted/60'} {chosen ? 'bg-muted/50' : ''}"
 					>
-						<!-- The dot is what's on screen, whether Automatic put it there or you did. -->
 						<span
 							class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors {showing
 								? 'border-primary'
@@ -527,7 +489,7 @@
 								<span class="font-medium text-primary group-hover:underline">{t('lyrics.retry')}</span>
 							</span>
 						{:else if hit}
-							{@const kind = lyricsKind(hit)}
+							{const kind = $derived(lyricsKind(hit))}
 							{#if hit.lines.some((l) => l.translation)}
 								<span title={t('lyrics.translated')} class="shrink-0 text-muted-foreground">
 									<HugeiconsIcon icon={TranslateIcon} class="h-3.5 w-3.5" />
@@ -581,7 +543,6 @@
 						<HugeiconsIcon icon={PlusSignIcon} class="h-3.5 w-3.5" />
 					</button>
 				</div>
-				<!-- Held in place when there's nothing to reset, so the stepper doesn't jump. -->
 				<button
 					class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground {offset
 						? ''
@@ -596,7 +557,6 @@
 		{/if}
 
 		{#if rateable && (ratingLoading || (rating && !rating.own))}
-			<!-- Votes and reports on Limusic's lyric. The same row and pill as Timing above it. -->
 			<div class="border-t">
 				<div class="flex items-center gap-3 px-4 py-3">
 					<HugeiconsIcon icon={StarIcon} class="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -607,7 +567,7 @@
 					{#if rating}
 						<div class="flex shrink-0 items-center rounded-full border bg-muted/40">
 							{#each [{ v: 1, icon: ThumbsUpIcon, n: rating.up, label: 'lyrics.vote_up' }, { v: -1, icon: ThumbsDownIcon, n: rating.down, label: 'lyrics.vote_down' }] as const as b (b.v)}
-								{@const mine = rating.my_vote === b.v}
+								{const mine = $derived(rating.my_vote === b.v)}
 								<button
 									class="flex h-7 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums transition-colors {mine
 										? 'bg-primary/12 text-primary'
@@ -632,7 +592,7 @@
 							<p class="text-xs font-medium" id="report-title">{t('lyrics.report_title')}</p>
 							<div class="grid grid-cols-2 gap-1.5" role="radiogroup" aria-labelledby="report-title">
 								{#each REPORT_REASONS as r (r.id)}
-									{@const on = reportReason === r.id}
+									{const on = $derived(reportReason === r.id)}
 									<button
 										type="button"
 										role="radio"
@@ -689,7 +649,6 @@
 		{/if}
 
 		{#if lyrics?.provider === 'unison'}
-			<!-- Unison votes are signed with a Better Lyrics key, so they happen on its site (#342). -->
 			<button
 				class="flex w-full cursor-pointer items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
 				onclick={() =>
@@ -699,7 +658,6 @@
 				{t('lyrics.unison_rate')}
 			</button>
 		{:else if lyrics?.provider === 'lrcred'}
-			<!-- Lrc.Red's terms ask for a link back wherever its lyrics show. -->
 			<button
 				class="flex w-full cursor-pointer items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
 				onclick={() => api.openExternal('https://lrc.red')}
@@ -710,14 +668,11 @@
 		{/if}
 
 		{#if canEdit}
-			<!-- The way into the lyric editor: the one row here with a filled icon and a second line,
-			     so it does not pass for another setting. It knows about a draft. -->
 			<button
 				class="flex w-full cursor-pointer items-center gap-3 border-t px-3.5 py-3 text-left transition-colors hover:bg-muted/50"
 				onclick={openEditor}
 			>
 				<span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
-					<!-- icon swap via altIcon/showAlt: `icon` is frozen at mount -->
 					<HugeiconsIcon icon={Tap01Icon} altIcon={PencilEdit02Icon} showAlt={!!draft || improving} class="size-[18px]" />
 				</span>
 				<span class="min-w-0 flex-1">

@@ -1,8 +1,5 @@
 <script lang="ts">
-	// "Import from Spotify" (#375). The step on screen is read off the import itself, not kept here,
-	// so closing the dialog mid-import and coming back (from the sidebar, after a toast) lands on
-	// whatever the import is doing now. Closing never stops anything; Stop does.
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		AlertCircleIcon,
@@ -51,7 +48,6 @@
 	const SPOTIFY_PRIVACY = 'https://www.spotify.com/account/privacy/';
 
 	const signedIn = $derived(!!auth.account?.signedIn);
-	// An "Update from Spotify" runs as the same kind of job but never takes the dialog over.
 	const job = $derived(imp.snapshot && !imp.snapshot.update ? imp.snapshot : null);
 	const view = $derived(job ? job.phase : imp.preview ? 'pick' : 'source');
 	const listName = (l: { kind: api.ImportListKind; name: string }) =>
@@ -62,8 +58,6 @@
 		const s = Math.round(ms / 1000);
 		return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 	};
-
-	// --- source ----------------------------------------------------------------------------------
 
 	let link = $state('');
 	let dragging = $state(false);
@@ -82,16 +76,11 @@
 		if (link.trim()) readLink(link);
 	}
 
-	// Only the highlight lives here. The drop itself bubbles out of the portal to the window's
-	// handler (`handleImportDrop`, in the root layout), which is what reads it.
 	const over = () => {
 		if (view === 'source') dragging = true;
 	};
 
-	// --- pick ------------------------------------------------------------------------------------
-
 	let picked = $state<boolean[]>([]);
-	// Everything ticked whenever a new read lands.
 	$effect(() => {
 		picked = (imp.preview?.lists ?? []).map(() => true);
 	});
@@ -100,9 +89,6 @@
 		pickedIdx.reduce((n, i) => n + (imp.preview?.lists[i]?.count ?? 0), 0)
 	);
 
-	// --- matching --------------------------------------------------------------------------------
-
-	// When matching started, from this side: the time left is measured, not guessed.
 	let clock = $state<{ at: number; done: number } | null>(null);
 	$effect(() => {
 		if (view !== 'matching' || job?.waitingUntil) clock = null;
@@ -115,27 +101,37 @@
 		return Math.max(1, Math.round((((Date.now() - clock.at) / did) * (job.total - job.done)) / 60000));
 	});
 
-	// --- review ----------------------------------------------------------------------------------
-
 	type Tab = 'check' | 'missing' | 'matched';
 	let tab = $state<Tab>('check');
 	let rows = $state<api.ImportRow[]>([]);
-	// Rows the user has settled in this sitting, so they read as done without leaving the tab.
 	let settled = $state<Record<string, 'kept' | 'out'>>({});
+	let rowsSeq = 0;
+	let searchSeq = 0;
+
+	onDestroy(() => {
+		rowsSeq++;
+		searchSeq++;
+	});
 
 	async function loadRows(tier: Tab) {
+		const seq = ++rowsSeq;
 		tab = tier;
 		rows = [];
 		try {
-			rows = await api.importRows(tier);
+			const loaded = await api.importRows(tier);
+			if (seq === rowsSeq) rows = loaded;
 		} catch (e) {
-			toast.error(importError(e));
+			if (seq === rowsSeq) toast.error(importError(e));
 		}
 	}
 
-	// The tab worth opening on: what needs a look first.
 	$effect(() => {
-		if (view !== 'review') return;
+		if (view !== 'review') {
+			rowsSeq++;
+			searchSeq++;
+			creating = false;
+			return;
+		}
 		untrack(() => {
 			settled = {};
 			loadRows(job?.check ? 'check' : job?.missing ? 'missing' : 'matched');
@@ -157,12 +153,13 @@
 	const sc = rowScroller();
 	const win = $derived(rowWindow(sc.scrollTop, sc.viewportPx, rows.length, sc.rowPx));
 
-	// The one row whose picker is open, and its search.
 	let open = $state<string | null>(null);
 	let query = $state('');
 	let results = $state<api.SongItem[]>([]);
 	let searching = $state(false);
 	$effect(() => {
+		searchSeq++;
+		searching = false;
 		if (open) {
 			const row = untrack(() => rows.find((r) => r.key === open));
 			query = row ? `${row.title} ${row.artists}` : '';
@@ -172,25 +169,23 @@
 	async function search(e: Event) {
 		e.preventDefault();
 		if (!query.trim()) return;
-		// A pasted YouTube link (#441): the track may only be up as a video, which a song search
-		// never turns up.
+		const seq = ++searchSeq;
 		const link = parseYtLink(query);
 		searching = true;
 		try {
-			results = link?.kind === 'song' ? [await api.song(link.id)] : await api.search(query.trim());
+			const found = link?.kind === 'song' ? [await api.song(link.id)] : await api.search(query.trim());
+			if (seq === searchSeq) results = found;
 		} catch (e) {
-			toast.error(importError(e));
+			if (seq === searchSeq) toast.error(importError(e));
 		} finally {
-			searching = false;
+			if (seq === searchSeq) searching = false;
 		}
 	}
-
-	// --- create ----------------------------------------------------------------------------------
 
 	let name = $state('');
 	let where = $state<'account' | 'device'>('account');
 	let keepUpdated = $state(false);
-	// Only a list read off a link has a Spotify playlist to go back to.
+	let creating = $state(false);
 	const linked = $derived(!!job?.lists.some((l) => l.linked));
 	$effect(() => {
 		if (view === 'review')
@@ -201,7 +196,8 @@
 	});
 
 	async function create() {
-		if (!job) return;
+		if (!job || creating) return;
+		creating = true;
 		const names: Record<number, string> = {};
 		job.lists.forEach((l, i) => {
 			if (l.kind === 'liked') names[i] = t('import.liked_songs_playlist');
@@ -215,10 +211,10 @@
 			});
 		} catch (e) {
 			toast.error(importError(e));
+		} finally {
+			creating = false;
 		}
 	}
-
-	// --- done ------------------------------------------------------------------------------------
 
 	function openResult(r: api.ImportResult) {
 		imp.open = false;
@@ -229,9 +225,12 @@
 	async function copyMissing() {
 		const missing = await api.importRows('missing').catch(() => []);
 		if (!missing.length) return;
-		// Tab-separated, so it pastes into a spreadsheet as two columns.
-		await copyText(missing.map((r) => `${r.artists}\t${r.title}`).join('\n'));
-		toast.success(t('import.copied', { count: missing.length }));
+		try {
+			await copyText(missing.map((r) => `${r.artists}\t${r.title}`).join('\n'));
+			toast.success(t('import.copied', { count: missing.length }));
+		} catch (e) {
+			toast.error(String(e));
+		}
 	}
 
 	function finish() {
@@ -239,7 +238,6 @@
 		dismissImport();
 	}
 
-	// The failed view's clock, so "Try again at 18:40" turns back into "Try again" on its own.
 	let now = $state(Date.now());
 	$effect(() => {
 		if (view !== 'failed') return;
@@ -290,9 +288,6 @@
 {/snippet}
 
 <Dialog.Root bind:open={imp.open}>
-	<!-- One column pinned to the dialog's width. A grid column otherwise grows to its widest
-	     content, and a truncated title still reports its full width, so one long song name
-	     pushed every view in here past the dialog's edge. -->
 	<Dialog.Content
 		class="grid-cols-[minmax(0,1fr)] {wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}"
 		ondragover={over}
@@ -356,9 +351,9 @@
 				</div>
 			</div>
 		{:else if view === 'pick' && imp.preview}
-			{@const p = imp.preview}
+			{const p = $derived(imp.preview)}
 			{#if p.lists.length === 1}
-				{@const l = p.lists[0]}
+				{const l = $derived(p.lists[0])}
 				<div class="flex items-center gap-4 rounded-2xl border p-4">
 					{@render art(l.cover, 'h-20 w-20')}
 					<div class="min-w-0">
@@ -459,7 +454,7 @@
 				{/if}
 				<div style="height: {win.padTop}px"></div>
 				{#each rows.slice(win.start, win.end) as row (row.key)}
-					{@const mark = settled[row.key]}
+					{const mark = $derived(settled[row.key])}
 					<div data-row class="flex h-16 items-center gap-3 border-b px-3 last:border-b-0 {mark === 'out' ? 'opacity-50' : ''}">
 						<div class="w-[38%] min-w-0">
 							<div class="truncate text-sm font-medium">{row.title}</div>
@@ -586,8 +581,8 @@
 				{/if}
 			</div>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={finish}>{t('common.cancel')}</Button>
-				<Button onclick={create}>
+				<Button variant="outline" onclick={finish} disabled={creating}>{t('common.cancel')}</Button>
+				<Button onclick={create} disabled={creating}>
 					{job.lists.length > 1
 						? t('import.create_many', { count: job.lists.length })
 						: t('import.create')}
@@ -633,14 +628,12 @@
 				<Button onclick={finish}>{t('common.done')}</Button>
 			</Dialog.Footer>
 		{:else if job && view === 'failed'}
-			{@const until = cooldownUntil(job.message)}
-			{@const waiting = !!until && until * 1000 > now}
+			{const until = $derived(cooldownUntil(job.message))}
+			{const waiting = $derived(!!until && until * 1000 > now)}
 			<p class="text-sm">{importError(job.message)}</p>
 			<p class="text-xs text-muted-foreground">{t('import.failed_hint')}</p>
 			<Dialog.Footer>
 				<Button variant="outline" onclick={finish}>{t('common.close')}</Button>
-				<!-- Not before the cooldown is over: someone pressing it again and again is exactly the
-				     traffic it is there to stop. -->
 				<Button onclick={() => startImport(imp.picked)} disabled={waiting}>
 					{waiting && until ? t('import.try_again_at', { time: clockTime(until) }) : t('import.try_again')}
 				</Button>

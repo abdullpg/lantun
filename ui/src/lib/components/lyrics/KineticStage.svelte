@@ -1,12 +1,10 @@
 <script lang="ts">
 	// Theater mode's kinetic lyrics: the song's words drawn by one of the styles in `lyrics/kinetic`.
-	// The styles build and move their own nodes; this is the clock, the choice of style and the look.
-	// It follows the app's own settings: lyric font, romanization, translation, motion, frame rate.
 	import { flushSync, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { getSettings, type Lyrics } from '$lib/api';
+	import { getSettings, type LyricLine, type Lyrics } from '$lib/api';
 	import { playback } from '$lib/player/player.svelte';
 	import { view } from '$lib/system/video.svelte';
 	import { frameAfter } from '$lib/motion/pace';
@@ -18,12 +16,13 @@
 	import { lamp } from '$lib/lyrics/kinetic/light';
 	import { artRoom } from '$lib/theme/artroom.svelte';
 	import { thumb } from '$lib/library/thumb';
-	import { tapSpectrum } from '$lib/audio/spectrum.svelte';
+	import { subscribeSpectrum, tapSpectrum } from '$lib/audio/spectrum.svelte';
 	import { meanBetween } from '$lib/audio/viz';
 	import { prefs } from './LyricsView.svelte';
 	import { SCENES, type Scene } from '$lib/lyrics/kinetic/styles';
 	import { repaint } from '$lib/lyrics/webgl/hall';
 	import { repaintSky } from '$lib/lyrics/webgl/sky';
+	import { repaintWheel } from '$lib/lyrics/kinetic/styles/dusk';
 	import { reactor, show as reactWith } from '$lib/lyrics/kinetic/react';
 	import '$lib/lyrics/kinetic/faces.css';
 	// In this order: later files win.
@@ -51,23 +50,89 @@
 	import '$lib/lyrics/webgl/lorong.css';
 	import '$lib/lyrics/kinetic/css/fx.css';
 
-	let { lyrics, top, bottom, right, full }: { lyrics: Lyrics | null; top: string; bottom: string; right: string; full: boolean } =
-		$props();
+	let {
+		lyrics,
+		videoId,
+		active = true,
+		top,
+		bottom,
+		right,
+		full
+	}: {
+		lyrics: Lyrics | null;
+		videoId?: string;
+		active?: boolean;
+		top: string;
+		bottom: string;
+		right: string;
+		full: boolean;
+	} = $props();
 
+	const currentId = $derived(videoId ?? playback.now?.videoId ?? '');
 	const reduced = new MediaQuery('prefers-reduced-motion: reduce');
 	const room = artRoom();
 	const hue = $derived(
 		hueOf(appearance.kineticColor || room.accent || '') ??
-			[...(playback.now?.videoId ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
+			[...currentId].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
 	);
-	const follow = $derived(!appearance.kineticOwnBackground);
-	const glass = $derived(appearance.backdrop !== 'auto');
-	const ZOOM: Partial<Record<string, number>> = { editorial: 0.07, paragraf: 0.07, halaman: 0.03, tulisan: 0.03, layar: 0.07, kolase: 0.04, strip: 0.08, retro: 0.04, sinema: 0.05, cd: 0.04, brat: 0.05, stiker: 0.05, senja: 0.08, blok: 0.04, cetak: 0.03, balon: 0.04, denyut: 0.03 };
-	const PAN: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(.65,0,.25,1)' };
+	const glass = false;
+
+	const ZOOM: Partial<Record<string, number>> = {
+		editorial: 0.07,
+		paragraf: 0.07,
+		halaman: 0.03,
+		tulisan: 0.03,
+		layar: 0.07,
+		kolase: 0.04,
+		strip: 0.08,
+		retro: 0.04,
+		sinema: 0.02,
+		cd: 0.04,
+		brat: 0.05,
+		stiker: 0.05,
+		senja: 0.02,
+		blok: 0.04,
+		cetak: 0.03,
+		balon: 0.04,
+		denyut: 0.03
+	};
+	const PAN: KeyframeAnimationOptions = { duration: 500, easing: 'cubic-bezier(.65,0,.25,1)' };
 	const EARLY = 240;
-	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, senja: 6, tulisan: 6 };
-	const LEAN: Record<string, number> = { roda: 0.5, layar: 0, sorot: 0, bunga: 0, strip: 0, cd: 0, tipo: 0, bentuk: 0, sinema: 0, retro: 0, gelombang: 0, lensa: 0, ketik: 0, senja: 0.3, putar: 0.5, kolase: 0.3, pop: 0.5, editorial: 0.4, paragraf: 0.35, halaman: 0.3, tulisan: 0.3, brat: 0, stiker: 0, blok: 0, cetak: 0, balon: 0, angkasa: 0, denyut: 0, gugus: 0, lorong: 0 };
-	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong']);
+	const ASIDE: Partial<Record<string, number>> = { pop: 5, roda: 10, putar: 8, tulisan: 6 };
+	const LEAN: Record<string, number> = {
+		roda: 0.5,
+		layar: 0,
+		sorot: 0,
+		bunga: 0,
+		strip: 0,
+		cd: 0,
+		tipo: 0,
+		bentuk: 0,
+		sinema: 0,
+		retro: 0,
+		gelombang: 0,
+		lensa: 0,
+		ketik: 0,
+		senja: 0,
+		putar: 0.4,
+		kolase: 0.3,
+		pop: 0.35,
+		editorial: 0.4,
+		paragraf: 0.35,
+		halaman: 0.3,
+		tulisan: 0.3,
+		brat: 0,
+		stiker: 0,
+		blok: 0,
+		cetak: 0,
+		balon: 0,
+		angkasa: 0,
+		denyut: 0,
+		gugus: 0,
+		lorong: 0
+	};
+	const FIELDS = new Set(['brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong', 'senja', 'sinema', 'gelombang', 'gugus']);
+	const NO_SPOT = new Set(['angkasa', 'lorong', 'sinema', 'gelombang', 'gugus', 'senja', 'ketik']);
 	let host: HTMLElement | undefined = $state();
 	let veil: HTMLElement | undefined = $state();
 	let beside: HTMLElement | undefined = $state();
@@ -78,6 +143,8 @@
 	let grade = $state(0);
 	let side = $state('left');
 	let intro = $state(true);
+	let pageVisible = $state(typeof document === 'undefined' || document.visibilityState === 'visible');
+
 	const sung = $derived(
 		lyrics?.synced && !lyrics.instrumental
 			? prefs.romanized
@@ -85,19 +152,54 @@
 				: lyrics.lines
 			: null
 	);
-	const heardAs = $derived(sung ? JSON.stringify(sung, (k, v) => (k === 'translation' ? undefined : v)) : '');
-	const song = $derived(heardAs ? timeline(JSON.parse(heardAs)) : null);
+
+	const songSig = (lines: LyricLine[] | null, id: string) => {
+		if (!lines?.length) return '';
+		let h = 2166136261;
+		const mix = (n: number) => (h = Math.imul(h ^ n, 16777619));
+		for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+		mix(lines.length);
+		for (let i = 0; i < lines.length; i++) {
+			const l = lines[i];
+			mix(l.time_ms ?? -1);
+			mix(l.end_time_ms ?? -1);
+			mix(l.words?.length ?? 0);
+			mix(l.text.length);
+			if (l.text.length) mix(l.text.charCodeAt(0) ^ (l.text.charCodeAt(l.text.length - 1) << 8));
+			if (l.agent) mix(l.agent.charCodeAt(l.agent.length - 1));
+		}
+		return `${id}:${lines.length}:${h >>> 0}`;
+	};
+	let lastSig = '';
+	let cachedSong: ReturnType<typeof timeline> | null = null;
+	const song = $derived.by(() => {
+		const sig = songSig(sung, currentId);
+		if (!sig) {
+			lastSig = '';
+			cachedSong = null;
+			return null;
+		}
+		if (sig !== lastSig) {
+			lastSig = sig;
+			cachedSong = timeline(sung!);
+		}
+		return cachedSong;
+	});
+
 	const late = $derived(lyrics?.offset_ms ?? 0);
+	let offsetMs = 0;
 	const calm = $derived(reduced.current || appearance.motion !== 'full');
 	const art = $derived(thumb(playback.now?.thumbnail, 1000) ?? '');
 	let ready = $state('');
+	let cover: HTMLImageElement | undefined;
 	$effect(() => {
 		const url = art;
-		const id = playback.now?.videoId ?? '';
+		const id = currentId;
 		let alive = true;
+		cover = undefined;
 		if (!url) {
 			ready = id;
-			cover = undefined;
+			flow?.frame(0, undefined, false, 0);
 			return;
 		}
 		const img = new Image();
@@ -114,28 +216,29 @@
 			alive = false;
 		};
 	});
+
 	const FLOWS = new Set(['roda', 'layar', 'sorot', 'putar', 'pop', 'editorial', 'paragraf']);
 	let pool: HTMLCanvasElement | undefined = $state();
-	let cover: HTMLImageElement | undefined;
 	let flows = $state(true);
-	const living = $derived(appearance.kineticLive && !follow && !glass && appearance.kineticMode !== 'light' && (intro || flows));
+	const living = $derived(appearance.kineticLive && appearance.kineticMode !== 'light' && (intro || flows));
 	const flow = $derived(pool && pour(pool));
 	let rig: HTMLElement | undefined = $state();
 	const beam = $derived(rig && lamp(rig));
 
-	// Mengambil sinyal bass/low-mid jika spektrum sedang aktif (tanpa memaksa filter tambahan),
-	// dipakai bersama energi chorus untuk menggerakkan bloom secara halus.
+	// Mode `max` berlangganan aktif spektrum agar bloom bereaksi ke musik meski TheaterBackdrop nonaktif;
+	// mode `std` tetap pasif (`tapSpectrum`) tanpa beban filter ekstra.
 	let audioPulse = 0;
 	$effect(() => {
-		if (calm || appearance.kineticMode === 'light') {
+		if (calm || appearance.kineticMode === 'light' || !active || !view.visible || !pageVisible || playback.paused) {
 			audioPulse = 0;
 			return;
 		}
-		return tapSpectrum((db) => {
+		const onSpectrum = (db: number[]) => {
 			const low = meanBetween(db, 50, 220);
 			const norm = Math.min(1, Math.max(0, (low + 46) / 34));
 			audioPulse += (norm - audioPulse) * (norm > audioPulse ? 0.35 : 0.12);
-		});
+		};
+		return appearance.kineticMode === 'max' ? subscribeSpectrum(onSpectrum) : tapSpectrum(onSpectrum);
 	});
 
 	const roll = (_: Element, { way, ms }: { way: number; ms: number }) => ({
@@ -143,13 +246,13 @@
 		easing: cubicOut,
 		css: (t: number) => `transform: translateX(${(1 - t) * way * 80}cqw) rotate(${(1 - t) * way * 420}deg)`
 	});
-	const from = $derived((playback.now?.videoId ?? '').charCodeAt(0) % 2 ? 1 : -1);
+	const from = $derived((currentId.charCodeAt(0) || 0) % 2 ? 1 : -1);
 	function dissolve() {
 		if (!veil || calm || appearance.kineticMode === 'light') return;
 		const fromStyle = getComputedStyle(veil.parentElement!);
 		veil.style.background = fromStyle.background;
 		veil.style.backgroundBlendMode = fromStyle.backgroundBlendMode;
-		veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' });
+		veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)' });
 	}
 	let fadeMs = 700;
 	getSettings().then(
@@ -158,10 +261,14 @@
 	);
 	let shownSong = '';
 	$effect.pre(() => {
-		const id = playback.now?.videoId ?? '';
+		const id = currentId;
 		untrack(() => {
 			const stage = host?.closest<HTMLElement>('.kx-stage');
-			if (shownSong && id !== shownSong && stage && !calm && appearance.kineticMode !== 'light') handOver(stage);
+			if (shownSong && id && id !== shownSong) {
+				intro = true;
+				gloss = '';
+				if (stage && !calm && appearance.kineticMode !== 'light' && active) handOver(stage);
+			}
 			shownSong = id;
 		});
 	});
@@ -174,41 +281,32 @@
 		old.setAttribute('aria-hidden', 'true');
 		stage.after(old);
 		old.querySelectorAll('.kx, .kx-asides, .kx-foot').forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }));
-		old.animate([{ opacity: 1, scale: 1, filter: 'blur(0)' }, { opacity: 0, scale: 1.08, filter: 'blur(12px)' }], {
+		old.animate([{ opacity: 1, scale: 1, filter: 'blur(0)' }, { opacity: 0, scale: 1.08, filter: 'blur(10px)' }], {
 			duration: fadeMs,
 			easing: 'cubic-bezier(.45,0,.4,1)',
 			fill: 'forwards'
 		}).finished.then(() => old.remove(), () => old.remove());
 	}
+
 	let gloss = $state('');
 	const PAUSE = 10000;
-	const FULL = new Set(['retro', 'halaman', 'tulisan', 'kolase', 'brat', 'blok', 'cetak', 'balon', 'angkasa', 'denyut', 'lorong', 'bunga', 'sinema', 'gelombang', 'lensa', 'ketik']);
 	let staged = $state('');
-	const under = $derived(follow && (glass || intro || !FULL.has(staged)));
-	let wasUnder: boolean | undefined;
-	$effect.pre(() => {
-		const now = under;
-		untrack(() => {
-			const stage = veil?.parentElement;
-			if (stage && wasUnder !== undefined && now !== wasUnder && !calm && appearance.kineticMode !== 'light') {
-				if (now) dissolve();
-				else stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
-			}
-			wasUnder = now;
-		});
-	});
+	const under = false;
+
 	$effect(() => {
 		const roomEl = veil?.parentElement?.parentElement;
-		if (!roomEl || under || glass) return;
+		if (!roomEl || !active || under || glass) return;
 		const timer = setTimeout(() => roomEl.setAttribute('data-kx-covers', ''), 700);
 		return () => {
 			clearTimeout(timer);
 			roomEl.removeAttribute('data-kx-covers');
 		};
 	});
+
 	const laps = new Map<string, { n: number; far: boolean }>();
 	const lapOf = (ms: number) => {
-		const id = playback.now?.videoId ?? '';
+		const id = currentId;
+		if (laps.size > 32 && !laps.has(id)) laps.clear();
 		const lap = laps.get(id) ?? { n: 0, far: false };
 		laps.set(id, lap);
 		if (ms > 30000) lap.far = true;
@@ -218,11 +316,17 @@
 	let waiting = $state(false);
 	let dots: SVGElement | undefined = $state();
 	let wake = () => {};
+	let resyncVisual = () => {};
 	const DRIFT = [[-0.8, 1.01], [0.6, 1.025], [0.9, 1.012]];
-	/** Salin DOM beserta kanvas WebGL/2D dengan aman (redraw WebGL dulu & lewati kanvas 0x0). */
-	const copy = (el: HTMLElement) => {
+
+	const repaintAllWebgl = () => {
 		repaint();
 		repaintSky();
+		repaintWheel();
+	};
+
+	const copy = (el: HTMLElement) => {
+		repaintAllWebgl();
 		const out = el.cloneNode(true) as HTMLElement;
 		out.removeAttribute('data-rain');
 		const drawn = el.querySelectorAll('canvas');
@@ -241,18 +345,22 @@
 	};
 
 	$effect(() => {
+		offsetMs = late;
+		untrack(() => wake());
+	});
+
+	$effect(() => {
 		const el = host;
 		const tl = song;
+		const songId = currentId;
 		if (!el || !tl?.words.length) {
 			intro = true;
+			gloss = '';
 			return;
 		}
 		const style = appearance.kineticStyle;
 		const light = appearance.kineticMode === 'light';
 		const still = calm;
-		const offset = late;
-		const sheeted = follow;
-		const scened = glass;
 		const glossed = prefs.translated;
 		void appearance.lyricFont;
 		const gap = light ? 1000 / 30 : appearance.smoothFrames ? 0 : 1000 / 60;
@@ -340,7 +448,6 @@
 			dress('look', next);
 			dress('tone', mood || 'cover');
 			dress('angle', shouting ? 'low' : mood === 'sedih' || mood === 'pergi' || mood === 'malam' || take === 2 ? 'high' : 'eye');
-			// Sinkronkan data-chorus di .kx-stage sekaligus .kx agar bloom flare & DoF di light.css aktif.
 			root?.toggleAttribute('data-chorus', isChorus);
 			shownPart = part;
 			if (next !== staged) {
@@ -350,24 +457,25 @@
 			if (next !== look) {
 				const turn = !!look && !still && !light && !settling;
 				const way = part % 3;
-				const far = FIELDS.has(next) || FIELDS.has(look) ? 180 : 100;
+				const far = FIELDS.has(next) || FIELDS.has(look) ? 140 : 100;
 				if (turn && el.parentElement) {
 					for (const old of el.parentElement.querySelectorAll('.kx')) if (old !== el) old.remove();
 					const out = copy(el);
 					out.querySelector('[data-singing]')?.removeAttribute('data-singing');
 					el.before(out);
-					const to = way === 2 ? { transform: 'scale(1.5)', opacity: 0, filter: 'blur(0.18em)' } : { transform: `translateX(${way ? far : -far}cqw)`, filter: 'blur(0.18em)' };
-					out.animate([{ transform: 'none', filter: 'blur(0)' }, to], way === 2 ? { ...PAN, duration: 240 } : PAN).finished.then(() => out.remove(), () => out.remove());
+					const to = way === 2 ? { transform: 'scale(1.35)', opacity: 0, filter: 'blur(0.12em)' } : { transform: `translateX(${way ? far : -far}cqw)`, filter: 'blur(0.12em)' };
+					out.animate([{ transform: 'none', filter: 'blur(0)' }, to], way === 2 ? { ...PAN, duration: 260 } : PAN).finished.then(() => out.remove(), () => out.remove());
 				}
+				scene?.destroy?.();
 				look = next;
 				el.replaceChildren();
 				el.dataset.look = next;
-				el.toggleAttribute('data-sheet', sheeted && (scened || !FULL.has(next)));
+				el.toggleAttribute('data-sheet', false);
 				scene = SCENES[next]({ host: el, tl, light, calm: still, title: playback.now?.title ?? 'Lantun', artist: playback.now?.artists ?? '', art, lap });
 				if (turn)
 					el.animate(
-						[way === 2 ? { transform: 'scale(0.6)', opacity: 0, filter: 'blur(0.12em)' } : { transform: `translateX(${way ? -far : far}cqw)`, filter: 'blur(0.12em)' }, { transform: 'none', filter: 'blur(0)' }],
-						way === 2 ? { ...PAN, delay: 180, fill: 'backwards' } : PAN
+						[way === 2 ? { transform: 'scale(0.76)', opacity: 0, filter: 'blur(0.1em)' } : { transform: `translateX(${way ? -far : far}cqw)`, filter: 'blur(0.1em)' }, { transform: 'none', filter: 'blur(0)' }],
+						way === 2 ? { ...PAN, delay: 160, fill: 'backwards' } : PAN
 					);
 			}
 			el.toggleAttribute('data-chorus', isChorus);
@@ -379,13 +487,12 @@
 				next === 'kolase' ? 'kertas'
 				: next === 'tulisan' ? 'polos'
 				: next === 'halaman' ? ['polos', 'manila', 'cokelat'][block % 3]
-				: next === 'senja' ? (block % 2 ? 'malam' : 'senja')
 				: next === 'strip' || next === 'tipo' ? 'putih'
 				: next === 'bentuk' ? (block % 2 ? 'ungu' : 'putih')
-				: next === 'sinema' || next === 'retro' || next === 'gelombang' || next === 'lensa' || next === 'ketik' ? 'a'
+				: next === 'retro' || next === 'lensa' || next === 'ketik' ? 'a'
 				: next === 'cd' ? 'abu'
 				: FIELDS.has(next) ? ''
-				: next === 'roda' || next === 'layar' || next === 'sorot' || next === 'bunga' || glass || (appearance.kineticLive && FLOWS.has(next)) ? (block % 2 ? 'b' : 'a')
+				: next === 'roda' || next === 'layar' || next === 'sorot' || next === 'bunga' || (appearance.kineticLive && FLOWS.has(next)) ? (block % 2 ? 'b' : 'a')
 				: String(block % 3);
 			if (was && field !== was) dissolve();
 			flows = FLOWS.has(next);
@@ -402,12 +509,13 @@
 			side = shift > 0 ? 'left' : 'right';
 			const word = scene!.show(at) || undefined;
 			mark(word);
-			if (word && !still && !light) {
+			if (word && !still && !light && !NO_SPOT.has(next)) {
 				const viewRect = el.closest('.kx-stage')?.getBoundingClientRect();
 				const box = word.getBoundingClientRect();
 				if (viewRect && viewRect.width && box.width) {
 					const off = (box.x + box.width / 2 - viewRect.x) / viewRect.width - 0.5;
 					cam.x.aim(-shift * 0.14 - Math.max(-0.35, Math.min(0.35, off)) * 5);
+					untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held, viewRect, box);
 				}
 			}
 			if (at >= 0 && at !== reacted && reacts && appearance.kineticReactions && !still && !light && !soft && (next === 'brat' || !FIELDS.has(next))) {
@@ -421,7 +529,6 @@
 					}
 				}
 			}
-			if (word && !still && !light) untrack(() => beam)?.aim(word, !!tl.words[Math.max(0, at)].held);
 			flow?.stir(changedPart ? 3 : tl.words[Math.max(0, at)].held ? 1.4 : 0.7);
 			const line = lyrics?.lines[tl.at[row]];
 			const said = line?.translation?.trim();
@@ -466,12 +573,22 @@
 		};
 		const draw = (now: number) => {
 			cancel = null;
+			if (!active || !view.visible || !pageVisible) {
+				last = 0;
+				return;
+			}
+			if (playback.now?.videoId !== songId || playback.now?.streamClient === 'loading') {
+				anchor = undefined;
+				if (!intro) intro = true;
+				cancel = frameAfter(1000 / 20, draw);
+				return;
+			}
 			const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
 			last = now;
-			if (playback.paused || playback.now?.streamClient === 'loading') anchor = undefined;
+			if (playback.paused) anchor = undefined;
 			else if (!anchor || playback.position !== heard)
 				anchor = reanchor(anchor, (heard = playback.position), now, playback.speed);
-			const ms = (anchor ? clockAt(anchor, now) : playback.position) * 1000 - offset;
+			const ms = (anchor ? clockAt(anchor, now) : playback.position) * 1000 - offsetMs;
 			lap = lapOf(ms);
 			let i = indexAt(tl.words, ms);
 			const coming = indexAt(tl.words, ms + EARLY);
@@ -485,6 +602,8 @@
 			lastMs = ms;
 			if (jumped && scene && i !== at) {
 				reacts?.replaceChildren();
+				scene.destroy?.();
+				scene = undefined;
 				look = '';
 				drawn = shownPart = reacted = -1;
 				at = i;
@@ -493,8 +612,8 @@
 				show();
 				settling = false;
 				if (!still && !light)
-					el.animate([{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)' }], {
-						duration: 420,
+					el.animate([{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], {
+						duration: 380,
 						easing: 'cubic-bezier(.22,1,.36,1)'
 					});
 			} else if (i !== at || !scene) {
@@ -510,7 +629,11 @@
 			waiting = card && !!next && next.start - fromMs > PAUSE;
 			if (waiting) dots?.style.setProperty('--kx-wait', Math.min(1, Math.max(0, (ms - fromMs) / (next.start - fromMs))).toFixed(2));
 			if (card !== intro) {
-				if (card) look = '';
+				if (card) {
+					scene?.destroy?.();
+					scene = undefined;
+					look = '';
+				}
 				dissolve();
 				if (el.parentElement) el.parentElement.style.transition = 'none';
 				intro = card;
@@ -519,16 +642,14 @@
 			}
 			sing(ms);
 
-			// Energi bloom gabungan: chorus + nada tertahan + bass spektrum (halus tanpa kedip).
 			const hold = still || light ? 0 : 1;
 			const aim = shouting ? (soft ? 0.72 : 1) : soft ? 0.34 : 0.46;
 			energy += (aim - energy) * (1 - Math.exp(-dt / (aim > energy ? 0.7 : 2.4)));
-			const heldBoost = currentWord?.held ? 0.18 : 0;
+			const heldBoost = currentWord?.held ? 0.16 : 0;
 			const targetBloom = hold && !playback.paused && !card
-				? Math.min(1, Math.max(0, (shouting ? 0.32 : 0.08) + heldBoost + audioPulse * 0.55))
+				? Math.min(1, Math.max(0, (shouting ? 0.28 : 0.06) + heldBoost + audioPulse * 0.5))
 				: 0;
 			bloom += (targetBloom - bloom) * (1 - Math.exp(-dt * (targetBloom > bloom ? 6 : 2.5)));
-			// Tulis hanya ke .kx-light dan kata aktif jika berubah >= 0.02 (hindari restyle full stage).
 			if (Math.abs(bloom - lastBloomWritten) >= 0.02) {
 				lastBloomWritten = bloom;
 				const v = bloom.toFixed(2);
@@ -536,7 +657,7 @@
 				sungEl?.style.setProperty('--kx-bloom', v);
 			}
 
-			(scene!.frame as (dt: number, bloom?: number) => void)(dt, bloom);
+			scene?.frame(dt, bloom, playback.speed);
 			if (living) flow?.frame(still ? 0 : dt, cover, tl.chorus.has(tl.words[Math.max(0, i)].row), bloom);
 
 			const roomEl = el.parentElement;
@@ -561,15 +682,15 @@
 				const gone = Math.max(0, Math.min(1, (ms - from_) / Math.max(2500, to - from_)));
 				const eased = gone * gone * (3 - 2 * gone);
 				const lined = tl.timed ? 0 : 1;
-				const push = (0.025 * (1 + lined) * (line % 2 ? eased : 1 - eased) + 0.014 * lined) * hold * e;
-				const slide = (line % 2 ? 1.2 : -1.2) * (gone - 0.5) * lined * e;
-				roomEl.style.translate = `${cam.x.step(dt) + (floatX * e + dx * e + slide) * hold + Math.sin(t * 0.42) * 1.5 * roam}% 0`;
+				const push = (0.022 * (1 + lined) * (line % 2 ? eased : 1 - eased) + 0.012 * lined) * hold * e;
+				const slide = (line % 2 ? 1.1 : -1.1) * (gone - 0.5) * lined * e;
+				roomEl.style.translate = `${cam.x.step(dt) + (floatX * e + dx * e + slide) * hold + Math.sin(t * 0.42) * 1.4 * roam}% 0`;
 				const on = tl.words[Math.max(0, i)];
 				const read = i >= 0 && on.n === tl.rows[on.row].length - 1 && ms >= on.start + (on.end - on.start) * (tl.timed ? 0.5 : 0.8);
 				if (read && hold && !card) {
 					if (closed !== on.row) {
 						closed = on.row;
-						punch.aim(Math.min((ZOOM[look] ?? 0.14) * 0.6, spare()));
+						punch.aim(Math.min((ZOOM[look] ?? 0.12) * 0.6, spare()));
 					}
 				} else {
 					closed = -1;
@@ -578,24 +699,38 @@
 				roomEl.style.scale = String(cam.s.step(dt) + push + punch.step(dt) + ((grown - 1) * e - rest * 0.025) * hold + 0.03 * roam);
 			}
 			idle = playback.paused ? idle + dt : 0;
-			if (idle < 2 && view.visible) cancel = frameAfter(gap, draw);
+			if (idle < 2 && active && view.visible && pageVisible) cancel = frameAfter(gap, draw);
 			else last = 0;
 		};
 		wake = () => {
 			idle = 0;
-			if (!cancel) cancel = frameAfter(0, draw);
+			if (!cancel && active && view.visible && pageVisible) cancel = frameAfter(0, draw);
 		};
 		const rebuild = () => {
+			scene?.destroy?.();
+			scene = undefined;
 			look = '';
 			drawn = -1;
 			shownPart = -1;
-			if (scene) {
+			if (at >= -1) {
 				settling = true;
 				show();
 				settling = false;
 				for (const a of el.getAnimations({ subtree: true }))
 					if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish();
 			}
+			repaintAllWebgl();
+			if (living) flow?.frame(0, cover, shouting, bloom);
+			wake();
+		};
+		resyncVisual = () => {
+			if (!el.isConnected) return;
+			if (!scene || !el.childElementCount) {
+				rebuild();
+				return;
+			}
+			repaintAllWebgl();
+			if (living) flow?.frame(0, cover, shouting, bloom);
 			wake();
 		};
 		let lastW = el.clientWidth;
@@ -604,7 +739,6 @@
 		const resized = new ResizeObserver(() => {
 			const w = el.clientWidth;
 			const h = el.clientHeight;
-			// Abaikan jitter sub-pixel atau tinggi 0 agar scene & WebGL tidak rebuild tanpa perlu.
 			if (!w || !h || (Math.abs(w - lastW) <= 4 && Math.abs(h - lastH) <= 4)) return;
 			lastW = w;
 			lastH = h;
@@ -636,13 +770,15 @@
 			for (const out of el.parentElement?.querySelectorAll('.kx') ?? []) if (out !== el) out.remove();
 			cancel?.();
 			wake = () => {};
+			resyncVisual = () => {};
 			const covered = el.closest('.kx-stage')?.parentElement?.querySelector('.kx-leaving');
-			if (!still && !covered && el.isConnected && el.childElementCount) {
+			if (!still && !covered && active && el.isConnected && el.childElementCount) {
 				const out = copy(el);
 				el.before(out);
-				out.animate([{}, { opacity: 0, transform: 'scale(.84)', filter: 'blur(5px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
+				out.animate([{}, { opacity: 0, transform: 'scale(.88)', filter: 'blur(4px)' }], { duration: 280, easing: 'ease-in', fill: 'forwards' })
 					.finished.then(() => out.remove(), () => out.remove());
 			}
+			scene?.destroy?.();
 			el.replaceChildren();
 			beside?.replaceChildren();
 			reacts?.replaceChildren();
@@ -650,32 +786,36 @@
 	});
 
 	$effect(() => {
-		void view.visible;
+		const vis = active && view.visible && pageVisible;
+		void living;
 		if (playback.paused) void playback.position;
-		untrack(() => wake());
+		if (vis) untrack(() => resyncVisual());
 	});
 
 	const glossIn = (_: Element, { calm }: { calm: boolean }) => ({
-		duration: calm ? 0 : 340,
-		easing: (t: number) => 1 - Math.pow(1 - t, 3),
-		css: (t: number) => `opacity:${t};translate:${(1 - t) * -3}em 0;filter:blur(${(1 - t) * 0.12}em)`
+		duration: calm ? 0 : 320,
+		easing: cubicOut,
+		css: (t: number) => `opacity:${t};transform:translateY(${(1 - t) * 100}%)`
+	});
+	const glossOut = (_: Element, { calm }: { calm: boolean }) => ({
+		duration: calm ? 0 : 240,
+		easing: cubicOut,
+		css: (t: number) => `opacity:${t};transform:translateY(${(1 - t) * -100}%)`
 	});
 </script>
 
+<svelte:document onvisibilitychange={() => (pageVisible = document.visibilityState === 'visible')} />
+
 <div
 	class="kx-stage"
-	in:fade|global={{ duration: calm ? 0 : 450 }}
+	in:fade|global={{ duration: calm ? 0 : 400 }}
 	data-kinetic
 	data-mode={appearance.kineticMode}
-	data-foot={gloss ? '' : undefined}
+	data-foot={gloss && !intro ? '' : undefined}
 	data-auto={appearance.kineticStyle === 'auto' ? '' : undefined}
-	data-field={under ? undefined : intro ? 'a' : field || undefined}
-	data-follow={under ? '' : undefined}
+	data-field={intro ? 'a' : field || undefined}
 	data-intro={intro ? '' : undefined}
 	data-full={full ? '' : undefined}
-	data-glass={glass || under ? '' : undefined}
-	data-scene={glass ? '' : undefined}
-	data-fill={follow && !under ? '' : undefined}
 	data-live={living ? '' : undefined}
 	data-side={side}
 	data-grade={grade}
@@ -700,10 +840,10 @@
 	<div class="kx-room">
 		<div bind:this={host} class="kx" data-rain aria-hidden="true"></div>
 		<div bind:this={beside} class="kx-asides" aria-hidden="true"></div>
-		{#if intro && playback.now && ready === playback.now.videoId}
-			{#key playback.now.videoId}
+		{#if intro && playback.now && ready === currentId}
+			{#key currentId}
 				<div class="kx-title">
-					<div class="kx-deck" in:roll|global={{ way: from, ms: 1100 }} out:roll|global={{ way: -from, ms: 560 }}>
+					<div class="kx-deck" in:roll|global={{ way: from, ms: 1000 }} out:roll|global={{ way: -from, ms: 520 }}>
 						<div class="kx-disc">
 							<div class="kx-spin">
 								{#if art}<img src={art} alt="" />{/if}
@@ -716,7 +856,7 @@
 							</svg>
 						{/if}
 					</div>
-					<div class="kx-credit" in:fade|global={{ duration: calm ? 0 : 500, delay: calm ? 0 : 450 }} out:fade|global={{ duration: calm ? 0 : 200 }}>
+					<div class="kx-credit" in:fade|global={{ duration: calm ? 0 : 480, delay: calm ? 0 : 400 }} out:fade|global={{ duration: calm ? 0 : 200 }}>
 						<p class="kx-name">{playback.now.title}</p>
 						<p>{playback.now.artists}</p>
 					</div>
@@ -724,13 +864,15 @@
 			{/key}
 		{/if}
 	</div>
-	{#if gloss && !intro}
-		<div class="kx-foot">
-			{#key gloss}
-				<p class="kx-gloss" in:glossIn={{ calm }} out:fade={{ duration: calm ? 0 : 160 }}>{gloss}</p>
-			{/key}
+	<div class="kx-foot" data-shown={gloss && !intro ? '' : undefined} aria-hidden={!gloss || intro}>
+		<div class="kx-gloss-slot">
+			{#if gloss && !intro}
+				{#key gloss}
+					<p class="kx-gloss" in:glossIn={{ calm }} out:glossOut={{ calm }}>{gloss}</p>
+				{/key}
+			{/if}
 		</div>
-	{/if}
+	</div>
 	<div bind:this={reacts} class="kx-reacts" aria-hidden="true"></div>
 	<div bind:this={rig} class="kx-light" aria-hidden="true"><i class="kx-spot"></i><i class="kx-shafts"></i><i class="kx-glare"></i><i class="kx-vignette"></i></div>
 </div>

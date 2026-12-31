@@ -35,8 +35,16 @@ function step(by: number) {
 	setZoom(LEVELS[Math.min(Math.max(nearest(zoom.level) + by, 0), LEVELS.length - 1)]);
 }
 
+function readStoredZoom(): number {
+	try {
+		return Number(localStorage.getItem(KEY));
+	} catch {
+		return 1;
+	}
+}
+
 export function initZoom() {
-	const stored = Number(localStorage.getItem(KEY));
+	const stored = readStoredZoom();
 	setZoom(LEVELS.includes(stored) ? stored : 1);
 	const onKey = (e: KeyboardEvent) => {
 		if (!e.ctrlKey && !e.metaKey) return;

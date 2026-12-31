@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { setWebPref } from '$lib/system/webprefs';
 	// Tempo, pitch and reverb, from the player bar. Two parts, in the order people use them: pick a
@@ -436,7 +437,7 @@
 			<div class="grid items-start gap-x-6 @[40rem]:grid-cols-2">
 			<div class="min-w-0">
 			<div data-settings-card class="rounded-2xl border bg-card p-4">
-			<div use:slideMark data-chips class="mb-3 flex gap-1 rounded-xl bg-muted p-1 [--mark-bg:var(--primary)]">
+			<div {@attach fromAction(slideMark)} data-chips class="mb-3 flex gap-1 rounded-xl bg-muted p-1 [--mark-bg:var(--primary)]">
 				{#each SPEEDS as s (s)}
 					<button
 						type="button"
@@ -499,7 +500,7 @@
 			<div class="min-w-0">
 			<h3 class={LABEL}>{t('dialogs.tempo_pitch.presets')}</h3>
 			<div class="mb-6">
-				<div use:slideMark={{ pull: false }} class="grid grid-cols-3 gap-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
+				<div {@attach fromAction(slideMark, () => ({ pull: false }))} class="grid grid-cols-3 gap-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
 					{#each BUILTIN_PRESETS as preset (preset.id)}
 						{@render card(
 							t(`dialogs.tempo_pitch.builtin.${preset.id}`),
@@ -615,7 +616,7 @@
 						<div class="mt-4 text-xs font-medium text-muted-foreground">
 							{t('dialogs.tempo_pitch.reverb_room')}
 						</div>
-						<div use:slideMark={{ item: '[data-state="checked"]', pull: false }} class="mt-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
+						<div {@attach fromAction(slideMark, () => ({ item: '[data-state="checked"]', pull: false }))} class="mt-2 [--mark-bg:color-mix(in_oklab,var(--primary)_10%,transparent)] [--mark-shadow:inset_0_0_0_1px_var(--primary)]">
 						<RadioGroup.Root
 							value={String(view.reverb.preset)}
 							onValueChange={(v) => v && commit({ ...base, reverb: withRoom(base.reverb, Number(v)) })}

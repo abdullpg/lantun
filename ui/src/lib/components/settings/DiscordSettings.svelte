@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	// The Discord tab: every Rich Presence control, with a live mock of the card beside them. The
 	// options are abstract on their own, so the preview is not decoration — it is how you tell what
@@ -177,7 +178,7 @@
      enough for both), stacked below it — under `lg` the dialog is viewport-width and a column of
      controls 200px wide is worse than scrolling past the card. -->
 <div class="flex min-h-0 flex-1 max-lg:flex-col">
-	<div use:staggerOnce class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+	<div {@attach fromAction(staggerOnce)} class="min-w-0 flex-1 overflow-y-auto px-6 py-5">
 		<section class={GROUP}>
 			<div data-settings-card class={CARD}>
 				{@render row_({

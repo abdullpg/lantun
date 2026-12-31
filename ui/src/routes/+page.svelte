@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { motionMs } from '$lib/theme/theme.svelte';
 	import { scrollReveal } from '$lib/motion/scrollreveal';
 	import { onMount, untrack } from 'svelte';
@@ -317,7 +318,7 @@
 		></div>
 		<div class="min-w-0 flex-1">
 			{#if showChips}
-				<div use:slideMark={{ pull: false }} class="[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)] rail -my-2 flex gap-2 overflow-x-auto py-2">
+				<div {@attach fromAction(slideMark, () => ({ pull: false }))} class="[--mark-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)] rail -my-2 flex gap-2 overflow-x-auto py-2">
 					<button onclick={() => load(null)} aria-pressed={!selected} class={chipClass(!selected)}>{t('common.all')}</button>
 					{#each chips as chip (chip.params)}
 						<button
@@ -362,7 +363,7 @@
 				</section>
 			{/each}
 		{/snippet}
-		<div bind:this={feedEl} use:scrollReveal class="content-in flex flex-col gap-12">
+		<div bind:this={feedEl} {@attach fromAction(scrollReveal)} class="content-in flex flex-col gap-12">
 			{#each visible as block (block.id)}
 				{#if block.shelf && block.shelf.kind === 'quick_picks' && block.shelf.items.every((i) => i.kind === 'song')}
 					<ForgottenFavourites

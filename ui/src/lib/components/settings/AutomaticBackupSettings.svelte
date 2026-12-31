@@ -152,7 +152,7 @@
 					</Select.Trigger>
 					<Select.Content>
 						{#each units as option (option)}
-							{@const label = t(`settings.data.auto_backup_${option}`)}
+							{const label = $derived(t(`settings.data.auto_backup_${option}`))}
 							<Select.Item value={option} {label}>{label}</Select.Item>
 						{/each}
 					</Select.Content>

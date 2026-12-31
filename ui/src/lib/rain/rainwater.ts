@@ -130,33 +130,55 @@ void main() {
 
 export function makeWater(canvas: HTMLCanvasElement) {
 	const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-	if (!gl) return null;
-	const program = gl.createProgram()!;
+	if (!gl || gl.isContextLost()) return null;
+	const program = gl.createProgram();
+	if (!program) return null;
+	const shaders: WebGLShader[] = [];
 	for (const [type, source] of [
 		[gl.VERTEX_SHADER, VERT],
 		[gl.FRAGMENT_SHADER, FRAG]
 	] as const) {
-		const shader = gl.createShader(type)!;
+		const shader = gl.createShader(type);
+		if (!shader) {
+			for (const s of shaders) gl.deleteShader(s);
+			gl.deleteProgram(program);
+			return null;
+		}
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
-		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.warn('water:', gl.getShaderInfoLog(shader));
+		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+			console.warn('water:', gl.getShaderInfoLog(shader));
+			gl.deleteShader(shader);
+			for (const s of shaders) gl.deleteShader(s);
+			gl.deleteProgram(program);
+			return null;
+		}
 		gl.attachShader(program, shader);
+		shaders.push(shader);
 	}
 	gl.linkProgram(program);
+	for (const s of shaders) gl.deleteShader(s);
 	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
 		console.warn('water:', gl.getProgramInfoLog(program));
+		gl.deleteProgram(program);
 		return null;
 	}
 	gl.useProgram(program);
-	gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+	const buffer = gl.createBuffer();
+	gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
 	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 	const p = gl.getAttribLocation(program, 'p');
 	gl.enableVertexAttribArray(p);
 	gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-	gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+	const surfTex = gl.createTexture();
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, surfTex);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 	const at = (name: string) => gl.getUniformLocation(program, name);
+	gl.uniform1i(at('uSurf'), 0);
 	const size = at('uSize');
 	const time = at('uTime');
 	const depth = at('uDepth');
@@ -164,11 +186,21 @@ export function makeWater(canvas: HTMLCanvasElement) {
 	const count = at('uCount');
 	const bubbles = new Float32Array(MOST * 3);
 	let dry = false;
+	let surfLen = 0;
+	let disposed = false;
+
 	return {
 		draw(s: WaterFrame) {
+			if (disposed || gl.isContextLost() || !s.surface.length) return;
 			// A dry window needs clearing once, not thirty times a second.
-			if (s.depth < 0.6 && dry) return;
-			dry = s.depth < 0.6;
+			if (s.depth < 0.6) {
+				if (dry) return;
+				dry = true;
+				gl.clearColor(0, 0, 0, 0);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+				return;
+			}
+			dry = false;
 			// Soft stuff: the window's own pixels are resolution enough.
 			const [w, h] = [Math.max(1, Math.round(s.w)), Math.max(1, Math.round(s.h))];
 			if (canvas.width !== w || canvas.height !== h) {
@@ -176,7 +208,14 @@ export function makeWater(canvas: HTMLCanvasElement) {
 				canvas.height = h;
 				gl.viewport(0, 0, w, h);
 			}
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, s.surface.length, 1, 0, gl.RED, gl.FLOAT, s.surface);
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, surfTex);
+			if (s.surface.length === surfLen) {
+				gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.surface.length, 1, gl.RED, gl.FLOAT, s.surface);
+			} else {
+				surfLen = s.surface.length;
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, surfLen, 1, 0, gl.RED, gl.FLOAT, s.surface);
+			}
 			const n = Math.min(MOST, s.bubbles.length);
 			for (let i = 0; i < n; i++) bubbles.set([s.bubbles[i].x, s.bubbles[i].y, s.bubbles[i].r], i * 3);
 			gl.uniform2f(size, s.w, s.h);
@@ -185,6 +224,15 @@ export function makeWater(canvas: HTMLCanvasElement) {
 			gl.uniform3fv(bubble, bubbles);
 			gl.uniform1i(count, n);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		},
+		dispose() {
+			if (disposed) return;
+			disposed = true;
+			if (!gl.isContextLost()) {
+				if (surfTex) gl.deleteTexture(surfTex);
+				if (buffer) gl.deleteBuffer(buffer);
+				gl.deleteProgram(program);
+			}
 		}
 	};
 }

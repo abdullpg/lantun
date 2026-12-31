@@ -76,7 +76,7 @@
 
 <div class="flex gap-3">
 	{#if avatar}
-		{@const account = auth.account}
+		{const account = $derived(auth.account)}
 		<!-- after:hidden matches CommentRow's avatars. -->
 		<Avatar class="{avatar} after:hidden" title={account?.name ?? undefined}>
 			{#if account?.thumbnail}<AvatarImage src={thumb(account.thumbnail, 64)} alt="" />{/if}

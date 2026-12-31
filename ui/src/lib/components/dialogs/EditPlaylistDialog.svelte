@@ -6,7 +6,7 @@
 	// changed. The cover applies the moment a file is picked: it is stored on this machine (so it
 	// draws instantly and offline) and uploaded to YouTube Music behind the picker. Collaboration
 	// applies at once too, since turning it on is what hands back the invite link.
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { open as pickFile } from '@tauri-apps/plugin-dialog';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -69,14 +69,21 @@
 	// between openings: one shows only once it has been asked for here.
 	let inviteLink = $state<string | null>(null);
 	let copied = $state(false);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	let saving = $state(false);
 	let removing = $state(false);
+
+	onDestroy(() => clearTimeout(copiedTimer));
 
 	// Fill the form from the page each time it opens, so a cancelled edit leaves nothing behind.
 	// Only `open` is tracked: collaboration and the cover patch the page while the dialog is up,
 	// and a re-run then would throw away the draft and the invite link that just came back.
 	$effect(() => {
-		if (!open) return;
+		if (!open) {
+			clearTimeout(copiedTimer);
+			copiedTimer = undefined;
+			return;
+		}
 		untrack(() => {
 			draftName = title ?? '';
 			draftDescription = description ?? '';
@@ -84,6 +91,8 @@
 			isCollaborative = !!collaborative;
 			inviteLink = null;
 			copied = false;
+			clearTimeout(copiedTimer);
+			copiedTimer = undefined;
 		});
 	});
 
@@ -162,7 +171,11 @@
 		copyText(inviteLink).then(
 			() => {
 				copied = true;
-				setTimeout(() => (copied = false), 1500);
+				clearTimeout(copiedTimer);
+				copiedTimer = setTimeout(() => {
+					copiedTimer = undefined;
+					copied = false;
+				}, 1500);
 			},
 			() => toast.error(t('toasts.could_not_copy_link'))
 		);

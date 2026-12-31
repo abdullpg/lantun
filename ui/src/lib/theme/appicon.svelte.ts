@@ -7,13 +7,21 @@ import fallback from '$lib/assets/favicon.svg';
 
 export const appIcon = $state({ src: fallback });
 
+let loadSeq = 0;
+
 /**
  * Re-read the icon from Rust. The cache-buster matters: replacing the icon keeps the same path,
  * and the webview would otherwise redraw the image it already has.
  */
 export async function loadAppIcon(): Promise<void> {
-	const path = await appIconPath();
-	appIcon.src = path ? `${convertFileSrc(path)}?v=${Date.now()}` : fallback;
+	const seq = ++loadSeq;
+	try {
+		const path = await appIconPath();
+		if (seq !== loadSeq) return;
+		appIcon.src = path ? `${convertFileSrc(path)}?v=${Date.now()}` : fallback;
+	} catch {
+		if (seq === loadSeq) appIcon.src = fallback;
+	}
 }
 
 export async function chooseAppIcon(path: string | null): Promise<void> {

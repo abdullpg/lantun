@@ -27,6 +27,11 @@ let fading = false;
 /** The volume to put back once the fade either finishes (paused) or is cancelled. */
 let preFadeVolume = 100;
 
+function sendVolume(level: number) {
+	playback.volume = level;
+	api.setVolume(level).catch(() => {});
+}
+
 function flushPendingRestore() {
 	if (restoreTimer === undefined) return;
 	clearTimeout(restoreTimer);
@@ -35,8 +40,14 @@ function flushPendingRestore() {
 }
 
 export function startSleepTimer(option: SleepOption) {
+	if (
+		option === 'end_of_track' &&
+		(!playback.now || playback.now.live || !Number.isFinite(playback.duration) || playback.duration <= 0)
+	) {
+		return;
+	}
 	flushPendingRestore();
-	const speed = playback.speed > 0 ? playback.speed : 1;
+	const speed = Number.isFinite(playback.speed) && playback.speed > 0 ? playback.speed : 1;
 	const ms =
 		option === 'end_of_track'
 			? Math.max(0, ((playback.duration - playback.position) / speed) * 1000)
@@ -61,8 +72,7 @@ export function cancelSleepTimer() {
 }
 
 function restoreVolume() {
-	playback.volume = preFadeVolume;
-	api.setVolume(preFadeVolume);
+	sendVolume(preFadeVolume);
 }
 
 function check() {
@@ -83,8 +93,7 @@ function check() {
 			clearTimeout(restoreTimer);
 			restoreTimer = setTimeout(() => {
 				restoreTimer = undefined;
-				playback.volume = level;
-				api.setVolume(level);
+				sendVolume(level);
 			}, 150);
 		};
 		if (!playback.paused) void api.togglePause().then(scheduleRestore, scheduleRestore);
@@ -98,9 +107,8 @@ function check() {
 	}
 	// Linear is plenty for ten seconds of fade; the volume slider's own ramp (`dragVolume` in
 	// player.svelte.ts) exists to mask per-frame mpv gain steps during a *drag*, not this.
-	const level = Math.round((preFadeVolume * left) / FADE_MS);
+	const level = Math.max(0, Math.min(100, Math.round((preFadeVolume * left) / FADE_MS)));
 	if (level !== playback.volume) {
-		playback.volume = level;
-		api.setVolume(level);
+		sendVolume(level);
 	}
 }

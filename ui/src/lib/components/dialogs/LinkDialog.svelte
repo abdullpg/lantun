@@ -165,7 +165,9 @@
 	// second launch while this one runs. Flags ride along in argv (`--autostart`, macOS's `-psn_`),
 	// and a leading word like `open` is skipped too, since the first argument that parses wins.
 	onMount(() => {
+		let alive = true;
 		const fromArgs = (args: string[]) => {
+			if (!alive) return;
 			const given = args.filter((a) => !a.startsWith('-'));
 			if (!given.length) return;
 			const room = given.map(parseInviteLink).find((x) => x);
@@ -180,7 +182,10 @@
 		takeLaunchArgs()
 			.then(fromArgs)
 			.catch(() => {});
-		return () => un.then((u) => u());
+		return () => {
+			alive = false;
+			un.then((u) => u()).catch(() => {});
+		};
 	});
 </script>
 
@@ -193,7 +198,7 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="flex gap-2" onsubmit={submit}>
-			<Input bind:value={url} placeholder="https://music.youtube.com/playlist?list=..." />
+			<Input bind:value={url} placeholder="https://music.youtube.com/playlist?list=..." aria-label={t('dialogs.link.title')} />
 			<Button type="submit" disabled={!url.trim()}>{t('dialogs.link.open')}</Button>
 		</form>
 	</Dialog.Content>

@@ -52,7 +52,7 @@
 		{#if stats.topArtists.length > 1}
 			<ol class="rise plate mt-5 divide-y divide-white/8 rounded-3xl px-6 py-2" style="--d:4">
 				{#each stats.topArtists.slice(1, 5) as a, i (a.id ?? a.name)}
-					{@const src = r.data.artistArt(a)}
+					{const src = $derived(r.data.artistArt(a))}
 					<li class="slide-in flex items-center gap-4 py-3.5" style="--d:{6 + i}">
 						<span class="w-6 shrink-0 text-sm tabular-nums opacity-55">{i + 2}</span>
 						{#if src}

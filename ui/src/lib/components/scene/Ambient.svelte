@@ -14,7 +14,7 @@
 	/** The picture's box in the player view. */
 	let { box }: { box: HTMLElement } = $props();
 
-	let canvas: HTMLCanvasElement;
+	let canvas: HTMLCanvasElement | undefined = $state();
 	/** A frame has been drawn, so the canvas can fade in on it rather than on a blank. */
 	let ready = $state(false);
 
@@ -38,13 +38,19 @@
 	/** One per canvas for its whole life: a canvas hands back the same context however often it is
 	 *  asked, so releasing it is for the unmount alone, never for a re-run of the effect below. */
 	let glow: Glow | null = null;
-	$effect(() => () => glow?.destroy());
+	$effect(() => () => {
+		glow?.destroy();
+		glow = null;
+	});
 
 	$effect(() => {
+		const elCanvas = canvas;
 		const native = prefs.nativeVideo;
 		const el = box;
-		const made = glow ?? createGlow(canvas);
+		if (!elCanvas) return;
+		const made = glow && !glow.lost() ? glow : createGlow(elCanvas);
 		if (typeof made === 'string') {
+			glow = null;
 			// On Linux the setting is also what turns WebGL on (lib.rs `set_webgl`), and that reaches
 			// the page a moment after the setting's own reply. Past two seconds it is not coming.
 			if (tries < 8) {
@@ -58,6 +64,7 @@
 		let alive = true;
 		let raf = 0;
 		let settle: ReturnType<typeof setTimeout> | undefined;
+		let cancelHiddenWait: (() => void) | null = null;
 		/** Takes the frame that arrived since the last draw, if one did. */
 		let upload: (() => boolean) | null = null;
 		let lastFrame = 0;
@@ -66,18 +73,19 @@
 		let radius = 0;
 
 		function draw() {
-			if (!pic) return;
+			if (!alive || !pic || !glow || glow.lost()) return;
 			const now = performance.now();
 			// Seconds since the last draw, for the blend. Capped: after a long pause the next frame
 			// should all but replace the old one, not ease in from minutes ago.
 			const dt = lastDraw ? Math.min(0.25, (now - lastDraw) / 1000) : 0;
 			lastDraw = now;
 			const at = hole && { ...hole, x: hole.x - origin.x, y: hole.y - origin.y };
-			glow!.draw({ pic, hole: at, radius }, dt);
+			glow.draw({ pic, hole: at, radius }, dt);
 		}
 
 		function tick(now: number) {
 			raf = 0;
+			if (!alive) return;
 			const fresh = upload?.() ?? false;
 			upload = null;
 			if (fresh) {
@@ -96,7 +104,7 @@
 		/** A draw held back by GAP. */
 		let wait: ReturnType<typeof setTimeout> | undefined;
 		kick = (now = false) => {
-			if (raf || !alive) return;
+			if (raf || !alive || !glow || glow.lost()) return;
 			// Half a display frame early: the animation frame it waits for lands up to one later.
 			const early = now ? 0 : lastDraw + GAP - 8 - performance.now();
 			if (early > 0) {
@@ -111,19 +119,21 @@
 		// The picture's box against the canvas. Both move together while the view flies in, so this
 		// holds through the transform; a size change is what moves either, so an observer covers it.
 		const measure = () => {
-			const c = canvas.getBoundingClientRect();
+			if (!alive) return;
+			const c = elCanvas.getBoundingClientRect();
 			const b = el.getBoundingClientRect();
+			const w = Math.round(c.width);
+			const h = Math.round(c.height);
+			if (w < 1 || h < 1) return;
 			origin = { x: c.left, y: c.top };
 			pic = { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
 			// The picture's corners as drawn: rounded-2xl follows the Roundness setting, so a fixed
 			// 1rem left the page background showing between glow and picture at high roundness (#411).
 			const round = el.querySelector('.rounded-2xl');
 			radius = round ? parseFloat(getComputedStyle(round).borderTopLeftRadius) || 0 : 0;
-			const w = Math.round(c.width);
-			const h = Math.round(c.height);
-			if (canvas.width !== w || canvas.height !== h) {
-				canvas.width = w;
-				canvas.height = h;
+			if (elCanvas.width !== w || elCanvas.height !== h) {
+				elCanvas.width = w;
+				elCanvas.height = h;
 				// Resizing clears it, and the next animation frame is a frame after this paint.
 				lastDraw = 0;
 				draw();
@@ -131,7 +141,7 @@
 			kick(true);
 		};
 		const ro = new ResizeObserver(measure);
-		ro.observe(canvas);
+		ro.observe(elCanvas);
 		ro.observe(el);
 
 		const stops: (() => void)[] = [];
@@ -142,19 +152,32 @@
 			// often as frames come, and four times a second while paused. Nothing may end this loop
 			// but the unmount: the component outlives most track changes, so a loop that stopped
 			// on one odd reply left the glow dark until the setting was turned off and on.
-			const sleep = (ms: number) => new Promise<null>((r) => setTimeout(r, ms, null));
+			const sleep = (ms: number) => new Promise<null>((r) => setTimeout(r, Math.max(0, ms), null));
 			let asked = 0;
 			(async () => {
 				while (alive) {
 					if (document.hidden) {
-						await new Promise((r) =>
-							document.addEventListener('visibilitychange', r, { once: true })
-						);
+						await new Promise<void>((resolve) => {
+							const onVis = () => {
+								if (!document.hidden || !alive) {
+									cancelHiddenWait = null;
+									document.removeEventListener('visibilitychange', onVis);
+									resolve();
+								}
+							};
+							cancelHiddenWait = () => {
+								cancelHiddenWait = null;
+								document.removeEventListener('visibilitychange', onVis);
+								resolve();
+							};
+							document.addEventListener('visibilitychange', onVis);
+						});
 						continue;
 					}
 					try {
 						// No faster than the glow draws: a frame it would skip is a wasted round trip.
 						await sleep(asked + GAP - 8 - performance.now());
+						if (!alive) break;
 						asked = performance.now();
 						// Raced, so a request that never comes back cannot hold the loop either.
 						const reply = await Promise.race([api.ambientFrame(seq), sleep(2000)]);
@@ -167,8 +190,9 @@
 						seq = head.getUint32(0, true);
 						const w = head.getUint32(4, true);
 						const h = head.getUint32(8, true);
-						const rgba = buf.subarray(12);
-						upload = () => glow!.frame({ w, h, rgba });
+						if (!w || !h || buf.length < 12 + w * h * 4) continue;
+						const rgba = buf.subarray(12, 12 + w * h * 4);
+						upload = () => (alive && glow && !glow.lost() ? glow.frame({ w, h, rgba }) : false);
 						kick();
 					} catch (e) {
 						logUi('warn', `ambient light: frame request failed: ${e}`);
@@ -180,13 +204,14 @@
 			const v = videoElement();
 			if (v) {
 				take = () => {
-					upload = () => v.readyState >= 2 && glow!.frame(v);
+					upload = () => (alive && glow && !glow.lost() && v.readyState >= 2 ? glow.frame(v) : false);
 					kick();
 				};
 				// A plain boolean: TypeScript's DOM types say every engine has it, and older WebKitGTK doesn't.
 				if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
 					let id = 0;
 					const onFrame = () => {
+						if (!alive) return;
 						take();
 						id = v.requestVideoFrameCallback(onFrame);
 					};
@@ -198,6 +223,7 @@
 					let poll = 0;
 					const look = () => {
 						poll = 0;
+						if (!alive) return;
 						if (v.currentTime !== t) {
 							t = v.currentTime;
 							take();
@@ -222,29 +248,39 @@
 		// log, rebuild on a fresh canvas instead.
 		const onLost = (e: Event) => {
 			e.preventDefault();
+			glow = null;
+			ready = false;
 			logUi('warn', 'ambient light: WebGL context lost');
 		};
 		const onRestored = () => {
-			const made = createGlow(canvas);
-			if (typeof made !== 'string') glow = made;
+			if (!alive) return;
+			const next = createGlow(elCanvas);
+			if (typeof next === 'string') {
+				glow = null;
+				ready = false;
+				logUi('warn', `ambient light: restore failed: ${next}`);
+				return;
+			}
+			glow = next;
 			lastDraw = 0;
 			seq = 0;
 			take();
 			kick(true);
 		};
-		canvas.addEventListener('webglcontextlost', onLost);
-		canvas.addEventListener('webglcontextrestored', onRestored);
+		elCanvas.addEventListener('webglcontextlost', onLost);
+		elCanvas.addEventListener('webglcontextrestored', onRestored);
 
 		return () => {
 			alive = false;
 			kick = () => {};
+			cancelHiddenWait?.();
 			cancelAnimationFrame(raf);
 			clearTimeout(settle);
 			clearTimeout(wait);
 			ro.disconnect();
 			for (const stop of stops) stop();
-			canvas.removeEventListener('webglcontextlost', onLost);
-			canvas.removeEventListener('webglcontextrestored', onRestored);
+			elCanvas.removeEventListener('webglcontextlost', onLost);
+			elCanvas.removeEventListener('webglcontextrestored', onRestored);
 		};
 	});
 
@@ -254,7 +290,7 @@
 	$effect(() => {
 		const h = prefs.nativeVideo ? video.hole : null;
 		hole = h && { ...h };
-		if (h) {
+		if (h && canvas) {
 			const c = canvas.getBoundingClientRect();
 			origin = { x: c.left, y: c.top };
 		}

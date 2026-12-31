@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { staggerOnce } from '$lib/motion/scrollreveal';
 	import { slideMark } from '$lib/motion/slidemark';
 	import { untrack } from 'svelte';
@@ -154,7 +155,7 @@
 					{count === '1' ? t('comments.count_one') : t('comments.count', { count })}
 				{/if}
 			</span>
-			<div use:slideMark class="seg flex shrink-0 items-center rounded-full bg-foreground/[0.07] p-0.5 text-xs [--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]" role="group" aria-label={t('sort.label')}>
+			<div {@attach fromAction(slideMark)} class="seg flex shrink-0 items-center rounded-full bg-foreground/[0.07] p-0.5 text-xs [--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]" role="group" aria-label={t('sort.label')}>
 				{#each SORTS as key (key)}
 					<button
 						type="button"
@@ -169,7 +170,7 @@
 		</div>
 	{/if}
 
-	<div use:staggerOnce class="min-h-0 flex-1 overflow-y-auto" bind:this={scroller}>
+	<div {@attach fromAction(staggerOnce)} class="min-h-0 flex-1 overflow-y-auto" bind:this={scroller}>
 		<!-- The comment box: only when the response carried a way to post (signed in). -->
 		{#if comments.header?.composer && (comments.status === 'ready' || comments.status === 'loading')}
 			<div class="border-b px-4 py-3">

@@ -223,14 +223,13 @@
 	{/if}
 	<div class="group/shelf relative">
 		<div
-			class:shelf-faded={mode !== 'song' && (canLeft || canRight)}
-			class="rail -mx-2 -mt-3 flex snap-x scroll-px-2 overflow-x-auto px-2 pt-3 pb-2 {mode === 'song'
+			class={[['rail -mx-2 -mt-3 flex snap-x scroll-px-2 overflow-x-auto px-2 pt-3 pb-2 ', mode === 'song'
 				? 'gap-0'
 				: community
 					? 'gap-3'
 					: mode === 'playlist'
 						? 'gap-4'
-						: 'gap-2'}"
+						: 'gap-2'].join(''), { 'shelf-faded': mode !== 'song' && (canLeft || canRight) }]}
 			bind:this={row}
 			onscroll={update}
 			style:--before={canLeft ? '3.5rem' : '0px'}
@@ -265,9 +264,9 @@
 				{#each items as item, i (item.id + ':' + i)}
 					<!-- A shelf keeps its form even where one item doesn't fit it: a stray song in an
 					     artist shelf gets the plain card and its width, not a poster it isn't. -->
-					{@const own = community ? item.kind === 'playlist' : item.kind === mode}
+					{const own = $derived(community ? item.kind === 'playlist' : item.kind === mode)}
 					<!-- Drawn as a MediaCard, which is padded: see the song rows above. -->
-					{@const padded = !own || (!community && mode !== 'artist' && mode !== 'playlist')}
+					{const padded = $derived(!own || (!community && mode !== 'artist' && mode !== 'playlist'))}
 					<!-- min-w-0: a flex item's automatic minimum size is its min-content, which overrides
 					     the basis, so without this a card with a long title grows past its slot. -->
 					<div

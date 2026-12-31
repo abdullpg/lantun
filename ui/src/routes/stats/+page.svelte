@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
 	import { motionMs } from '$lib/theme/theme.svelte';
@@ -235,7 +236,7 @@
 
 {#snippet avatar(a: TopArtist)}
 	<!-- Their photo, else the cover of their most-heard song, else a silhouette. -->
-	{@const src = [a.id ? photos[a.id] : undefined, a.thumbnail].find((s) => s && !failed[s])}
+	{const src = $derived([a.id ? photos[a.id] : undefined, a.thumbnail].find((s) => s && !failed[s]))}
 	{#if src}
 		<img
 			src={thumb(src, 400)}
@@ -270,7 +271,7 @@
 					: 'opacity-0'}"
 			></div>
 			<div class="ml-auto flex w-fit max-w-full items-center gap-3">
-			<div use:slideMark class="seg rail flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
+			<div {@attach fromAction(slideMark)} class="seg rail flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
 				{#each RANGES as r (r)}
 					<button
 						type="button"
@@ -399,7 +400,7 @@
 			<p class="max-w-sm text-xs text-muted-foreground">{t(onDevice)}</p>
 		</div>
 	{:else if stats}
-		<div use:scrollReveal class="content-in flex flex-col gap-3 px-6 pb-10 pt-3">
+		<div {@attach fromAction(scrollReveal)} class="content-in flex flex-col gap-3 px-6 pb-10 pt-3">
 			{#each shownSections as key (key)}
 				{#if key === 'activity'}
 			<section class="px-1 pt-3">
@@ -452,7 +453,7 @@
 					{:else if key === 'artists'}
 				<div class="grid gap-3">
 					{#if stats.topArtists.length}
-						{@const top = stats.topArtists[0]}
+						{const top = $derived(stats.topArtists[0])}
 						<section class="min-w-0 rounded-2xl bg-card p-5">
 							<SectionHeading title={t('stats.top_artists')} />
 							<button

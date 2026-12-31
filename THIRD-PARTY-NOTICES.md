@@ -62,6 +62,11 @@ Built into the app (`crates/plugin-host`), unmodified, from crates.io:
 - [ring](https://github.com/briansmith/ring), Apache-2.0 AND ISC: checks plugin signatures.
 - [zip](https://github.com/zip-rs/zip2), MIT: reads plugin packages.
 
+## Theme colours
+
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities),
+  Apache-2.0: picks the cover's colour and derives the Material 3 roles.
+
 ## Kinetic lyrics: fonts and paper
 
 - [Sacramento](https://fonts.google.com/specimen/Sacramento), Anton, Abril Fatface, IM Fell English,

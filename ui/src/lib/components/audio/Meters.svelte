@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Levels before and after the rack beside their gains, and with `detail` the true peak and the
-	// loudness of what comes out. The feed runs only while `active`. Drawn on canvas (meterdraw.ts),
-	// at the analyzer's rate; numbers change four times a second.
 	import { onMount, type Snippet } from 'svelte';
 	import * as api from '$lib/api';
 	import type { MeterLevels } from '$lib/api';
@@ -20,29 +17,28 @@
 	const quiet = (): MeterLevels => ({ peak: [-90, -90], rms: [-90, -90] });
 	const still = () => ({ input: quiet(), output: quiet(), loudness: null as number[] | null });
 
-	// Plain values: the canvases are painted, nothing re-renders. `read` is what the numbers show.
+	let mounted = true;
 	let levels = still();
 	let read = still();
 	let clipped = $state({ input: [false, false], output: [false, false] });
-	// Red only while it is clipping: two safe seconds later the lamp dims to a grey memory of it.
 	let hot = $state({ input: [false, false], output: [false, false] });
 	const cool: Record<string, ReturnType<typeof setTimeout>> = {};
 	function clip(key: 'input' | 'output', ch: number) {
+		if (!mounted) return;
 		clipped[key][ch] = hot[key][ch] = true;
 		clearTimeout(cool[key + ch]);
 		cool[key + ch] = setTimeout(() => {
+			if (!mounted) return;
 			hot[key][ch] = false;
 			draw();
 		}, 2000);
 	}
-	// What a screen reader hears, once a second.
 	let said = $state.raw(still());
 
 	const pct = (db: number) => Math.min(1, Math.max(0, 1 - db / FLOOR));
 	const whole = (db: number) => (db <= FLOOR ? '−∞' : Math.round(db).toString().replace('-', '−'));
 	const one = (v: number, floor = -70) => (v <= floor ? '−∞' : v.toFixed(1).replace('-', '−'));
 
-	// The rows of the loudness panel: where each value sits in `loudness`, and its bar's scale.
 	const ROWS = [
 		{ key: 'momentary', at: 0, lo: -60, hi: 0, unit: 'LUFS' },
 		{ key: 'shortterm', at: 1, lo: -60, hi: 0, unit: 'LUFS' },
@@ -52,6 +48,7 @@
 		{ key: 'tp_right', at: 5, lo: -60, hi: 3, unit: 'dBTP' }
 	] as const;
 
+	let metersRoot: HTMLDivElement | undefined = $state();
 	let boxes: Record<string, HTMLCanvasElement> = $state({});
 	let rows: HTMLCanvasElement | undefined = $state();
 	let paint: Paint | null = null;
@@ -65,6 +62,7 @@
 	}
 
 	function draw() {
+		if (!mounted) return;
 		const now = performance.now();
 		const first = boxes['input0'];
 		if (!first) return;
@@ -106,14 +104,12 @@
 		const g = prepare(rows);
 		if (!g) return;
 		const { ctx, w, h } = g;
-		// Two columns when there is room, as three rows; else six rows.
 		const columns = w >= 440 ? 2 : 1;
 		const perColumn = ROWS.length / columns;
 		const cell = (w - (columns - 1) * 16) / columns;
 		ctx.font = `500 12px ${font}`;
 		ctx.textBaseline = 'middle';
 		ROWS.forEach((row, i) => {
-			// Read left to right, then down: momentary, short-term / integrated, range / true peaks.
 			const x = (i % columns) * (cell + 16);
 			const y = (Math.floor(i / columns) + 0.5) * (h / perColumn);
 			const value = levels.loudness?.[row.at];
@@ -141,19 +137,19 @@
 		});
 	}
 
-	// One switch at a time, so a quick off-then-on reaches Rust in that order.
 	let switching = Promise.resolve();
 	const turn = (on: boolean) => {
-		switching = switching.then(() => api.setMeters(on).catch((e) => void (on && toast.error(String(e)))));
+		switching = switching.then(() => api.setMeters(on).catch((e) => void (on && mounted && toast.error(String(e)))));
 	};
 
 	$effect(() => {
 		if (!active || !anim.rate) return;
+		let alive = true;
 		let drawn = 0;
 		let written = 0;
 		let spoken = 0;
 		const unlisten = api.onMeters((m) => {
-			// A clip is noted even on a frame that is not drawn.
+			if (!alive || !mounted) return;
 			for (const { key } of SIDES) for (const ch of [0, 1]) if (m[key].peak[ch] >= -0.05) clip(key, ch);
 			const now = performance.now();
 			if (now - drawn < redrawGap()) return;
@@ -171,29 +167,47 @@
 		});
 		turn(true);
 		return () => {
+			alive = false;
 			turn(false);
-			unlisten.then((stop) => stop());
+			unlisten.then((stop) => stop()).catch(() => {});
 			levels = read = still();
 			said = still();
 			draw();
 		};
 	});
 
-	// Sizes and theme colours change rarely: redraw then too.
 	$effect(() => {
 		void [detail, rows];
 		draw();
 	});
 	onMount(() => {
-		const redraw = () => {
+		mounted = true;
+		const resizeRedraw = () => {
 			paint = null;
 			draw();
 		};
-		const resize = new ResizeObserver(redraw);
-		if (boxes['input0']) resize.observe(boxes['input0'].closest('[data-meters]')!);
-		const theme = new MutationObserver(redraw);
+		const themeRedraw = () => {
+			const first = boxes['input0'];
+			if (!first) return;
+			const next = paintOf(first);
+			if (
+				paint &&
+				paint.muted === next.muted &&
+				paint.ink === next.ink &&
+				paint.accent === next.accent &&
+				paint.clip === next.clip &&
+				paint.font === next.font
+			)
+				return;
+			paint = next;
+			draw();
+		};
+		const resize = new ResizeObserver(resizeRedraw);
+		if (metersRoot) resize.observe(metersRoot);
+		const theme = new MutationObserver(themeRedraw);
 		theme.observe(document.documentElement, { attributes: true });
 		return () => {
+			mounted = false;
 			resize.disconnect();
 			theme.disconnect();
 			for (const timer of Object.values(cool)) clearTimeout(timer);
@@ -201,10 +215,9 @@
 	});
 </script>
 
-<!-- The colours the canvases paint with (meterdraw.ts `paintOf`). -->
-<div class="flex flex-wrap items-stretch gap-3" data-meters>
+<div bind:this={metersRoot} class="flex flex-wrap items-stretch gap-3" data-meters>
 	{#each SIDES as side (side.key)}
-		{@const name = t(`audio.meters.${side.key}`)}
+		{const name = $derived(t(`audio.meters.${side.key}`))}
 		<div class="flex items-center gap-2 rounded-xl border bg-card px-3 py-2" role="group" aria-label={name}>
 			{@render gain(side.gain)}
 			{#each ['L', 'R'] as letter, ch (letter)}
@@ -245,7 +258,6 @@
 </div>
 
 <style>
-	/* Never drawn as CSS: `paintOf` reads these off the canvas. */
 	.meter {
 		border-color: var(--muted);
 		outline-color: var(--primary);

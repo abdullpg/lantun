@@ -1,68 +1,95 @@
-/* Gelombang: the waves on a canvas, two words over them. */
+/* Gelombang / Waves (Redesign spasial kedalaman): kata utama putih besar di depan,
+   kata-kata konteks melayang di kedalaman atas/samping dengan DoF & warna harmonis. */
 .kx .kx-sea {
 	position: absolute;
-	inset: 0;
-	background: #030305;
+	inset: -18cqh -18cqw;
+	overflow: hidden;
+	background: #141216;
 }
-.kx .kx-sea canvas {
-	width: 100%;
-	height: 100%;
-	/* From one line's framing to the next (`SHOTS`). */
-	transition: transform 1.2s cubic-bezier(0.45, 0, 0.2, 1);
-}
-.kx .kx-pair {
+.kx .kx-sea-wash {
 	position: absolute;
-	top: 50%;
-	left: 9cqw;
-	translate: 0 -50%;
-	font: 700 min(15cqw, 26cqh) / 0.98 var(--kx-lyric, 'Kx Grot', sans-serif);
-	letter-spacing: -0.04em;
-	text-shadow: 0 0.3cqh 2.4cqh rgb(0 0 0 / 0.85);
+	inset: -6%;
+	background:
+		radial-gradient(64% 58% at 50% 62%, oklch(0.32 0.06 var(--kx-h) / 0.42), transparent 72%),
+		radial-gradient(48% 44% at 24% 38%, oklch(0.28 0.05 calc(var(--kx-h) + 50) / 0.34), transparent 74%),
+		linear-gradient(rgb(14 13 16 / 0.72), rgb(10 10 12 / 0.84)),
+		var(--kx-wash) center / cover,
+		var(--kx-cover) center / cover;
+	background-blend-mode: screen, screen, normal, normal, normal;
+	animation: kx-sea-drift 18s ease-in-out infinite alternate;
 }
-.kx .kx-pair p {
-	width: max-content;
-	margin: 0;
-	transform-origin: 0 100%;
+@keyframes kx-sea-drift {
+	from {
+		transform: scale(1.04) translate3d(-1%, 0, 0);
+	}
+	to {
+		transform: scale(1.1) translate3d(1.2%, -1%, 0);
+	}
 }
-.kx .kx-pair .kx-prev {
-	min-height: 1em;
-	font-size: 0.45em;
-	/* The tight setting of the large word ran the small ones together. */
-	letter-spacing: 0;
-	word-spacing: 0.08em;
-	opacity: 0.72;
+.kx-stage[data-still] .kx .kx-sea-wash {
+	animation-play-state: paused;
 }
-.kx .kx-pair[data-side='mid'] {
-	top: 63%;
-	left: 50%;
+.kx .kx-sea-stage {
+	position: absolute;
+	inset: 18cqh 18cqw;
+	perspective: 95cqw;
+}
+.kx .kx-sea-cloud {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+	will-change: transform;
+}
+.kx .kx-sea-hero-wrap {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding-top: 12cqh;
+	pointer-events: none;
+}
+.kx .kx-wave-hero {
+	grid-area: 1 / 1;
+	white-space: nowrap;
+	text-transform: uppercase;
+	font-family: var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
+	font-weight: 900;
+	font-stretch: 112%;
+	font-size: min(16cqw, 28cqh);
+	line-height: 0.94;
+	letter-spacing: -0.03em;
+	color: #f8f4fa;
+	text-shadow:
+		0 0.08em 0.36em rgb(0 0 0 / 0.55),
+		0 0 0.9em oklch(0.84 0.08 var(--kx-h) / 0.16);
+	will-change: transform, opacity, filter;
+}
+.kx .kx-wave-sat {
+	position: absolute;
 	translate: -50% -50%;
+	white-space: nowrap;
+	text-transform: uppercase;
+	font-family: var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
+	font-weight: 800;
+	font-stretch: 108%;
+	font-size: calc(min(5.2cqw, 9cqh) * var(--s, 1));
+	line-height: 1;
+	letter-spacing: -0.02em;
+	will-change: transform, opacity;
 }
-.kx .kx-pair[data-side='right'] {
-	top: 38%;
-	right: 9cqw;
-	left: auto;
+.kx .kx-wave-sat.kx-accent {
+	color: oklch(0.76 0.15 calc(var(--kx-h) + 45));
+	opacity: 0.92;
+	text-shadow: 0 0.1em 0.45em rgb(0 0 0 / 0.45);
 }
-.kx .kx-pair[data-side='mid'] p {
-	margin-inline: auto;
-	transform-origin: 50% 100%;
+.kx .kx-wave-sat.kx-depth-2 {
+	color: oklch(0.76 0.09 calc(var(--kx-h) - 20) / 0.78);
+	filter: blur(0.4px);
 }
-.kx .kx-pair[data-side='right'] p {
-	margin-left: auto;
-	transform-origin: 100% 100%;
+.kx .kx-wave-sat.kx-depth-3 {
+	color: oklch(0.72 0.05 var(--kx-h) / 0.42);
+	filter: blur(1.3px);
 }
-/* A whole line at a time. */
-.kx .kx-long,
-.kx .kx-long[data-side] {
-	top: 50%;
-	right: 9cqw;
-	left: 9cqw;
-	translate: 0 -50%;
-	text-align: center;
-	font-size: min(7cqw, 13cqh);
-	line-height: 1.08;
-}
-.kx .kx-long p {
-	width: auto;
-	margin-inline: 0;
-	text-wrap: balance;
+.kx-stage[data-mode='light'] .kx .kx-wave-sat {
+	filter: none;
 }

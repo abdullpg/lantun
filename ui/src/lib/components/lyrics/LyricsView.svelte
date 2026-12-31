@@ -1,9 +1,4 @@
 <script module lang="ts">
-
-	// Romanization (#202) and translations (#329) are one switch each: on stays on across every song
-	// until it is turned off. Shared by every lyrics view and the lyric editor's hint (#676), and the
-	// `storage` event carries a change over to the mini player window. Translations start on, the
-	// way they always showed.
 	const KEYS = { romanized: 'lyrics_romanized', translated: 'lyrics_translated' } as const;
 	type Pref = keyof typeof KEYS;
 	const DEFAULTS: Record<Pref, boolean> = { romanized: false, translated: true };
@@ -50,7 +45,6 @@
 		if (e.key === SIZE_KEY) size.value = loadSize();
 	});
 
-	/** Whether the window has had focus since the app started (it may start into the tray). */
 	let windowSeen = false;
 
 	export function toggle(pref: Pref) {
@@ -64,6 +58,7 @@
 </script>
 
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { onMount, untrack } from 'svelte';
 	import { on } from 'svelte/events';
 	import { setWebPref } from '$lib/system/webprefs';
@@ -99,41 +94,32 @@
 	import { frames } from '$lib/motion/frames';
 	import { view } from '$lib/system/video.svelte';
 
-	// `expanded` only sizes the type and centres the column. The owner of the extra room (the side
-	// panel, or the now-playing view) decides how much there is. Toggling it must not remount this
-	// component, or the lyrics refetch and the scroll position is lost.
-	// `compact` is the mini-player: a ~220px column with no room for the source footer. It only shrinks the type and chrome; the sync/auto-scroll logic is identical.
-	// `missing` says the playing song has nothing to read (none found, or instrumental). It changes
-	// only when a fetch answers, never while the next one loads, so theater can lay out on it.
-	// `preview` shows these lyrics in place of the song's own, with no footer: the lyric editor's
-	// look at a draft, drawn by the same code that will draw it once it is published.
 	let {
 		expanded = false,
 		compact = false,
+		active = true,
 		missing = $bindable(false),
 		preview,
 		footerHost = null
 	}: {
 		expanded?: boolean;
 		compact?: boolean;
+		/** False saat komponen disembunyikan di belakang Theater/NowPlaying/rail agar rAF & glide berhenti total. */
+		active?: boolean;
 		missing?: boolean;
 		preview?: api.Lyrics;
-		/** Where to seat the source footer instead of under the lyrics: theater's top strip holds it
-		 *  as an island. Moved, not copied, so its picker and switches keep their state. */
 		footerHost?: HTMLElement | null;
 	} = $props();
 
 	let lyrics = $state<api.Lyrics | null>(null);
 	let loading = $state(true);
 	let scroller: HTMLElement | undefined = $state();
+	let pageVisible = $state(typeof document === 'undefined' || document.visibilityState === 'visible');
 
-	// New words rise into place: a track change, or lyrics arriving a moment after it.
-	// Once a song. The other lyric views (the stage behind the player, the line under the cover) hand
-	// the same words back as a new object, and replaying on that looked like the view jumping.
 	let risen: string | undefined;
 	$effect(() => {
 		const ms = motionMs(600);
-		if (lyrics && ms && risen !== requested && (risen = requested) !== undefined)
+		if (active && lyrics && ms && risen !== requested && (risen = requested) !== undefined)
 			scroller?.animate([{ opacity: 0, translate: '0 28px' }, { opacity: 1, translate: '0 0' }], {
 				duration: ms,
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
@@ -142,44 +128,27 @@
 
 	const canRomanize = $derived(!!lyrics?.lines.some((l) => l.romanized));
 	const showRomanized = $derived(canRomanize && prefs.romanized);
-	// With translation switched off in Settings ours are hidden at once; ones the lyrics came with stay.
 	const canTranslate = $derived(
 		(playerPrefs.lyricsTranslate || !lyrics?.translated_to) &&
 			!!lyrics?.lines.some((l) => l.translation)
 	);
 	const showTranslation = $derived(canTranslate && prefs.translated);
-	/** Where each line sits and which of its words are background vocals. Null for a lyric with
-	 *  neither (most of them): its lines are drawn by the same markup as before, with nothing
-	 *  added. Worked out once per lyric, never per frame. */
 	const voice = $derived(lyrics?.synced ? voices(lyrics.lines) : null);
-	/** Two singers: where there is room (the enlarged views), each also keeps off the other's
-	 *  edge, so the turns read at a glance. A side panel is too narrow to give any width away. */
 	const duet = $derived(!!voice?.some((v) => v.far));
-	/** The singer's name above the first line of each turn (#768). Null for a lyric that names
-	 *  nobody, which is every lyric but some of Limusic's. */
 	const turn = $derived(lyrics?.synced ? turns(lyrics.lines, lyrics.singers) : null);
 	const enhanced = $derived(appearance.enhancedLyrics);
-	/** The whole line lights up as it is sung: the word markup stays, so the background vocals,
-	 *  the duet sides and the wrapping are drawn as they always are, but no word is painted and
-	 *  nothing lights letter by letter. */
 	const wholeLine = $derived(appearance.lyricsWholeLine);
 	const animateSynced = $derived(appearance.lyricsWordByWord);
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
-	/** No word motion: the OS asks for it, or Motion is off. */
 	const still = $derived(reducedMotion.current || appearance.motion === 'off');
-	// Nothing to resize on an instrumental or a song with no lyrics at all.
 	const canResize = $derived(!!lyrics && !lyrics.instrumental);
-	/** "115%". Locale formatting, so no i18n key and no `%` to place. */
 	const sizeLabel = $derived(
-		new Intl.NumberFormat(currentLocale.id, { style: 'percent' }).format(size.value)
+		new Intl.NumberFormat(currentLocale.tag, { style: 'percent' }).format(size.value)
 	);
 	const sizeChanged = $derived(size.value !== 1);
-	/** This song's timing nudge, from the source picker. Positive holds the lyrics back. */
 	const offsetMs = $derived(lyrics?.offset_ms ?? 0);
 	let pickerOpen = $state(false);
 
-	/** What the source picker asks the providers about. mpv's length stands in when the queue item
-	 *  has none: by the time anyone opens the picker, the song is the one playing. */
 	const track = $derived.by((): api.LyricsTrack | null => {
 		const now = playback.now;
 		if (!now) return null;
@@ -194,7 +163,6 @@
 
 	const showFooter = $derived(!!track && !loading && !compact && !preview);
 
-	/** Moves the footer into `host` while seated, and puts it back in its original slot when `footerHost` clears. */
 	const seat = (host: HTMLElement) => (node: HTMLElement) => {
 		const home = node.parentNode;
 		const before = node.nextSibling;
@@ -210,22 +178,17 @@
 	};
 
 	function onPicked(l: api.Lyrics | null, videoId: string) {
-		if (requested !== videoId) return; // the song moved on while it was being fetched
+		if (requested !== videoId) return;
 		lyrics = l;
 		missing = !l || l.instrumental;
 		hasScrolled = false;
 		setNowLyrics(videoId, l);
 	}
 
-	// videoId of the fetch whose result is (or will be) shown — guards stale responses.
 	let requested = '';
-
-	// Shared with the line under the now-playing cover, which writes and reads the same answer.
 	const ask = (now: NonNullable<typeof playback.now>) =>
 		lyricsFor(now).then((l) => (setNowLyrics(now.videoId, l), l));
 
-	// The cache brought this song's lyrics up to date behind the ones on screen (`refresh_stale`):
-	// swap them in where they are, with no loading state and no jump.
 	$effect(() => {
 		if (preview) return;
 		const sub = api.onLyricsUpdated((id) => {
@@ -242,9 +205,6 @@
 		return () => void sub.then((u) => u());
 	});
 
-	// Translations arrive asynchronously after the initial lyric fetch. Keep this view's
-	// local render model attached to the shared model so every mounted view updates in-place, just
-	// like Liner's lyric store subscribers, without a refetch or scroll reset.
 	$effect(() => {
 		const id = nowLyrics.id;
 		const updated = nowLyrics.lyrics;
@@ -277,7 +237,7 @@
 				lyrics = l;
 				missing = !l || l.instrumental;
 				loading = false;
-				hasScrolled = false; // first positioning on a new track is an instant jump
+				hasScrolled = false;
 			})
 			.catch(() => {
 				if (requested !== id) return;
@@ -286,23 +246,19 @@
 			});
 	});
 
-	/** Last synced line whose cue has passed by `ms` (lines arrive sorted by time). */
 	function lineAt(ms: number): number {
 		if (!lyrics?.synced) return -1;
 		let i = -1;
 		for (let j = 0; j < lyrics.lines.length; j++) {
-			const t = lyrics.lines[j].time_ms;
-			if (t === undefined) continue;
-			if (t > ms) break;
+			const tm = lyrics.lines[j].time_ms;
+			if (tm === undefined) continue;
+			if (tm > ms) break;
 			i = j;
 		}
 		return i;
 	}
 	const activeIndex = $derived.by(() => lineAt(posMs));
-	/** When each line stops being lit (`lyricvoices.releases`). Once per lyric, not per frame. */
 	const ends = $derived(releases(lyrics?.synced ? lyrics.lines : [], voice));
-	/** Every line still being sung (a duet, a note held into the next line), as Liner does it. A
-	 *  string, so the rows are only redrawn when the set changes and not on every frame. */
 	const activeKey = $derived.by(() => {
 		const on: number[] = [];
 		for (let i = Math.max(0, activeIndex - 6); i <= activeIndex; i++) {
@@ -311,10 +267,6 @@
 		return on.join(',');
 	});
 	const activeLines = $derived(new Set(activeKey ? activeKey.split(',').map(Number) : []));
-	// What the view centres on: the first and last line of everything being sung, as "first,last".
-	// Two or three lit at once (a duet, a held note under the next line) move as one block. Read half
-	// a second ahead, so a line lands as the singer reaches it rather than sliding in under the first
-	// word; its highlight still waits for its cue.
 	const focus = $derived.by(() => {
 		const at = posMs + 500;
 		const last = lineAt(at);
@@ -327,12 +279,6 @@
 	});
 
 	let hasScrolled = false;
-	/** The reader is scrolling (wheel or touch). Auto-scroll waits until 5s after the
-	 *  last of it; the word sweep keeps running. Only the line
-	 *  transitions stop: lines passing under the pointer would each start a hover fade (measured:
-	 *  2 to 4 times the style work while scrolling). Clearing it is the way back: the placement effect below glides to the sung
-	 *  line, the same motion as auto-scroll. WebKitGTK's own smooth `scrollTo` crossed a long way back
-	 *  in a few 100-600px steps, a jump. */
 	let browsing = $state(false);
 	let browsingTimer: ReturnType<typeof setTimeout> | undefined;
 	function stopBrowsing() {
@@ -342,27 +288,18 @@
 		browsing = true;
 		clearTimeout(browsingTimer);
 		browsingTimer = setTimeout(stopBrowsing, 2000);
-		// A glide still running would keep moving the lines against the wheel.
 		for (const a of gliding) a.cancel();
 		gliding = [];
 	}
-	/** Every scroll the reader drives keeps them browsing: a touchpad's coast
-	 *  sends no wheel after the first. Ours never run while they browse, so none counts. */
 	function onScroll() {
 		if (!browsing) return;
 		clearTimeout(browsingTimer);
 		browsingTimer = setTimeout(stopBrowsing, 2000);
 	}
-	// Passive, which an `onwheel` attribute is not in Svelte: a wheel listener that may cancel the
-	// scroll makes the engine wait for the main thread before every wheel scroll over the lyrics,
-	// so the reader's scroll stuttered whenever a frame was busy (docs/UI-PERFORMANCE.md).
 	$effect(() => {
 		if (scroller) return on(scroller, 'wheel', onUserScroll, { passive: true });
 	});
 
-	// A scroller with no size yet (a tab or window still hidden, a layout not run) is placed as soon
-	// as it gets one. Only then: theater grows the column into the dock's room each time the dock
-	// fades, and re-centring on that would nudge every line it was meant to leave alone.
 	$effect(() => {
 		const box = scroller;
 		if (!box) return;
@@ -371,7 +308,7 @@
 			const was = unsized;
 			unsized = box.clientHeight === 0;
 			const on = untrack(() => focus);
-			if (was && !unsized && on && !untrack(() => browsing)) {
+			if (was && !unsized && on && untrack(() => active) && !untrack(() => browsing)) {
 				settleUntil = performance.now() + 1500;
 				glide(box, on, false);
 			}
@@ -380,13 +317,8 @@
 		return () => watch.disconnect();
 	});
 
-	// Lines built while the window is hidden (started into the tray) came up without their blur and
-	// glide until the next song rebuilt them, as reported on WebKitGTK. So build them again when the
-	// window is first seen, and each time it comes back.
 	let shownRound = $state(0);
 	onMount(() => {
-		// Only until the window has been seen once: rebuilding on every return threw the scroll to
-		// the top and back each time.
 		if (windowSeen || document.hasFocus()) {
 			windowSeen = true;
 			return;
@@ -402,25 +334,23 @@
 	onMount(() => () => clearTimeout(browsingTimer));
 
 	let wasLayout: string | undefined;
-	/** Until when a placement still counts as opening the view (and so jumps rather than glides). */
 	let settleUntil = 0;
 
 	$effect(() => {
 		const on = focus;
-		// New lines (a song, a source, translations arriving) re-centre: their heights moved.
 		void lyrics;
-		// A new width, font or romanized/translated lines jump into place rather than glide across
-		// it, and so does the first placement (`shownRound` included: the lines were rebuilt).
+		if (!active) {
+			hasScrolled = false;
+			for (const a of gliding) a.cancel();
+			gliding = [];
+			return;
+		}
 		const layout = `${expanded} ${showRomanized} ${showTranslation} ${size.value} ${shownRound}`;
 		if (layout !== wasLayout) {
 			wasLayout = layout;
 			hasScrolled = false;
 		}
 		if (!on || !scroller || browsing) return;
-		// The first placement is instant, so the view opens on the sung line instead of on the top
-		// and then a scroll down to it. No size yet: the ResizeObserver above places it once there is.
-		// The widget windows hydrate their position a moment after mount: the line it names then is
-		// still part of opening, so it settles instantly too instead of gliding down from the top.
 		const sized = scroller.clientHeight > 0;
 		if (!hasScrolled && sized) settleUntil = performance.now() + 1500;
 		if (hasScrolled && performance.now() >= settleUntil) glide(scroller, on, true);
@@ -428,17 +358,8 @@
 		hasScrolled = true;
 	});
 
-	/** The line glides that are still running, so a jump can stop them. */
 	let gliding: Animation[] = [];
 
-	/** Centres the lines `on` names ("first,last") (`restingTop`).
-	 *  The scroller jumps there at once and every line on screen eases from where it was, each on its
-	 *  own time (`scrollMs`), Better Lyrics' scroll. A glide that starts while one runs adds to it
-	 *  (`composite: 'add'`), so lines that come fast keep moving instead of restarting from rest.
-	 *  Positions are layout ones (`offsetTop`, the scroller is `relative` so it is their offsetParent),
-	 *  which neither a running glide's `translate` nor a line's `scale` moves.
-	 *  Scrolls the scroller itself, never `scrollIntoView`: that walks up and scrolls every
-	 *  scrollable ancestor too, including theater mode's `overflow-hidden` grid (issue #168). */
 	function glide(box: HTMLElement, on: string, smooth: boolean) {
 		const rows = box.querySelectorAll<HTMLElement>('[data-line]');
 		const [first, i] = on.split(',').map(Number);
@@ -450,27 +371,21 @@
 		const to = restingTop(head.offsetTop, line.offsetTop + line.offsetHeight - head.offsetTop, h, box.scrollHeight);
 		const delta = to - from;
 		if (Math.abs(delta) < 1) return;
-		selfScroll(box, to); // not the reader scrolling: the decorations keep drawing
+		selfScroll(box, to);
 		box.scrollTo({ top: to, behavior: 'instant' });
 		gliding = gliding.filter((a) => a.playState === 'running');
-		// Calm shortens the glide, off (and the OS's reduced motion) jumps.
 		if (!smooth || !motionMs(1000)) {
 			for (const a of gliding) a.cancel();
 			gliding = [];
 			return;
 		}
-		// From a viewport away at most, so a long way back after a seek or a manual scroll moves
-		// what will be on screen, not every line in between.
 		const shift = Math.max(-h, Math.min(h, delta));
-		// A jump of several lines tightens the stagger, so the lines don't run into each other.
 		const near = [rows[i - 1], rows[i + 1]]
 			.filter(Boolean)
 			.map((r) => Math.abs(r.offsetTop - line.offsetTop));
-		const step = near.length ? Math.min(...near) : line.offsetHeight;
-		const stagger = Math.min(1, step / Math.abs(delta));
+		const stepPx = near.length ? Math.min(...near) : line.offsetHeight;
+		const stagger = Math.min(1, stepPx / Math.abs(delta));
 		const base = scrollMs(0, false);
-		// A row still gliding may be on screen only by its glide, so it takes the next one whatever
-		// its layout position says, or it would jump by the scroll.
 		const moving = new Set(gliding.map((a) => (a.effect as KeyframeEffect | null)?.target));
 		rows.forEach((row, j) => {
 			const top = row.offsetTop - to;
@@ -489,14 +404,12 @@
 		});
 	}
 
-	/** The translation worth showing: one that only repeats the line ("Yeah") is noise. */
 	function translationOf(line: api.LyricLine): string | undefined {
-		const t = line.translation?.trim();
-		return t && t.toLowerCase() !== line.text.trim().toLowerCase() ? t : undefined;
+		const tr = line.translation?.trim();
+		return tr && tr.toLowerCase() !== line.text.trim().toLowerCase() ? tr : undefined;
 	}
 
 	const quoteSecs = (line: api.LyricLine) => Math.max(0, ((line.time_ms ?? 0) + offsetMs) / 1000);
-	/** Right-click keeps the line (or lets it go). The queue row is what a later play needs. */
 	function keepLine(e: MouseEvent, line: api.LyricLine) {
 		const song = playback.queue.items[playback.queue.currentIndex];
 		if (line.time_ms === undefined || !line.text.trim() || song?.video_id !== playback.now?.videoId) return;
@@ -509,22 +422,15 @@
 	function seekTo(line: api.LyricLine) {
 		if (line.time_ms === undefined) return;
 		const secs = Math.max(0, (line.time_ms + offsetMs) / 1000);
-		playback.position = secs; // optimistic — the mpv tick confirms
+		playback.position = secs;
 		playback.positionAt = performance.now();
-		browsing = false; // the view goes along with the seek
+		browsing = false;
 		clearTimeout(browsingTimer);
 		api.seek(secs);
 	}
 
-	// mpv's position arrives ~4x a second. Run a local clock forward from each one so the karaoke
-	// sweep moves every frame instead of stepping four times a second.
 	let interpolatedPosSecs = $state(playback.position);
 
-	/** The rAF clock exists for the word sweep and nothing else. Unsynced lyrics have no cues, and
-	 *  line-level-only lyrics move at most once a line, so both are served perfectly well by the
-	 *  position tick they already get unless "also animate synced lyrics" estimates word timing for
-	 *  them. Without this gate the loop ran at refresh rate for any mounted lyrics panel, on every
-	 *  track, for the whole session, which meant the app never reached an idle frame. */
 	const needsFrameClock = $derived(
 		!!lyrics?.synced &&
 			(lyrics.lines.some(
@@ -538,25 +444,39 @@
 	let anchor: Anchor | undefined;
 	$effect(() => {
 		const pos = playback.position;
-		if (playback.paused || !needsFrameClock || !view.visible) {
+		if (playback.paused || !needsFrameClock || !active || !view.visible || !pageVisible) {
 			anchor = undefined;
 			interpolatedPosSecs = pos;
 			return;
 		}
-		// The song moves `speed` seconds a second.
 		const a = (anchor = reanchor(anchor, pos, performance.now(), playback.speed));
 		return frames(() => (interpolatedPosSecs = clockAt(a, performance.now())));
 	});
 
 	const posMs = $derived(interpolatedPosSecs * 1000 - offsetMs);
 
-	function getLineWords(line: api.LyricLine, index: number, text?: string): api.LyricWord[] {
-		if (!text && line.words && line.words.length > 0) return line.words;
-		if (text && line.romanized_words && line.romanized_words.length > 0) return line.romanized_words;
-		if (!animateSynced || !lyrics) return [];
-		return estimateWords(lyrics.lines, index, text ?? line.text);
-	}
+	const computedWords = $derived.by(() => {
+		if (!lyrics) return [];
+		const { lines } = lyrics;
+		return lines.map((line, i) => {
+			if (line.words && line.words.length > 0) return line.words;
+			if (!animateSynced) return [];
+			return estimateWords(lines, i, line.text);
+		});
+	});
+	const computedRomWords = $derived.by(() => {
+		if (!lyrics || !showRomanized) return [];
+		const { lines } = lyrics;
+		return lines.map((line, i) => {
+			if (!line.romanized) return [];
+			if (line.romanized_words && line.romanized_words.length > 0) return line.romanized_words;
+			if (!animateSynced) return [];
+			return estimateWords(lines, i, line.romanized);
+		});
+	});
 </script>
+
+<svelte:document onvisibilitychange={() => (pageVisible = document.visibilityState === 'visible')} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -- handlers only detect scroll intent -->
 <div
@@ -577,63 +497,36 @@
 			<LimusicLoader class={compact ? 'size-8' : 'size-14'} />
 		</div>
 	{:else if lyrics?.instrumental}
-		<!-- The whole song is the break: the dots fill over its length. -->
 		<div class="flex flex-col items-center gap-3 py-8 text-4xl">
-			<LyricGap from={0} to={playback.duration * 1000} pos={posMs} active paused={playback.paused} />
+			<LyricGap from={0} to={playback.duration * 1000} pos={posMs} active={active} paused={playback.paused} />
 			<p class="text-lg text-muted-foreground" aria-hidden="true">{t('lyrics.instrumental')}</p>
 		</div>
 	{:else if lyrics && lyrics.synced}
-		<!-- Bottom padding only, so the last lines can still center-scroll. A matching top padding
-		     would put half a panel of void above line 1, which is all you see until the song has
-		     played far enough to scroll past it (issue #201). Instead the opening lines sit at the
-		     top and centering starts once there is room above, the way every other lyrics view
-		     behaves. -->
 		<div class="pb-[55vh] {expanded ? 'mx-auto max-w-3xl' : ''}">
 			{#key shownRound}
-				<!-- The wait for the first line. Not a `data-line`: the glide counts those. -->
-				{@const first = lyrics.lines[0]}
+				{const first = $derived(lyrics.lines[0])}
 				{#if (first?.time_ms ?? 0) >= 3000 && !isGap(first.text)}
 					<div data-lyric-plain class="py-2 {expanded ? 'text-[1.875em]' : compact ? 'text-[0.875em]' : 'text-[1.25em]'}">
 						<LyricGap
 							from={0}
 							to={first.time_ms ?? 0}
 							pos={posMs}
-							active={activeIndex < 0}
+							active={active && activeIndex < 0}
 							done={activeIndex >= 0}
 							paused={playback.paused}
 						/>
 					</div>
 				{/if}
 			{#each lyrics.lines as line, i (i)}
-				{@const isActive = activeLines.has(i)}
-				{@const isPast = i < activeIndex && !isActive}
-				<!-- With whole-line lyrics nothing is painted word by word. -->
-				{@const lit = isActive && !wholeLine}
-				<!-- A held note's halo stays a line longer than the sweep, so the note it ends a
-				     line on lets go of its glow after the next line has started. -->
-				{@const halo = isActive || i === activeIndex - 1}
-				{@const words = getLineWords(line, i)}
-				{@const romWords =
-					showRomanized && line.romanized ? getLineWords(line, i, line.romanized) : []}
-				{@const v = voice?.[i]}
-				<!-- Depth, three steps out from the sung line: each a little smaller and softer than the last. Scale is
-				     free (transform, already transitioned); the blur is a few tenths of a pixel, static, and only
-				     changes when the cue does. -->
-				{@const dd = Math.abs(i - activeIndex)}
-				{@const depth = dd <= 1 ? 'motion-safe:scale-[0.94]' : dd === 2 ? 'motion-safe:scale-[0.91]' : 'motion-safe:scale-[0.89]'}
-				<!-- Dimming is `opacity` on the line, never a translucent text colour. A colour with
-				     alpha is composited glyph by glyph, so wherever two glyphs overlap the coverage
-				     adds up and the overlap comes out brighter than the rest of the line: very
-				     visible in scripts whose marks sit on top of the letters, Devanagari in issue
-				     #191. `opacity` paints the line opaque first and fades it once, as a group.
-				     Light themes dim less: the dark themes' 70% put dark grey on white at about 2.8:1,
-				     90% matches the 4:1 the dark themes get. Of the dimmed lines, in light themes the next
-				     line is 85% (about 3.7:1), the rest of what is coming 70% (about 2.8:1) and what has
-				     been sung 45% (about 1.9:1, on purpose: it is the line you are leaving).
-				     The line being sung is full size and the rest a step smaller, from the side it
-				     reads from, so the active line grows into place rather than past its neighbours.
-				     With motion on `scale` is always set, so a line keeps its layer while its opacity
-				     crosses 1 (the opacity rule in docs/UI-PERFORMANCE.md). -->
+				{const isActive = $derived(activeLines.has(i))}
+				{const isPast = $derived(i < activeIndex && !isActive)}
+				{const lit = $derived(isActive && !wholeLine)}
+				{const halo = $derived(isActive || i === activeIndex - 1)}
+				{const words = $derived(computedWords[i] ?? [])}
+				{const romWords = $derived(computedRomWords[i] ?? [])}
+				{const v = $derived(voice?.[i])}
+				{const dd = $derived(Math.abs(i - activeIndex))}
+				{const depth = $derived(dd <= 1 ? 'motion-safe:scale-[0.94]' : dd === 2 ? 'motion-safe:scale-[0.91]' : 'motion-safe:scale-[0.89]')}
 				<button
 					data-line={i}
 					data-far={v?.far || undefined}
@@ -658,8 +551,6 @@
 								: 'text-muted-foreground opacity-70 dark:opacity-55'}"
 				>
 					{#if turn?.[i]}
-						<!-- Whose turn it is, part of the line: it sits on the line's side, dims and scales
-						     with it, and `glide` centres the two together. -->
 						<span class="mb-[0.15em] block text-[length:max(0.5em,10px)] font-semibold tracking-wide opacity-75">
 							{turn[i]}
 						</span>
@@ -669,14 +560,11 @@
 							from={line.time_ms ?? 0}
 							to={ends[i]}
 							pos={posMs}
-							active={isActive}
+							active={active && isActive}
 							done={isPast}
 							paused={playback.paused}
 						/>
 					{:else if v?.runs && words === line.words}
-						<!-- Background vocals are a quieter line of their own, under the lead they
-						     answer: smaller, and dimmed as a group (see the note on `opacity` above).
-						     They sweep on their own timings, which overlap the lead's. -->
 						{#each v.runs as run, r (r)}
 							{#if run.bg}
 								<span class="block py-[0.1em] text-[0.72em] font-semibold opacity-65">
@@ -693,8 +581,6 @@
 					{/if}
 
 					{#if showRomanized && line.romanized && !isGap(line.text)}
-						<!-- Relative size, so it follows the line from the mini player to theater mode.
-						     A timed reading (Apple's, or ours on a word-synced line) sweeps with the line. -->
 						<span class="mt-0.5 block text-[length:max(0.62em,11px)] font-semibold">
 							{#if romWords.length > 0}
 								{@render sweep(romWords, lit, halo, v?.far)}
@@ -705,7 +591,6 @@
 					{/if}
 
 					{#if showTranslation && translationOf(line)}
-						<!-- Sized with its line, so the pair reads as one block at every size. -->
 						<p
 							data-tr
 							dir="auto"
@@ -768,12 +653,9 @@
 		{@attach footerHost ? seat(footerHost) : undefined}
 		class="flex items-center gap-1 text-xs text-muted-foreground {footerHost ? '' : 'mt-3 border-t border-border/60 px-4 pt-2 pb-1.5'}"
 	>
-		<!-- The source is the switch (#23): a popover with every provider's answer for this song. -->
 		<div class="flex min-w-0 flex-1">
 			<LyricsSourcePicker {lyrics} {track} bind:open={pickerOpen} onchange={onPicked} />
 		</div>
-		<!-- Each only on lyrics that have something for it, so neither sits there dead. The mini
-		     player has no footer and follows whatever was chosen here. -->
 		{#if canTranslate}
 			{@render prefToggle(
 				'translated',
@@ -792,11 +674,7 @@
 				t('lyrics.romanize_hint')
 			)}
 		{/if}
-		<!-- Karaoke's switch lives here, not in the player bar (KaraokeButton.svelte). It works on
-		     this desktop's player, so it goes while the bar controls a linked device. -->
 		{#if !link.remote}<KaraokeButton />{/if}
-		<!-- One icon, because the footer is full (the side panel is 320px). The popover holds the
-		     `− 115% +` stepper; the ends go dead rather than wrapping. -->
 		{#if canResize}
 			<Popover.Root>
 				<Popover.Trigger
@@ -848,7 +726,7 @@
 					</div>
 					<div class="border-t px-4 py-3">
 						<p class="mb-2 text-sm font-medium">{t('settings.themes.lyric_align')}</p>
-						<div use:slideMark class="seg flex w-fit gap-0.5 rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
+						<div {@attach fromAction(slideMark)} class="seg flex w-fit gap-0.5 rounded-full bg-[rgb(118_118_128/0.2)] p-0.5 [--mark-bg:var(--background)] dark:[--mark-bg:color-mix(in_oklab,var(--foreground)_18%,transparent)]">
 							{#each LYRIC_ALIGNS as id (id)}
 								<button
 									type="button"
@@ -866,7 +744,6 @@
 				</Popover.Content>
 			</Popover.Root>
 		{/if}
-		<!-- Only on the user's own Limusic lyric, so most songs never show it. -->
 		<LyricsFileButton {lyrics} {track} />
 	</div>
 {/if}
@@ -885,27 +762,15 @@
 	</button>
 {/snippet}
 
-
-<!-- Word-by-word karaoke sweep (Better Lyrics style), for the line and for the timed
-     romanization under it. A word is the same element whether its line is being sung or not, so a
-     change of line restyles words instead of rebuilding them. Off the active line its colour and
-     dimming come from the line; on it the sweep paints it, and a held note lights, crests and
-     glows letter by letter (`lyricmotion.ts`). Enhanced lyrics draw their own style and motion
-     per frame instead. With whole-line lyrics the markup is the same but nothing is painted: no
-     sweep, no held-note glow, and the words take the line's own colour. -->
 {#snippet sweep(words: api.LyricWord[], active: boolean, halo: boolean, far = false)}
 	<span class="inline-flex flex-wrap items-baseline {far ? 'justify-end' : ''}">
 		{#each groups(words) as group, gIdx (gIdx)}
-			{@const end = group[group.length - 1]}
-			<!-- No gap after the last word: on a far-side line it would hold the text off the edge. -->
-			{@const gap =
-				end !== words[words.length - 1] && end.text.endsWith(' ') ? 'mr-[0.26em]' : ''}
-			<!-- One box per word, or per `|`-split word (`lyricvoices.groups`), so a line wraps between
-			     words. Only a word wider than the line itself (a line of CJK with no spaces, one long
-			     compound) breaks inside, where it would otherwise run off the column and be cut. -->
+			{const end = $derived(group[group.length - 1])}
+			{const gap =
+				$derived(end !== words[words.length - 1] && end.text.endsWith(' ') ? 'mr-[0.26em]' : '')}
 			<span class="inline-flex max-w-full flex-wrap items-baseline whitespace-nowrap {gap}">
 				{#each group as word, wIdx (wIdx)}
-					{@const held = enhanced || wholeLine ? null : letters(word)}
+					{const held = $derived(enhanced || wholeLine ? null : letters(word))}
 					{#if held}
 						<span class="relative isolate inline-block whitespace-nowrap"
 							>{#if halo && !wholeLine}{@render glow(held, word, posMs)}{/if}{#each held as l, k (k)}{@render glyph(
@@ -923,7 +788,6 @@
 	</span>
 {/snippet}
 
-<!-- A held note's halo (`.lyric-halo`): the same letters, clear, under a text shadow. -->
 {#snippet glow(held: api.LyricWord[], note: api.LyricWord, ms: number)}<span
 		class="lyric-halo"
 		aria-hidden="true"
@@ -931,9 +795,6 @@
 			>{/each}</span
 	>{/snippet}
 
-<!-- The clip and the fill are classes, so per frame only the gradient's stops are re-serialised.
-     Both colours are theme tokens: the sung half was hardcoded white once, invisible on every
-     light theme. -->
 {#snippet glyph(word: api.LyricWord, active: boolean, extra: string)}<span
 		data-singing={(active && posMs >= word.start_ms && posMs < word.end_ms) || undefined}
 		class="inline-block max-w-full whitespace-normal {extra} {active

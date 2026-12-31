@@ -4,7 +4,6 @@ import * as api from '../../api';
 import type { BrowseItem, SongItem } from '../../api';
 import { t } from '../../i18n.svelte';
 import { bumpLibraryTrackCount, noteSavedIn } from './library.svelte';
-import { local } from './local.svelte';
 import { auth } from './session.svelte';
 import { toast } from './toasts.svelte';
 import { ui } from './ui.svelte';
@@ -69,9 +68,6 @@ async function addToOne(
 		if (epoch !== auth.epoch) {
 			return { added: [], dupes: 0, failure: null, aborted: true };
 		}
-	}
-	if (epoch !== auth.epoch) {
-		return { added: [], dupes: 0, failure: null, aborted: true };
 	}
 	const dupes = confirmed.length - added.length;
 	// Every song, not just the accepted ones: a refusal means the playlist already holds it,

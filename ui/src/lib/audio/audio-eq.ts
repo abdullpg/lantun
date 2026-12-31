@@ -62,8 +62,11 @@ export function stepPeaks(p: Peaks, levels: number[], now: number): Peaks {
 	return { db, since, at: now };
 }
 
-/** Run `fn` at once, then at most every `ms`; a call made in between always gets a trailing run. */
-export function throttleLatest(fn: () => void, ms: number): () => void {
+export type Throttled = (() => void) & { cancel: () => void };
+
+/** Run `fn` at once, then at most every `ms`; a call made in between always gets a trailing run.
+ *  `.cancel()` drops any pending trailing call so a replacement cannot be overwritten by an older drag. */
+export function throttleLatest(fn: () => void, ms: number): Throttled {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let waiting = false;
 	const run = () => {
@@ -80,7 +83,12 @@ export function throttleLatest(fn: () => void, ms: number): () => void {
 		}, ms);
 		fn();
 	};
-	return run;
+	const cancel = () => {
+		clearTimeout(timer);
+		timer = undefined;
+		waiting = false;
+	};
+	return Object.assign(run, { cancel });
 }
 
 /** Whether two states sound and look the same (which preset is showing). */
@@ -93,7 +101,15 @@ export function sameEq(a: EqState, b: EqState): boolean {
 		a.bands.length === b.bands.length &&
 		a.bands.every((x, i) => {
 			const y = b.bands[i];
-			return x.on === y.on && x.type === y.type && near(x.f, y.f) && near(x.g, y.g) && near(x.q, y.q);
+			return (
+				x.on === y.on &&
+				!!x.mute === !!y.mute &&
+				!!x.solo === !!y.solo &&
+				x.type === y.type &&
+				near(x.f, y.f) &&
+				near(x.g, y.g) &&
+				near(x.q, y.q)
+			);
 		})
 	);
 }

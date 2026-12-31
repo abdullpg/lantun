@@ -385,8 +385,10 @@ function sameModule(a: RackModule, b: RackModule): boolean {
 		const y = (b.params as typeof a.params).bands;
 		return a.params.bands.length === y.length && a.params.bands.every((x, i) => Object.entries(x).every(([k, v]) => near(v, y[i][k as keyof CompBand])));
 	}
+	const x = a.params as Record<string, number>;
 	const y = b.params as Record<string, number>;
-	return Object.entries(a.params as Record<string, number>).every(([k, v]) => near(v, y[k]));
+	const keys = Object.keys(x);
+	return keys.length === Object.keys(y).length && keys.every((k) => k in y && near(x[k], y[k]));
 }
 
 export function matchesPreset(rack: Rack, p: EqPreset, id?: string): boolean {

@@ -7,6 +7,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as api from '$lib/api';
 	import { searchHeadphones } from '$lib/audio/autoeq';
+	import { friendlyNetError, isUnreachable } from '$lib/system/neterr';
+	import { logUi } from '$lib/system/errlog';
 	import { t } from '$lib/i18n.svelte';
 
 	let {
@@ -24,22 +26,35 @@
 	let query = $state('');
 	const hits = $derived(searchHeadphones(list?.entries ?? [], query));
 
-	const failed = (e: unknown) => (error = `${t('audio.autoeq.failed')} (${e})`);
+	let loadSeq = 0;
+	let applySeq = 0;
+
+	function failed(e: unknown) {
+		const raw = String(e);
+		logUi('warn', `autoeq: ${raw}`);
+		error = isUnreachable(raw)
+			? friendlyNetError(raw, t('errors.unreachable'))
+			: t('audio.autoeq.failed');
+	}
 
 	async function load(refresh: boolean) {
+		const seq = ++loadSeq;
 		loading = true;
 		error = '';
 		try {
 			// A refresh that fails leaves the list there was.
-			list = await api.autoeqIndex(refresh);
+			const next = await api.autoeqIndex(refresh);
+			if (seq === loadSeq) list = next;
 		} catch (e) {
-			failed(e);
+			if (seq === loadSeq) failed(e);
+		} finally {
+			if (seq === loadSeq) loading = false;
 		}
-		loading = false;
 	}
 	// Once per opening: a failed load is tried again the next time, not in a loop.
 	function opened() {
 		applied = '';
+		error = '';
 		if (!list && !loading) void load(false);
 	}
 	$effect(() => {
@@ -47,15 +62,17 @@
 	});
 
 	async function apply(entry: api.AutoEqEntry) {
+		const seq = ++applySeq;
 		busy = true;
 		error = '';
 		try {
 			await onApply(entry.path, entry.name);
-			applied = entry.name;
+			if (seq === applySeq) applied = entry.name;
 		} catch (e) {
-			failed(e);
+			if (seq === applySeq) failed(e);
+		} finally {
+			if (seq === applySeq) busy = false;
 		}
-		busy = false;
 	}
 </script>
 

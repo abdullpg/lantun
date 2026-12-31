@@ -80,6 +80,7 @@
       }
     },
     "updater": {
+      "allowDowngrades": true,
       "endpoints": [
         "https://github.com/abdullpg/lantun/releases/latest/download/latest.json"
       ],

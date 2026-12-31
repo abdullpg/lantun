@@ -26,7 +26,7 @@
 	<h2 class="rise mt-4 max-w-4xl {POSTER} origin-center!" style="--d:1;font-size:clamp(2.5rem,min(5.6vw,9vh),5rem)">{t('recap.guess_title')}</h2>
 	<div class="mt-8 grid w-full max-w-3xl grid-cols-3 gap-[min(3vw,2rem)]">
 		{#each r.guess.choices as song, i (song.video_id)}
-			{@const right = song.video_id === topSong?.song.video_id}
+			{const right = $derived(song.video_id === topSong?.song.video_id)}
 			<button
 				type="button"
 				class="pop plate relative cursor-pointer rounded-3xl p-3 text-left transition-[opacity,scale,rotate,translate] duration-300 hover:-translate-y-3 hover:rotate-0 hover:scale-[1.05] focus-visible:rotate-0 disabled:cursor-default disabled:hover:scale-100 {FAN[i]} {r

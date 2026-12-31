@@ -102,13 +102,22 @@ class HotkeysStore {
 	errors = $state<Record<string, string>>({});
 	recordingAction = $state<string | null>(null);
 
+	private saveChain: Promise<void> = Promise.resolve();
+	private saveSeq = 0;
+	private pendingSaves = 0;
+
 	async load() {
+		const seq = this.saveSeq;
 		try {
 			const [res, wayland] = await Promise.all([
 				api.getGlobalHotkeys(),
 				api.globalHotkeysOnWayland()
 			]);
 			this.wayland = wayland;
+			if (seq !== this.saveSeq) {
+				this.loaded = true;
+				return;
+			}
 			this.enabled = res.enabled;
 			this.bindings = res.bindings || {};
 			this.targetPlaylistId = res.target_playlist_id ?? null;
@@ -120,35 +129,46 @@ class HotkeysStore {
 		}
 	}
 
-	async save() {
+	save(): Promise<void> {
+		const seq = ++this.saveSeq;
+		const config: api.HotkeysConfig = {
+			enabled: this.enabled,
+			bindings: { ...$state.snapshot(this.bindings) },
+			target_playlist_id: this.targetPlaylistId,
+			target_playlist_name: this.targetPlaylistName,
+			notify_playlist_toggle: this.notifyPlaylistToggle
+		};
+		this.pendingSaves++;
 		this.saving = true;
-		try {
-			const res = await api.setGlobalHotkeys({
-				enabled: this.enabled,
-				bindings: $state.snapshot(this.bindings),
-				target_playlist_id: this.targetPlaylistId,
-				target_playlist_name: this.targetPlaylistName,
-				notify_playlist_toggle: this.notifyPlaylistToggle
-			});
-			this.errors = res.errors || {};
-			if (!res.success) {
-				if (Object.keys(res.errors || {}).length === 0) {
-					this.enabled = res.config.enabled;
-					this.bindings = res.config.bindings || {};
-					this.targetPlaylistId = res.config.target_playlist_id ?? null;
-					this.targetPlaylistName = res.config.target_playlist_name ?? null;
-					this.notifyPlaylistToggle = res.config.notify_playlist_toggle ?? true;
+		const run = this.saveChain
+			.catch(() => {})
+			.then(async () => {
+				try {
+					const res = await api.setGlobalHotkeys(config);
+					if (seq !== this.saveSeq) return;
+					this.errors = res.errors || {};
+					if (!res.success) {
+						if (Object.keys(res.errors || {}).length === 0) {
+							this.enabled = res.config.enabled;
+							this.bindings = res.config.bindings || {};
+							this.targetPlaylistId = res.config.target_playlist_id ?? null;
+							this.targetPlaylistName = res.config.target_playlist_name ?? null;
+							this.notifyPlaylistToggle = res.config.notify_playlist_toggle ?? true;
+						}
+						const errorCount = Object.keys(res.errors || {}).length;
+						toast.error(
+							t('settings.hotkeys.failed_register') + (errorCount > 0 ? ` (${errorCount})` : '')
+						);
+					}
+				} catch (e) {
+					if (seq === this.saveSeq) toast.error(String(e));
+				} finally {
+					this.pendingSaves--;
+					this.saving = this.pendingSaves > 0;
 				}
-				const errorCount = Object.keys(res.errors || {}).length;
-				toast.error(
-					t('settings.hotkeys.failed_register') + (errorCount > 0 ? ` (${errorCount})` : '')
-				);
-			}
-		} catch (e) {
-			toast.error(String(e));
-		} finally {
-			this.saving = false;
-		}
+			});
+		this.saveChain = run;
+		return run;
 	}
 
 	async setTargetPlaylist(id: string | null, name: string | null) {
@@ -170,7 +190,7 @@ class HotkeysStore {
 	async setBinding(actionId: string, combo: string) {
 		// Check for conflict
 		for (const [act, c] of Object.entries(this.bindings)) {
-			if (act !== actionId && c.toLowerCase() === combo.toLowerCase()) {
+			if (act !== actionId && c && c.toLowerCase() === combo.toLowerCase()) {
 				const actDef = HOTKEY_ACTIONS.find((a) => a.id === act);
 				const actName = actDef ? t(actDef.titleKey) : act;
 				toast.error(t('settings.hotkeys.conflict', { action: actName }));
@@ -189,29 +209,39 @@ class HotkeysStore {
 		await this.save();
 	}
 
-	async resetDefaults() {
+	resetDefaults(): Promise<void> {
+		const seq = ++this.saveSeq;
+		this.pendingSaves++;
 		this.saving = true;
-		try {
-			const res = await api.resetGlobalHotkeys();
-			this.enabled = res.config.enabled;
-			this.bindings = res.config.bindings || {};
-			this.targetPlaylistId = res.config.target_playlist_id ?? null;
-			this.targetPlaylistName = res.config.target_playlist_name ?? null;
-			this.notifyPlaylistToggle = res.config.notify_playlist_toggle ?? true;
-			this.errors = res.errors || {};
-			if (res.success) {
-				toast.success(t('common.done'));
-			} else {
-				const errorCount = Object.keys(res.errors || {}).length;
-				toast.error(
-					t('settings.hotkeys.failed_register') + (errorCount > 0 ? ` (${errorCount})` : '')
-				);
-			}
-		} catch (e) {
-			toast.error(String(e));
-		} finally {
-			this.saving = false;
-		}
+		const run = this.saveChain
+			.catch(() => {})
+			.then(async () => {
+				try {
+					const res = await api.resetGlobalHotkeys();
+					if (seq !== this.saveSeq) return;
+					this.enabled = res.config.enabled;
+					this.bindings = res.config.bindings || {};
+					this.targetPlaylistId = res.config.target_playlist_id ?? null;
+					this.targetPlaylistName = res.config.target_playlist_name ?? null;
+					this.notifyPlaylistToggle = res.config.notify_playlist_toggle ?? true;
+					this.errors = res.errors || {};
+					if (res.success) {
+						toast.success(t('common.done'));
+					} else {
+						const errorCount = Object.keys(res.errors || {}).length;
+						toast.error(
+							t('settings.hotkeys.failed_register') + (errorCount > 0 ? ` (${errorCount})` : '')
+						);
+					}
+				} catch (e) {
+					if (seq === this.saveSeq) toast.error(String(e));
+				} finally {
+					this.pendingSaves--;
+					this.saving = this.pendingSaves > 0;
+				}
+			});
+		this.saveChain = run;
+		return run;
 	}
 }
 

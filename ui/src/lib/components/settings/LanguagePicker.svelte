@@ -68,7 +68,7 @@
 		<!-- Two columns: sixteen names down one column is the dropdown again, only inside a card. -->
 		<div class="mt-2 grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
 			{#each matches as locale (locale.id)}
-				{@const active = locale.id === currentLocale.id}
+				{const active = $derived(locale.id === currentLocale.id)}
 				<button
 					type="button"
 					onclick={() => onpick(locale.id)}

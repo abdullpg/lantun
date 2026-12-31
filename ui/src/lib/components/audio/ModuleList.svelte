@@ -97,9 +97,9 @@
 
 <ol class="flex flex-col gap-0.5" aria-label={t('audio.chain')} data-keeps-focus>
 	{#each modules as m, i (m.id)}
-		{@const name = isHeadphone(m) ? t('audio.modules.headphone') : `${t(`audio.modules.${m.kind}`)}${numberOf(m) > 1 ? ` ${numberOf(m)}` : ''}`}
+		{const name = $derived(isHeadphone(m) ? t('audio.modules.headphone') : `${t(`audio.modules.${m.kind}`)}${numberOf(m) > 1 ? ` ${numberOf(m)}` : ''}`)}
 		<!-- Move and remove only where the pointer or focus is, so the names have room. -->
-		{@const extra = selected === m.id ? '' : 'hidden group-focus-within:flex group-hover:flex'}
+		{const extra = $derived(selected === m.id ? '' : 'hidden group-focus-within:flex group-hover:flex')}
 		<li
 			data-module-row={i}
 			class="group flex items-center rounded-lg py-1 pr-1 {selected === m.id ? 'bg-primary/10' : 'hover:bg-foreground/5'} {dragging === m.id

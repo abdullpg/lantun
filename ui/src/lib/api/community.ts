@@ -222,7 +222,13 @@ export const lyricDraftRead = (videoId: string) =>
 /** `null` deletes the draft, and a copy the move left in localStorage, which would come back. */
 export const lyricDraftWrite = (videoId: string, json: string | null) =>
 	draftCall(async () => {
-		if (json === null) localStorage.removeItem(OLD_DRAFT_PREFIX + videoId);
+		if (json === null) {
+			try {
+				localStorage.removeItem(OLD_DRAFT_PREFIX + videoId);
+			} catch {
+				// Storage unavailable; the file delete below still runs.
+			}
+		}
 		await invoke<void>('lyric_draft_write', { videoId, json });
 	});
 /** Every stored draft as `[videoId, json]`, unchecked. */

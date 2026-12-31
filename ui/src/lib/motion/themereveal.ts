@@ -32,8 +32,10 @@ export function reveal(e: MouseEvent, change: () => unknown): void {
 			ring.animate({ '--r': ['0px', `${end}px`], opacity: [1, 1, 0] }, timing);
 		})
 		.catch(() => {});
-	void transition.finished.finally(() => {
-		ring.remove();
-		delete root.dataset.themeReveal;
-	});
+	void transition.finished
+		.catch(() => {})
+		.finally(() => {
+			ring.remove();
+			delete root.dataset.themeReveal;
+		});
 }

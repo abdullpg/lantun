@@ -58,7 +58,7 @@
 		{:else if matches.length}
 			<div class="min-h-0 flex-1 overflow-y-auto">
 				{#each matches as item (item.id)}
-					{@const on = already(item.id)}
+					{const on = $derived(already(item.id))}
 					<!-- aria-disabled, not disabled: disabling the focused row would drop focus to <body>,
 					     outside the dialog, where the app's single-letter shortcuts answer again. -->
 					<button

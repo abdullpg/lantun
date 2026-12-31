@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { CheckmarkCircle02Icon, UserCircleIcon } from '@hugeicons/core-free-icons';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -15,13 +16,20 @@
 	let cancelling = $state(false);
 	let error = $state<string | null>(null);
 	let loadedForOpen = $state(false);
+	let loadSeq = 0;
 	// A dead channel-photo URL falls back to the plain person glyph, never the browser's own
 	// broken-image icon. Reset below whenever the dialog reloads its list.
 	let avatarFailed = $state<Set<string>>(new Set());
 
+	onDestroy(() => {
+		loadSeq++;
+	});
+
 	$effect(() => {
 		if (!ui.channelPickerOpen) {
+			loadSeq++;
 			loadedForOpen = false;
+			loading = false;
 			error = null;
 			return;
 		}
@@ -32,14 +40,17 @@
 	});
 
 	async function loadIdentities() {
+		const seq = ++loadSeq;
 		loading = true;
 		error = null;
 		try {
-			ui.channelIdentities = await api.getAccountIdentities();
+			const identities = await api.getAccountIdentities();
+			if (seq !== loadSeq) return;
+			ui.channelIdentities = identities;
 		} catch (e) {
-			error = String(e);
+			if (seq === loadSeq) error = String(e);
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 

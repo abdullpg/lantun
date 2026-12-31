@@ -14,7 +14,7 @@
 	const onVolumeCommit = (e: Event) => commitVolume(Number((e.target as HTMLInputElement).value));
 	// "60 %": the number in the locale's digits, then a space the line can't break at (#609).
 	const volumePct = $derived(
-		`${new Intl.NumberFormat(currentLocale.id).format(Math.round(playback.volume))}\u00a0%`
+		`${new Intl.NumberFormat(currentLocale.tag).format(Math.round(playback.volume))}\u00a0%`
 	);
 	const hint = (label: string, keys: string) => `${label} (${keys})`;
 </script>

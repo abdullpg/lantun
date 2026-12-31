@@ -2,27 +2,22 @@
 	import * as windowApi from '$lib/api';
 	import { latest } from '$lib/system/latest';
 
-	// Fullscreen goes through Rust, not `getCurrentWindow().setFullscreen`: on Windows the window
-	// has to be un-maximized first and its frame recalculated after, in that order and on the main
-	// thread, or it lands under the taskbar with a border around it (#139). Rust also puts the
-	// maximized state back when theater closes. One call at a time: Rust reads "was it fullscreen
-	// already" when turning on, so an overlapping pair would leave the window stuck in it.
 	const fullScreen = latest(windowApi.theaterFullscreen);
 </script>
 
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import PlayPauseIcon from './PlayPauseIcon.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { drawer, recede } from '$lib/motion/drawer';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { fly, scale } from 'svelte/transition';
+	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		TextCreationIcon,
 		Cancel01Icon,
-		PaintBoardIcon,
 		FavouriteIcon,
 		FullScreenIcon,
 		GoBackward15SecIcon,
@@ -77,7 +72,7 @@
 		view as windowView
 	} from '$lib/system/video.svelte';
 	import { artRoom } from '$lib/theme/artroom.svelte';
-	import { BACKDROPS, appearance, motionMs, setAppearance } from '$lib/theme/theme.svelte';
+	import { appearance, motionMs, setAppearance } from '$lib/theme/theme.svelte';
 	import { isMissingThumb, thumb } from '$lib/library/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from '../shell/LiveBadge.svelte';
@@ -86,8 +81,7 @@
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import KineticStage from '../lyrics/KineticStage.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
-	import { MODES, STYLES, wordTimed, type KineticMode, type KineticStyle } from '$lib/lyrics/kinetic/core';
-	import * as Popover from '$lib/components/ui/popover';
+	import { MODES, STYLES, wordTimed, type KineticStyle } from '$lib/lyrics/kinetic/core';
 	import { Switch } from '$lib/components/ui/switch';
 	import LimusicLoader from '../shell/LimusicLoader.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
@@ -100,18 +94,17 @@
 	import ShuffleMark from './ShuffleMark.svelte';
 	import CoverLight from './CoverLight.svelte';
 	import TheaterBackdrop from './TheaterBackdrop.svelte';
-	import BackdropStyle from '../settings/BackdropStyle.svelte';
 	import ColorPicker from '../shell/ColorPicker.svelte';
 	import WallpaperSetting from '../settings/WallpaperSetting.svelte';
 	import { Slider } from '$lib/components/ui/slider';
 
 	const close = () => (ui.theaterOpen = false);
 
-	/** Wanted on screen. False while it is still on its way out (see +layout). */
 	let { open }: { open: boolean } = $props();
 	const shown = $derived(open);
 	let view: HTMLElement;
 	let settled = $state(false);
+	let stagePanelOpen = $state(false);
 	let motion: ReturnType<typeof drawer>;
 	onMount(() => {
 		motion = drawer(view, {
@@ -125,6 +118,7 @@
 		motion.begin(fullScreen(true));
 		return () => {
 			motion.destroy();
+			clearTimeout(flashTimer);
 			pageCover.theater = viewUp.theater = false;
 			void fullScreen(false);
 			video.cinema = false;
@@ -133,6 +127,7 @@
 	$effect(() => {
 		const next = shown;
 		untrack(() => {
+			if (!next) stagePanelOpen = false;
 			viewUp.theater = true;
 			settled = pageCover.theater = false;
 			motion.set(next);
@@ -165,14 +160,13 @@
 	let bare = $state(false);
 	let kept = false;
 	let footerHost = $state<HTMLElement | null>(null);
-	let line: HTMLElement | undefined = $state();
 	let beforeBare: Element | null = null;
 	async function toggleBare() {
 		if (!bare) {
 			beforeBare = document.activeElement;
-			kept = idle && !playback.paused && !overDock;
-			// Dock turns inert & pointer-events-none in bare mode, so pointerleave never fires if the cursor leaves it.
+			kept = idle && !playback.paused && !overDock && !stagePanelOpen;
 			overDock = false;
+			stagePanelOpen = false;
 		}
 		bare = !bare;
 		if (bare) return;
@@ -180,7 +174,7 @@
 		await tick();
 		if (beforeBare instanceof HTMLElement && beforeBare.isConnected) beforeBare.focus();
 	}
-	const calm = $derived(bare || (idle && !playback.paused && !overDock));
+	const calm = $derived(bare || (idle && !playback.paused && !overDock && !stagePanelOpen));
 	const grown = $derived(bare ? kept : calm);
 	const dur = $derived(bare ? 'duration-(--dur-base)' : 'duration-(--dur-enter)');
 	const cinema = $derived(cinemaOn());
@@ -214,7 +208,8 @@
 		}
 		if (e.key === 'Escape') {
 			e.preventDefault();
-			if (bare) toggleBare();
+			if (stagePanelOpen) stagePanelOpen = false;
+			else if (bare) toggleBare();
 			else close();
 		}
 		if (
@@ -270,7 +265,6 @@
 	const year = $derived(currentSong?.year);
 
 	const wide = new MediaQuery('(min-width: 64rem)');
-	const xl = new MediaQuery('(min-width: 80rem)');
 	const roomy = new MediaQuery('(min-width: 90rem)');
 	const short = new MediaQuery('(max-height: 50rem)');
 	const headerH = $derived(short.current ? '4rem' : '5rem');
@@ -290,15 +284,19 @@
 		);
 	});
 	const words = $derived(nowLyrics.id === playback.now?.videoId ? nowLyrics.lyrics : null);
-	let hadWords = false;
-	const kineticOn = $derived.by(() => {
-		if (!kinetic) return false;
-		if (nowLyrics.id === playback.now?.videoId)
+	let hadWords = $state(false);
+	$effect(() => {
+		if (!kinetic) {
+			hadWords = false;
+			return;
+		}
+		if (nowLyrics.id === playback.now?.videoId) {
 			hadWords = !!(words?.synced && !words.instrumental && words.lines.length);
-		return hadWords;
+		}
 	});
+	const kineticOn = $derived(kinetic && hadWords);
 	const headerButton =
-		'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground ';
+		'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground';
 
 	let noLyrics = $state(false);
 	$effect(() => {
@@ -314,18 +312,21 @@
 				easing: 'cubic-bezier(0.33, 1, 0.68, 1)'
 			});
 	});
-	const both = $derived(lyricsColumn && queueShown);
-	const columns = $derived(lyricsColumn || queueShown);
+	const columns = $derived(lyricsColumn);
 	const centered = $derived((lyricsColumn || kineticOn) && !showVideo());
-	// Matches the queue column width + stage padding; stays put while idle so KineticStage never rebuilds WebGL on idle.
-	const queueSpace = $derived(!queueShown || bare ? '0px' : lyricsColumn ? '24rem' : xl.current ? '36rem' : '30rem');
 	function toggleLyrics() {
 		const on = !lyricsShown;
-		setAppearance({ theaterLyrics: on, ...(on && !roomy.current && { theaterQueue: false }) });
+		setAppearance({ theaterLyrics: on });
 	}
 	function toggleQueue() {
 		const on = !queueShown;
-		setAppearance({ theaterQueue: on, ...(on && !roomy.current && { theaterLyrics: false }) });
+		if (on) stagePanelOpen = false;
+		setAppearance({ theaterQueue: on });
+	}
+	function toggleStagePanel() {
+		stagePanelOpen = !stagePanelOpen;
+		if (stagePanelOpen && queueShown) setAppearance({ theaterQueue: false });
+		wake();
 	}
 
 	let headerTextEl = $state<HTMLElement | null>(null);
@@ -385,7 +386,7 @@
 	});
 
 	let flash: 'play' | 'pause' | null = $state(null);
-	let flashTimer: ReturnType<typeof setTimeout>;
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
 	function toggle() {
 		flash = playback.paused ? 'play' : 'pause';
 		clearTimeout(flashTimer);
@@ -411,6 +412,7 @@
 	});
 	const upNext = $derived(
 		!queueShown &&
+			!stagePanelOpen &&
 			playback.duration > 30 &&
 			playback.duration - playback.position <= 10
 			? next
@@ -438,6 +440,20 @@
 			setHole(null);
 		};
 	}
+
+	const STYLE_CARD_CLASS: Partial<Record<KineticStyle, string>> = {
+		auto: 'bg-gradient-to-r from-primary/25 via-foreground/10 to-primary/20 font-semibold tracking-wide',
+		sorot: 'bg-gradient-to-b from-zinc-700/80 to-zinc-950 font-black tracking-tight uppercase',
+		sinema: 'bg-gradient-to-r from-stone-900 via-stone-800 to-amber-900/60 font-serif italic',
+		gelombang: 'bg-gradient-to-tr from-slate-950 via-indigo-950/80 to-slate-800 font-extrabold uppercase',
+		senja: 'bg-gradient-to-b from-zinc-900 to-neutral-950 font-black italic uppercase tracking-tight',
+		gugus: 'bg-gradient-to-b from-neutral-800 to-black font-black uppercase tracking-tighter',
+		lorong: 'bg-gradient-to-b from-slate-900 via-stone-900 to-black font-bold tracking-widest uppercase',
+		blok: 'bg-indigo-600/85 text-white font-black uppercase tracking-tight',
+		brat: 'bg-lime-500/85 text-black font-semibold lowercase',
+		denyut: 'bg-gradient-to-br from-rose-600/80 to-neutral-900 font-black uppercase',
+		angkasa: 'bg-gradient-to-b from-slate-950 via-indigo-950/70 to-black font-serif'
+	};
 </script>
 
 <svelte:window onkeydown={onKey} onpointermove={onPointerMove} />
@@ -452,8 +468,7 @@
 			aria-pressed={playback.rating === 'like'}
 		>
 			<span
-				class="inline-flex"
-				class:animate-heart-pop={justLiked}
+				class={['inline-flex', { 'animate-heart-pop': justLiked }]}
 				onanimationend={() => (justLiked = false)}
 			>
 				<HugeiconsIcon
@@ -489,25 +504,18 @@
 		{#if prefs.ambient && picBox && !cinema}<Ambient box={picBox} />{/if}
 	{:else}
 		<div class="contents" data-beneath>
-			{#if appearance.backdrop !== 'auto'}
-				<BackdropStyle
-					kind={appearance.backdrop}
-					aurora={room.aurora}
-					live={windowView.visible && pageVisible && !playback.paused}
-				/>
-			{:else}
-				<TheaterBackdrop
-					wash={appearance.artworkBackground ? room.wash : null}
-					washVars={room.washVars}
-					mesh={room.mesh}
-					glow={room.glow}
-					live={windowView.visible && pageVisible && !playback.paused}
-					{heavy}
-					visible={windowView.visible && pageVisible}
-					aurora={room.aurora}
-				/>
-			{/if}
-			{#if appearance.backdrop === 'auto' && appearance.artworkBackground}
+			<!-- Berhenti menggambar di belakang layar ketika KineticStage aktif penuh menutupi panggung. -->
+			<TheaterBackdrop
+				wash={appearance.artworkBackground ? room.wash : null}
+				washVars={room.washVars}
+				mesh={room.mesh}
+				glow={room.glow}
+				live={shown && !kineticOn && windowView.visible && pageVisible && !playback.paused}
+				{heavy}
+				visible={shown && !kineticOn && windowView.visible && pageVisible}
+				aurora={room.aurora}
+			/>
+			{#if appearance.artworkBackground && !kineticOn}
 				<CoverLight ambient />
 				<CoverLight corner />
 			{/if}
@@ -523,7 +531,6 @@
 		</div>
 	{/if}
 
-	<!-- === Top strip: overlay header, fades by opacity only without shifting the stage. === -->
 	<header
 		class="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {cinema
 			? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent'
@@ -540,7 +547,7 @@
 		>
 			{#if centered}
 				<div bind:this={footerHost} class="glass flex w-fit max-w-full items-center rounded-full px-5 py-1.5 empty:hidden"></div>
-			{:else if !queueShown}
+			{:else}
 				<p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
 					{playback.queue.sourceName ? t('player.playing_from') : t('player.now_playing')}
 				</p>
@@ -549,92 +556,22 @@
 				{/if}
 			{/if}
 		</div>
-		{#snippet choices<T extends KineticStyle | KineticMode>(label: 'kinetic.style_label' | 'kinetic.mode_label', all: readonly T[], now: T, pick: (v: T) => void)}
-			<div role="group" aria-label={t(label)}>
-				<p class="mb-1.5 text-xs text-muted-foreground">{t(label)}</p>
-				<div class="grid grid-cols-3 gap-1">
-					{#each all as v (v)}
-						<button type="button" aria-pressed={now === v} disabled={!appearance.theaterKinetic}
-							onclick={() => pick(v)}
-							class="cursor-pointer truncate rounded-lg px-1.5 py-1.5 text-xs transition-colors hover:bg-foreground/10 disabled:cursor-default disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-primary-foreground {v === 'auto' ? 'col-span-3' : ''}">
-							{t(`kinetic.${v}`)}
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/snippet}
 		{#if !showVideo()}
-			<Popover.Root>
-				<Popover.Trigger class="{headerButton} ml-auto {appearance.theaterKinetic ? 'text-primary' : ''}"
-					title={t('kinetic.toggle')} aria-label={t('kinetic.toggle')}>
-					<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
-				</Popover.Trigger>
-				<Popover.Content align="end" class="max-h-[80vh] w-72 gap-3 overflow-y-auto">
-					<label class="flex cursor-pointer items-center justify-between gap-3 font-medium">
-						{t('kinetic.toggle')}
-						<Switch checked={appearance.theaterKinetic}
-							onCheckedChange={(on) => setAppearance({ theaterKinetic: on })} />
-					</label>
-					{@render choices('kinetic.style_label', STYLES, appearance.kineticStyle, (kineticStyle) => setAppearance({ kineticStyle }))}
-					{@render choices('kinetic.mode_label', MODES, appearance.kineticMode, (kineticMode) => setAppearance({ kineticMode }))}
-					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						{t('kinetic.live')}
-						<Switch checked={appearance.kineticLive} disabled={!appearance.theaterKinetic || !appearance.kineticOwnBackground}
-							onCheckedChange={(kineticLive) => setAppearance({ kineticLive })} />
-					</label>
-					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						{t('kinetic.own_background')}
-						<Switch checked={appearance.kineticOwnBackground} disabled={!appearance.theaterKinetic}
-							onCheckedChange={(kineticOwnBackground) => setAppearance({ kineticOwnBackground })} />
-					</label>
-					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						{t('kinetic.reactions')}
-						<Switch checked={appearance.kineticReactions} disabled={!appearance.theaterKinetic}
-							onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })} />
-					</label>
-					<div class="text-xs text-muted-foreground">
-						<p class="mb-2">{t('kinetic.wide_label')}</p>
-						<Slider type="single" thumbLabel={t('kinetic.wide_label')} max={100} step={5} value={appearance.kineticWide}
-							disabled={!appearance.theaterKinetic} onValueChange={(kineticWide: number) => setAppearance({ kineticWide })} />
-					</div>
-					<div role="group" aria-label={t('kinetic.color_label')}>
-						<p class="mb-1.5 text-xs text-muted-foreground">{t('kinetic.color_label')}</p>
-						<div class="grid grid-cols-2 gap-1">
-							{#each [['color_cover', ''], ['color_own', appearance.kineticColor || '#e0487a']] as const as [key, hex] (key)}
-								<button type="button" aria-pressed={!appearance.kineticColor === !hex} disabled={!appearance.theaterKinetic}
-									onclick={() => setAppearance({ kineticColor: hex })}
-									class="cursor-pointer truncate rounded-lg px-1.5 py-1.5 text-xs transition-colors hover:bg-foreground/10 disabled:cursor-default disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-primary-foreground">
-									{t(`kinetic.${key}`)}
-								</button>
-							{/each}
-						</div>
-						{#if appearance.kineticColor && appearance.theaterKinetic}
-							<div class="mt-2">
-								<ColorPicker value={appearance.kineticColor} onchange={(kineticColor) => setAppearance({ kineticColor })} />
-							</div>
-						{/if}
-					</div>
-					<div class="border-t border-border/60 pt-3"><WallpaperSetting /></div>
-					{#if words && !wordTimed(words.lines)}
-						<p class="text-xs text-muted-foreground">{t('kinetic.lines_hint')}</p>
-					{/if}
-				</Popover.Content>
-			</Popover.Root>
+			<button
+				type="button"
+				onclick={toggleStagePanel}
+				class="{headerButton} ml-auto {stagePanelOpen || appearance.theaterKinetic ? 'text-primary' : ''}"
+				title={t('kinetic.toggle')}
+				aria-label={t('kinetic.toggle')}
+				aria-expanded={stagePanelOpen}
+			>
+				<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
+			</button>
 		{/if}
 		<button
 			type="button"
-			onclick={() =>
-				setAppearance({ backdrop: BACKDROPS[(BACKDROPS.indexOf(appearance.backdrop) + 1) % BACKDROPS.length] })}
-			class="{showVideo() ? 'ml-auto' : ''} mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-			title={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
-			aria-label={t('settings.themes.backdrop_cycle', { name: t(`settings.themes.backdrop_${appearance.backdrop}`) })}
-		>
-			<HugeiconsIcon icon={PaintBoardIcon} class="h-5 w-5" />
-		</button>
-		<button
-			type="button"
 			onclick={close}
-			class="-mr-2.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+			class="{showVideo() ? 'ml-auto' : ''} -mr-2.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
 			title="{t('player.exit_theater')} (Esc)"
 			aria-label={t('player.exit_theater')}
 		>
@@ -653,24 +590,23 @@
 		</div>
 	{/if}
 
-	<!-- KineticStage tetap full-bleed (stage.css mengunci .kx-room pada inset:0); top/bottom hanya
-	     dipakai sebagai safe-area subtitle (.kx-foot) agar bayangan & WebGL tidak pernah naik/putus. -->
 	{#if kineticOn && !cinema}
 		<KineticStage
 			lyrics={words}
+			videoId={playback.now?.videoId ?? ''}
+			active={shown}
 			top={grown ? '0px' : headerH}
 			bottom={grown ? '0px' : `${dockClear + 18}px`}
-			right={queueSpace}
+			right="0px"
 			full={calm}
 		/>
 	{/if}
 
 	{#if !cinema}
 		<div
-			class="relative z-10 mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 gap-10 px-8 xl:px-14 {both ? 'xl:gap-12' : 'xl:gap-20'}"
+			class="relative z-10 mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 gap-10 px-8 xl:px-14"
 			style="padding-top:{headerH}"
 		>
-			<!-- Non-centered artwork kept stable vertically; centered mini-card sits inside the floating dock when kinetic/lyrics are active. -->
 			{#if !centered}
 				<div
 					class="flex min-w-0 flex-1 items-center justify-center [container-type:size] {kineticOn ? 'invisible' : ''}"
@@ -728,9 +664,7 @@
 									{#key playback.now?.videoId}
 										<div
 											in:scale={{ start: 0.94, duration: motionMs(420), easing: cubicOut }}
-											class="relative"
-											class:breathe={heavy}
-											class:breathing={heavy && !playback.paused && windowView.visible && pageVisible}
+											class={['relative', { breathe: heavy, breathing: heavy && shown && !kineticOn && !playback.paused && windowView.visible && pageVisible }]}
 										>
 											{#if src && attempt < srcs.length}
 												<img
@@ -761,7 +695,7 @@
 							{#key playback.now?.videoId}
 								<div
 									in:fly={{ y: 10, duration: motionMs(420), easing: cubicOut }}
-									class:stagger={heavy}
+									class={{ stagger: heavy }}
 								>
 									<h1
 										bind:this={titleEl}
@@ -821,21 +755,7 @@
 						: 'flex'}"
 					style="padding-block:0 {roomFree ? headerH : `${dockClear + 16}px`}"
 				>
-					<LyricsView expanded bind:missing={noLyrics} footerHost={centered ? footerHost : null} />
-				</div>
-			{/if}
-
-			{#if queueShown}
-				<div
-					in:fly={{ y: 24, duration: motionMs(320), easing: cubicOut }}
-					data-reveal="3"
-					inert={bare}
-					style="padding-bottom:{roomFree ? headerH : `${dockClear + 16}px`}"
-					class="relative z-0 flex min-h-0 shrink-0 flex-col overflow-hidden transition-opacity {dur} {bare
-						? 'opacity-0'
-						: ''} {kineticOn ? 'ml-auto' : ''} {lyricsColumn ? 'w-[22rem]' : 'w-[28rem] xl:w-[34rem]'}"
-				>
-					<QueueList />
+					<LyricsView expanded active={shown && !kineticOn && lyricsShown} bind:missing={noLyrics} footerHost={centered ? footerHost : null} />
 				</div>
 			{/if}
 
@@ -881,7 +801,180 @@
 		</div>
 	{/if}
 
-	<!-- Scrim lembut di bawah floating dock: hanya fade opacity, menjaga keterbacaan di atas scene terang tanpa memotong stage. -->
+	{#if queueShown && !cinema && !bare}
+		<aside
+			in:fly={{ x: 28, duration: motionMs(280), easing: cubicOut }}
+			out:fly={{ x: 24, duration: motionMs(200), easing: cubicOut }}
+			onpointerenter={() => (overDock = true)}
+			onpointerleave={() => (overDock = false)}
+			style="top:calc({headerH} + 0.25rem);bottom:{dockClear + 16}px"
+			class="theater-panel glass absolute right-6 z-30 flex w-[min(24rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-[1.5rem] p-3"
+			aria-label={t('player.queue')}
+		>
+			<div class="mb-2 flex items-center justify-between px-2 pt-1">
+				<span class="font-heading text-sm font-semibold">{t('player.queue')}</span>
+				<button
+					type="button"
+					onclick={toggleQueue}
+					class="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+					aria-label={t('a11y.close')}
+				>
+					<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+				</button>
+			</div>
+			<div class="min-h-0 flex-1 overflow-hidden">
+				<QueueList />
+			</div>
+		</aside>
+	{/if}
+
+	{#if stagePanelOpen && !showVideo() && !bare}
+		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+		<div
+			class="fixed inset-0 z-20"
+			transition:fade={{ duration: motionMs(160) }}
+			onclick={() => (stagePanelOpen = false)}
+		></div>
+		<aside
+			in:fly={{ x: 32, duration: motionMs(280), easing: cubicOut }}
+			out:fly={{ x: 24, duration: motionMs(200), easing: cubicOut }}
+			onpointerenter={() => (overDock = true)}
+			onpointerleave={() => (overDock = false)}
+			style="top:calc({headerH} + 0.25rem);bottom:{dockClear + 16}px"
+			class="theater-panel glass absolute right-6 z-30 flex w-[min(25rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-[1.5rem]"
+			aria-label={t('kinetic.toggle')}
+		>
+			<div class="flex items-center justify-between border-b border-foreground/10 px-5 py-4">
+				<h2 class="font-heading text-base font-semibold tracking-tight">{t('kinetic.toggle')}</h2>
+				<div class="flex items-center gap-3">
+					<Switch
+						checked={appearance.theaterKinetic}
+						onCheckedChange={(on) => setAppearance({ theaterKinetic: on })}
+					/>
+					<button
+						type="button"
+						onclick={() => (stagePanelOpen = false)}
+						class="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+						aria-label={t('a11y.close')}
+					>
+						<HugeiconsIcon icon={Cancel01Icon} class="size-4" />
+					</button>
+				</div>
+			</div>
+			<div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 [scrollbar-width:thin]">
+				<div role="group" aria-label={t('kinetic.style_label')}>
+					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.style_label')}</p>
+					<div class="grid grid-cols-3 gap-2">
+						{#each STYLES as v (v)}
+							{const activeStyle = $derived(appearance.kineticStyle === v)}
+							<button
+								type="button"
+								aria-pressed={activeStyle}
+								disabled={!appearance.theaterKinetic}
+								onclick={() => setAppearance({ kineticStyle: v })}
+								class="flex h-11 cursor-pointer items-center justify-center truncate rounded-xl border px-2 text-xs transition-all disabled:cursor-default disabled:opacity-40 {v === 'auto'
+									? 'col-span-3 h-9'
+									: ''} {STYLE_CARD_CLASS[v] ?? 'bg-foreground/[0.06] font-medium'} {activeStyle
+									? 'border-primary ring-2 ring-primary/60 text-foreground'
+									: 'border-foreground/12 text-foreground/85 hover:border-foreground/30 hover:text-foreground'}"
+							>
+								<span class="truncate">{t(`kinetic.${v}`)}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div role="group" aria-label={t('kinetic.mode_label')}>
+					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.mode_label')}</p>
+					<div class="grid grid-cols-3 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1">
+						{#each MODES as v (v)}
+							{const activeMode = $derived(appearance.kineticMode === v)}
+							<button
+								type="button"
+								aria-pressed={activeMode}
+								disabled={!appearance.theaterKinetic}
+								onclick={() => setAppearance({ kineticMode: v })}
+								class="cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40 {activeMode
+									? 'bg-primary text-primary-foreground'
+									: 'text-muted-foreground hover:text-foreground'}"
+							>
+								{t(`kinetic.${v}`)}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div class="text-xs text-muted-foreground">
+					<div class="mb-2 flex items-center justify-between">
+						<span class="font-medium">{t('kinetic.wide_label')}</span>
+						<span class="tabular-nums text-foreground">{appearance.kineticWide}%</span>
+					</div>
+					<Slider
+						type="single"
+						thumbLabel={t('kinetic.wide_label')}
+						max={100}
+						step={5}
+						value={appearance.kineticWide}
+						disabled={!appearance.theaterKinetic}
+						onValueChange={(kineticWide: number) => setAppearance({ kineticWide })}
+					/>
+				</div>
+
+				<div class="flex flex-col gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-3.5">
+					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
+						<span>{t('kinetic.live')}</span>
+						<Switch
+							checked={appearance.kineticLive}
+							disabled={!appearance.theaterKinetic}
+							onCheckedChange={(kineticLive) => setAppearance({ kineticLive })}
+						/>
+					</label>
+					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
+						<span>{t('kinetic.reactions')}</span>
+						<Switch
+							checked={appearance.kineticReactions}
+							disabled={!appearance.theaterKinetic}
+							onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })}
+						/>
+					</label>
+				</div>
+
+				<div role="group" aria-label={t('kinetic.color_label')}>
+					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.color_label')}</p>
+					<div class="grid grid-cols-2 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1">
+						{#each [['color_cover', ''], ['color_own', appearance.kineticColor || '#e0487a']] as const as [key, hex] (key)}
+							{const picked = $derived(!appearance.kineticColor === !hex)}
+							<button
+								type="button"
+								aria-pressed={picked}
+								disabled={!appearance.theaterKinetic}
+								onclick={() => setAppearance({ kineticColor: hex })}
+								class="cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40 {picked
+									? 'bg-primary text-primary-foreground'
+									: 'text-muted-foreground hover:text-foreground'}"
+							>
+								{t(`kinetic.${key}`)}
+							</button>
+						{/each}
+					</div>
+					{#if appearance.kineticColor && appearance.theaterKinetic}
+						<div class="mt-3">
+							<ColorPicker value={appearance.kineticColor} onchange={(kineticColor) => setAppearance({ kineticColor })} />
+						</div>
+					{/if}
+				</div>
+
+				<div class="border-t border-foreground/10 pt-3">
+					<WallpaperSetting />
+				</div>
+
+				{#if words && !wordTimed(words.lines)}
+					<p class="text-xs leading-relaxed text-muted-foreground">{t('kinetic.lines_hint')}</p>
+				{/if}
+			</div>
+		</aside>
+	{/if}
+
 	<div
 		data-reveal="5"
 		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 transition-opacity {dur} {cinema
@@ -889,7 +982,6 @@
 			: 'h-40 bg-gradient-to-t from-black/50 via-black/20 to-transparent'} {calm ? 'opacity-0' : ''}"
 	></div>
 
-	<!-- === Floating Theater Dock (DNA Lantun: kapsul kaca hangat, waveform seekbar, tombol play lacquered, pill kontrol kanan) === -->
 	<div
 		role="group"
 		data-reveal="5"
@@ -903,7 +995,6 @@
 			? 'py-2.5'
 			: 'py-3.5'} {calm ? 'pointer-events-none opacity-0' : ''}"
 	>
-		<!-- Row 1: Waveform Seekbar (terpusat rapi di dalam dock) -->
 		{#if playback.now?.live}
 			<div class="flex h-4 items-center justify-center">
 				<LiveBadge onArt={cinema} />
@@ -917,7 +1008,7 @@
 				>
 					<M3SeekWave
 						pct={pct / 100}
-						paused={playback.paused}
+						paused={playback.paused || !shown || calm || !windowView.visible || !pageVisible}
 						duration={shownDuration}
 						dragging={seekDrag !== null}
 						strokeWidth={4}
@@ -950,13 +1041,9 @@
 			</div>
 		{/if}
 
-		<!-- Row 2: Kiri (Info lagu terpadu / mode stage), Tengah (Transport), Kanan (Pill kontrol) -->
-		<div
-			class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 {short.current ? 'mt-2' : 'mt-2.5'}"
-		>
+		<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 {short.current ? 'mt-2' : 'mt-2.5'}">
 			<div class="flex min-w-0 items-center gap-2">
 				{#if centered && playback.now}
-					<!-- Saat mode Kinetic / Lyrics terpusat, kartu lagu menyatu mulus di sisi kiri dock agar tidak melayang menabrak lirik. -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -- wheel is the volume gesture -->
 					<div class="flex min-w-0 items-center gap-2.5" onwheel={onArtWheel}>
 						<button
@@ -969,8 +1056,8 @@
 							{#if appearance.vinyl}
 								<div
 									aria-hidden="true"
-									use:spin={!playback.paused && windowView.visible && pageVisible}
-									use:tuck={playback.now?.videoId}
+									{@attach fromAction(spin, () => shown && !calm && !playback.paused && windowView.visible && pageVisible)}
+									{@attach fromAction(tuck, () => playback.now?.videoId)}
 									data-spinning={!playback.paused || undefined}
 									class="stage-vinyl pointer-events-none absolute top-1 -right-[22%] -z-[5] rounded-full"
 								></div>
@@ -1032,7 +1119,6 @@
 				{/if}
 			</div>
 
-			<!-- Transport tengah -->
 			<div class="flex items-center gap-1.5 xl:gap-2.5">
 				{#if episode}
 					<SpeedPicker
@@ -1137,7 +1223,6 @@
 				</button>
 			</div>
 
-			<!-- Kanan: Kapsul kontrol kaca yang rapat & rapi (tampilan, efek, volume, PiP, keluar) -->
 			<div class="flex min-w-0 items-center justify-end gap-1.5">
 				{#if centered && !cinema}
 					<div class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 lg:flex">
@@ -1208,13 +1293,12 @@
 		</div>
 	</div>
 
-	<!-- Hairline progress saat mode tenang (idle) -->
 	<div
 		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] bg-foreground/10 transition-opacity {dur} {calm && !bare
 			? ''
 			: 'opacity-0'}"
 	>
-		<div bind:this={line} class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
+		<div class="h-full origin-left bg-primary" style="transform:scaleX({pct / 100})"></div>
 	</div>
 </section>
 
@@ -1257,7 +1341,8 @@
 {/snippet}
 
 <style>
-	.theater-dock {
+	.theater-dock,
+	.theater-panel {
 		background:
 			linear-gradient(
 				180deg,
@@ -1265,13 +1350,14 @@
 				color-mix(in oklab, var(--foreground) 2%, transparent) 42%,
 				transparent
 			),
-			color-mix(in oklab, var(--background) 78%, transparent);
+			color-mix(in oklab, var(--background) 82%, transparent);
 		box-shadow:
 			inset 0 1px 0 color-mix(in oklab, var(--foreground) 16%, transparent),
 			inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent),
-			0 20px 52px rgb(0 0 0 / 0.45);
+			0 20px 52px rgb(0 0 0 / 0.48);
 	}
-	:global(html[data-glass='off']) .theater-dock {
+	:global(html[data-glass='off']) .theater-dock,
+	:global(html[data-glass='off']) .theater-panel {
 		background: var(--popover);
 		box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
 	}

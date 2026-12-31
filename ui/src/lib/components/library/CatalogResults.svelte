@@ -60,7 +60,7 @@
 	<SectionHeading title={t('catalog.title')} />
 	{#if loading}<p class="p-2 text-sm text-muted-foreground" role="status">{t('common.searching')}</p>{/if}
 	{#each hits as hit (hit.source + hit.url)}
-		{@const from = SOURCE[hit.source]}
+		{const from = $derived(SOURCE[hit.source])}
 		<div class="flex items-center gap-2 rounded-lg pr-2 hover:bg-foreground/5">
 			<button class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait" onclick={() => play(hit)} disabled={!!busy}>
 				<span class="relative size-10 shrink-0 rounded-md bg-muted">
