@@ -987,7 +987,11 @@ pub async fn connect(state: Arc<AppState>) -> Result<(), String> {
                 return; // superseded by a newer connect, or a disconnect
             }
             let params = vec![("token".to_string(), token.clone())];
-            match call("auth.getSession", params, false).await {
+            let answer = call("auth.getSession", params, false).await;
+            if state.lastfm.gen() != gen {
+                return; // disconnected or reconnected while this was in flight
+            }
+            match answer {
                 Ok(body) => {
                     let name = body.pointer("/session/name").and_then(|v| v.as_str());
                     let key = body.pointer("/session/key").and_then(|v| v.as_str());

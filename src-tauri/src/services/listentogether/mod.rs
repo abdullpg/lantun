@@ -455,7 +455,8 @@ impl LtSession {
 
     async fn start(self: &Arc<Self>, initial: ClientMessage) {
         // Cancel any existing connection, reset, then spawn a fresh loop.
-        self.gen.fetch_add(1, Ordering::SeqCst);
+        // Taken here, not after the awaits below: a leave or a second start in between must win.
+        let gen = self.gen.fetch_add(1, Ordering::SeqCst) + 1;
         {
             let mut inner = self.inner.lock().await;
             inner.reset_room();
@@ -463,7 +464,6 @@ impl LtSession {
             inner.requesting = true; // waiting for the room to materialize
         }
         self.emit_state().await;
-        let gen = self.gen.load(Ordering::SeqCst);
         let me = self.clone();
         tokio::spawn(async move {
             me.run(gen, initial).await;
@@ -503,6 +503,9 @@ impl LtSession {
                     let (otx, mut orx) = mpsc::unbounded_channel::<ClientMessage>();
                     {
                         let mut inner = self.inner.lock().await;
+                        if self.gen.load(Ordering::SeqCst) != gen {
+                            return;
+                        }
                         inner.outbound = Some(otx.clone());
                         inner.connecting = false;
                         inner.status_connected = true;

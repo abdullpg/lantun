@@ -812,6 +812,7 @@ impl AppState {
             return Ok(());
         }
         self.player.seek(position).map_err(|e| e.to_string())?;
+        self.latest_position.store(position.to_bits(), Ordering::SeqCst);
         let p = Playback::at(PlaybackKind::Seek, (position * 1000.0) as i64);
         self.link.publish(p.clone());
         if self.lt.is_host().await {

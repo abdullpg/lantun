@@ -85,8 +85,14 @@ pub fn want(db: &Arc<Db>, page: &Value) {
     if !WORKING.swap(true, Ordering::SeqCst) {
         let (db, dir) = (db.clone(), dir.clone());
         tauri::async_runtime::spawn(async move {
-            drain(&db, &dir).await;
-            WORKING.store(false, Ordering::SeqCst);
+            loop {
+                drain(&db, &dir).await;
+                WORKING.store(false, Ordering::SeqCst);
+                // A page stored between the last pop and the store above found a worker running.
+                if QUEUE.lock().unwrap().is_empty() || WORKING.swap(true, Ordering::SeqCst) {
+                    break;
+                }
+            }
         });
     }
 }
@@ -103,6 +109,8 @@ async fn drain(db: &Db, dir: &Path) {
                 let mut failed = FAILED.lock().unwrap();
                 failed.retain(|(_, at)| at.elapsed() < RETRY_AFTER);
                 failed.push((url, Instant::now()));
+                // `want` takes the queue first, so never wait for it while holding this.
+                drop(failed);
                 strikes += 1;
                 if strikes >= 3 {
                     // Probably the network: the next page stored asks again.
@@ -174,6 +182,7 @@ fn prune(db: &Db, max_files: usize, max_bytes: i64) {
 
 /// Settings "Clear caches": every copy and its file.
 pub fn clear(db: &Db) {
+    QUEUE.lock().unwrap().clear();
     for path in db.clear_thumbs() {
         let _ = std::fs::remove_file(path);
     }

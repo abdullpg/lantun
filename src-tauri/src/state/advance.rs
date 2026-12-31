@@ -86,6 +86,12 @@ impl AppState {
         let gen = self.generation.load(Ordering::SeqCst);
         {
             let mut q = self.queue.lock().await;
+            // A skip since mpv advanced: the queue already points at its track.
+            if self.current_loading() {
+                return;
+            }
+            // Until mpv's next tick, "Previous" would read the last track's position.
+            self.latest_position.store(0f64.to_bits(), Ordering::SeqCst);
             // `af` is global in mpv and the appended entry couldn't carry its own, so the new track
             // is playing at the *previous* one's gain until this lands.
             if let Some(loudness) = q.lookahead_loudness_db.take() {
@@ -516,6 +522,10 @@ impl AppState {
         // room's Play. Sent after, a skip while paused reaches guests as "play" on the old track
         // first. At the position mpv starts at, so a retry or a restored context isn't sent as 0.
         self.lt_broadcast_current_track((seek.unwrap_or(0.0) * 1000.0) as i64, resume).await;
+        // The load can take long: a skip made meanwhile owns the player and the queue now.
+        if self.generation.load(Ordering::SeqCst) != gen {
+            return false;
+        }
         if resume {
             let _ = self.player.play();
         }

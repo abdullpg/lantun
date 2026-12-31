@@ -597,6 +597,8 @@ impl InnerTube {
                         && set_login
                         && client.login_supported
                         && self.is_logged_in()
+                        // The healer's own call gets its 401 back as it is.
+                        && !self.healing_suspended()
                         && e.status().is_some_and(|s| s == 401 || s == 403) =>
                 {
                     tracing::warn!(status = ?e.status(), "InnerTube {path} rejected the session");

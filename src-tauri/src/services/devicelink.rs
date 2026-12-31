@@ -549,7 +549,13 @@ impl LinkSession {
                         device_id: config.device_id.clone(),
                         name: self.name.clone(),
                     });
-                    self.lock().outbound = Some(otx.clone());
+                    {
+                        let mut inner = self.lock();
+                        if !live() {
+                            return;
+                        }
+                        inner.outbound = Some(otx.clone());
+                    }
                     let writer = tokio::spawn(async move {
                         while let Some(m) = orx.recv().await {
                             if sink.send(Message::Text(m.to_json())).await.is_err() {
