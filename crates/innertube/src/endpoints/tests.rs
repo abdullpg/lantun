@@ -304,20 +304,76 @@ async fn other_failures_do_not_restart_the_chain() {
     no_heal(&it).await;
 }
 
+/// An `account_menu` answer with someone signed in.
+const MENU: &str =
+    r#"{"x":{"activeAccountHeaderRenderer":{"accountName":{"runs":[{"text":"Someone"}]}}}}"#;
+
 /// #651: someone else's playlist refuses the add. That is the answer, not a dead session to heal
 /// (a heal would sit out its 90 s timeout here, hence the short one).
 #[tokio::test]
 async fn an_add_to_someone_elses_playlist_is_refused_without_healing() {
     for status in [401, 403] {
-        let server = MockServer::start(move |_| (status, "{}".into()));
+        let server = MockServer::start(move |req| match req.path.contains("account_menu") {
+            true => (200, MENU.into()),
+            false => (status, "{}".into()),
+        });
         let it = it_against(&server, true);
         let client = web();
         let add = it.playlist_add(&client, "VLPLtheirs", "vid", false);
         let got = tokio::time::timeout(Duration::from_secs(5), add).await.expect("no heal wait");
         assert!(matches!(got, Err(Error::PlaylistNotEditable)), "{status}: {got:?}");
-        assert_eq!(server.requests().len(), 1);
+        assert_eq!(server.requests().len(), 3, "the add, the account, the add again");
         no_heal(&it).await;
     }
+}
+
+/// #1078: a stale sign-in refuses the add to the listener's own playlist the same way. It is
+/// healed and the song goes in, whether the account is refused too or answered signed out.
+#[tokio::test]
+async fn an_add_refused_by_a_stale_sign_in_is_healed_and_goes_in() {
+    for signed_out in [(401, "{}"), (200, "{}")] {
+        let server = MockServer::start(move |req| {
+            let fresh = req.header("cookie").is_some_and(|c| c.contains("fresh"));
+            match (fresh, req.path.contains("account_menu")) {
+                (true, true) => (200, MENU.into()),
+                (true, false) => (200, r#"{"status":"STATUS_SUCCEEDED"}"#.into()),
+                (false, true) => (signed_out.0, signed_out.1.into()),
+                (false, false) => (403, "{}".into()),
+            }
+        });
+        let it = it_against(&server, true);
+        let healer = it.clone();
+        tokio::spawn(async move {
+            healer.session_rejected().notified().await;
+            let _heal = healer.begin_heal();
+            healer.set_cookie(Some("SAPISID=fixture-sapisid; PREF=fresh".into()));
+        });
+        let client = web();
+        let add = it.playlist_add(&client, "VLPLmine", "vid", false);
+        let got = tokio::time::timeout(Duration::from_secs(5), add).await.expect("healed");
+        assert!(matches!(got, Ok(true)), "{signed_out:?}: {got:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_add_is_not_sent_again_as_another_account() {
+    let server = MockServer::start(|req| match req.path.contains("account_menu") {
+        true => (200, "{}".into()),
+        false => (403, "{}".into()),
+    });
+    let it = it_against(&server, true);
+    let switcher = it.clone();
+    tokio::spawn(async move {
+        switcher.session_rejected().notified().await;
+        let _heal = switcher.begin_heal();
+        switcher.set_cookie(Some("SAPISID=someone-else".into()));
+    });
+    let client = web();
+    let add = it.playlist_add(&client, "VLPLmine", "vid", false);
+    let got = tokio::time::timeout(Duration::from_secs(5), add).await.expect("healed");
+    assert!(matches!(got, Err(Error::AccountChanged)), "{got:?}");
+    let edits = server.requests().iter().filter(|r| r.path.contains("edit_playlist")).count();
+    assert_eq!(edits, 1);
 }
 
 #[tokio::test]

@@ -840,15 +840,10 @@ pub fn saved_crossfade(db: &Db) -> Option<f64> {
     Some(secs.filter(|s| s.is_finite()).unwrap_or(5.0).clamp(1.0, 10.0))
 }
 
-/// Per-track loudness gain (dB) from YouTube's `loudnessDb` (context/03, context/14), toward the
-/// -7 LUFS target: loud masters get pulled down, quiet ones get lifted (#237). The player adds a
-/// limiter whenever the gain is positive, so a lifted track can't clip.
-///
-/// `loudnessDb` is measured against **-14 LUFS** (YouTube's own response proves it:
-/// `perceptualLoudnessDb == loudnessDb - 14`, i.e. the track's absolute LUFS). Applying it raw
-/// normalizes to -14 like the *video* site, but YouTube **Music** only pulls down what exceeds
-/// **-7 LUFS**, so raw made us ~6 dB quieter than YTM web on a typical modern master. Normalize to
-/// the same -7 target.
+/// Per-track loudness gain (dB) for a track `loudness_db` over what YouTube Music plays at
+/// ([`crate::youtube::orchestrator::PlaybackData::loudness_db`]): loud masters get pulled down to
+/// that, quiet ones get lifted (#237). The player adds a limiter whenever the gain is positive, so a
+/// lifted track can't clip.
 ///
 /// YTM itself never boosts, which left older, quieter masters ~6 dB under their neighbours. Here
 /// they are lifted by at most [`MAX_BOOST_DB`].
@@ -859,14 +854,11 @@ pub fn saved_crossfade(db: &Db) -> Option<f64> {
 // ponytail: no peak data from YouTube, so the boost cap is a guess at how much limiting a dynamic
 // master tolerates. Lower MAX_BOOST_DB if classical/jazz sounds squashed.
 pub(super) fn loudness_gain(loudness_db: Option<f64>) -> Option<f64> {
-    let gain = (TARGET_LUFS - (loudness_db? - 14.0)).clamp(-24.0, MAX_BOOST_DB);
+    let gain = (-loudness_db?).clamp(-24.0, MAX_BOOST_DB);
     (gain.abs() >= 0.05).then_some(gain)
 }
 
-/// Loudness target, matching YouTube Music's own player rather than the video site's -14.
-pub(super) const TARGET_LUFS: f64 = -7.0;
-
-/// Most a quiet track is lifted toward [`TARGET_LUFS`]. Every dB of boost is a dB the limiter may
-/// have to take back off the peaks, so this is a dynamics budget, not a loudness one: +6 flattened
-/// dynamic masters audibly (#298, #300), while +3 still closes most of the gap #237 reported.
+/// Most a quiet track is lifted. Every dB of boost is a dB the limiter may have to take back off
+/// the peaks, so this is a dynamics budget, not a loudness one: +6 flattened dynamic masters
+/// audibly (#298, #300), while +3 still closes most of the gap #237 reported.
 pub(super) const MAX_BOOST_DB: f64 = 3.0;

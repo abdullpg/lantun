@@ -16,6 +16,7 @@ impl SelectedIdentity {
             channel_id: info.channel_id,
             has_multiple_identities,
             page_id: None,
+            google_id: info.google_id,
         })
     }
 
@@ -33,6 +34,7 @@ impl SelectedIdentity {
             channel_id: refreshed.channel_id.or_else(|| identity.channel_id.clone()),
             has_multiple_identities,
             page_id: identity.page_id.clone(),
+            google_id: refreshed.google_id,
         }
     }
 
@@ -92,6 +94,7 @@ pub(super) fn selected_identity_from_db(db: &Db) -> Option<SelectedIdentity> {
                     // channel or several.
                     .unwrap_or(true),
                 page_id: None,
+                google_id: None,
             })
         })
 }
@@ -336,6 +339,8 @@ impl AppState {
             if selected.data_sync_id.as_deref() == Some(only.data_sync_id.as_str()) {
                 selected.page_id = only.page_id.clone();
             }
+            // The active header can come without the address; the list names it for the account.
+            selected.email = selected.email.or_else(|| only.email.clone());
             self.persist_selected_identity(selected, active_visitor_data.as_deref()).inspect_err(
                 |_| {
                     self.restore_auth_transport(
@@ -720,6 +725,8 @@ impl AppState {
         }
         let Some(client) = self.clients.get(innertube::METADATA_CLIENT) else { return };
         let answer = self.it.account_menu(client).await;
+        // A sign-in or a switch in progress saves the session itself.
+        let Ok(_turn) = self.auth.try_lock() else { return };
         let live = self.it.cookie().and_then(|c| crate::db::account_key(&c));
         if live.as_deref() != Some(active.as_str())
             || self.db.get_setting("active_account").as_deref() != Some(active.as_str())
@@ -729,6 +736,9 @@ impl AppState {
         match answer {
             Ok(info) if info.name.is_some() => {
                 self.persist_visitor_data(info.visitor_data.as_deref());
+                if let Some(id) = &info.google_id {
+                    self.db.set_google_id(id);
+                }
                 self.sync_active_account();
                 tracing::debug!("session keep-alive successful");
             }

@@ -41,6 +41,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Mute dan solo di EQ terhitung sebagai perubahan preset.
 - Mengganti sampul playlist dua kali berturut-turut tidak lagi menghapus berkas barunya.
 - Linux: filter spektrum tidak tertinggal menyala saat dimatikan bersamaan dengan gagalnya `pw-record`.
+- Dari upstream: kerasnya lagu disamakan dengan benar, lagu tidak lagi gagal diputar saat pemutar YouTube dimuat dua kali, menambah ke playlist dicoba ulang setelah akun diperiksa, masuk lagi tidak menyisakan baris akun lama, dan mix tanpa ujung tidak dimuat terus.
 
 ### Di balik layar
 - Tauri 2.12 (wry 0.57, tao 0.37, `windows` 0.62, WebView2 0.39). Build sekarang butuh Rust 1.92 atau lebih baru, dan Windows 7 tidak lagi didukung pustaka tersebut.

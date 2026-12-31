@@ -766,7 +766,8 @@ impl Orchestrator {
                 itag: c.itag as i64,
                 headers: std::collections::HashMap::new(),
                 expires_in_seconds: c.expires_in_seconds as i64,
-                loudness_db: c.loudness_db.map(|f| f as f64),
+                // rustypipe asks as IOS or TV and passes on the raw value, counted from -14 LUFS.
+                loudness_db: c.loudness_db.map(|db| f64::from(db) - 14.0 - MUSIC_LUFS),
                 playback_ping: None,
                 title: c.title,
                 artists: c.author,
@@ -1094,7 +1095,7 @@ impl Orchestrator {
             url.to_owned(),
             c.expires,
             &c.client,
-            c.format.loudness_db.or(loudness),
+            format_loudness(&c.format).or(loudness),
             main_resp,
             c.ping,
             headers,
@@ -1179,7 +1180,7 @@ impl Orchestrator {
             itag,
             headers,
             expires_in_seconds: expires,
-            loudness_db: format.and_then(|f| f.loudness_db).or(loudness),
+            loudness_db: format.and_then(format_loudness).or(loudness),
             playback_ping: ping,
             title: vd.and_then(|v| v.title.clone()),
             artists: vd.and_then(|v| v.author.clone()),
@@ -1344,8 +1345,19 @@ fn better(a: &Format, b: Option<&Format>) -> bool {
         > (rank(b), b.audio_channels.unwrap_or(2), codec(b), b.bitrate)
 }
 
+/// What YouTube Music turns louder songs down to, and what `PlaybackData::loudness_db` counts from.
+const MUSIC_LUFS: f64 = -7.0;
+
+/// The track's loudness over [`MUSIC_LUFS`]. From the absolute value: what the raw `loudnessDb`
+/// counts from depends on the client, so it only stands in when there is nothing else.
 fn main_loudness(resp: &PlayerResponse) -> Option<f64> {
-    resp.player_config.as_ref().and_then(|c| c.audio_config.as_ref()).and_then(|a| a.loudness_db)
+    let a = resp.player_config.as_ref()?.audio_config.as_ref()?;
+    a.perceptual_loudness_db.map(|lufs| lufs - MUSIC_LUFS).or(a.loudness_db)
+}
+
+/// [`main_loudness`] of the one format that plays.
+fn format_loudness(f: &Format) -> Option<f64> {
+    f.track_absolute_loudness_lkfs.map(|lufs| lufs - MUSIC_LUFS)
 }
 
 fn playback_ping(resp: &PlayerResponse, client: &str) -> Option<PlaybackPing> {
@@ -1371,6 +1383,32 @@ mod tests {
     };
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
+
+    /// `loudnessDb` counts from another reference on each client. The first pair is a saved
+    /// WEB_REMIX reply, the second is "As It Was" on a client that counts from -14 LUFS.
+    #[test]
+    fn loudness_is_read_from_the_absolute_value() {
+        let of = |config: serde_json::Value| {
+            let resp = serde_json::json!({
+                "playabilityStatus": { "status": "OK" },
+                "playerConfig": { "audioConfig": config },
+            });
+            let db = super::main_loudness(&serde_json::from_value(resp).unwrap());
+            db.map(|db| (db * 100.0).round() / 100.0)
+        };
+        let config = |raw: f64, lufs: f64| serde_json::json!({ "loudnessDb": raw, "perceptualLoudnessDb": lufs });
+        assert_eq!(of(config(-6.58, -13.58)), Some(-6.58));
+        assert_eq!(of(config(7.77, -6.23)), Some(0.77));
+        assert_eq!(of(serde_json::json!({ "loudnessDb": -6.58 })), Some(-6.58));
+        assert_eq!(of(serde_json::json!({})), None);
+
+        let format: super::Format = serde_json::from_value(serde_json::json!({
+            "itag": 251, "mimeType": "audio/webm", "loudnessDb": 7.77, "trackAbsoluteLoudnessLkfs": -6.23,
+        }))
+        .unwrap();
+        let db = super::format_loudness(&format).unwrap();
+        assert!((db - 0.77).abs() < 1e-9, "{db}");
+    }
 
     // An RSS-feed podcast streams from the feed's own host (#294), which gets no PoToken. One of
     // the user's own uploads streams from `c.youtube.com` (#308), which needs everything a

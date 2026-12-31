@@ -260,6 +260,10 @@ struct SelectedIdentity {
     /// before this existed, until it is picked again.
     #[serde(default)]
     page_id: Option<String>,
+    /// The Google account behind the channel (`Db::upsert_account` finds its older rows by it).
+    /// Absent on an account signed in before this existed, until its next keep-alive.
+    #[serde(default)]
+    google_id: Option<String>,
 }
 
 pub enum SignInOutcome {

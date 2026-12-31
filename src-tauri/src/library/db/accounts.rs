@@ -76,6 +76,20 @@ impl Db {
         tx.commit()
     }
 
+    /// Name the Google account on the selected identity, for one saved before it carried the id.
+    /// The setting is stored encrypted, so it goes through `get_setting` and back.
+    pub fn set_google_id(&self, google_id: &str) {
+        let Some(mut identity) = self
+            .get_setting("selected_identity_json")
+            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+            .filter(|v| v.is_object())
+        else {
+            return;
+        };
+        identity["google_id"] = google_id.into();
+        self.set_setting("selected_identity_json", &identity.to_string());
+    }
+
     pub fn clear_auth_identity(&self) -> rusqlite::Result<()> {
         let mut conn = self.0.lock().unwrap();
         let tx = conn.transaction()?;
@@ -95,33 +109,51 @@ impl Db {
     /// The id follows the SAPISID, which Google mints anew on every fresh sign-in, so signing back
     /// into an expired account arrives under a new id (#801). Any other row with the same email is
     /// that account's dead session: it is replaced, and its place in the list is kept.
+    ///
+    /// YouTube leaves the email out for some accounts (#1062), so rows of the same Google account
+    /// count too, by the `google_id` their identity carries. That column is encrypted, so the match
+    /// happens here rather than in SQL. A brand channel's id is never the proof: two Google
+    /// accounts can manage the same one.
     pub fn upsert_account(&self, account: &StoredAccount) -> rusqlite::Result<()> {
-        let email = account
-            .account_json
-            .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
-            .and_then(|info| info.get("email")?.as_str().map(str::to_owned))
-            .filter(|email| !email.is_empty());
+        let field = |json: Option<&str>, key: &str| {
+            serde_json::from_str::<serde_json::Value>(json?)
+                .ok()?
+                .get(key)?
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+        };
+        let email = field(account.account_json.as_deref(), "email").map(|e| e.to_lowercase());
+        let google_id = field(account.selected_identity_json.as_deref(), "google_id");
+        let dead: Vec<(String, i64)> = self
+            .list_accounts()
+            .into_iter()
+            .filter(|row| row.id != account.id)
+            .filter(|row| {
+                let same_email = email.is_some()
+                    && field(row.account_json.as_deref(), "email").map(|e| e.to_lowercase())
+                        == email;
+                // a row saved before ids were kept: on an own channel `data_sync_id` is the account
+                let same_google = google_id.is_some()
+                    && (field(row.selected_identity_json.as_deref(), "google_id") == google_id
+                        || row.data_sync_id == google_id);
+                same_email || same_google
+            })
+            .map(|row| (row.id, row.added_at))
+            .collect();
         let mut conn = self.0.lock().unwrap();
         let tx = conn.transaction()?;
         let mut added_at = account.added_at;
-        if let Some(email) = &email {
-            const SAME: &str = "id <> ?1 AND json_valid(account_json) \
-                 AND lower(json_extract(account_json, '$.email')) = lower(?2)";
-            let older: Option<i64> = tx.query_row(
-                &format!("SELECT MIN(added_at) FROM accounts WHERE {SAME}"),
-                [&account.id, email],
-                |r| r.get(0),
-            )?;
-            if let Some(older) = older {
-                added_at = added_at.min(older);
-                tx.execute(&format!("DELETE FROM accounts WHERE {SAME}"), [&account.id, email])?;
-                // The surviving row may predate the stale one (an earlier upsert), so move it up.
-                tx.execute(
-                    "UPDATE accounts SET added_at = MIN(added_at, ?2) WHERE id = ?1",
-                    rusqlite::params![account.id, older],
-                )?;
+        if let Some(older) = dead.iter().map(|(_, at)| *at).min() {
+            added_at = added_at.min(older);
+            for (id, _) in &dead {
+                tx.execute("DELETE FROM accounts WHERE id = ?1", [id])?;
             }
+            // The surviving row may predate the stale one (an earlier upsert), so move it up.
+            tx.execute(
+                "UPDATE accounts SET added_at = MIN(added_at, ?2) WHERE id = ?1",
+                rusqlite::params![account.id, older],
+            )?;
         }
         tx.execute(
             "INSERT INTO accounts(id, session_cookie, data_sync_id, selected_identity_json, \

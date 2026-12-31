@@ -1015,9 +1015,47 @@ fn a_fresh_sign_in_replaces_the_same_accounts_dead_row() {
         ]
     );
     assert_eq!(accounts[0].added_at, 100, "keeps the replaced row's place");
-    // A row without an email is never folded into another.
+    // A row that says nothing about its Google account is never folded into another.
     d.upsert_account(&row("noemail2", r#"{"name":"C"}"#, 400)).unwrap();
     assert_eq!(d.list_accounts().len(), 4);
+}
+
+/// #1062: YouTube sent no email, so the dead row is found by the Google account's id. A brand
+/// channel's id is no proof: another Google account can manage the same one.
+#[test]
+fn a_fresh_sign_in_without_an_email_replaces_the_dead_row_too() {
+    let d = db();
+    let row = |sapisid: &str, channel: &str, google_id: Option<&str>, added_at| StoredAccount {
+        id: account_key(&format!("SAPISID={sapisid}")).unwrap(),
+        session_cookie: format!("SAPISID={sapisid}"),
+        data_sync_id: Some(channel.into()),
+        selected_identity_json: Some(
+            serde_json::json!({ "data_sync_id": channel, "google_id": google_id }).to_string(),
+        ),
+        account_json: Some(r#"{"name":"A","handle":"@a","email":null}"#.into()),
+        visitor_data: None,
+        added_at,
+    };
+    let ids = || d.list_accounts().into_iter().map(|a| a.session_cookie).collect::<Vec<_>>();
+    // Saved by a version that kept no Google id.
+    d.upsert_account(&row("old", "user-1", None, 100)).unwrap();
+    d.upsert_account(&row("friend", "brand", Some("user-2"), 200)).unwrap();
+    d.upsert_account(&row("new", "user-1", None, 300)).unwrap();
+    assert_eq!(ids().len(), 3, "nothing proves it yet");
+
+    // The keep-alive names the account behind the live session.
+    d.set_setting("selected_identity_json", r#"{"data_sync_id":"user-1","name":"A"}"#);
+    d.set_google_id("user-1");
+    let named = d.get_setting("selected_identity_json");
+    assert!(named.as_deref().unwrap().contains(r#""google_id":"user-1""#));
+    let mut live = row("new", "user-1", None, 900);
+    live.selected_identity_json = named;
+    d.upsert_account(&live).unwrap();
+    assert_eq!(ids(), ["SAPISID=new", "SAPISID=friend"], "the dead row's place is kept");
+
+    // The same account signed in on a brand channel the friend manages as well.
+    d.upsert_account(&row("newer", "brand", Some("user-1"), 950)).unwrap();
+    assert_eq!(ids(), ["SAPISID=newer", "SAPISID=friend"]);
 }
 
 /// Switching to a saved account flips the `active_account` pointer in the same transaction as

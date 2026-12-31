@@ -408,6 +408,8 @@
 	// Answers whether it got the lot: a queue built from a short list is missing tracks for good,
 	// so the caller has to be able to say so rather than quietly handing over half a playlist.
 	async function loadAll(): Promise<boolean> {
+		// What is loaded of an endless mix is all of it (upstream #1091).
+		if (api.isEndlessMix(id)) return true;
 		const pid = id;
 		moreError = false; // a page that failed earlier gets another go on an explicit action
 		while (pl?.continuation && !moreError) {

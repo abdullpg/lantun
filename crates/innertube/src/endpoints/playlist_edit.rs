@@ -11,12 +11,7 @@ impl InnerTube {
     /// Returns `false` when the track is already in the playlist: YouTube refuses the add (see
     /// `edit_rejection`) rather than storing a second copy, unless `allow_duplicates` asks for one.
     ///
-    /// Adding is the one edit the app offers on any playlist, saved ones from other people
-    /// included, so a 401/403 here is YouTube saying the list isn't this account's to edit
-    /// (`Error::PlaylistNotEditable`), not a dead session. It never wakes the healer: a heal signs
-    /// in again, and the UI took that for an account switch mid-add (#651). ponytail: a session
-    /// that really went stale reads as a refusal here too, but every add follows a library or
-    /// playlist read that heals it.
+    /// Someone else's playlist is [`Error::PlaylistNotEditable`] (see [`Self::add_video`]).
     pub async fn playlist_add(
         &self,
         client: &YouTubeClient,
@@ -24,13 +19,9 @@ impl InnerTube {
         video_id: &str,
         allow_duplicates: bool,
     ) -> Result<bool, Error> {
-        let action = vec![add_video_action(video_id, allow_duplicates)];
-        match self.edit_playlist_value(client, playlist_id, action, false).await {
+        match self.add_video(client, playlist_id, video_id, allow_duplicates).await {
             Ok(_) => Ok(true),
             Err(Error::AlreadyInPlaylist) => Ok(false),
-            Err(Error::Http(e)) if e.status().is_some_and(|s| s == 401 || s == 403) => {
-                Err(Error::PlaylistNotEditable)
-            }
             Err(e) => Err(e),
         }
     }
@@ -43,14 +34,44 @@ impl InnerTube {
         playlist_id: &str,
         video_id: &str,
     ) -> Result<Option<String>, Error> {
-        let action = vec![add_video_action(video_id, false)];
-        match self.edit_playlist_value(client, playlist_id, action, false).await {
+        match self.add_video(client, playlist_id, video_id, false).await {
             Ok(value) => Ok(Some(added_handles(&value).remove(video_id).unwrap_or_default())),
             Err(Error::AlreadyInPlaylist) => Ok(None),
-            Err(Error::Http(e)) if e.status().is_some_and(|s| s == 401 || s == 403) => {
-                Err(Error::PlaylistNotEditable)
-            }
             Err(e) => Err(e),
+        }
+    }
+
+    /// Adding is the one edit the app offers on any playlist, saved ones from other people
+    /// included, so a 401/403 here can be YouTube saying the list isn't this account's to edit. It
+    /// is also what a sign-in gone stale gets, and that read as "only the owner can add" on the
+    /// listener's own playlist (#1078). So a refusal asks for the account first, which any live
+    /// sign-in is answered and a stale one is healed by, and then goes out once more: refused
+    /// again, it is the playlist. The edit itself never wakes the healer: a heal signs in again,
+    /// which every add to someone else's playlist would then do (#651).
+    async fn add_video(
+        &self,
+        client: &YouTubeClient,
+        playlist_id: &str,
+        video_id: &str,
+        allow_duplicates: bool,
+    ) -> Result<serde_json::Value, Error> {
+        let action = || vec![add_video_action(video_id, allow_duplicates)];
+        let who = self.comments_identity();
+        let first = self.edit_playlist_value(client, playlist_id, action(), false).await;
+        if !matches!(&first, Err(e) if super::feedback::is_refusal(e)) {
+            return first;
+        }
+        // A 200 with no account in it is a signed-out answer the transport saw nothing wrong with.
+        if self.account_menu(client).await?.name.is_none() {
+            self.wait_for_session_heal().await?;
+        }
+        // Both waits are long enough to switch accounts in, and the song was not added as that one.
+        if self.comments_identity() != who {
+            return Err(Error::AccountChanged);
+        }
+        match self.edit_playlist_value(client, playlist_id, action(), false).await {
+            Err(e) if super::feedback::is_refusal(&e) => Err(Error::PlaylistNotEditable),
+            other => other,
         }
     }
 

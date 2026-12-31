@@ -244,6 +244,10 @@ export const isLocalPlaylist = (id: string | undefined | null): boolean =>
  *  add to it (mirrors `is_mix` in state.rs). */
 export const isMixId = (id: string | undefined | null): boolean =>
 	!!id && id.replace(/^VL/, '').startsWith('RD');
+/** A mix YouTube extends for as long as it is asked, so nothing may wait for its last page. The
+ *  playlists YouTube's editors make (`RDCLAK…`) share the prefix and do end. */
+export const isEndlessMix = (id: string | undefined | null): boolean =>
+	isMixId(id) && !id!.replace(/^VL/, '').startsWith('RDCLAK');
 /** Anything with no YouTube item behind it: nothing to share, no radio, no account to save it to. */
 export const isLocalId = (id: string | undefined | null): boolean =>
 	!!id &&

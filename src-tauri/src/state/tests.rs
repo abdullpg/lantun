@@ -1497,15 +1497,15 @@ fn radio_puts_unheard_songs_first() {
 
 #[test]
 fn loudness_gain_moves_toward_the_target() {
-    // "As It Was" measures loudnessDb 7.77 ⇒ -6.23 LUFS, 0.77 dB over the -7 target.
-    assert_eq!(loudness_gain(Some(7.77)).map(|g| (g * 100.0).round()), Some(-77.0));
+    // "As It Was" is at -6.23 LUFS, 0.77 dB over what YouTube Music plays at.
+    assert_eq!(loudness_gain(Some(0.77)), Some(-0.77));
+    assert_eq!(loudness_gain(Some(5.0)), Some(-5.0));
     // Exactly on target gets no filter at all.
-    assert_eq!(loudness_gain(Some(7.0)), None);
-    // Quieter masters are lifted: "Shape of You" 6.35 ⇒ +0.65 dB.
-    assert_eq!(loudness_gain(Some(6.35)).map(|g| (g * 100.0).round()), Some(65.0));
-    // ...but by no more than the cap ("bad guy" 0.11 would want +6.89).
-    assert_eq!(loudness_gain(Some(0.11)), Some(MAX_BOOST_DB));
-    assert_eq!(loudness_gain(Some(-5.0)), Some(MAX_BOOST_DB));
+    assert_eq!(loudness_gain(Some(0.0)), None);
+    // Quieter masters are lifted: "Shape of You" is 0.65 dB under.
+    assert_eq!(loudness_gain(Some(-0.65)), Some(0.65));
+    // ...but by no more than the cap.
+    assert_eq!(loudness_gain(Some(-8.0)), Some(MAX_BOOST_DB));
     // Extreme loudness clamps at −24 dB.
     assert_eq!(loudness_gain(Some(40.0)), Some(-24.0));
     // No metadata → no filter.

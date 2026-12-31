@@ -12,7 +12,41 @@ left, and how to do the next sync without redoing the thinking.
 - **Leave** features that exist to move a person to upstream's app.
 - Versions, `productName` and the icon set stay Lantun's (`Cargo.toml`, `tauri.conf.json`, `Cargo.lock`).
 
-## Last engine sync: `upstream/master` `ca6876eb` (2.0.1, 2026-12-27)
+## Last check: `upstream/dev` `894cf92e` (2.1.0-beta.2 line, checked 2027-01-01)
+
+`crates/` here is split into many files where upstream keeps a few big ones, so fixes are ported by
+hand, one by one, with their tests.
+
+Taken: c5a2773b and b64d78d4 (cipher: one load at a time, request limits), 585e7aca (loudness
+reference per client), ed6f9b32 (skip during a crossfade swap), dee3fe2e and 19f997f3 (playlist add
+heals a stale sign-in; its room-history part does not apply), 5f028ea0 (one saved account per Google
+account; matched in Rust because the column is encrypted here), and the fix of upstream issue #1091
+(an endless mix is never walked to its last page), written against our UI.
+
+Not needed: 15efd51c (we have no joined-album preload).
+
+Still to look at, engine fixes first:
+
+| Commit | What it fixes |
+|---|---|
+| 0387fc66 | a refused session keep-alive blocks its own renewal (large change in boot.rs) |
+| 4156dffb, 21eb0850 | shuffle of a long playlist: any song first, the last click wins |
+| a83b5dfe | karaoke starts over after seeking back |
+| ab7c74ae | a late song search renames the playing video |
+| fea3fe0f | a linked device shows the wrong place in the song |
+| 95cf4e50 | editor: the reading under a word |
+| 196869cb | private-session songs stay off scrobbling (only with the private session feature) |
+| b0211b2d, 738857b8, a1e35c1b, 4a3ff127 | listen-together timing and member list (tied to the Friends protocol) |
+| 54d70b24, cae95067, 8a2ba504 | Linux/macOS: certificates, profile folder permissions, fonts |
+| 776d60d8 | Windows: capture of the mini player in OBS |
+
+New upstream features not taken (decide one by one): friends, private session, skipping non-music
+parts of videos, lyric translation, Takeout import, chapters, own-library search, rebindable keys.
+
+Open upstream issues worth checking here: #1083 (track notifications stack on Windows), #1064 (right
+click on a search result closes the list), #1102 (cursor in theater mode), #1094, #1096, #1098.
+
+## Previous engine sync: `upstream/master` `ca6876eb` (2.0.1, 2026-12-27)
 
 Upstream `master` became the native (GPUI) app: its `ui/` and Tauri shell are gone and the engine moved to
 `crates/core`. There is nothing to merge any more, only fixes to carry over by hand. The Tauri line lives on

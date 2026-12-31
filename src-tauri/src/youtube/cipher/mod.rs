@@ -117,6 +117,9 @@ pub struct CipherDeobfuscator {
     app: AppHandle,
     fetcher: PlayerJsFetcher,
     config: Arc<PlayerConfigStore>,
+    /// Serializes loads. Between prewarm and the first webview, keep just the config epoch and
+    /// player hash so the second step can reuse the same disk file.
+    building: Mutex<Option<(u64, String)>>,
     inner: Mutex<Inner>,
 }
 
@@ -125,6 +128,7 @@ impl CipherDeobfuscator {
         CipherDeobfuscator {
             fetcher: PlayerJsFetcher::new(app_data_dir),
             config,
+            building: Mutex::new(None),
             inner: Mutex::new(Inner::default()),
             app,
         }
@@ -154,15 +158,7 @@ impl CipherDeobfuscator {
         }
         // One self-heal retry: a stale player.js can silently produce a wrong signature. context/05.
         tracing::warn!(video_id, "decipher failed — refetching player.js and retrying once");
-        self.fetcher.invalidate();
-        {
-            let mut inner = self.inner.lock().await;
-            inner.analyzed = false; // force re-fetch + re-analysis
-            inner.discovered = false;
-            if let Some(b) = inner.bridge.take() {
-                let _ = b.destroy();
-            }
-        }
+        self.invalidate_player().await;
         self.try_deobfuscate(cipher).await
     }
 
@@ -224,16 +220,27 @@ impl CipherDeobfuscator {
     /// Returns true if something changed (caller may clear WEB_REMIX failure memory). context/05, 06.
     pub async fn on_stream_rejected(&self) -> bool {
         let table_changed = self.config.refresh_rate_limited().await;
-        self.fetcher.invalidate();
-        {
-            let mut inner = self.inner.lock().await;
-            inner.analyzed = false; // next ensure_analyzed rebuilds
-            inner.discovered = false;
-            if let Some(b) = inner.bridge.take() {
-                let _ = b.destroy();
-            }
-        }
+        self.invalidate_player().await;
         table_changed
+    }
+
+    /// Waits for a load in progress, so it can't write the old player back over the invalidation.
+    async fn invalidate_player(&self) {
+        let mut build = self.building.lock().await;
+        *build = None;
+        let mut inner = self.inner.lock().await;
+        self.fetcher.invalidate();
+        inner.analyzed = false; // next ensure_analyzed rebuilds
+        inner.discovered = false;
+        if let Some(b) = inner.bridge.take() {
+            let _ = b.destroy();
+        }
+    }
+
+    async fn needs_analysis(&self, epoch: u64, want_bridge: bool) -> bool {
+        let inner = self.inner.lock().await;
+        let bridge_ok = inner.bridge.as_ref().is_some_and(|b| b.exists());
+        inner.owes_work(epoch, want_bridge, bridge_ok)
     }
 
     /// Warm the player.js cache + analysis off the first-play path (context/04 §startup).
@@ -287,16 +294,18 @@ impl CipherDeobfuscator {
     /// the analysis alone satisfies `signature_timestamp`. Callers that only need STS pass `false`
     /// and never pay for a web process (see [`Self::prewarm`]).
     async fn ensure_analyzed(&self, want_bridge: bool) -> Result<(), String> {
+        // A cached timestamp can be read while someone else is building the webview.
+        if !self.needs_analysis(self.config.config_epoch(), want_bridge).await {
+            return Ok(());
+        }
+        let mut build = self.building.lock().await;
         let epoch = self.config.config_epoch();
-        {
-            let inner = self.inner.lock().await;
-            let bridge_ok = inner.bridge.as_ref().is_some_and(|b| b.exists());
-            if !inner.owes_work(epoch, want_bridge, bridge_ok) {
-                return Ok(());
-            }
+        if !self.needs_analysis(epoch, want_bridge).await {
+            return Ok(());
         }
         // Fetch player.js and look up its config — the only way in on the 2025+ players.
-        let player = self.fetcher.fetch().await.map_err(|e| e.to_string())?;
+        let prewarmed = build.take().filter(|(e, _)| *e == epoch).map(|(_, hash)| hash);
+        let player = self.fetcher.fetch(prewarmed).await.map_err(|e| e.to_string())?;
         let cfg = self.config.get(&player.hash);
         if cfg.is_none() {
             // Unknown player hash: pull the registries off the hot path. This run cannot decipher,
@@ -350,6 +359,7 @@ impl CipherDeobfuscator {
             inner.discovered = false;
             inner.unknown_player_at = None;
             tracing::info!(hash = player.hash, ?sts, "cipher: analysis complete (no webview)");
+            *build = Some((epoch, player.hash));
             return Ok(());
         }
 
