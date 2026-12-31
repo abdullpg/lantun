@@ -22,6 +22,9 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - A whole pile of bugs got squashed.
 - Updates download quietly; install them when you like.
 
+### Untuk kontributor
+- `ui/code-sync.mjs` v3: hanya membaca. Membungkus berkas yang dilacak git, bernomor baris, bisa dipotong (`--split`) atau dibatasi ke yang berubah (`--since`). Perintah `unpack` dibuang.
+
 ### Nama dan data
 - Sisa nama "limusic" di aplikasi sudah jadi "lantun". Saat pertama dibuka, data lama disalin sekali ke folder baru (`com.lantun.desktop`); folder lama dibiarkan. Siapkan ruang disk sebesar data lama.
 - Folder data dirapikan: database di `db/`, log di `logs/`. Cache, model karaoke, dan unduhan update pindah ke folder lokal (`%LOCALAPPDATA%`), jadi tidak ikut profil roaming.
