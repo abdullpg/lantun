@@ -144,9 +144,10 @@
 				</div>
 			</div>
 		{/if}
-		<div class="flex min-h-0 flex-1 justify-center gap-2 self-stretch py-1">
+		<div class="flex min-h-0 flex-1 justify-center gap-3 self-stretch py-1">
 			<p data-rail-info class="min-h-0 w-5 rotate-180 truncate text-sm font-medium text-muted-foreground [writing-mode:vertical-rl]">
 				{playback.now?.title ?? t('player.not_playing')}
+				{#if playback.now?.artists}<span class="font-normal opacity-70"> · {playback.now.artists}</span>{/if}
 			</p>
 			{#if playback.now}<SeekBar bare />{/if}
 		</div>

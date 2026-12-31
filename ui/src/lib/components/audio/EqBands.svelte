@@ -5,7 +5,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import Knob from './Knob.svelte';
 	import { prepare } from './meterdraw';
-	import { EQ_LIMITS, fmtDb, fmtFreq, type EqBand, type EqState, type EqType } from '$lib/audio/eq-curve';
+	import { EQ_LIMITS, fmtFreq, signedDb, typedNumber, type EqBand, type EqState, type EqType } from '$lib/audio/eq-curve';
 	import type { Param } from '$lib/audio/rack';
 	import { t } from '$lib/i18n.svelte';
 	import { subscribeSpectrum, viz } from '$lib/audio/spectrum.svelte';
@@ -122,7 +122,6 @@
 	const GAIN: Param = { key: 'g', label: 'gain', unit: 'dB', min: L.gMin, max: L.gMax, step: 0.1, def: 0 };
 	const SCALE = [24, 12, 0, -12, -24];
 	const hasGain = (b: EqBand) => b.type === 'peak' || b.type === 'lowshelf' || b.type === 'highshelf';
-	const db1 = (g: number) => (Math.round(g * 10) / 10 || 0).toFixed(1);
 	const short = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
 	const REGIONS = [[60, 'sub'], [250, 'bass'], [500, 'low_mid'], [2000, 'mid'], [4000, 'high_mid'], [6000, 'presence'], [Infinity, 'air']] as const;
 	const about = (f: number) => `${fmtFreq(f)} · ${t(`audio.regions.${REGIONS.find(([below]) => f < below)![1]}`)}`;
@@ -150,13 +149,13 @@
 	<div class="relative flex w-max min-w-full shrink-0" bind:this={strip}>
 		<canvas bind:this={canvas} class="pointer-events-none absolute inset-0 h-full w-full text-primary" aria-hidden="true"></canvas>
 		<div class="sticky left-0 z-10 flex w-8 shrink-0 flex-col border-r bg-card py-2 text-[10px] tabular-nums text-muted-foreground" aria-hidden="true">
-			<div class="h-9"></div>
+			<div class="h-9 pr-1 text-right leading-4">dB</div>
 			<div class="relative my-2 min-h-0 flex-1">
 				{#each SCALE as db (db)}
-					<span class="absolute right-1 -translate-y-1/2" style="top:{top(db)}%">{db > 0 ? `+${db}` : db}</span>
+					<span class="absolute right-1 -translate-y-1/2" style="top:{top(db)}%">{db > 0 ? `+${db}` : db < 0 ? `−${-db}` : db}</span>
 				{/each}
 			</div>
-			<div class="h-4 text-right leading-4">dB</div>
+			<div class="h-4"></div>
 			<div class="h-4"></div>
 		</div>
 
@@ -176,28 +175,31 @@
 				</div>
 				<div bind:this={faders[i]} class="relative my-2 min-h-0 w-full flex-1 {b.on ? '' : 'opacity-40'}">
 					<span class="pointer-events-none absolute left-1/2 top-1/2 h-px w-8 -translate-x-1/2 bg-foreground/25" aria-hidden="true"></span>
+					<!-- half way up and down, where ±12 dB sit -->
+					{#each ['25%', '75%'] as at (at)}
+						<span class="pointer-events-none absolute left-1/2 h-px w-5 -translate-x-1/2 bg-foreground/10" style="top:{at}" aria-hidden="true"></span>
+					{/each}
 					{#if hasGain(b)}
-						<Knob fader p={GAIN} label="{fmtFreq(b.f)}, {t('audio.params.gain')}" value={b.g} onChange={(g) => onEdit(i, { g })} />
+						<Knob fader active={picked === i} p={GAIN} label="{fmtFreq(b.f)}, {t('audio.params.gain')}" value={b.g} onChange={(g) => onEdit(i, { g })} />
 					{/if}
 				</div>
 				{#if picked === i && hasGain(b)}
 					<input
-						type="number"
-						class="h-4 w-full min-w-0 [appearance:textfield] rounded bg-foreground/10 text-center text-xs leading-4 font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none"
-						min={L.gMin}
-						max={L.gMax}
-						step="0.1"
-						value={db1(b.g)}
+						type="text"
+						inputmode="decimal"
+						class="h-4 w-full min-w-0 rounded bg-foreground/10 text-center text-xs leading-4 font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						value={signedDb(b.g)}
 						aria-label="{fmtFreq(b.f)}, {t('audio.params.gain')} (dB)"
 						onchange={(e) => {
 							const el = e.currentTarget;
-							if (Number.isFinite(el.valueAsNumber)) onEdit(i, { g: el.valueAsNumber });
-							else el.value = String(+b.g.toFixed(1));
+							const g = typedNumber(el.value);
+							if (Number.isFinite(g)) onEdit(i, { g }); // clamped there
+							el.value = signedDb(Number.isFinite(g) ? Math.min(L.gMax, Math.max(L.gMin, g)) : b.g);
 						}}
 					/>
 				{:else}
 					<span class="h-4 text-xs font-medium leading-4 tabular-nums {b.g && hasGain(b) ? 'text-foreground' : 'text-muted-foreground'}">
-						{hasGain(b) ? `${+db1(b.g) > 0 ? '+' : ''}${db1(b.g)}` : '–'}
+						{hasGain(b) ? signedDb(b.g) : '–'}
 					</span>
 				{/if}
 				<span class="h-4 text-[10px] font-bold leading-4 text-primary">
@@ -216,7 +218,7 @@
 				title={t('audio.add_band')}
 				onclick={onAdd}
 			>
-				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" />
+				<span class="flex size-7 items-center justify-center rounded-lg border border-dashed"><HugeiconsIcon icon={Add01Icon} class="h-4 w-4" /></span>
 			</button>
 		{/if}
 	</div>
@@ -224,7 +226,7 @@
 
 <div class="mt-3 flex shrink-0 flex-wrap items-stretch gap-3" data-keeps-focus>
 	{#if band}
-		<fieldset class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2">
+		<fieldset class="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card px-3 py-2">
 			<legend class="sr-only">{t('audio.band_n', { n: picked + 1 })}</legend>
 			<div class="flex flex-col gap-2">
 				<div class="flex items-center gap-1">
@@ -251,6 +253,8 @@
 					</button>
 				</div>
 			</div>
+			<!-- one row, labels on one line -->
+			<div class="flex flex-wrap items-start gap-3">
 			{#if parametric}
 				<div class="flex flex-col gap-1">
 					<span class="text-xs font-medium text-muted-foreground">{t('audio.type')}</span>
@@ -277,6 +281,7 @@
 					<Knob p={Q} label={t('audio.params.q')} value={band.q} onChange={(q) => onEdit(picked, { q })} />
 				{/if}
 			</div>
+			</div>
 			{#if parametric}
 				<button
 					type="button"
@@ -290,7 +295,9 @@
 			{/if}
 		</fieldset>
 	{/if}
-	<div class="flex items-center gap-1 rounded-xl border bg-card px-2 py-2">
-		{@render tone()}
+	<!-- named, so it isn't read as belonging to the picked band -->
+	<div class="flex flex-col justify-center rounded-xl border bg-card px-2 py-1" role="group" aria-labelledby="eq-tone">
+		<span id="eq-tone" class="px-1 text-[11px] font-semibold text-muted-foreground">{t('audio.whole_signal')}</span>
+		<div class="flex items-center gap-1">{@render tone()}</div>
 	</div>
 </div>

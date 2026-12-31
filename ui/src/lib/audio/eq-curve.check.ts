@@ -1,5 +1,5 @@
 // Self-check for `eq-curve.ts`: `node --experimental-strip-types ui/src/lib/audio/eq-curve.check.ts`
-import { ISO_31, biquad, clampBand, curve, dbToY, fmtDb, fmtFreq, freqToX, graphicBands, legacyToState, responseDb, xToFreq, yToDb, type EqBand, type EqState } from './eq-curve.ts';
+import { ISO_31, biquad, clampBand, curve, dbToY, fmtDb, fmtFreq, freqToX, graphicBands, legacyToState, responseDb, signedDb, typedNumber, xToFreq, yToDb, type EqBand, type EqState } from './eq-curve.ts';
 
 function ok(cond: boolean, what: string) {
 	if (!cond) throw new Error(`broken: ${what}`);
@@ -63,4 +63,6 @@ near(freqToX(20000, 100), 100, 1e-9, 'x of 20 kHz');
 near(yToDb(dbToY(7, 200, 12), 200, 12), 7, 1e-9, 'y/db roundtrip');
 ok(dbToY(12, 200, 12) === 0 && dbToY(-12, 200, 12) === 200, 'y ends');
 ok(fmtFreq(1000) === '1 kHz' && fmtFreq(63) === '63 Hz' && fmtDb(3) === '+3.0 dB' && fmtDb(NaN) === '–', 'formatting');
+ok(signedDb(1) === '+1.0' && signedDb(-1.34) === '−1.3' && signedDb(-0.01) === '0.0', 'gain sign');
+ok(typedNumber('−1,5') === -1.5 && typedNumber('+2') === 2 && Number.isNaN(typedNumber('')), 'typed gain');
 console.log('ok');

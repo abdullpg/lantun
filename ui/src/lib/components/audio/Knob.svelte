@@ -2,6 +2,7 @@
 	// One number of the rack as a rotary control, with `bar` as a vertical level, or with `fader` as a
 	// bare fader that fills the height it is given. Drag up and down (Shift for fine), wheel over it,
 	// arrow keys, double-click for the default, or type under it.
+	import { signedDb, typedNumber } from '$lib/audio/eq-curve';
 	import { clampTo, fromPos, toPos, type Param } from '$lib/audio/rack';
 	import { scrolling } from '$lib/system/scrolling';
 
@@ -12,12 +13,18 @@
 		onChange,
 		bar = false,
 		fader = false,
+		active = false,
 		hint
-	}: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean; fader?: boolean; hint?: string } = $props();
+	}: { p: Param; label: string; value: number; onChange: (v: number) => void; bar?: boolean; fader?: boolean; active?: boolean; hint?: string } = $props();
 
 	const scale = $derived(p.scale ?? 1);
 	const shown = (v: number) => +(v * scale).toFixed(p.scale ? 0 : p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0);
+	const db = $derived(p.unit === 'dB');
+	const text = $derived(db ? signedDb(value) : String(shown(value)));
 	const pos = $derived(toPos(p, value));
+	// A control that goes both ways (balance, gain) fills from its zero, not from the left end.
+	const bipolar = $derived(p.min < 0 && p.max > 0);
+	const zero = $derived(bipolar ? toPos(p, 0) : 0);
 
 	// The dial sweeps 270 degrees, open at the bottom.
 	const R = 18;
@@ -25,7 +32,7 @@
 		const a = (135 + turn * 270) * (Math.PI / 180);
 		return `${(24 + R * Math.cos(a)).toFixed(2)} ${(24 + R * Math.sin(a)).toFixed(2)}`;
 	};
-	const arc = (to: number) => `M ${at(0)} A ${R} ${R} 0 ${to * 270 > 180 ? 1 : 0} 1 ${at(to)}`;
+	const arc = (from: number, to: number) => `M ${at(from)} A ${R} ${R} 0 ${(to - from) * 270 > 180 ? 1 : 0} 1 ${at(to)}`;
 
 	const set = (next: number) => {
 		const v = fromPos(p, Math.min(1000, Math.max(0, next)));
@@ -78,8 +85,9 @@
 
 	function typed(e: Event & { currentTarget: HTMLInputElement }) {
 		const el = e.currentTarget;
-		if (Number.isFinite(el.valueAsNumber)) onChange(clampTo(p, el.valueAsNumber / scale));
-		el.value = String(shown(value));
+		const typedValue = typedNumber(el.value);
+		if (Number.isFinite(typedValue)) onChange(clampTo(p, typedValue / scale));
+		el.value = text;
 	}
 </script>
 
@@ -110,8 +118,8 @@
 			style="bottom:{Math.min(pos, toPos(p, p.def)) / 10}%;height:{Math.abs(pos - toPos(p, p.def)) / 10}%"
 		></span>
 		<span
-			class="absolute left-1/2 h-3.5 w-7 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-primary bg-card shadow-sm group-hover:bg-primary/20"
-			style="bottom:{pos / 10}%"><span class="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary"></span></span
+			class="absolute left-1/2 h-3.5 w-7 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-primary shadow-sm {active ? 'bg-primary' : 'bg-card group-hover:bg-primary/20'}"
+			style="bottom:{pos / 10}%"><span class="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full {active ? 'bg-primary-foreground' : 'bg-primary'}"></span></span
 		>
 	</div>
 {:else}
@@ -138,28 +146,33 @@
 	>
 		{#if bar}
 			<div class="relative h-32 w-5 overflow-hidden rounded-md border bg-background">
-				<div class="absolute inset-0 origin-bottom bg-primary/70" style="transform:scaleY({pos / 1000})"></div>
+				<div class="absolute inset-x-0 bg-primary/70" style="bottom:{Math.min(pos, zero) / 10}%;height:{Math.abs(pos - zero) / 10}%"></div>
+				{#if bipolar}<div class="absolute inset-x-0 h-px bg-foreground/40" style="bottom:{zero / 10}%"></div>{/if}
 			</div>
 		{:else}
 			<svg viewBox="0 0 48 48" class="size-14" aria-hidden="true">
-				<path d={arc(1)} fill="none" class="stroke-foreground/15" stroke-width="4" stroke-linecap="round" />
-				{#if pos > 0}
-					<path d={arc(pos / 1000)} fill="none" class="stroke-primary" stroke-width="4" stroke-linecap="round" />
+				<path d={arc(0, 1)} fill="none" class="stroke-foreground/15" stroke-width="4" stroke-linecap="round" />
+				{#if pos !== zero}
+					<path d={arc(Math.min(pos, zero) / 1000, Math.max(pos, zero) / 1000)} fill="none" class="stroke-primary" stroke-width="4" stroke-linecap="round" />
+				{/if}
+				{#if bipolar}
+					<circle cx={at(zero / 1000).split(' ')[0]} cy={at(zero / 1000).split(' ')[1]} r="1.5" class="fill-foreground/60" />
 				{/if}
 				<circle cx="24" cy="24" r="11" class="fill-foreground/10" />
 				<line x1="24" y1="24" x2="24" y2="14" class="stroke-foreground" stroke-width="2.5" stroke-linecap="round" transform="rotate({-135 + (pos / 1000) * 270} 24 24)" />
 			</svg>
 		{/if}
 	</div>
-	<span class="flex w-full items-baseline justify-center gap-0.5 rounded-md focus-within:ring-2 focus-within:ring-ring/50">
+	<span class="flex w-full items-baseline justify-center rounded-md focus-within:ring-2 focus-within:ring-ring/50 {p.unit === '%' ? '' : 'gap-0.5'}">
 		<input
-			type="number"
+			type={db ? 'text' : 'number'}
+			inputmode="decimal"
 			class="min-w-0 [appearance:textfield] bg-transparent text-right text-xs tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none"
-			style="width:{String(shown(value)).length + 0.5}ch"
+			style="width:{text.length + (p.unit === '%' ? 0 : 0.5)}ch"
 			min={shown(p.min)}
 			max={shown(p.max)}
 			step={+(p.step * scale).toFixed(2)}
-			value={shown(value)}
+			value={text}
 			aria-label={p.unit ? `${label} (${p.unit})` : label}
 			onchange={typed}
 		/>

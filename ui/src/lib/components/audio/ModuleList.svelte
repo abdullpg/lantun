@@ -140,26 +140,29 @@
 			>
 				<HugeiconsIcon icon={PowerIcon} class="h-4 w-4" />
 			</button>
-			<button
-				type="button"
-				class="{icon} {extra}"
-				disabled={i === 0}
-				aria-label={t('audio.move_up', { name })}
-				title={t('audio.move_up', { name })}
-				onclick={() => onMove(i, i - 1)}
-			>
-				<HugeiconsIcon icon={ArrowUp01Icon} class="h-4 w-4" />
-			</button>
-			<button
-				type="button"
-				class="{icon} {extra}"
-				disabled={i === modules.length - 1}
-				aria-label={t('audio.move_down', { name })}
-				title={t('audio.move_down', { name })}
-				onclick={() => onMove(i, i + 1)}
-			>
-				<HugeiconsIcon icon={ArrowDown01Icon} class="h-4 w-4" />
-			</button>
+			<!-- nothing to reorder with one effect -->
+			{#if modules.length > 1}
+				<button
+					type="button"
+					class="{icon} {extra}"
+					disabled={i === 0}
+					aria-label={t('audio.move_up', { name })}
+					title={t('audio.move_up', { name })}
+					onclick={() => onMove(i, i - 1)}
+				>
+					<HugeiconsIcon icon={ArrowUp01Icon} class="h-4 w-4" />
+				</button>
+				<button
+					type="button"
+					class="{icon} {extra}"
+					disabled={i === modules.length - 1}
+					aria-label={t('audio.move_down', { name })}
+					title={t('audio.move_down', { name })}
+					onclick={() => onMove(i, i + 1)}
+				>
+					<HugeiconsIcon icon={ArrowDown01Icon} class="h-4 w-4" />
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="{icon} {extra} hover:!text-destructive"

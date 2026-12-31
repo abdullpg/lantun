@@ -2761,6 +2761,7 @@
 	},
 	"audio": {
 		"compare": "Tahan untuk bandingkan",
+		"whole_signal": "Semua band",
 		"compare_hint": "Selama ditahan, kamu mendengar suara tanpa efek apa pun.",
 		"undo": "Urungkan",
 		"removed": "Efek dihapus",

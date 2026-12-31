@@ -2819,6 +2819,7 @@
 	},
 	"audio": {
 		"compare": "Hold to compare",
+		"whole_signal": "Whole signal",
 		"compare_hint": "While held, you hear the sound without any effects.",
 		"undo": "Undo",
 		"removed": "Effect removed",

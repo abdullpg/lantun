@@ -729,7 +729,7 @@
 							{/if}
 							{#if eqShown !== 'simple'}
 								<ParamField
-									class="w-16"
+									inline
 									p={COUNT}
 									label={t('audio.bands')}
 									value={module.params.bands.length}
@@ -755,7 +755,7 @@
 								</Button>
 							{:else}
 								<Select.Root type="single" value={current ? presetId(current) : ''} onValueChange={pick}>
-									<Select.Trigger size="sm" class="w-56" aria-label={t('audio.preset_label')}>
+									<Select.Trigger size="sm" class="w-56 rounded-full" aria-label={t('audio.preset_label')}>
 										<span class="truncate"><span class="text-muted-foreground">{t('audio.preset_label')}:</span> {current ? presetLabel(current) : t('audio.custom')}</span>
 									</Select.Trigger>
 									<Select.Content>
@@ -769,11 +769,11 @@
 										{/each}
 									</Select.Content>
 								</Select.Root>
-								<Button variant="outline" size="sm" onclick={openSave}>{t('audio.save_as')}</Button>
+								<Button variant="outline" size="sm" class="rounded-full" onclick={openSave}>{t('audio.save_as')}</Button>
 							{/if}
 							<Popover.Root bind:open={menuOpen}>
 								<Popover.Trigger
-									class="flex size-8 cursor-pointer items-center justify-center rounded-md border text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									class="flex size-8 cursor-pointer items-center justify-center rounded-full border text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 									aria-label={t('audio.more')}
 									title={t('audio.more')}
 								>

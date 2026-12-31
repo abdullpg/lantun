@@ -36,16 +36,18 @@
 	let said = $state.raw(still());
 
 	const pct = (db: number) => Math.min(1, Math.max(0, 1 - db / FLOOR));
-	const whole = (db: number) => (db <= FLOOR ? '−∞' : Math.round(db).toString().replace('-', '−'));
+	// -90 is `quiet()`, no reading yet: the same dash the loudness rows show.
+	const whole = (db: number) => (db <= -90 ? '–' : db <= FLOOR ? '−∞' : Math.round(db).toString().replace('-', '−'));
 	const one = (v: number, floor = -70) => (v <= floor ? '−∞' : v.toFixed(1).replace('-', '−'));
 
+	// `mark`: the level worth aiming at or staying under, ticked on the bar.
 	const ROWS = [
-		{ key: 'momentary', at: 0, lo: -60, hi: 0, unit: 'LUFS' },
-		{ key: 'shortterm', at: 1, lo: -60, hi: 0, unit: 'LUFS' },
-		{ key: 'integrated', at: 2, lo: -60, hi: 0, unit: 'LUFS' },
-		{ key: 'range', at: 3, lo: 0, hi: 30, unit: 'LU' },
-		{ key: 'tp_left', at: 4, lo: -60, hi: 3, unit: 'dBTP' },
-		{ key: 'tp_right', at: 5, lo: -60, hi: 3, unit: 'dBTP' }
+		{ key: 'momentary', at: 0, lo: -60, hi: 0, unit: 'LUFS', mark: -14 },
+		{ key: 'shortterm', at: 1, lo: -60, hi: 0, unit: 'LUFS', mark: -14 },
+		{ key: 'integrated', at: 2, lo: -60, hi: 0, unit: 'LUFS', mark: -14 },
+		{ key: 'range', at: 3, lo: 0, hi: 30, unit: 'LU', mark: null },
+		{ key: 'tp_left', at: 4, lo: -60, hi: 3, unit: 'dBTP', mark: 0 },
+		{ key: 'tp_right', at: 5, lo: -60, hi: 3, unit: 'dBTP', mark: 0 }
 	] as const;
 
 	let metersRoot: HTMLDivElement | undefined = $state();
@@ -106,11 +108,19 @@
 		const { ctx, w, h } = g;
 		const columns = w >= 440 ? 2 : 1;
 		const perColumn = ROWS.length / columns;
-		const cell = (w - (columns - 1) * 16) / columns;
+		const gap = 40;
+		const cell = (w - (columns - 1) * gap) / columns;
 		ctx.font = `500 12px ${font}`;
 		ctx.textBaseline = 'middle';
+		if (columns === 2) {
+			// keeps "LUFS" of one column from reading as one word with the next one's label
+			ctx.fillStyle = ink;
+			ctx.globalAlpha = 0.15;
+			ctx.fillRect(cell + gap / 2, 4, 1, h - 8);
+			ctx.globalAlpha = 1;
+		}
 		ROWS.forEach((row, i) => {
-			const x = (i % columns) * (cell + 16);
+			const x = (i % columns) * (cell + gap);
 			const y = (Math.floor(i / columns) + 0.5) * (h / perColumn);
 			const value = levels.loudness?.[row.at];
 			ctx.textAlign = 'left';
@@ -126,6 +136,11 @@
 			ctx.fillStyle = accent;
 			if (filled > 1) bar(ctx, from, y - 4, filled, 8, 3);
 			ctx.fillStyle = ink;
+			if (row.mark !== null && span > 0) {
+				ctx.globalAlpha = 0.5;
+				ctx.fillRect(from + ((row.mark - row.lo) / (row.hi - row.lo)) * span, y - 6, 1, 12);
+				ctx.globalAlpha = 1;
+			}
 			ctx.textAlign = 'right';
 			const quietest = row.at === 3 ? -1 : -70;
 			const shown = read.loudness ? one(rowText[i].to(read.loudness[row.at], quietest, now), quietest) : '–';

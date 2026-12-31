@@ -22,6 +22,12 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - A whole pile of bugs got squashed.
 - Updates download quietly; install them when you like.
 
+### Halaman Audio
+- Knob dua arah (balance, bass, treble, gain) terisi dari tengah, dengan titik di posisi nol.
+- Angka gain ditulis sama di semua tempat (`+0.8`, `−1.3`, `0.0`). Meter tanpa sinyal menampilkan `–`.
+- Meter loudness punya pemisah kolom dan tanda −14 LUFS / 0 dBTP. Slider EQ punya garis ±12 dB, dan band terpilih lebih jelas.
+- Balance, Bass, dan Treble diberi judul "Whole signal". "Bands" sebaris dengan kontrol lain. Panah urutan hilang kalau efeknya cuma satu.
+
 ### Untuk kontributor
 - `ui/code-sync.mjs` v3: hanya membaca. Membungkus berkas yang dilacak git, bernomor baris, bisa dipotong (`--split`) atau dibatasi ke yang berubah (`--since`). Perintah `unpack` dibuang.
 

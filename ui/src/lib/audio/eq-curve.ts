@@ -164,4 +164,11 @@ export function legacyToState(bands10: number[]): EqState {
 }
 
 export const fmtFreq = (f: number) => (!Number.isFinite(f) ? '–' : f >= 1000 ? `${+(f / 1000).toFixed(f >= 10000 ? 1 : 2)} kHz` : `${+f.toFixed(1)} Hz`);
-export const fmtDb = (db: number) => (!Number.isFinite(db) ? '–' : `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toFixed(1)} dB`);
+/** A gain as every control writes it: `+0.8`, `−1.3`, `0.0`. */
+export const signedDb = (db: number) => {
+	const v = Math.round(db * 10) / 10 || 0;
+	return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
+};
+export const fmtDb = (db: number) => (!Number.isFinite(db) ? '–' : `${signedDb(db)} dB`);
+/** What someone typed into a gain box: a comma, a `+` or a real minus sign are all fine. */
+export const typedNumber = (text: string) => Number.parseFloat(text.replace('−', '-').replace(',', '.'));

@@ -9,6 +9,7 @@
 		value,
 		onChange,
 		slider = false,
+		inline = false,
 		disabled = false,
 		class: className = ''
 	}: {
@@ -17,6 +18,8 @@
 		value: number;
 		onChange: (v: number) => void;
 		slider?: boolean;
+		/** `Bands: 31` as one pill, for a toolbar row. */
+		inline?: boolean;
 		disabled?: boolean;
 		class?: string;
 	} = $props();
@@ -32,8 +35,8 @@
 	}
 </script>
 
-<div class="{slider ? 'grid grid-cols-[7rem_minmax(0,1fr)_7.5rem] items-center gap-3' : 'flex flex-col gap-1'} {className}">
-	<span class="truncate text-xs font-medium text-muted-foreground">{label}</span>
+<div class="{slider ? 'grid grid-cols-[7rem_minmax(0,1fr)_7.5rem] items-center gap-3' : inline ? 'flex h-8 items-center gap-1 rounded-full bg-foreground/[0.07] pl-3' : 'flex flex-col gap-1'} {className}">
+	<span class="truncate text-xs font-medium text-muted-foreground">{label}{inline ? ':' : ''}</span>
 	{#if slider}
 		<Slider
 			type="single"
@@ -51,13 +54,13 @@
 		/>
 	{/if}
 	<span
-		class="flex h-8 items-center gap-1 rounded-md border border-input bg-background px-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 {disabled
-			? 'opacity-50'
-			: ''}"
+		class="flex h-8 items-center gap-1 px-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 {inline
+			? 'w-12 rounded-full'
+			: 'rounded-md border border-input bg-background'} {disabled ? 'opacity-50' : ''}"
 	>
 		<input
 			type="number"
-			class="w-full min-w-0 bg-transparent text-sm tabular-nums outline-none"
+			class="w-full min-w-0 bg-transparent text-sm tabular-nums outline-none {inline ? '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none' : ''}"
 			min={shown(p.min)}
 			max={shown(p.max)}
 			step={+(p.step * scale).toFixed(2)}
