@@ -1,14 +1,10 @@
 /* Corners, type, contrast over the rain and Windows contrast themes. */
 
 /* --- Corners and type -----------------------------------------------------------------------------
-   Rounded corners, not pills, on chips, segmented controls, pinned bars and the settings sheet.
-   Round things (play, avatars, switches) stay round. */
-html .seg,
-html .seg :is(button, a, [role='tab']),
-html [data-marks] > :is(button, a, [role='tab']).rounded-full,
-html .float-bar,
-html [data-stuck] {
-	border-radius: 0.625rem;
+   Chips, segmented controls and pinned bars are capsules, like the titlebar. The page is a panel as
+   round as the ones beside it. */
+html [data-app-main] {
+	border-radius: 1.25rem;
 }
 html [data-slot='dialog-content'] {
 	border-radius: 1rem;
