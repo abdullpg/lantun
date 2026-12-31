@@ -217,15 +217,12 @@ html.chromium:not([data-glass='off']) :is(.bg-popover:not([data-slot='dialog-con
 	backdrop-filter: var(--ios-blur-lg);
 }
 html.chromium:not([data-glass='off']) :is(.float-bar, [data-stuck]) {
-	background:
-		linear-gradient(
-			180deg,
-			color-mix(in oklab, var(--foreground) 9%, transparent),
-			color-mix(in oklab, var(--foreground) 3.5%, transparent) 34%,
-			color-mix(in oklab, var(--foreground) 2.5%, transparent)
-		),
-		color-mix(in oklab, var(--background) 68%, transparent);
-	backdrop-filter: blur(24px) saturate(1.8);
+	/* One flat pane: no sheen, so the blur is what reads. */
+	background: color-mix(in oklab, var(--background) 55%, transparent);
+	backdrop-filter: blur(28px) saturate(1.5);
+	box-shadow:
+		inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent),
+		0 10px 28px rgb(0 0 0 / 0.22);
 }
 
 /* Nobody can see the window (tray or minimized, setWindowVisible): hold every CSS animation. */

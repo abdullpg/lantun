@@ -20,7 +20,12 @@
 					? 'home.good_afternoon'
 					: 'home.good_evening';
 	const name = $derived(auth.account?.name?.split(' ')[0]);
-	const lines = $derived(name ? [`${t(daypartKey)},`, name] : twoTone(t(daypartKey)));
+	// A translation may hold several wordings split by `|`; the day picks one.
+	const greeting = $derived.by(() => {
+		const all = t(daypartKey).split('|');
+		return all[mounted.getDate() % all.length];
+	});
+	const lines = $derived(name ? [`${greeting},`, name] : twoTone(greeting));
 	const dateLine = $derived(
 		new Intl.DateTimeFormat(tagOf(currentLocale.id), {
 			weekday: 'long',

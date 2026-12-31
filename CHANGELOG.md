@@ -7,6 +7,8 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 **Warna dari sampul, mesin Tauri dan Svelte yang lebih baru, dan sederet bug yang dibereskan**
 
 ### Tampilan
+- Sapaan di Beranda lebih santai dan berganti-ganti per hari; kartu masuk dengan blur gerak tipis, dan saat satu kartu disorot, tetangganya sedikit mengabur.
+- Chip, tombol, dan bar tempel seragam berbentuk kapsul; bar tempel jadi kaca buram yang rata, dan chip yang tidak dipilih polos.
 - Warna sampul dipilih dengan algoritma Material. Tema Material memakai peran warna M3 asli, dan di tema lain kartu serta sidebar ikut bernuansa sampul.
 - Setelan "latar sendiri" untuk lirik kinetik dihapus karena sudah tidak berpengaruh; "latar hidup" sekarang selalu terlihat.
 

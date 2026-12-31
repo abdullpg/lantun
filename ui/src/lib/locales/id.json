@@ -418,11 +418,11 @@
 		"link_drop": "Lepaskan link di sini"
 	},
 	"home": {
-		"good_morning": "Selamat pagi",
-		"good_afternoon": "Selamat siang",
-		"good_evening": "Selamat sore",
+		"good_morning": "Pagi yang pelan|Selamat pagi|Semangat paginya",
+		"good_afternoon": "Jeda dulu yuk|Halo lagi|Lanjut dengerin",
+		"good_evening": "Selamat malam|Waktunya santai|Malam masih panjang",
 		"good_night": "Selamat malam",
-		"late_night": "Masih melek",
+		"late_night": "Belum tidur nih|Masih melek|Begadang lagi",
 		"forgotten_favourites": "Favorit yang terlupakan",
 		"familiar_artists": "Artis yang dikenal",
 		"live_now": "Live sekarang",

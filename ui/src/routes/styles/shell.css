@@ -47,7 +47,7 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 /* A track list's column names sit below the pinned title, on their own ground. */
 [data-under-title] [data-columns] {
 	top: 3.75rem;
-	border-radius: 0.625rem;
+	border-radius: 9999px;
 	background: color-mix(in oklab, var(--popover) 96%, transparent);
 }
 
@@ -57,10 +57,16 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	transition:
 		translate calc(var(--dur-slow) * 1.25) var(--ease-out),
 		scale var(--dur-base) var(--ease-spring),
+		filter calc(var(--dur-slow) * 1.25) ease,
 		background-color calc(var(--dur-slow) * 1.25) ease;
 }
 [data-card]:hover {
 	translate: 0 -4px;
+}
+/* A shallow depth of field along a shelf: the card under the pointer stays sharp. Chromium at full
+   motion only, and off with the Glass switch: each softened card is a filtered layer. */
+html.chromium:not([data-glass='off'], [data-motion='calm'], [data-motion='off']) .rail:has([data-card]:hover) [data-card]:not(:hover) {
+	filter: blur(1.2px) brightness(0.85);
 }
 /* No box around a card: the cover carries it, with a hairline edge whose top catches the light
    under the pointer. A painted overlay faded by opacity, so hovering repaints no shadow. */
@@ -213,10 +219,15 @@ html[data-glass='off'] :is(.float-bar, [data-stuck]) {
 	animation: reveal-up var(--dur-enter) var(--ease-out) backwards;
 	animation-delay: calc(min(var(--i, 6), 6) * var(--step) * 0.75);
 }
+/* The blur on the way up reads as motion blur. --rise-blur is set for Chromium only. */
+html.chromium {
+	--rise-blur: 6px;
+}
 @keyframes reveal-up {
 	from {
 		opacity: 0;
 		translate: 0 calc(18px * var(--motion-k, 1));
+		filter: blur(calc(var(--rise-blur, 0px) * var(--motion-k, 1)));
 	}
 }
 @keyframes rise-in {

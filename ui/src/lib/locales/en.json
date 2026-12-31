@@ -418,11 +418,11 @@
 		"link_drop": "Drop the link here"
 	},
 	"home": {
-		"good_morning": "Good morning",
-		"good_afternoon": "Good afternoon",
-		"good_evening": "Good evening",
+		"good_morning": "Good morning|Easy does it|Morning tunes",
+		"good_afternoon": "Good afternoon|Back for more|Take five",
+		"good_evening": "Good evening|Time to unwind|Evening tunes",
 		"good_night": "Good night",
-		"late_night": "Late night",
+		"late_night": "Still up|Night owl hours|One more song",
 		"forgotten_favourites": "Forgotten favourites",
 		"familiar_artists": "Familiar Artists",
 		"live_now": "Live now",

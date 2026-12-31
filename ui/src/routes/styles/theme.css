@@ -495,7 +495,8 @@ html [data-slot='input']:focus-visible {
 }
 
 html [data-slot='button'] {
-	border-radius: 0.625rem;
+	/* Capsules, like the chips and pinned bars around them. */
+	border-radius: 9999px;
 	transition:
 		background-color var(--dur-base) ease,
 		color 150ms ease,

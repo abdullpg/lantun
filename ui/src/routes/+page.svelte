@@ -88,7 +88,7 @@
 		`flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium transition-colors ${
 			active
 				? 'font-semibold text-foreground'
-				: 'bg-foreground/[0.08] text-foreground/90 hover:bg-foreground/[0.14] hover:text-foreground'
+				: 'text-foreground/80 hover:bg-foreground/10 hover:text-foreground'
 		}`;
 
 	const showChips = $derived(chips.length > 0 && (personal.home.chips || !!selected));
@@ -342,7 +342,7 @@
 			onclick={() => (editing = true)}
 			title={chipRow ? t('home.edit_home') : undefined}
 			aria-label={chipRow ? t('home.edit_home') : undefined}
-			class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground/8 text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground {chipRow
+			class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground {chipRow
 				? 'w-9'
 				: 'pl-3 pr-3.5 text-sm font-medium'}"
 		>
