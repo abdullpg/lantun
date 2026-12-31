@@ -83,6 +83,17 @@ static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::n
 pub fn run() {
     prepare_process();
 
+    // The whole UI is drawn by WebView2: without it there'd be nothing to see, so say that and
+    // offer to get it. `LANTUN_NO_WEBVIEW2` shows the screen in a debug build, installing nothing.
+    #[cfg(windows)]
+    {
+        let pretend = cfg!(debug_assertions) && std::env::var_os("LANTUN_NO_WEBVIEW2").is_some();
+        let check = || tauri::webview_version().is_ok();
+        if (pretend || !check()) && !nowebview::show(nowebview::Screen::App, None, pretend, check) {
+            return;
+        }
+    }
+
     let mut builder = tauri::Builder::default();
 
     // Must be the first plugin registered (its documented requirement). A second launch —

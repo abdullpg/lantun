@@ -1,0 +1,417 @@
+//! LantunSetup.exe: installs, updates, repairs and removes Lantun for the person running it.
+//!
+//! It touches the real PC only when all of this holds: a release build, with the app packed inside,
+//! and no `--sandbox`. Anything else works inside a sandbox folder.
+//!
+//!     LantunSetup.exe [--sandbox <folder>] [--payload <folder>] [--uninstall]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod engine;
+mod payload;
+mod system;
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde::{Deserialize, Serialize};
+use tauri::{Emitter, Manager};
+
+use engine::{Layout, Options, PROFILE};
+use system::Installed;
+
+fn arg(name: &str) -> Option<String> {
+    let mut args = std::env::args().skip_while(|a| a != name);
+    args.next()?;
+    args.next()
+}
+
+fn flag(name: &str) -> bool {
+    std::env::args().any(|a| a == name)
+}
+
+fn var(name: &str) -> PathBuf {
+    std::env::var_os(name).unwrap_or_default().into()
+}
+
+struct Setup {
+    /// `None` is the real PC.
+    sandbox: Option<PathBuf>,
+    busy: AtomicBool,
+    cancel: AtomicBool,
+}
+
+fn sandbox_folder() -> Option<PathBuf> {
+    if let Some(dir) = arg("--sandbox") {
+        return Some(std::path::absolute(dir).expect("sandbox path"));
+    }
+    // an uninstall.exe left inside a sandbox must never reach the real PC
+    let me = std::env::current_exe().ok();
+    if let Some(root) =
+        me.iter().flat_map(|p| p.ancestors()).find(|d| d.join(".lantun-sandbox").is_file())
+    {
+        return Some(root.to_path_buf());
+    }
+    let try_out = cfg!(debug_assertions) || payload::PACKED.len() < 64;
+    try_out.then(|| std::env::temp_dir().join("LantunSetupSandbox"))
+}
+
+/// A sandbox is a folder of its own: never one that already holds something else.
+fn claim(root: &Path) -> std::io::Result<()> {
+    let marker = root.join(".lantun-sandbox");
+    if root.exists() && !marker.exists() && fs::read_dir(root)?.next().is_some() {
+        return Err(std::io::Error::other("not an empty folder, and not a sandbox"));
+    }
+    fs::create_dir_all(root)?;
+    fs::write(marker, "Made by LantunSetup --sandbox. Safe to delete.\n")
+}
+
+impl Setup {
+    fn installed(&self) -> Option<Installed> {
+        match &self.sandbox {
+            Some(root) => system::Sandbox(root.clone()).installed(),
+            #[cfg(windows)]
+            None => system::installed(),
+            #[cfg(not(windows))]
+            None => None,
+        }
+    }
+
+    fn default_dir(&self) -> PathBuf {
+        match &self.sandbox {
+            Some(root) => root.join("Local").join("Lantun"),
+            None => var("LOCALAPPDATA").join("Lantun"),
+        }
+    }
+
+    fn log_path(&self) -> PathBuf {
+        match &self.sandbox {
+            Some(root) => root.join("setup.log"),
+            None => var("LOCALAPPDATA").join("Lantun").join("logs").join("setup.log"),
+        }
+    }
+
+    fn layout(&self, install: PathBuf) -> Result<Layout, String> {
+        Ok(match &self.sandbox {
+            Some(root) => Layout {
+                install,
+                data: vec![root.join("Roaming").join(PROFILE), root.join("Local").join(PROFILE)],
+                start_menu: root.join("StartMenu"),
+                desktop: root.join("Desktop"),
+            },
+            None => Layout {
+                install,
+                data: vec![var("APPDATA").join(PROFILE), var("LOCALAPPDATA").join(PROFILE)],
+                #[cfg(windows)]
+                start_menu: system::start_menu().map_err(|e| e.to_string())?,
+                #[cfg(windows)]
+                desktop: system::desktop().map_err(|e| e.to_string())?,
+                #[cfg(not(windows))]
+                start_menu: PathBuf::new(),
+                #[cfg(not(windows))]
+                desktop: PathBuf::new(),
+            },
+        })
+    }
+
+    /// A folder typed on the page: absolute, not a drive or a system folder, and inside the sandbox.
+    fn chosen(&self, typed: &str) -> Result<PathBuf, String> {
+        let dir = PathBuf::from(typed.trim());
+        let plain = dir.is_absolute()
+            && dir.components().count() > 2
+            && !dir.components().any(|c| c == std::path::Component::ParentDir);
+        let allowed = match &self.sandbox {
+            Some(root) => dir.starts_with(root),
+            None => !dir.starts_with(var("SystemRoot")),
+        };
+        (plain && allowed).then_some(dir).ok_or_else(|| "folder".to_string())
+    }
+
+    fn log(&self, line: &str) {
+        let path = self.log_path();
+        let _ = fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default();
+            let _ = writeln!(file, "{} {line}", now.as_secs());
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Dirs {
+    me: String,
+    log: String,
+}
+
+#[derive(Serialize)]
+struct Pc {
+    installed: Option<Installed>,
+    /// Started to remove Lantun (`--uninstall`).
+    uninstall: bool,
+    /// Started by the app's updater (`/UPDATE` is what Tauri's updater passes to an installer):
+    /// no questions, just the progress, then Lantun again.
+    update: bool,
+    /// The folder everything happens in, when this is a try-out.
+    sandbox: Option<String>,
+    dirs: Dirs,
+}
+
+#[tauri::command]
+fn look(setup: tauri::State<Setup>) -> Pc {
+    Pc {
+        installed: setup.installed(),
+        uninstall: flag("--uninstall"),
+        update: flag("/UPDATE") || flag("--update"),
+        sandbox: setup.sandbox.as_ref().map(|p| p.display().to_string()),
+        dirs: Dirs {
+            me: setup.default_dir().display().to_string(),
+            log: setup.log_path().display().to_string(),
+        },
+    }
+}
+
+#[derive(Deserialize)]
+struct Order {
+    /// install, update, repair, back (an older version), save (remove, keep data) or wipe.
+    job: String,
+    dir: String,
+    desktop: bool,
+    menu: bool,
+}
+
+#[derive(Serialize, Clone)]
+struct Step {
+    pct: u8,
+    line: String,
+}
+
+fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String> {
+    let found = setup.installed();
+    let removing = matches!(order.job.as_str(), "save" | "wipe");
+    if !removing && found.as_ref().is_some_and(|i| i.msi) {
+        return Err("msi".into());
+    }
+    let existing = found.and_then(|i| i.location);
+    let target = match (&existing, order.job.as_str()) {
+        (Some(dir), _) if order.job != "install" => dir.clone(),
+        (_, "install") => setup.chosen(&order.dir)?,
+        _ => setup.default_dir(),
+    };
+    let layout = setup.layout(target)?;
+    let system: Box<dyn engine::System> = match &setup.sandbox {
+        Some(root) => Box::new(system::Sandbox(root.clone())),
+        #[cfg(windows)]
+        None => Box::new(system::Real),
+        #[cfg(not(windows))]
+        None => return Err("Windows only".into()),
+    };
+    let mut last = u8::MAX;
+    let mut report = |pct: u8, line: &str| {
+        if pct != last {
+            last = pct;
+            setup.log(&format!("{pct:>3}% {line}"));
+            emit(Step { pct, line: line.to_string() });
+        }
+    };
+    setup.log(&format!("{} in {}", order.job, layout.install.display()));
+    let done = if removing {
+        engine::uninstall(&layout, system.as_ref(), order.job == "wipe", &mut report)
+    } else {
+        // on an existing install, keep the shortcuts it had, whoever made them
+        let wants = |folder: &Path, fresh: bool| match order.job.as_str() {
+            "install" => fresh,
+            _ => folder.join("Lantun.lnk").exists(),
+        };
+        let options = Options {
+            version: env!("LANTUN_VERSION").into(),
+            desktop: wants(&layout.desktop, order.desktop),
+            start_menu: wants(&layout.start_menu, order.menu),
+            uninstaller: std::env::current_exe().ok(),
+        };
+        let mut files: Box<dyn engine::Payload> = match arg("--payload") {
+            // a folder from the command line is for trying out only
+            Some(folder) if setup.sandbox.is_some() => Box::new(payload::Folder(folder.into())),
+            _ if payload::PACKED.len() >= 64 => Box::new(payload::Packed),
+            _ => {
+                return Err("nothing to install: build with LANTUN_PAYLOAD or pass --payload".into())
+            }
+        };
+        engine::install(
+            &layout,
+            files.as_mut(),
+            system.as_ref(),
+            &options,
+            &setup.cancel,
+            &mut report,
+        )
+    };
+    done.map_err(|e| {
+        let code = e.code();
+        setup.log(&format!("stopped: {code}"));
+        code
+    })
+}
+
+#[tauri::command]
+async fn apply(app: tauri::AppHandle, order: Order) -> Result<(), String> {
+    let setup = app.state::<Setup>();
+    if setup.busy.swap(true, Ordering::SeqCst) {
+        return Err("busy".into());
+    }
+    setup.cancel.store(false, Ordering::SeqCst);
+    let handle = app.clone();
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        work(&handle.state::<Setup>(), &order, &|step| {
+            let _ = handle.emit("setup", step);
+        })
+    })
+    .await;
+    app.state::<Setup>().busy.store(false, Ordering::SeqCst);
+    done.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel(setup: tauri::State<Setup>) {
+    setup.cancel.store(true, Ordering::SeqCst);
+}
+
+/// Start the installed app. A try-out never does: the app would open the real profile.
+#[tauri::command]
+fn launch(setup: tauri::State<Setup>) {
+    let dir = setup.installed().and_then(|i| i.location).unwrap_or_else(|| setup.default_dir());
+    if setup.sandbox.is_some() {
+        setup.log("sandbox: Lantun is not started, it would use your real profile");
+        return;
+    }
+    let _ = std::process::Command::new(dir.join(engine::APP_EXE)).spawn();
+}
+
+/// The GitHub link in the header. Only a plain github.com address is handed to Windows.
+fn is_repo(url: &str) -> bool {
+    url.strip_prefix("https://github.com/")
+        .is_some_and(|path| path.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)))
+}
+
+#[tauri::command]
+fn open_repo(url: String) {
+    if is_repo(&url) {
+        let _ = std::process::Command::new("explorer").arg(url).spawn();
+    }
+}
+
+/// The installed uninstaller can't delete itself: it carries on from a copy in the temp folder.
+fn moved_to_temp(sandbox: Option<&Path>) -> bool {
+    if !flag("--uninstall") {
+        return false;
+    }
+    let Ok(me) = std::env::current_exe() else { return false };
+    if me.file_name().is_none_or(|n| n != engine::UNINSTALLER) {
+        return false;
+    }
+    let copy = std::env::temp_dir().join("lantun-uninstall.exe");
+    let mut again = std::process::Command::new(&copy);
+    again.args(std::env::args_os().skip(1));
+    // the copy is outside the sandbox folder, so it has to be told
+    if let (Some(root), None) = (sandbox, arg("--sandbox")) {
+        again.arg("--sandbox").arg(root);
+    }
+    fs::copy(&me, &copy).is_ok() && again.spawn().is_ok()
+}
+
+fn main() {
+    let sandbox = sandbox_folder();
+    if moved_to_temp(sandbox.as_deref()) {
+        return;
+    }
+    if let Some(root) = &sandbox {
+        if let Err(e) = claim(root) {
+            eprintln!("sandbox {}: {e}", root.display());
+            std::process::exit(2);
+        }
+    }
+    // the pages need WebView2; without it a hand-drawn screen offers to get it
+    #[cfg(windows)]
+    {
+        let pretend = sandbox.is_some() && std::env::var_os("LANTUN_NO_WEBVIEW2").is_some();
+        if pretend || tauri::webview_version().is_err() {
+            let screen = if flag("--uninstall") {
+                let setup = Setup {
+                    sandbox: sandbox.clone(),
+                    busy: AtomicBool::new(false),
+                    cancel: AtomicBool::new(false),
+                };
+                let order =
+                    Order { job: "save".into(), dir: String::new(), desktop: false, menu: false };
+                nowebview::Screen::Remove(Box::new(move || work(&setup, &order, &|_| {}).is_ok()))
+            } else {
+                nowebview::Screen::Setup
+            };
+            if !nowebview::show(screen, arg("--lang"), sandbox.is_some(), || {
+                tauri::webview_version().is_ok()
+            }) {
+                return;
+            }
+        }
+    }
+    let mut context = tauri::generate_context!();
+    // a try-out window can be driven by a test (webdriver-style); the real setup never opens a port
+    if let (Some(_), Some(port)) =
+        (&sandbox, std::env::var("LANTUN_SETUP_PORT").ok().and_then(|p| p.parse::<u16>().ok()))
+    {
+        context.config_mut().app.windows[0].additional_browser_args = Some(format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+        ));
+    }
+    tauri::Builder::default()
+        .manage(Setup { sandbox, busy: AtomicBool::new(false), cancel: AtomicBool::new(false) })
+        // closing mid-way would leave the job half done
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<Setup>().busy.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![look, apply, cancel, launch, open_repo])
+        .run(context)
+        .expect("window");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_github_is_opened() {
+        assert!(is_repo("https://github.com/abdullpg/lantun"));
+        for bad in
+            ["file:///C:/Windows", "https://github.com.evil.example/x", "https://github.com/a b"]
+        {
+            assert!(!is_repo(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_sandbox_never_takes_over_a_folder_in_use_or_lets_a_path_out() {
+        let root = std::env::temp_dir().join(format!("lantun-claim-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("somebody.txt"), "x").unwrap();
+        assert!(claim(&root).is_err());
+        fs::remove_file(root.join("somebody.txt")).unwrap();
+        claim(&root).unwrap();
+        let setup = Setup {
+            sandbox: Some(root.clone()),
+            busy: AtomicBool::new(false),
+            cancel: AtomicBool::new(false),
+        };
+        assert!(setup.chosen(&root.join("Local").join("Lantun").display().to_string()).is_ok());
+        for bad in [r"C:\", r"C:\Program Files\Lantun", r"relative\dir"] {
+            assert!(setup.chosen(bad).is_err(), "{bad}");
+        }
+        assert!(setup.chosen(&root.join("..").join("out").display().to_string()).is_err());
+    }
+}

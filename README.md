@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Klien desktop YouTube Music untuk Linux, Windows, dan macOS, dengan equalizer dan rak efek sendiri.
+Klien desktop YouTube Music untuk Windows dan macOS, dengan equalizer dan rak efek sendiri.
 
 Lantun adalah fork pribadi dari [Limusic](https://github.com/SimoHypers/limusic) karya SimoHypers dan kontributornya. Hampir seluruh mesin dan fiturnya berasal dari sana. Lantun tidak berafiliasi dengan, dan tidak didukung oleh, Google, YouTube, maupun proyek Limusic.
 
@@ -18,15 +18,12 @@ Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 
 | Sistem | Berkas | Pasang |
 | --- | --- | --- |
-| Ubuntu 24.04+, Debian 13+ | `.deb` | `sudo apt install ./Lantun_*.deb` |
-| Fedora 44+ | `.rpm` | `sudo dnf install ./Lantun-*.rpm` |
-| Linux lain (glibc 2.39+) | `.AppImage` | `chmod +x Lantun_*.AppImage && ./Lantun_*.AppImage` |
 | Windows 10/11 | `-setup.exe` atau `.msi` | jalankan installer |
 | macOS 15+ (Apple Silicon) | `.dmg` | lalu `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
 - Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan.
-- Versi 2.3 dibangun dan dicoba di Windows 11. Linux dan macOS belum diuji sejak kode ditata ulang.
-- Di Linux, paket `.deb` dan `.rpm` menggantikan paket `limusic`. Setelan, pustaka, dan login tetap karena ID aplikasinya sama.
+- Versi 2.3 dibangun dan dicoba di Windows 11. macOS belum diuji sejak kode ditata ulang.
+- Rilis Linux **dihentikan sementara**: fokusnya Windows dan macOS dulu sampai keduanya stabil. Paket Linux lama masih ada di rilis sebelumnya.
 - Pembaruan otomatis dimatikan; versi baru dipasang manual.
 
 ## Kebutuhan sistem

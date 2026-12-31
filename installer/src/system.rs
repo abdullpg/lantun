@@ -1,0 +1,233 @@
+//! The registry and shortcuts: the real ones, or files in a sandbox folder.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::engine::{System, APP_EXE, PROFILE, UNINSTALLER};
+
+/// What the PC already has.
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Installed {
+    /// `None` when the entry has no version the app would recognise (the MSI carries its own).
+    pub version: Option<String>,
+    pub location: Option<PathBuf>,
+    #[serde(default)]
+    pub msi: bool,
+}
+
+/// The registry is outside input and the version ends up in the page: digits and dots only.
+pub fn clean_version(raw: &str) -> Option<String> {
+    let ok =
+        !raw.is_empty() && raw.len() <= 32 && raw.chars().all(|c| c.is_ascii_digit() || c == '.');
+    ok.then(|| raw.to_string())
+}
+
+/// A stand-in registry (`registry.json`) and shortcuts that are small text files.
+pub struct Sandbox(pub PathBuf);
+
+impl Sandbox {
+    fn file(&self) -> PathBuf {
+        self.0.join("registry.json")
+    }
+    pub fn installed(&self) -> Option<Installed> {
+        let found: Installed = serde_json::from_str(&fs::read_to_string(self.file()).ok()?).ok()?;
+        Some(Installed { version: found.version.as_deref().and_then(clean_version), ..found })
+    }
+}
+
+impl System for Sandbox {
+    fn register(&self, install: &Path, version: &str, _size_kb: u32) -> io::Result<()> {
+        let entry =
+            Installed { version: Some(version.into()), location: Some(install.into()), msi: false };
+        fs::write(self.file(), serde_json::to_string_pretty(&entry).map_err(io::Error::other)?)
+    }
+    fn unregister(&self, _install: &Path) -> io::Result<()> {
+        match fs::remove_file(self.file()) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+    fn shortcut(&self, link: &Path, target: &Path) -> io::Result<()> {
+        fs::create_dir_all(link.parent().unwrap_or(&self.0))?;
+        fs::write(link, format!("shortcut to {}\n", target.display()))
+    }
+}
+
+/// HKCU only: this setup installs for the person running it.
+pub struct Real;
+
+#[cfg(windows)]
+mod real {
+    use super::*;
+    use winreg::enums::*;
+    use winreg::RegKey;
+
+    const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    const PROTOCOL: &str = r"SOFTWARE\Classes\limusic";
+    const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+
+    fn unquote(s: String) -> String {
+        s.trim().trim_matches('"').to_string()
+    }
+
+    /// The Uninstall entry Lantun's installers leave behind, per user first.
+    pub fn installed() -> Option<Installed> {
+        for hive in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+            for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
+                let Ok(all) =
+                    RegKey::predef(hive).open_subkey_with_flags(UNINSTALL, KEY_READ | view)
+                else {
+                    continue;
+                };
+                for name in all.enum_keys().flatten() {
+                    let Ok(entry) = all.open_subkey_with_flags(&name, KEY_READ | view) else {
+                        continue;
+                    };
+                    if entry.get_value::<String, _>("DisplayName").ok().as_deref() != Some("Lantun")
+                    {
+                        continue;
+                    }
+                    // a product code means MSI, whose version number is not the app's
+                    let msi = name.starts_with('{');
+                    let version = (!msi)
+                        .then(|| entry.get_value::<String, _>("DisplayVersion").ok())
+                        .flatten()
+                        .and_then(|v| clean_version(&v));
+                    let location = entry
+                        .get_value::<String, _>("InstallLocation")
+                        .ok()
+                        .map(unquote)
+                        .filter(|l| !l.is_empty())
+                        .map(PathBuf::from);
+                    return Some(Installed { version, location, msi });
+                }
+            }
+        }
+        None
+    }
+
+    fn known(id: &windows::core::GUID) -> io::Result<PathBuf> {
+        use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+        unsafe {
+            let raw = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).map_err(io::Error::other)?;
+            let path = raw.to_string().map_err(io::Error::other);
+            windows::Win32::System::Com::CoTaskMemFree(Some(raw.0 as _));
+            path.map(PathBuf::from)
+        }
+    }
+
+    pub fn start_menu() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_Programs)
+    }
+    pub fn desktop() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_Desktop)
+    }
+
+    impl System for Real {
+        fn register(&self, install: &Path, version: &str, size_kb: u32) -> io::Result<()> {
+            let user = RegKey::predef(HKEY_CURRENT_USER);
+            let exe = install.join(APP_EXE).display().to_string();
+            let (key, _) = user.create_subkey(format!(r"{UNINSTALL}\Lantun"))?;
+            for (name, value) in [
+                ("DisplayName", "Lantun".to_string()),
+                ("DisplayVersion", version.to_string()),
+                ("Publisher", "Lantun".to_string()),
+                ("MainBinaryName", APP_EXE.to_string()),
+                ("DisplayIcon", format!("\"{exe}\"")),
+                ("InstallLocation", format!("\"{}\"", install.display())),
+                (
+                    "UninstallString",
+                    format!("\"{}\" --uninstall", install.join(UNINSTALLER).display()),
+                ),
+            ] {
+                key.set_value(name, &value)?;
+            }
+            key.set_value("NoModify", &1u32)?;
+            key.set_value("NoRepair", &1u32)?;
+            key.set_value("EstimatedSize", &size_kb)?;
+
+            // limusic:// links open the app
+            let (protocol, _) = user.create_subkey(PROTOCOL)?;
+            protocol.set_value("", &format!("URL:{PROFILE} protocol"))?;
+            protocol.set_value("URL Protocol", &"")?;
+            user.create_subkey(format!(r"{PROTOCOL}\DefaultIcon"))?
+                .0
+                .set_value("", &format!("\"{exe}\",0"))?;
+            user.create_subkey(format!(r"{PROTOCOL}\shell\open\command"))?
+                .0
+                .set_value("", &format!("\"{exe}\" \"%1\""))
+        }
+
+        /// Only entries that point at the folder being removed: another copy keeps its own.
+        fn unregister(&self, install: &Path) -> io::Result<()> {
+            let user = RegKey::predef(HKEY_CURRENT_USER);
+            let here = install.display().to_string().to_lowercase();
+            let points_here = |key: &str, value: &str| {
+                user.open_subkey(key)
+                    .and_then(|k| k.get_value::<String, _>(value))
+                    .is_ok_and(|v| v.to_lowercase().contains(&here))
+            };
+            let entry = format!(r"{UNINSTALL}\Lantun");
+            if points_here(&entry, "InstallLocation") {
+                user.delete_subkey_all(&entry)?;
+            }
+            if points_here(&format!(r"{PROTOCOL}\shell\open\command"), "") {
+                user.delete_subkey_all(PROTOCOL)?;
+            }
+            if points_here(RUN, "Lantun") {
+                user.open_subkey_with_flags(RUN, KEY_SET_VALUE)?.delete_value("Lantun")?;
+            }
+            Ok(())
+        }
+
+        /// The id on the shortcut is what lets Windows show the app's notifications.
+        fn shortcut(&self, link: &Path, target: &Path) -> io::Result<()> {
+            use windows::core::{Interface, HSTRING};
+            use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+            use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+            use windows::Win32::System::Com::{
+                CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER,
+                COINIT_APARTMENTTHREADED,
+            };
+            use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+            use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+
+            fs::create_dir_all(link.parent().unwrap_or(target))?;
+            (|| -> windows::core::Result<()> {
+                unsafe {
+                    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                    let shell: IShellLinkW =
+                        CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+                    shell.SetPath(&HSTRING::from(target.as_os_str()))?;
+                    if let Some(dir) = target.parent() {
+                        shell.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
+                    }
+                    let store: IPropertyStore = shell.cast()?;
+                    store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(PROFILE))?;
+                    store.Commit()?;
+                    shell.cast::<IPersistFile>()?.Save(&HSTRING::from(link.as_os_str()), true)
+                }
+            })()
+            .map_err(io::Error::other)
+        }
+    }
+}
+
+#[cfg(windows)]
+pub use real::{desktop, installed, start_menu};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_plain_version_reaches_the_page() {
+        assert_eq!(clean_version("2.2912.230122").as_deref(), Some("2.2912.230122"));
+        for bad in ["", "1.0 beta", "<img src=x onerror=alert(1)>"] {
+            assert_eq!(clean_version(bad), None, "{bad}");
+        }
+    }
+}

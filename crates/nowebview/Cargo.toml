@@ -1,0 +1,23 @@
+# The "this PC has no WebView2" screen, shared by the app and its setup. No workspace inheritance:
+# the setup is its own workspace and takes this crate by path.
+[package]
+name = "nowebview"
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security_Cryptography",
+    "Win32_Security_WinTrust",
+    "Win32_System_Com",
+    "Win32_System_Com_Urlmon",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

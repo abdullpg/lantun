@@ -2,7 +2,7 @@
 
 [Bahasa Indonesia](README.md)
 
-A desktop YouTube Music client for Linux, Windows and macOS, with its own equalizer and effects rack.
+A desktop YouTube Music client for Windows and macOS, with its own equalizer and effects rack.
 
 Lantun is a personal fork of [Limusic](https://github.com/SimoHypers/limusic) by SimoHypers and its
 contributors, and almost all of the engine and features come from there. Lantun is not affiliated
@@ -19,16 +19,13 @@ Get it from the [latest release](https://github.com/abdullpg/lantun/releases/lat
 
 | System | File | Install |
 | --- | --- | --- |
-| Ubuntu 24.04+, Debian 13+ | `.deb` | `sudo apt install ./Lantun_*.deb` |
-| Fedora 44+ | `.rpm` | `sudo dnf install ./Lantun-*.rpm` |
-| Other Linux (glibc 2.39+) | `.AppImage` | `chmod +x Lantun_*.AppImage && ./Lantun_*.AppImage` |
 | Windows 10/11 | `-setup.exe` or `.msi` | run the installer |
 | macOS 15+ (Apple Silicon) | `.dmg` | then `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
 - The installers are not signed, so Windows and macOS show a warning.
-- 2.3 is built and tried on Windows 11. Linux and macOS have not been tested since the code was
-  reorganised.
-- On Linux the `.deb` and `.rpm` replace the `limusic` package. Settings, library and sign-in stay.
+- 2.3 is built and tried on Windows 11. macOS has not been tested since the code was reorganised.
+- Linux releases are **paused**: Windows and macOS first, until both are steady. Older Linux packages
+  are still on earlier releases.
 - Automatic updates are off; new versions are installed by hand.
 
 ## System requirements

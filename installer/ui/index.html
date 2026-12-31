@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantun Setup</title>
+<!-- before the first paint, or the mockup layout (and its scrollbar) flashes inside the setup window -->
+<script>if (window.__TAURI__) document.documentElement.classList.add('app')</script>
+<style>
+  @font-face { font-family: GS; src: url(assets/google-sans.woff2) format("woff2"); font-weight: 400 700; }
+  :root { --ink: #fbf6ee; --ease: cubic-bezier(.2,.8,.2,1); }
+  @property --bg { syntax: "<color>"; inherits: true; initial-value: #2b1a08; }
+  @property --accent { syntax: "<color>"; inherits: true; initial-value: #ffc46b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #06070a; color: var(--ink); font: 15px/1.5 GS, system-ui, sans-serif; }
+  button, input, a { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+  /* Each step has its own colour and its own real object, as each part of a song does in the app. */
+  .win { flex: none; position: relative; width: 920px; height: 600px; overflow: clip; border-radius: 18px; background: var(--bg); box-shadow: 0 30px 70px rgb(0 0 0 / .6); transition: --bg .8s, --accent .8s, opacity .35s var(--ease), scale .35s var(--ease), filter .35s; }
+  .win.gone { opacity: 0; scale: .94; filter: blur(10px); pointer-events: none; }
+  /* In the real setup.exe the card is the whole window. */
+  html.app, html.app body { overflow: hidden; }
+  html.app body { background: transparent; gap: 0; min-height: 0; }
+  html.app .win { width: 100vw; height: 100vh; box-shadow: none; }
+  html.app .sim, html.app [data-t=browse] { display: none; }
+  .duo button:disabled { opacity: .18; cursor: default; }
+  .sandbox { padding: 3px 10px; border-radius: 99px; background: var(--accent); color: #15100a; font-size: 12px; font-weight: 700; }
+
+  .splash { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg); transition: opacity .4s, filter .4s, visibility 0s .4s; }
+  .splash.done { opacity: 0; filter: blur(12px); visibility: hidden; }
+  .splash b { font-size: 56px; letter-spacing: -.04em; line-height: 1; }
+  .splash b span { display: inline-block; animation: sung .8s var(--ease) both; animation-delay: calc(var(--i) * 70ms); }
+  .splash lantun-logo { width: 160px; height: 160px; }
+
+  .top { position: absolute; inset: 0 0 auto; height: 58px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 56px; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; margin-right: auto; }
+  .brand img { width: 26px; height: 26px; }
+  .brand small { font-weight: 500; font-size: 12px; opacity: .5; }
+  .top a, .top button { padding: 4px 10px; border-radius: 99px; font-size: 13px; opacity: .6; text-decoration: none; }
+  .top a:hover, .top button:hover { opacity: 1; background: rgb(255 255 255 / .09); }
+  .top [aria-pressed=true] { opacity: 1; background: rgb(255 255 255 / .13); }
+
+  /* One slot for every object: same place, same box, on every step. */
+  .thing { position: absolute; right: 44px; top: 128px; width: 260px; height: 300px; pointer-events: none; transition: opacity .3s, translate .4s var(--ease), filter .3s; }
+  .thing img { display: block; width: 100%; height: 100%; object-fit: contain; animation: float 6s ease-in-out infinite alternate; filter: drop-shadow(0 18px 18px rgb(0 0 0 / .4)); }
+  .thing.swap { opacity: 0; translate: 0 26px; filter: blur(12px); }
+  @keyframes float { from { translate: 0 -6px; rotate: -1.5deg; } to { translate: 0 6px; rotate: 1.5deg; } }
+
+  /* Blur is for things in motion only: at rest every word on screen is sharp. */
+  .past { position: absolute; top: 66px; left: 56px; max-width: 520px; font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .4; animation: line-in .6s var(--ease); }
+  @keyframes line-in { from { opacity: 0; translate: 0 24px; filter: blur(8px); } }
+
+  .stage { position: absolute; left: 0; right: 0; top: 100px; height: 350px; }
+  .page { position: absolute; inset: 0; padding: 4px 56px; visibility: hidden; opacity: 0; translate: 0 90px; filter: blur(14px); transition: translate .5s var(--ease), opacity .25s, filter .4s, visibility 0s .5s; }
+  .page.before { translate: 0 -90px; }
+  .page.on { visibility: visible; opacity: 1; translate: 0 0; filter: none; transition: translate .6s var(--ease), opacity .4s .08s, filter .5s, visibility 0s; }
+  /* Three sizes only: the headline, the line under it, the small print. */
+  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.03em; width: 540px; margin-bottom: 20px; }
+  .body { width: 540px; }
+  .small { font-size: 14px; opacity: .65; }
+  /* A word is sung: it rises out of the blur in the step's colour, then settles to white. */
+  .w { display: inline-block; white-space: pre; }
+  .on .w { animation: sung .9s var(--ease) both; animation-delay: calc(var(--i) * 85ms + .08s); }
+  @keyframes sung { 0% { opacity: 0; translate: 0 .35em; filter: blur(10px); color: var(--accent); } 45% { opacity: 1; translate: 0; filter: none; color: var(--accent); } }
+  .on .body { animation: line-in .7s .4s var(--ease) both; }
+
+  .news { list-style: none; }
+  .news li { font-size: 20px; font-weight: 700; line-height: 1.3; padding: 6px 0; opacity: .45; transition: opacity .45s, color .45s; cursor: pointer; }
+  .news li.now { opacity: 1; color: var(--accent); }
+
+  .switch { display: flex; gap: 22px; margin-bottom: 8px; font-weight: 700; font-size: 16px; }
+  .switch button { opacity: .4; padding-bottom: 5px; border-bottom: 3px solid transparent; }
+  .switch [aria-pressed=true] { opacity: 1; border-color: var(--accent); }
+  .sheet { height: 196px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .2) transparent; padding: 10px 14px 30px 0; white-space: pre-line; font-size: 14px; line-height: 1.65; color: rgb(251 246 238 / .82); -webkit-mask: linear-gradient(transparent, #000 14px, #000 80%, transparent); mask: linear-gradient(transparent, #000 14px, #000 80%, transparent); }
+
+  /* The choice is the words themselves: the one picked takes the colour, the other falls back. Same size, so nothing shifts. */
+  .duo { display: flex; flex-direction: column; align-items: flex-start; }
+  .duo button { font-size: 44px; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; opacity: .42; transition: opacity .4s, color .4s; }
+  .duo button:hover { opacity: .75; }
+  .duo button[aria-pressed=true] { opacity: 1; color: var(--accent); }
+  .duo + .small { margin-top: 12px; max-width: 440px; }
+  .vs { font-size: 14px; margin: -10px 0 10px; opacity: .8; font-variant-numeric: tabular-nums; }
+  .vs b { color: var(--accent); }
+
+  .say { font-size: 28px; font-weight: 700; line-height: 1.75; letter-spacing: -.02em; }
+  .say input { display: block; width: 100%; background: none; border: 0; border-bottom: 3px dashed rgb(255 255 255 / .28); color: var(--accent); font-weight: 700; font-size: 20px; height: 44px; }
+  .say input:focus { outline: none; border-bottom-style: solid; border-color: var(--accent); }
+  .say .tap { font-weight: 700; color: var(--accent); border-bottom: 3px solid currentColor; line-height: 1.25; transition: color .25s, opacity .25s; }
+  .say .tap[aria-pressed=false] { color: var(--ink); opacity: .4; text-decoration: line-through; border-color: transparent; }
+  .quiet { margin-top: 10px; font-size: 14px; opacity: .7; text-decoration: underline; text-underline-offset: 4px; }
+  .quiet:hover { opacity: 1; }
+
+  .pct { font-size: 88px; font-weight: 700; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .quote { font-size: 24px; font-weight: 700; line-height: 1.3; min-height: 34px; margin: 14px 0 10px; transition: opacity .3s, filter .3s, translate .3s var(--ease); }
+  .quote.out { opacity: 0; filter: blur(10px); translate: 0 -18px; }
+
+  .deck { position: absolute; left: 0; right: 0; bottom: 0; height: 132px; padding: 0 56px; z-index: 4; }
+  .seek { position: relative; height: 24px; cursor: pointer; touch-action: none; }
+  .seek svg { position: absolute; inset: 4px 0; width: 100%; height: 16px; overflow: visible; }
+  .seek path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .2s var(--ease); }
+  .seek:hover path { stroke-width: 7; } .seek:active path { stroke-width: 11; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; opacity: .55; font-variant-numeric: tabular-nums; }
+  .transport { display: flex; justify-content: center; align-items: center; margin-top: 4px; position: relative; height: 70px; }
+  .play { display: grid; grid-template-columns: 44px 1fr 16px; align-items: center; width: 260px; height: 60px; padding: 0 8px; border-radius: 99px; background: var(--ink); color: #15100a; font-weight: 700; font-size: 17px; box-shadow: 0 12px 30px rgb(0 0 0 / .35); transition: scale .15s, translate .2s var(--ease), background .25s; }
+  /* No lift: the play circle takes the step's colour and the triangle leans into the move. */
+  .play:active { scale: .97; }
+  .play i, .play i svg { transition: background .25s, fill .25s, translate .25s var(--ease); }
+  .play:hover i { background: var(--accent); }
+  .play:hover i svg { fill: #15100a; translate: 2px 0; }
+  .play.danger { background: #ff6f59; }
+  .play i { width: 44px; height: 44px; border-radius: 50%; background: #15100a; display: grid; place-items: center; }
+  .play i svg { width: 18px; height: 18px; fill: var(--ink); }
+  .side { position: absolute; left: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; opacity: .7; padding: 8px 4px; }
+  .side:hover { opacity: 1; } .side svg { width: 18px; height: 18px; fill: currentColor; }
+  .side.right { left: auto; right: 0; }
+  [hidden] { display: none !important; }
+
+  .log { position: absolute; inset: 62px 24px 140px; z-index: 6; display: flex; flex-direction: column; border-radius: 18px; background: rgb(6 8 10 / .82); backdrop-filter: blur(22px); box-shadow: 0 18px 40px rgb(0 0 0 / .4); translate: 0 40px; opacity: 0; visibility: hidden; transition: translate .35s var(--ease), opacity .25s, visibility 0s .35s; }
+  .log.open { translate: 0; opacity: 1; visibility: visible; transition: translate .4s var(--ease), opacity .3s; }
+  .log header { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 20px; font-weight: 700; }
+  .log header span { font-weight: 500; font-size: 12px; opacity: .55; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log header button { width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .1); font-size: 18px; flex: none; }
+  .log pre { flex: 1; overflow: auto; padding: 4px 20px 16px; font: 12.5px/1.8 Consolas, monospace; opacity: .8; }
+
+  /* Outside the window: only for trying the mockup. */
+  .sim { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+  .sim button { padding: 4px 12px; border-radius: 99px; opacity: .55; }
+  .sim button[aria-pressed=true] { opacity: 1; background: rgb(255 255 255 / .12); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition-duration: 0s !important; transition-delay: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <div class="splash" id="splash" role="status">
+    <lantun-logo id="mark" speed="1.7" aria-hidden="true"></lantun-logo>
+    <b id="name"></b><p class="small" id="splashS"></p>
+  </div>
+  <header class="top" data-tauri-drag-region>
+    <div class="brand"><img src="assets/logo.svg" alt="">Lantun <small id="ver"></small></div>
+    <span class="sandbox" id="sandbox" data-t="sandbox" hidden></span>
+    <a id="repo" target="_blank" rel="noopener">GitHub</a>
+    <button data-lang="en">EN</button><button data-lang="id">ID</button>
+    <button aria-label="Minimize">&#8211;</button><button id="close" aria-label="Close">&#10005;</button>
+  </header>
+
+  <div class="thing" id="thing" aria-hidden="true"><img alt=""></div>
+
+  <p class="past" id="past"></p>
+  <div class="stage" id="stage">
+    <section class="page">
+      <h1 id="fh"></h1>
+      <div class="body"><p class="vs" id="vs"></p><div class="duo" id="picks"></div><p class="small" id="pickS"></p></div>
+    </section>
+    <section class="page">
+      <h1 id="nh"></h1>
+      <ul class="news body" id="news"></ul>
+    </section>
+    <section class="page">
+      <h1 data-t="h1"></h1>
+      <div class="body"><div class="switch"><button data-doc="lic" data-t="tabLic"></button><button data-doc="note" data-t="tabNote"></button></div>
+      <div class="sheet" id="sheet" tabindex="0"></div></div>
+    </section>
+    <section class="page">
+      <h1 data-t="h2"></h1>
+      <div class="body"><div class="duo"><button data-who="me" data-t="me"></button><button data-who="all" data-t="all"></button></div>
+      <p class="small" id="whoS"></p></div>
+    </section>
+    <section class="page">
+      <h1 data-t="h3"></h1>
+      <div class="body">
+        <div class="say"><input id="dir" spellcheck="false" aria-label="Folder">
+          <span data-t="with"></span> <button class="tap" aria-pressed="true" data-t="desk"></button><br>
+          <span data-t="and"></span> <button class="tap" aria-pressed="true" data-t="menu"></button>.</div>
+        <button class="quiet" data-t="browse"></button>
+      </div>
+    </section>
+    <section class="page">
+      <h1 id="ch"></h1>
+      <div class="body">
+        <div class="pct" id="pct">0%</div>
+        <p class="quote" id="quote" aria-live="polite"></p>
+        <p class="small" id="act"></p>
+        <button class="quiet" id="logBtn" data-t="showLog" aria-expanded="false"></button>
+      </div>
+    </section>
+    <section class="page">
+      <h1 id="dh"></h1>
+      <div class="body">
+        <p id="ds" style="font-size:20px"></p>
+        <p class="small" id="logAt" style="margin-top:18px;overflow-wrap:anywhere"></p>
+      </div>
+    </section>
+  </div>
+
+  <div class="log" id="log" role="dialog" aria-label="Setup log">
+    <header>Setup log <span id="logPath"></span><button id="logClose" aria-label="Close log">&#10005;</button></header>
+    <pre id="lines"></pre>
+  </div>
+
+  <footer class="deck">
+    <div class="seek" id="seek"><svg aria-hidden="true"><path id="rest" stroke="rgb(255 255 255 / .28)"/><path id="played" stroke="var(--accent)"/></svg></div>
+    <div class="times"><span id="tl"></span><span id="tr"></span></div>
+    <div class="transport">
+      <button class="side" id="back"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span></span></button>
+      <button class="play" id="next"><i><svg viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5z"/></svg></i><span></span></button>
+      <button class="side right" id="later" data-t="later" hidden></button>
+    </div>
+  </footer>
+</div>
+<nav class="sim" aria-label="Mockup scenario">
+  <span style="opacity:.5">Mockup:</span>
+  <button data-scene="fresh">fresh PC</button><button data-scene="older">older installed</button><button data-scene="same">same version</button><button data-scene="newer">newer installed</button><button data-scene="uninstall">uninstall</button>
+</nav>
+
+<script src="assets/lantun-logo.js"></script>
+<script src="installer-data.js"></script>
+<script>
+const T = {
+  en: {
+    lines: ["What's here", "What's new", "The fine print", "Who's listening", "Pick a spot", "Cooking", "You're in"],
+    unknown: "Which one is that?", sandbox: "Sandbox: your PC isn't touched", noAll: "Installing for everyone isn't ready yet.",
+    oops: "That didn't work.", retry: "Try again", copying: "Copying", removing: "Removing",
+    steps: { shortcuts: "Adding shortcuts", registry: "Registering with Windows", profile: "Deleting your profile", done: "Done" },
+    err: { running: "Lantun is still open. Close it (check the tray), then try again.", foreign: "That folder already holds other things. Pick an empty one.", unmanaged: "The old installer put this copy there. Update it first, or remove it in Windows Settings.", msi: "This copy came from the .msi. Remove it in Windows Settings first.", folder: "That folder can't be used. Give a full path that isn't a drive or a Windows folder.", sandbox: "In the sandbox, the folder has to stay inside it.", other: "The log has the details." },
+    splash: "Checking what's on this PC", splashU: "Finding your Lantun",
+    h0: "New stuff just dropped.", h0u: "Here's what you missed.", changes: "changes", more: "more releases",
+    h1: "The fine print, no cap.", tabLic: "License", tabNote: "Good to know",
+    h2: "Who's this for?", me: "just me", all: "everyone here", meS: "Installs for your account. No admin password.", allS: "Installs for every account. Windows will ask for admin permission.",
+    h3: "Drop it in", with: "with", desk: "a desktop shortcut", and: "and", menu: "a Start menu entry", browse: "Browse for a folder",
+    showLog: "Show log", logAt: "Setup log saved to ", yours: "yours", thisOne: "this one", installed: "installed", byDate: "newer by date, even with a smaller number",
+    found: { older: "You've got an older one.", same: "Already got this one.", newer: "Yours is newer.", uninstall: "Breaking up?" },
+    pick: {
+      update: ["update it", "Closes Lantun and swaps the app files. Library, playlists and settings stay.", "Show me what's new"],
+      remove: ["remove it", "Next you choose what to keep. Nothing is removed yet.", "Continue"],
+      keep: ["leave it", "Nothing changes.", "Close"],
+      repair: ["repair it", "Replaces the app files and shortcuts. Your stuff stays.", "Repair now"],
+      mine: ["keep mine", "Nothing changes. This is the safe one.", "Close"],
+      back: ["go back anyway", "Puts the older app back. Settings saved by the newer one may not load.", "Go back now"],
+      save: ["keep my stuff", "Removes the app and shortcuts. Library, playlists, downloads and settings stay.", "Uninstall"],
+      wipe: ["wipe it all", "Deletes the app and your library, playlists, downloads and settings. This can't be undone.", "Wipe everything"]
+    },
+    sure: "Tap again to wipe",
+    back: "Back", cancel: "Cancel", later: "Maybe later", install: "Install", next: "Next", accept: "Sounds good", go: "Install now", update: "Update now", launch: "Launch Lantun", close: "Close",
+    mine: "just for me.", ours: "for everyone here.", cooked: "all cooked.",
+    cook: { install: "Let it cook.", update: "Glowing up.", repair: "Patching it up.", back: "Rewinding.", save: "Packing up.", wipe: "Clearing out." },
+    done: { install: ["You're in, bestie.", "Go play something that slaps."], update: ["Glow up complete.", "You're on the new one."], repair: ["Good as new.", "Everything's back in place."], back: ["Rolled it back.", "You're on the older one again."], save: ["See you around.", "Your stuff stays put, in case you come back."], wipe: ["All gone.", "No hard feelings."] },
+    quotes: ["Good songs deserve lyrics you can see.", "Your queue, your rules.", "One more song is a lifestyle.", "Sing it wrong with full confidence."],
+    acts: { install: ["Unpacking the player", "Placing libmpv", "Adding shortcuts", "Writing the uninstaller"], update: ["Closing Lantun", "Swapping app files", "Keeping your stuff", "Finishing up"], repair: ["Checking files", "Replacing broken ones", "Fixing shortcuts", "Finishing up"], back: ["Closing Lantun", "Swapping app files", "Keeping your stuff", "Finishing up"], save: ["Closing Lantun", "Removing app files", "Removing shortcuts", "Cleaning up"], wipe: ["Closing Lantun", "Removing app files", "Deleting your data", "Cleaning up"] }
+  },
+  id: {
+    lines: ["Yang ada", "Yang baru", "Catatan kecil", "Siapa aja", "Pilih tempat", "Lagi dimasak", "Udah jadi"],
+    unknown: "Itu versi yang mana?", sandbox: "Sandbox: PC-mu gak diapa-apain", noAll: "Pasang buat semua orang belum bisa.",
+    oops: "Gagal nih.", retry: "Coba lagi", copying: "Menyalin", removing: "Menghapus",
+    steps: { shortcuts: "Bikin pintasan", registry: "Daftar ke Windows", profile: "Hapus datamu", done: "Kelar" },
+    err: { running: "Lantun masih kebuka. Tutup dulu (cek tray), terus coba lagi.", foreign: "Folder itu udah ada isinya. Pilih yang kosong.", unmanaged: "Yang ini dipasang installer lama. Perbarui dulu, atau hapus lewat Setelan Windows.", msi: "Yang ini dari .msi. Hapus dulu lewat Setelan Windows.", folder: "Folder itu gak bisa dipakai. Tulis path lengkap yang bukan drive atau folder Windows.", sandbox: "Di sandbox, foldernya harus tetap di dalam sandbox.", other: "Detailnya ada di log." },
+    splash: "Ngecek apa yang ada di PC ini", splashU: "Nyari Lantun-mu",
+    h0: "Ada yang baru nih.", h0u: "Ini yang kamu lewatin.", changes: "perubahan", more: "rilis lainnya",
+    h1: "Syaratnya, jujur aja.", tabLic: "Lisensi", tabNote: "Perlu tahu",
+    h2: "Buat siapa nih?", me: "aku aja", all: "semua orang", meS: "Dipasang buat akunmu aja. Gak perlu password admin.", allS: "Dipasang buat semua akun. Windows bakal minta izin admin.",
+    h3: "Taruh di", with: "pakai", desk: "pintasan di desktop", and: "dan", menu: "entri di menu Start", browse: "Cari folder lain",
+    showLog: "Lihat log", logAt: "Log pemasangan disimpan di ", yours: "punyamu", thisOne: "yang ini", installed: "terpasang", byDate: "lebih baru menurut tanggal, walau angkanya lebih kecil",
+    found: { older: "Punyamu versi lama nih.", same: "Versi ini udah ada.", newer: "Punyamu lebih baru.", uninstall: "Mau udahan?" },
+    pick: {
+      update: ["perbarui", "Lantun ditutup lalu berkas aplikasinya diganti. Koleksi, playlist, dan setelan tetap ada.", "Lihat yang baru"],
+      remove: ["hapus aja", "Habis ini kamu pilih apa yang disimpan. Belum ada yang dihapus.", "Lanjut"],
+      keep: ["biarin aja", "Gak ada yang berubah.", "Tutup"],
+      repair: ["benerin", "Ganti berkas aplikasi dan pintasan. Datamu tetap ada.", "Benerin sekarang"],
+      mine: ["pakai punyaku", "Gak ada yang berubah. Ini yang paling aman.", "Tutup"],
+      back: ["tetap turunin", "Pasang lagi versi lama. Setelan dari versi baru mungkin gak kebaca.", "Turunin sekarang"],
+      save: ["simpan dataku", "Aplikasi dan pintasan dihapus. Koleksi, playlist, unduhan, dan setelan tetap ada.", "Copot"],
+      wipe: ["hapus semua", "Aplikasi beserta koleksi, playlist, unduhan, dan setelan dihapus. Gak bisa dibalikin.", "Hapus semuanya"]
+    },
+    sure: "Tekan lagi buat hapus",
+    back: "Balik", cancel: "Batal", later: "Nanti aja", install: "Pasang", next: "Lanjut", accept: "Oke, sip", go: "Gas pasang", update: "Perbarui sekarang", launch: "Buka Lantun", close: "Tutup",
+    mine: "buat aku aja.", ours: "buat semua orang.", cooked: "udah mateng.",
+    cook: { install: "Sabar, lagi dimasak.", update: "Lagi glow up.", repair: "Lagi ditambal.", back: "Lagi diputar balik.", save: "Lagi beres-beres.", wipe: "Lagi dikosongin." },
+    done: { install: ["Udah jadi, bestie.", "Puter yang paling ngena gih."], update: ["Glow up kelar.", "Udah versi baru."], repair: ["Kayak baru lagi.", "Semua balik ke tempatnya."], back: ["Udah diturunin.", "Balik ke versi lama."], save: ["Sampai ketemu lagi.", "Datamu masih disimpan, siapa tahu balik."], wipe: ["Udah bersih.", "Gak apa-apa kok."] },
+    quotes: ["Lagu bagus pantes liriknya kelihatan.", "Antreanmu, aturanmu.", "Satu lagu lagi itu gaya hidup.", "Salah lirik tapi pede, sah aja."],
+    acts: { install: ["Bongkar pemutarnya", "Naruh libmpv", "Bikin pintasan", "Nyiapin uninstaller"], update: ["Nutup Lantun", "Ganti berkas aplikasi", "Jaga datamu", "Beres-beres"], repair: ["Cek berkas", "Ganti yang rusak", "Benerin pintasan", "Beres-beres"], back: ["Nutup Lantun", "Ganti berkas aplikasi", "Jaga datamu", "Beres-beres"], save: ["Nutup Lantun", "Hapus berkas aplikasi", "Hapus pintasan", "Beres-beres"], wipe: ["Nutup Lantun", "Hapus berkas aplikasi", "Hapus datamu", "Beres-beres"] }
+  }
+};
+const NOTE = {
+  en: "Lantun is an unofficial YouTube Music client. Google and YouTube did not make it and do not endorse it.\n\nIt is a fork of Limusic and stays under GPL-3.0.\n\nThird-party pieces and their licences are listed in THIRD-PARTY-NOTICES.md in the repository.",
+  id: "Lantun itu klien YouTube Music tidak resmi. Bukan buatan Google atau YouTube dan tidak didukung mereka.\n\nIni turunan Limusic dan tetap berlisensi GPL-3.0.\n\nKomponen pihak ketiga dan lisensinya ada di THIRD-PARTY-NOTICES.md di repositori."
+};
+const FOUND = 0, NEWS = 1, TERMS = 2, WHO = 3, WHERE = 4, COOK = 5, DONE = 6;
+const FLOW = { fresh: [NEWS, TERMS, WHO, WHERE, COOK, DONE], older: [FOUND, NEWS, COOK, DONE], same: [FOUND, COOK, DONE], newer: [FOUND, COOK, DONE], uninstall: [FOUND, COOK, DONE] };
+const CHOICES = { older: ['update', 'remove'], same: ['keep', 'repair', 'remove'], newer: ['mine', 'back'], uninstall: ['save', 'wipe'] };
+// background, accent, object
+const LOOK = [['#24131c', '#ff9ec4', 'dadu'], ['#2c1b09', '#ffc46b', 'bebek'], ['#2a1216', '#ff9a8b', 'dadu'], ['#08262a', '#80e0c6', 'bebek'], ['#1d2413', '#d5e27a', 'dadu'], ['#0d1b2e', '#8fc7ff', 'kelereng'], ['#10281a', '#97eb9d', 'bebek']];
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const q = new URLSearchParams(location.search);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const app = window.__TAURI__; // set inside the real setup.exe
+let LOG = 'C:\\Users\\you\\AppData\\Local\\Lantun\\logs\\setup.log';
+let DIRS = { me: 'C:\\Users\\you\\AppData\\Local\\Lantun', all: 'C:\\Program Files\\Lantun' };
+const pages = $$('.page');
+let lang = q.get('lang') === 'id' ? 'id' : 'en', scene = 'fresh', came = null, step = 0, pick = '', job = 'install', armed = false;
+let doc = 'lic', who = 'me', pct = 0, sing = 0, timer, swap, splashTimer;
+let running = false, failed = '', inSandbox = false, auto = false, waits = 0;
+
+// This build, and what the mockup pretends is already on the PC. Releases are compared by date.
+const [NOW] = DATA.history;
+const HAVE = { older: DATA.history[3], same: NOW, newer: { version: '2.101.80000', date: '2027-01-01' } };
+const page = () => FLOW[scene][step];
+const day = (d) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00'));
+
+// Word-by-word spans for headlines and quotes.
+function words(el, text) {
+  if (el.getAttribute('aria-label') === text) return;
+  el.setAttribute('aria-label', text);
+  el.replaceChildren(...text.split(' ').map((w, i) => Object.assign(document.createElement('span'), { className: 'w', textContent: w + ' ', ariaHidden: 'true', style: `--i:${i}` })));
+}
+function news() {
+  const t = T[lang];
+  let items = DATA.news[lang];
+  if (scene === 'older') {
+    const missed = DATA.history.slice(0, DATA.history.findIndex((r) => r.version === HAVE.older.version));
+    items = missed.slice(0, 3).map((r) => (lang === 'id' && r.title ? `${day(r.date)}: ${r.title}` : `v${r.version} · ${day(r.date)} · ${r.changes} ${t.changes}`));
+    if (missed.length > 3) items.push(`+ ${missed.length - 3} ${t.more}`);
+  }
+  $('#news').replaceChildren(...items.map((n, i) => Object.assign(document.createElement('li'), { textContent: n, onclick: () => { sing = i; lyric(); } })));
+  lyric();
+}
+function lyric() { const li = $$('#news li'); li.forEach((e, i) => e.classList.toggle('now', i === sing % li.length)); }
+// The object leaves and the next one arrives in the very same box.
+function show(name) {
+  const box = $('#thing'), img = box.firstElementChild, src = `assets/${name}.webp`;
+  clearTimeout(swap);
+  if (img.getAttribute('src') === src) return box.classList.remove('swap');
+  if (!img.getAttribute('src')) return void (img.src = src);
+  box.classList.add('swap');
+  swap = setTimeout(() => { img.src = src; box.classList.remove('swap'); }, 260);
+}
+function found() {
+  const t = T[lang];
+  const have = HAVE[scene === 'uninstall' ? came || 'same' : scene];
+  words($('#fh'), scene === 'newer' && !have.date ? t.unknown : t.found[scene]);
+  const v = (r) => `<b>v${r.version}</b>${r.date ? ` · ${day(r.date)}` : ''}`;
+  $('#vs').innerHTML = have.version === NOW.version ? `${v(NOW)} · ${t.installed}`
+    : `${t.yours} ${v(have)} &nbsp;→&nbsp; ${t.thisOne} ${v(NOW)}${scene === 'newer' && have.date ? `<br>${t.byDate}` : ''}`;
+  $('#picks').replaceChildren(...CHOICES[scene].map((key) => {
+    const b = Object.assign(document.createElement('button'), { textContent: t.pick[key][0], onclick: () => { pick = key; armed = false; paint(); } });
+    b.dataset.pick = key;
+    b.setAttribute('aria-pressed', key === pick);
+    return b;
+  }));
+  $('#pickS').textContent = t.pick[pick][1];
+}
+function paint(moved) {
+  const t = T[lang], p = page(), [bg, accent, name] = LOOK[p];
+  document.documentElement.lang = lang;
+  $('#win').style.setProperty('--bg', bg);
+  $('#win').style.setProperty('--accent', accent);
+  show((p === WHO && who === 'all') || (p === FOUND && scene === 'newer') ? 'kelereng' : name);
+
+  $$('[data-t]').forEach((e) => (e.tagName === 'H1' ? words(e, t[e.dataset.t]) : (e.textContent = t[e.dataset.t])));
+  if (p === FOUND) found();
+  words($('#nh'), scene === 'older' ? t.h0u : t.h0);
+  if (p === NEWS && (moved || !$('#news').children.length)) news();
+  words($('#ch'), failed ? t.oops : t.cook[job]);
+  $('#pct').hidden = !!failed;
+  if (failed) {
+    const known = t.err[failed === 'folder' && inSandbox ? 'sandbox' : failed];
+    words($('#quote'), known ?? t.err.other);
+    $('#act').textContent = known ? '' : failed;
+  }
+  words($('#dh'), t.done[job][0]);
+  $('#ds').textContent = t.done[job][1];
+  $('#logAt').textContent = t.logAt + LOG;
+
+  pages.forEach((el, i) => { el.classList.toggle('on', i === p); el.classList.toggle('before', i < p); el.inert = i !== p; });
+  if (moved) { const el = $('#past'); el.style.animation = 'none'; el.offsetWidth; el.style.animation = ''; }
+  const answer = { [FOUND]: () => t.pick[pick][0] + '.', [NEWS]: () => (scene === 'older' ? t.h0u : t.h0), [TERMS]: () => t.h1, [WHO]: () => (who === 'me' ? t.mine : t.ours), [WHERE]: () => $('#dir').value, [COOK]: () => t.cooked };
+  $('#past').textContent = step ? answer[FLOW[scene][step - 1]]() : '';
+
+  $$('[data-doc]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.doc === doc));
+  $('#sheet').textContent = doc === 'lic' ? DATA.license : NOTE[lang];
+  $$('[data-who]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.who === who));
+  $('#whoS').textContent = app ? `${t.meS} ${t.noAll}` : who === 'me' ? t.meS : t.allS;
+  $$('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  $$('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.scene === scene));
+
+  const gone = job === 'save' || job === 'wipe';
+  // a removal can't be stopped half way, so there is nothing to cancel
+  $('#back').hidden = p === DONE || (p === COOK && running && gone) || (step === 0 && !(scene === 'uninstall' && came));
+  $('#back span').textContent = p === COOK && !failed ? t.cancel : t.back;
+  $('#next').hidden = p === COOK && !failed;
+  $('#next span').textContent = { [FOUND]: () => (armed ? t.sure : t.pick[pick][2]), [NEWS]: () => (scene === 'older' ? t.update : t.install), [TERMS]: () => t.accept, [WHO]: () => t.next, [WHERE]: () => t.go, [COOK]: () => t.retry, [DONE]: () => (gone ? t.close : t.launch) }[p]();
+  $('#next').classList.toggle('danger', p === FOUND && pick === 'wipe');
+  $('#later').hidden = p !== DONE || gone;
+  $('#tl').textContent = t.lines[p];
+  $('#tr').textContent = p === COOK ? pct + '%' : `${step + 1} / ${FLOW[scene].length}`;
+}
+function logOpen(open) {
+  if (!open && !$('#log').classList.contains('open')) return;
+  $('#log').classList.toggle('open', open);
+  $('#log').inert = !open;
+  $('#logBtn').setAttribute('aria-expanded', open);
+  (open ? $('#logClose') : $('#logBtn')).focus({ preventScroll: true });
+}
+function go(n) {
+  step = Math.max(0, Math.min(FLOW[scene].length - 1, n));
+  armed = false;
+  failed = '';
+  clearInterval(timer);
+  if (page() === WHERE) $('#dir').value = who === 'all' ? DIRS.all : DIRS.me;
+  if (page() !== COOK) logOpen(false);
+  if (page() === COOK) install();
+  paint(true);
+}
+// The one button. Anything that changes an existing install states what it will do before this.
+function forward() {
+  const p = page();
+  if (p === COOK) { failed = ''; install(); return paint(); }
+  if (p === DONE) {
+    if (app && job !== 'save' && job !== 'wipe') app.core.invoke('launch');
+    return leave();
+  }
+  if (p === FOUND) {
+    if (pick === 'keep' || pick === 'mine') return leave();
+    if (pick === 'remove') { came = scene; scene = 'uninstall'; pick = 'save'; return go(0); }
+    if (pick === 'wipe' && !armed) { armed = true; return paint(); }
+    if (pick !== 'update') job = pick;
+  }
+  if (p === NEWS && scene === 'older') job = 'update';
+  if (p === WHERE) job = 'install';
+  go(step + 1);
+}
+function backward() {
+  if (running) return void app.core.invoke('cancel'); // apply() then fails with "cancelled"
+  if (step === 0 && scene === 'uninstall' && came) { scene = came; came = null; pick = 'remove'; return go(0); }
+  go(step - 1);
+}
+function progress(n, act) {
+  pct = n;
+  $('#pct').textContent = $('#tr').textContent = pct + '%';
+  $('#act').textContent = act;
+}
+function note(act) { $('#lines').textContent += `[${String(pct).padStart(3)}%] ${act}\n`; $('#lines').scrollTop = 1e6; }
+function nextQuote(n) {
+  $('#quote').classList.add('out');
+  setTimeout(() => { if (!failed) words($('#quote'), T[lang].quotes[n % 4]); $('#quote').classList.remove('out'); }, 320);
+}
+// Simulated in a browser; inside the setup the numbers come from Rust.
+function install() {
+  let n = 0;
+  $('#lines').textContent = '';
+  progress(0, '');
+  words($('#quote'), T[lang].quotes[0]);
+  if (app) return void apply();
+  timer = setInterval(() => {
+    const act = T[lang].acts[job][Math.min(3, Math.floor(pct / 26))];
+    progress(Math.min(100, pct + 1), act);
+    if (pct % 7 === 0) note(act);
+    if (pct % 34 === 0) nextQuote(++n);
+    if (pct === 100) { clearInterval(timer); setTimeout(() => go(step + 1), 800); }
+  }, 100);
+}
+async function apply() {
+  const [desktop, menu] = $$('.tap').map((b) => b.getAttribute('aria-pressed') === 'true');
+  let n = 0;
+  running = true;
+  timer = setInterval(() => nextQuote(++n), 4000);
+  try {
+    await app.core.invoke('apply', { order: { job, dir: $('#dir').value, desktop, menu } });
+    running = false;
+    clearInterval(timer);
+    progress(100, T[lang].steps.done);
+    if (auto) return void setTimeout(() => { app.core.invoke('launch'); leave(); }, 900);
+    setTimeout(() => go(step + 1), 700);
+  } catch (e) {
+    running = false;
+    clearInterval(timer);
+    if (String(e) === 'cancelled') return go(step - 1);
+    // the app that asked for the update is still on its way out
+    if (auto && String(e) === 'running' && waits++ < 20) return void setTimeout(apply, 500);
+    failed = String(e);
+    note(T[lang].err[failed] ?? failed);
+    paint();
+  }
+}
+// Each line from Rust is a step's name or the file being worked on.
+function onStep({ payload: { pct: n, line } }) {
+  const t = T[lang];
+  const act = t.steps[line] ?? `${job === 'save' || job === 'wipe' ? t.removing : t.copying} ${line}`;
+  progress(n, act);
+  note(act);
+}
+
+// The seek line, drawn the way M3SeekWave.svelte draws it: the same wave on the played part, the same
+// water under the pointer, the same spring when the head jumps, and the same 30 frames a second.
+const svg = $('#seek svg');
+let water, width = 0, shown = 0, headV = 0, waveT = 0, amp = 0, last = 0;
+new ResizeObserver(() => { width = svg.clientWidth; water = SEEK.newWater(width, { c: 90, damping: 1.4, beach: 8, viscosity: 12 }); }).observe(svg);
+function surface(from, to, scale, tall, x0, end) {
+  let d = '';
+  for (let x = from; ; x = Math.min(to, x + 2)) {
+    const pin = Math.min(1, Math.max(0, Math.min(x - x0, end - x) / 10));
+    const ripple = Math.max(-4.5, Math.min(4.5, SEEK.heightAt(water, x))) * pin * scale;
+    d += `${d ? ' L' : 'M'} ${x.toFixed(1)} ${(8 - ripple - (tall ? tall * SEEK.travel(x, waveT, from, to) : 0)).toFixed(2)}`;
+    if (x >= to) return d;
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!width || now - last < 32 || $('#win').classList.contains('gone')) return;
+  const dt = Math.min(64, now - last); last = now;
+  const target = page() === COOK ? pct / 100 : page() === DONE ? 1 : (step + .4) / FLOW[scene].length;
+  if (still) [shown, amp] = [target, 0];
+  else {
+    for (let left = dt / 1000; left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120); headV += (170 * (target - shown) - 20 * headV) * h; shown += headV * h; }
+    amp = Math.min(1, amp + dt / 280);
+    waveT += dt / 1000;
+    SEEK.stepWater(water, dt / 1000);
+  }
+  const x0 = 3, end = width - 3, x = x0 + Math.min(1, Math.max(0, shown)) * (end - x0), a = amp * amp * (3 - 2 * amp);
+  $('#played').setAttribute('d', x > x0 + .5 ? surface(x0, x, .55 - .25 * a, SEEK.AMP * a, x0, end) : '');
+  $('#rest').setAttribute('d', end > x + .5 ? surface(x, end, .45, 0, x0, end) : '');
+}
+const atX = (e) => e.clientX - svg.getBoundingClientRect().left;
+$('#seek').addEventListener('pointermove', (e) => water && SEEK.poke(water, atX(e), -Math.min(22, Math.abs(e.movementX) * 1.6 + 3)));
+// Clicking an earlier part of the line goes back to that step.
+$('#seek').addEventListener('click', (e) => { const n = Math.floor((atX(e) / width) * FLOW[scene].length); if (page() !== COOK && page() !== DONE && n < step) go(n); });
+
+function leave() {
+  if (running) return;
+  clearInterval(timer); logOpen(false); $('#win').classList.add('gone');
+  if (app) setTimeout(() => app.window.getCurrentWindow().close(), 300);
+}
+// Opening: the name is sung while the PC is looked over.
+function open(next) {
+  clearInterval(timer); clearTimeout(splashTimer);
+  [scene, came, who, job] = [next, null, 'me', next === 'uninstall' ? 'save' : 'install'];
+  pick = CHOICES[scene]?.[0] ?? '';
+  $('#win').classList.remove('gone');
+  $('#splashS').textContent = T[lang][scene === 'uninstall' ? 'splashU' : 'splash'];
+  $('#name').replaceChildren(...[...'Lantun'].map((c, i) => Object.assign(document.createElement('span'), { textContent: c, style: `--i:${i}` })));
+  $('#splash').classList.remove('done');
+  $('#mark').play?.();
+  go(0);
+  splashTimer = setTimeout(() => { $('#splash').classList.add('done'); $$('.page.on .w').forEach((w) => { w.style.animation = 'none'; w.offsetWidth; w.style.animation = ''; }); }, still ? 0 : 1400);
+}
+$('#next').onclick = forward;
+$('#back').onclick = backward;
+$('#later').onclick = $('#close').onclick = leave;
+$$('[data-scene]').forEach((b) => (b.onclick = () => open(b.dataset.scene)));
+$$('[data-lang]').forEach((b) => (b.onclick = () => { lang = b.dataset.lang; if (page() === NEWS) news(); paint(); }));
+$$('[data-doc]').forEach((b) => (b.onclick = () => { doc = b.dataset.doc; paint(); }));
+$$('[data-who]').forEach((b) => (b.onclick = () => { who = b.dataset.who; paint(); }));
+$$('.tap').forEach((b) => (b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
+$('#logBtn').onclick = () => logOpen(!$('#log').classList.contains('open'));
+$('#logClose').onclick = () => logOpen(false);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return logOpen(false);
+  if (e.target.closest('input, button, a, .sheet')) return;
+  // Keys only read on: they never start an install or remove anything.
+  if ((e.key === 'ArrowDown' || e.key === 'Enter') && (page() === TERMS || page() === WHO || (page() === NEWS && scene === 'fresh'))) go(step + 1);
+  if (e.key === 'ArrowUp' && step > 0 && page() !== COOK && page() !== DONE) go(step - 1);
+});
+
+$('#ver').textContent = 'v' + DATA.version;
+$('#repo').href = DATA.repo;
+$('#logPath').textContent = LOG;
+$('#log').inert = true;
+// In the real setup, what is on this PC comes from Rust: the scene is found, never picked.
+async function boot() {
+  $('[aria-label=Minimize]').onclick = () => app.window.getCurrentWindow().minimize();
+  $('#repo').onclick = (e) => { e.preventDefault(); app.core.invoke('open_repo', { url: DATA.repo }); };
+  $('[data-who=all]').disabled = true;
+  await app.event.listen('setup', onStep);
+  const pc = await app.core.invoke('look').catch(() => null);
+  if (pc?.sandbox) {
+    inSandbox = true;
+    $('#sandbox').hidden = false;
+    $('#sandbox').title = pc.sandbox;
+  }
+  let found = 'fresh';
+  if (pc) {
+    DIRS = pc.dirs;
+    LOG = $('#logPath').textContent = pc.dirs.log;
+  }
+  if (pc?.installed) {
+    const { version } = pc.installed;
+    const at = DATA.history.findIndex((r) => r.version === version);
+    found = version === NOW.version ? 'same' : at > 0 ? 'older' : 'newer';
+    HAVE[found] = { version: version ?? '?', date: DATA.history[at]?.date };
+    if (pc.uninstall) [HAVE.same, found] = [HAVE[found], 'uninstall'];
+  }
+  auto = !!(pc?.update && pc.installed);
+  if (!auto) return open(found);
+  HAVE.older ??= HAVE[found];
+  open('older');
+  job = 'update';
+  go(FLOW.older.indexOf(COOK));
+}
+if (app) boot();
+else open(q.get('scene') in FLOW ? q.get('scene') : 'fresh');
+setInterval(() => { if (page() === NEWS && !still) { sing++; lyric(); } }, 2200);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -130,6 +130,8 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# The screen for a PC without WebView2, shared with the setup.
+nowebview = { path = "../crates/nowebview" }
 # WebView2's memory target while the window is hidden (tray.rs). Must track wry's version.
 webview2-com = "0.39"
 # The login entry's registry values (`autostart_entry_lost`). The version auto-launch already uses.

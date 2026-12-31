@@ -1,0 +1,35 @@
+# LantunSetup.exe. Its own workspace, so the app's tests and CI don't build it.
+[package]
+name = "lantun-setup"
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+# custom-protocol: the page is inside the exe, there is no dev server
+tauri = { version = "2", features = ["custom-protocol"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1"
+nowebview = { path = "../crates/nowebview" }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows = { version = "0.62", features = [
+    "Win32_Storage_EnhancedStorage",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+flate2 = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[workspace]

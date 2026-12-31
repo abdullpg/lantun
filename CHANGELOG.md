@@ -41,6 +41,8 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Mute dan solo di EQ terhitung sebagai perubahan preset.
 - Mengganti sampul playlist dua kali berturut-turut tidak lagi menghapus berkas barunya.
 - Linux: filter spektrum tidak tertinggal menyala saat dimatikan bersamaan dengan gagalnya `pw-record`.
+- Windows tanpa WebView2 tidak lagi diam saja: muncul layar yang menjelaskan dan menawarkan memasangnya dari Microsoft.
+- Rilis Linux dihentikan sementara; fokus Windows dan macOS dulu.
 - Dari upstream: kerasnya lagu disamakan dengan benar, lagu tidak lagi gagal diputar saat pemutar YouTube dimuat dua kali, menambah ke playlist dicoba ulang setelah akun diperiksa, masuk lagi tidak menyisakan baris akun lama, dan mix tanpa ujung tidak dimuat terus.
 
 ### Di balik layar
