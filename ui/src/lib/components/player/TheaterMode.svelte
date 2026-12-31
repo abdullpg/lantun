@@ -748,6 +748,7 @@
 					bind:this={lyricsCol}
 					data-reveal="2"
 					data-theater-centered={centered || undefined}
+					data-theater-lyrics
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {centered
 						? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
 						: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
@@ -1094,6 +1095,8 @@
 						</div>
 					{/if}
 				{:else}
+					<!-- same order as Now Playing: effects, lyrics, queue -->
+					<span class="contents" data-effects-toggle><EffectsButton /></span>
 					<div
 						class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 {cinema
 							? ''
@@ -1108,7 +1111,6 @@
 						)}
 						{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
 					</div>
-					<span class="contents" data-effects-toggle><EffectsButton /></span>
 					{@render likeAndMenu()}
 					{#if canSwitch()}
 						<div class="ml-1 flex rounded-full border border-foreground/10 bg-foreground/[0.06] p-1" role="group">
@@ -1226,6 +1228,7 @@
 			<div class="flex min-w-0 items-center justify-end gap-1.5">
 				{#if centered && !cinema}
 					<div class="hidden items-center gap-0.5 rounded-full border border-foreground/10 bg-foreground/[0.06] p-1 lg:flex">
+						<span class="contents" data-effects-toggle><EffectsButton /></span>
 						{@render sideButton(
 							Mic01Icon,
 							t('player.lyrics'),
@@ -1234,7 +1237,6 @@
 							playback.karaoke && !lyricsColumn
 						)}
 						{@render sideButton(Queue01Icon, t('player.queue'), queueShown, toggleQueue)}
-						<span class="contents" data-effects-toggle><EffectsButton /></span>
 					</div>
 				{/if}
 				<div class="flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/[0.06] py-1 pr-1.5 pl-2">

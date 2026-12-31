@@ -13,7 +13,7 @@ export function wordsOf(text: string): string[] {
 
 /** A word not sung yet, well under the sung colour so the change reads at a glance. Opaque (a
  *  translucent text colour brightens where glyphs overlap, #191). */
-const DIM = 'color-mix(in oklab, var(--foreground) 38%, var(--background))';
+const DIM = 'color-mix(in oklab, var(--foreground) 52%, var(--background))';
 const LIT = 'var(--foreground)';
 const UNSUNG = `background-image:linear-gradient(${DIM},${DIM})`;
 const SUNG = `background-image:linear-gradient(${LIT},${LIT})`;

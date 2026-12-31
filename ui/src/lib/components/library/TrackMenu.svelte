@@ -10,8 +10,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		MoreHorizontalIcon,
-		MoreVerticalIcon,
-		PlayListAddIcon,
+			PlayListAddIcon,
 		PlayListRemoveIcon,
 		BookmarkMinus02Icon,
 		BookPlusIcon,
@@ -96,7 +95,7 @@
 		    the player bar). Lets the playlist removal take the row out of the queue that came from
 		    that playlist, rather than leaving a song the playlist no longer has queued up. */
 		queueIndex?: number;
-		/** Player-bar variant: ⋮ trigger, and only artist/album/shortcuts (queue and like already
+		/** Player-bar variant: only artist/album/shortcuts (queue and like already
 		    have their own buttons there). */
 		linksOnly?: boolean;
 		/** The stage's one ⋯: the player's own rows (tempo, timer, floating lyrics) follow the track's. */
@@ -266,13 +265,7 @@
 	title={linksOnly ? t('a11y.track_options') : undefined}
 	{@attach ctxHost(openMenu)}
 >
-	<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount -->
-	<HugeiconsIcon
-		icon={MoreHorizontalIcon}
-		altIcon={MoreVerticalIcon}
-		showAlt={linksOnly}
-		class="ico-more h-4 w-4"
-	/>
+	<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more h-4 w-4" />
 </button>
 
 {#if menuOpen}

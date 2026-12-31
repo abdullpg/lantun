@@ -22,6 +22,11 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - A whole pile of bugs got squashed.
 - Updates download quietly; install them when you like.
 
+### Teater dan lirik
+- Baris lirik yang baru naik sambil menajam (motion blur) di mode teater; mati kalau Motion atau Glass dimatikan.
+- Kata yang belum dinyanyikan lebih terbaca.
+- Ikon menu titik-tiga sama di semua layar, dan urutan tombol dock teater sama dengan Now Playing.
+
 ### Halaman Audio
 - Knob dua arah (balance, bass, treble, gain) terisi dari tengah, dengan titik di posisi nol.
 - Angka gain ditulis sama di semua tempat (`+0.8`, `−1.3`, `0.0`). Meter tanpa sinyal menampilkan `–`.

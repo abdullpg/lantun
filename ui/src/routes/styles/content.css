@@ -330,6 +330,17 @@ html[data-motion='off'] :is(.moods .mood:hover .mood-spin, .animate-heart-pop, .
 	/* No overshoot: it used to swell past its size and come back, which read as a pulse. */
 	transition-duration: calc(var(--dur-slow) * 1.2);
 }
+/* Theater: the new line rises into focus. The blur on the way up reads as motion blur, like the
+   shelf cards (shell.css). One line at a time, and off with the Motion or Glass switch. */
+:root[data-motion='full']:not([data-glass='off']) [data-theater-lyrics] .lyric-line.on {
+	animation: lyric-rise calc(var(--dur-slow) * 1.2) cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes lyric-rise {
+	from {
+		translate: 0 0.35em;
+		filter: blur(0.14em);
+	}
+}
 /* An instrumental break (`LyricGap.svelte`): one note that fills from the bottom over its length
    while it breathes. It arrives from the top right and leaves toward the bottom left. */
 .lyric-gap {
