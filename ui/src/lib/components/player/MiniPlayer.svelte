@@ -1068,11 +1068,11 @@
 	/* One light, from the cover's corner, in the song's own accent: the face is not a flat slab. */
 	.island {
 		background-image:
-			radial-gradient(75% 130px at 4% 0%, color-mix(in oklab, var(--primary) 24%, transparent), transparent 100%),
+			radial-gradient(75% 130px at 4% 0%, color-mix(in oklab, var(--primary) 15%, transparent), transparent 100%),
 			linear-gradient(color-mix(in oklab, var(--foreground) 6%, transparent), transparent 100px);
 	}
 	.island-cover {
-		filter: drop-shadow(0 0 6px color-mix(in oklab, var(--primary) 55%, transparent));
+		filter: drop-shadow(0 0 5px color-mix(in oklab, var(--primary) 32%, transparent));
 	}
 	.island :global(button:not(.island-pill)) {
 		transition-property: color, background-color, opacity, scale, border-radius;
@@ -1167,28 +1167,53 @@
 		translate: 0 -10px;
 	}
 	.island :is(.island-transport, .island-seek, .island-tray, .island-drop) {
-		transition: opacity 0.22s ease 0.2s;
+		transition:
+			opacity 0.22s ease 0.2s,
+			filter 0.3s ease 0.2s;
 	}
 	/* Leaving, they are gone before the shape closes over them. */
 	.island[data-pill] :is(.island-transport, .island-seek, .island-tray),
 	.island:not([data-tall]) .island-drop {
 		opacity: 0;
-		transition: opacity 0.1s ease;
+		/* Soft on the way in and out, sharp once they have arrived. */
+		filter: blur(6px);
+		transition:
+			opacity 0.1s ease,
+			filter 0.1s ease;
 	}
 	@starting-style {
 		.island .island-drop {
 			opacity: 0;
 		}
 	}
-	/* Resting: only the line is drawn. No motion, and everything else is not rendered at all. */
+	/* Resting: the pill shrinks into the line, and once there nothing else is rendered at all. */
 	.island[data-pill][data-tuck] {
 		scale: none;
-		background: transparent;
-		transition: none;
+		background-color: transparent;
+		background-image: none;
+		transition:
+			clip-path 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+			scale 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+			background-color 0.18s ease 0.2s;
 		/* A shape, not `none`: opening, the island grows out of the line. */
 		clip-path: inset(0 calc(50% - 34px) calc(100% - 16px) calc(50% - 34px) round 0 0 8px 8px);
 	}
 	.island[data-tuck] > :not(.island-tuck) {
+		pointer-events: none;
+		animation: island-gone 0.24s ease forwards;
+	}
+	@keyframes island-gone {
+		to {
+			opacity: 0;
+			visibility: hidden;
+			display: none;
+		}
+	}
+	:global(html[data-motion='off']) .island[data-pill][data-tuck] {
+		transition: none;
+	}
+	:global(html[data-motion='off']) .island[data-tuck] > :not(.island-tuck) {
+		animation: none;
 		display: none;
 	}
 	/* Leaving from there, it fades: the line is too thin to slide. */
@@ -1204,7 +1229,7 @@
 		height: 4px;
 		border-radius: 2px;
 		cursor: pointer;
-		animation: island-tuck 0.45s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+		animation: island-tuck 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.14s backwards;
 		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff);
 	}
 	/* Eleven slices of the same colours hanging from the line. Only their scale moves. */
@@ -1227,6 +1252,7 @@
 		inset: -1px;
 		background: inherit;
 		filter: blur(4px);
+		opacity: 0.45;
 		pointer-events: none;
 	}
 	@keyframes island-tuck {
