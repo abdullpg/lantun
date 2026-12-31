@@ -3,9 +3,9 @@
 //   --update      the way the app's updater starts it (use with "older")
 //   --no-webview  the screen a PC without WebView2 gets
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -55,14 +55,20 @@ if (scene !== 'fresh') {
 	const version = VERSIONS[scene] ?? conf.version;
 	const install = join(box, 'Local', 'Lantun');
 	mkdirSync(install, { recursive: true });
-	writeFileSync(join(install, 'lantun.exe'), `stand-in ${version}`);
+	// the same files as the payload, so sizes read like a real PC; "older" is a little smaller
+	cpSync(payload, install, { recursive: true });
+	const exeIn = join(install, 'lantun.exe');
+	if (scene === 'older' && statSync(exeIn).size > 2_000_000) truncateSync(exeIn, statSync(exeIn).size - 831_488);
+	const files = readdirSync(install, { recursive: true, withFileTypes: true })
+		.filter((f) => f.isFile())
+		.map((f) => relative(install, join(f.parentPath, f.name)).replaceAll('\\', '/'));
 	const shortcuts = ['StartMenu', 'Desktop'].map((dir) => {
 		mkdirSync(join(box, dir), { recursive: true });
 		const link = join(box, dir, 'Lantun.lnk');
 		writeFileSync(link, 'stand-in');
 		return link;
 	});
-	writeFileSync(join(install, 'install-manifest.json'), JSON.stringify({ version, files: ['lantun.exe'], shortcuts }, null, 2));
+	writeFileSync(join(install, 'install-manifest.json'), JSON.stringify({ version, files, shortcuts }, null, 2));
 	writeFileSync(join(box, 'registry.json'), JSON.stringify({ version, location: install, msi: false }));
 }
 

@@ -25,6 +25,7 @@
   html.app body { background: transparent; gap: 0; min-height: 0; }
   html.app .win { width: 100vw; height: 100vh; box-shadow: none; }
   html.app .sim, html.app [data-t=browse] { display: none; }
+  .sizes { margin: -6px 0 10px; max-width: 560px; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: pre-line; overflow-wrap: anywhere; }
   .duo button:disabled { opacity: .18; cursor: default; }
   .sandbox { padding: 3px 10px; border-radius: 99px; background: var(--accent); color: #15100a; font-size: 12px; font-weight: 700; }
 
@@ -152,7 +153,7 @@
   <div class="stage" id="stage">
     <section class="page">
       <h1 id="fh"></h1>
-      <div class="body"><p class="vs" id="vs"></p><div class="duo" id="picks"></div><p class="small" id="pickS"></p></div>
+      <div class="body"><p class="vs" id="vs"></p><p class="small sizes" id="sz"></p><div class="duo" id="picks"></div><p class="small" id="pickS"></p></div>
     </section>
     <section class="page">
       <h1 id="nh"></h1>
@@ -175,6 +176,7 @@
           <span data-t="with"></span> <button class="tap" aria-pressed="true" data-t="desk"></button><br>
           <span data-t="and"></span> <button class="tap" aria-pressed="true" data-t="menu"></button>.</div>
         <button class="quiet" data-t="browse"></button>
+        <p class="small sizes" id="room"></p>
       </div>
     </section>
     <section class="page">
@@ -223,8 +225,9 @@ const T = {
     lines: ["What's here", "What's new", "The fine print", "Who's listening", "Pick a spot", "Cooking", "You're in"],
     unknown: "Which one is that?", sandbox: "Sandbox: your PC isn't touched", noAll: "Installing for everyone isn't ready yet.",
     oops: "That didn't work.", retry: "Try again", copying: "Copying", removing: "Removing",
+    bytes: "bytes", now: "Now", after: "after", same: "same size", needs: "Needs", free: "free on that drive", frees: "Frees up",
     steps: { shortcuts: "Adding shortcuts", registry: "Registering with Windows", profile: "Deleting your profile", done: "Done" },
-    err: { running: "Lantun is still open. Close it (check the tray), then try again.", foreign: "That folder already holds other things. Pick an empty one.", unmanaged: "The old installer put this copy there. Update it first, or remove it in Windows Settings.", msi: "This copy came from the .msi. Remove it in Windows Settings first.", folder: "That folder can't be used. Give a full path that isn't a drive or a Windows folder.", sandbox: "In the sandbox, the folder has to stay inside it.", other: "The log has the details." },
+    err: { running: "Lantun is still open. Close it (check the tray), then try again.", foreign: "That folder already holds other things. Pick an empty one.", unmanaged: "The old installer put this copy there. Update it first, or remove it in Windows Settings.", msi: "This copy came from the .msi. Remove it in Windows Settings first.", space: "Not enough room on that drive. Clear some space, then try again.", folder: "That folder can't be used. Give a full path that isn't a drive or a Windows folder.", sandbox: "In the sandbox, the folder has to stay inside it.", other: "The log has the details." },
     splash: "Checking what's on this PC", splashU: "Finding your Lantun",
     h0: "New stuff just dropped.", h0u: "Here's what you missed.", changes: "changes", more: "more releases",
     h1: "The fine print, no cap.", tabLic: "License", tabNote: "Good to know",
@@ -254,8 +257,9 @@ const T = {
     lines: ["Yang ada", "Yang baru", "Catatan kecil", "Siapa aja", "Pilih tempat", "Lagi dimasak", "Udah jadi"],
     unknown: "Itu versi yang mana?", sandbox: "Sandbox: PC-mu gak diapa-apain", noAll: "Pasang buat semua orang belum bisa.",
     oops: "Gagal nih.", retry: "Coba lagi", copying: "Menyalin", removing: "Menghapus",
+    bytes: "byte", now: "Sekarang", after: "jadi", same: "ukurannya sama", needs: "Butuh", free: "kosong di drive itu", frees: "Lega",
     steps: { shortcuts: "Bikin pintasan", registry: "Daftar ke Windows", profile: "Hapus datamu", done: "Kelar" },
-    err: { running: "Lantun masih kebuka. Tutup dulu (cek tray), terus coba lagi.", foreign: "Folder itu udah ada isinya. Pilih yang kosong.", unmanaged: "Yang ini dipasang installer lama. Perbarui dulu, atau hapus lewat Setelan Windows.", msi: "Yang ini dari .msi. Hapus dulu lewat Setelan Windows.", folder: "Folder itu gak bisa dipakai. Tulis path lengkap yang bukan drive atau folder Windows.", sandbox: "Di sandbox, foldernya harus tetap di dalam sandbox.", other: "Detailnya ada di log." },
+    err: { running: "Lantun masih kebuka. Tutup dulu (cek tray), terus coba lagi.", foreign: "Folder itu udah ada isinya. Pilih yang kosong.", unmanaged: "Yang ini dipasang installer lama. Perbarui dulu, atau hapus lewat Setelan Windows.", msi: "Yang ini dari .msi. Hapus dulu lewat Setelan Windows.", space: "Ruang di drive itu gak cukup. Kosongin dulu, terus coba lagi.", folder: "Folder itu gak bisa dipakai. Tulis path lengkap yang bukan drive atau folder Windows.", sandbox: "Di sandbox, foldernya harus tetap di dalam sandbox.", other: "Detailnya ada di log." },
     splash: "Ngecek apa yang ada di PC ini", splashU: "Nyari Lantun-mu",
     h0: "Ada yang baru nih.", h0u: "Ini yang kamu lewatin.", changes: "perubahan", more: "rilis lainnya",
     h1: "Syaratnya, jujur aja.", tabLic: "Lisensi", tabNote: "Perlu tahu",
@@ -301,6 +305,23 @@ const pages = $$('.page');
 let lang = q.get('lang') === 'id' ? 'id' : 'en', scene = 'fresh', came = null, step = 0, pick = '', job = 'install', armed = false;
 let doc = 'lic', who = 'me', pct = 0, sing = 0, timer, swap, splashTimer;
 let running = false, failed = '', inSandbox = false, auto = false, waits = 0;
+let SIZE = null; // bytes, from Rust: what's there, what's coming, what's free
+// 1024-based, as Explorer shows it
+const unit = (n) => {
+  const u = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(3, Math.floor(Math.log2(Math.max(1, Math.abs(n))) / 10));
+  return `${(n / 1024 ** i).toLocaleString(lang, { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
+};
+const exact = (n) => `${n.toLocaleString(lang)} ${T[lang].bytes}`;
+function compare() {
+  const t = T[lang];
+  if (!SIZE?.new) return '';
+  if (scene === 'uninstall') return SIZE.old ? `${t.frees} ${unit(SIZE.old)} (${exact(SIZE.old)})\n${SIZE.path}` : SIZE.path;
+  if (SIZE.old == null) return SIZE.path;
+  const more = SIZE.new - SIZE.old, sign = more > 0 ? '+' : '';
+  const change = more === 0 ? t.same : `${sign}${unit(more)} (${sign}${exact(more)})`;
+  return `${t.now} ${unit(SIZE.old)} → ${t.after} ${unit(SIZE.new)} · ${change}\n${SIZE.path}`;
+}
 
 // This build, and what the mockup pretends is already on the PC. Releases are compared by date.
 const [NOW] = DATA.history;
@@ -349,6 +370,7 @@ function found() {
     return b;
   }));
   $('#pickS').textContent = t.pick[pick][1];
+  $('#sz').textContent = compare();
 }
 function paint(moved) {
   const t = T[lang], p = page(), [bg, accent, name] = LOOK[p];
@@ -359,6 +381,7 @@ function paint(moved) {
 
   $$('[data-t]').forEach((e) => (e.tagName === 'H1' ? words(e, t[e.dataset.t]) : (e.textContent = t[e.dataset.t])));
   if (p === FOUND) found();
+  $('#room').textContent = SIZE?.new && SIZE.free != null ? `${t.needs} ${unit(SIZE.new)} (${exact(SIZE.new)}) · ${unit(SIZE.free)} ${t.free}` : '';
   words($('#nh'), scene === 'older' ? t.h0u : t.h0);
   if (p === NEWS && (moved || !$('#news').children.length)) news();
   words($('#ch'), failed ? t.oops : t.cook[job]);
@@ -581,6 +604,7 @@ async function boot() {
   let found = 'fresh';
   if (pc) {
     DIRS = pc.dirs;
+    SIZE = pc.size;
     LOG = $('#logPath').textContent = pc.dirs.log;
   }
   if (pc?.installed) {

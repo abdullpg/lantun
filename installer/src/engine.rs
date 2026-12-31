@@ -96,6 +96,28 @@ pub fn manifest(install: &Path) -> Option<Manifest> {
     serde_json::from_str(&fs::read_to_string(install.join(MANIFEST)).ok()?).ok()
 }
 
+/// Bytes the installed app takes: the manifest's files, or everything but logs for an install
+/// that has none (the old installers).
+pub fn installed_size(dir: &Path) -> Option<u64> {
+    fn all(dir: &Path) -> u64 {
+        let Ok(entries) = fs::read_dir(dir) else { return 0 };
+        entries
+            .flatten()
+            .filter(|e| e.file_name() != "logs")
+            .map(|e| match e.metadata() {
+                Ok(m) if m.is_dir() => all(&e.path()),
+                Ok(m) => m.len(),
+                Err(_) => 0,
+            })
+            .sum()
+    }
+    if let Some(m) = manifest(dir) {
+        let size = |f: &String| inside(f).ok().and_then(|f| fs::metadata(dir.join(f)).ok());
+        return Some(m.files.iter().filter_map(size).map(|m| m.len()).sum());
+    }
+    dir.join(APP_EXE).exists().then(|| all(dir))
+}
+
 /// A file path that stays inside the install folder.
 fn inside(rel: &str) -> Result<PathBuf, Fail> {
     let path = Path::new(rel);
@@ -441,6 +463,20 @@ mod tests {
         fs::write(l.install.join("thesis.docx"), "years of work").unwrap();
         assert!(matches!(run(&l, vec![(APP_EXE, "v1")], "1"), Err(Fail::Foreign)));
         assert_eq!(read(l.install.join("thesis.docx")), "years of work");
+    }
+
+    #[test]
+    fn the_installed_size_counts_only_what_was_installed() {
+        let l = sandbox("size");
+        assert_eq!(installed_size(&l.install), None);
+        run(&l, vec![(APP_EXE, "1234"), ("vc/a.dll", "12")], "1").unwrap();
+        fs::write(l.install.join("mine.bin"), "not counted").unwrap();
+        assert_eq!(installed_size(&l.install), Some(6));
+        // an old installer left no manifest: the folder, minus logs
+        fs::remove_file(l.install.join(MANIFEST)).unwrap();
+        fs::create_dir_all(l.install.join("logs")).unwrap();
+        fs::write(l.install.join("logs").join("x.log"), "a long log").unwrap();
+        assert_eq!(installed_size(&l.install), Some(6 + "not counted".len() as u64));
     }
 
     #[test]

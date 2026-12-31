@@ -140,6 +140,47 @@ impl Setup {
     }
 }
 
+/// What would be installed: the app packed inside, or (try-outs only) a folder.
+fn payload_of(setup: &Setup) -> Option<Box<dyn engine::Payload>> {
+    match arg("--payload") {
+        Some(folder) if setup.sandbox.is_some() => Some(Box::new(payload::Folder(folder.into()))),
+        _ if payload::PACKED.len() >= 64 => Some(Box::new(payload::Packed)),
+        _ => None,
+    }
+}
+
+/// Bytes free where `dir` is, or would be.
+fn free_space(dir: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use windows::core::HSTRING;
+        use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        let there = dir.ancestors().find(|d| d.is_dir())?;
+        let mut free = 0;
+        unsafe {
+            GetDiskFreeSpaceExW(&HSTRING::from(there.as_os_str()), Some(&mut free), None, None)
+                .ok()?
+        };
+        Some(free)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
+#[derive(Serialize)]
+struct Size {
+    /// Bytes this setup installs.
+    new: u64,
+    /// Bytes the installed app takes now.
+    old: Option<u64>,
+    /// Bytes free on that drive.
+    free: Option<u64>,
+    path: String,
+}
+
 #[derive(Serialize)]
 struct Dirs {
     me: String,
@@ -157,12 +198,23 @@ struct Pc {
     /// The folder everything happens in, when this is a try-out.
     sandbox: Option<String>,
     dirs: Dirs,
+    size: Size,
 }
 
 #[tauri::command]
 fn look(setup: tauri::State<Setup>) -> Pc {
+    let installed = setup.installed();
+    let existing = installed.as_ref().and_then(|i| i.location.clone());
+    let path = existing.clone().unwrap_or_else(|| setup.default_dir());
+    let size = Size {
+        new: payload_of(&setup).and_then(|mut p| p.total().ok()).unwrap_or(0),
+        old: existing.as_deref().and_then(engine::installed_size),
+        free: free_space(&path),
+        path: path.display().to_string(),
+    };
     Pc {
-        installed: setup.installed(),
+        installed,
+        size,
         uninstall: flag("--uninstall"),
         update: flag("/UPDATE") || flag("--update"),
         sandbox: setup.sandbox.as_ref().map(|p| p.display().to_string()),
@@ -231,14 +283,14 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
             start_menu: wants(&layout.start_menu, order.menu),
             uninstaller: std::env::current_exe().ok(),
         };
-        let mut files: Box<dyn engine::Payload> = match arg("--payload") {
-            // a folder from the command line is for trying out only
-            Some(folder) if setup.sandbox.is_some() => Box::new(payload::Folder(folder.into())),
-            _ if payload::PACKED.len() >= 64 => Box::new(payload::Packed),
-            _ => {
-                return Err("nothing to install: build with LANTUN_PAYLOAD or pass --payload".into())
-            }
-        };
+        let mut files = payload_of(setup)
+            .ok_or("nothing to install: build with LANTUN_PAYLOAD or pass --payload")?;
+        // the new files sit beside the old ones until the swap
+        let needed = files.total().map_err(|e| e.to_string())?;
+        if free_space(&layout.install).is_some_and(|free| free < needed + 32 * 1024 * 1024) {
+            setup.log("stopped: space");
+            return Err("space".into());
+        }
         engine::install(
             &layout,
             files.as_mut(),
