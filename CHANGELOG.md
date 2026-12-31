@@ -19,7 +19,9 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - A whole pile of bugs got squashed.
 
 ### Tampilan
-- Default bahasa Inggris, teks lebih santai, dialog diberi kaca tipis, dan ikon pecah sebentar saat disorot.
+- Logo baru: huruf L gemuk dengan bola yang memantul, di ikon aplikasi, layar pembuka, dan indikator muat.
+- Mini island yang bersembunyi sekarang menyusut ke garis menyala, isinya ikut terkumpul, dan pijarnya lebih ringan.
+- Default bahasa Inggris, teks lebih santai, dialog diberi kaca tipis, dan ikon pecah sebentar saat ditekan.
 - Sapaan di Beranda lebih santai dan berganti-ganti per hari; kartu masuk dengan blur gerak tipis, dan saat satu kartu disorot, tetangganya sedikit mengabur.
 - Chip, tombol, dan bar tempel seragam berbentuk kapsul; bar tempel jadi kaca buram yang rata, dan chip yang tidak dipilih polos.
 - Warna sampul dipilih dengan algoritma Material. Tema Material memakai peran warna M3 asli, dan di tema lain kartu serta sidebar ikut bernuansa sampul.

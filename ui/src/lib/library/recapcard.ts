@@ -6,7 +6,7 @@
 // can't throw.
 // The Recap's own stage, the same for everyone whatever their theme: dark, lit by the song's cover,
 // the app's glass and type. The image leaves the app.
-import { MARK, MARK_WIDTH } from '../components/shell/LogoMark.svelte';
+import { MARK } from '../components/shell/LogoMark.svelte';
 import { flowChips } from './recap.ts';
 
 export interface Card {
@@ -88,11 +88,8 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(size / 200, size / 200);
-	ctx.strokeStyle = color;
-	ctx.lineWidth = MARK_WIDTH;
-	ctx.lineCap = 'round';
-	ctx.lineJoin = 'round';
-	ctx.stroke(new Path2D(MARK));
+	ctx.fillStyle = color;
+	ctx.fill(new Path2D(MARK));
 	ctx.restore();
 }
 

@@ -46,6 +46,20 @@
 				height: 4.5rem;
 				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 			}
+			#splash .ball {
+				animation: splash-ball 0.42s cubic-bezier(0.4, 0, 0.9, 0.5) infinite alternate;
+			}
+			@keyframes splash-ball {
+				from {
+					transform: translateY(-34px);
+				}
+				to {
+					transform: translateY(25px);
+				}
+			}
+			#splash.done .ball {
+				animation: none;
+			}
 			#splash .line {
 				width: 7rem;
 				height: 2px;
@@ -101,8 +115,9 @@
 			}
 		</style>
 		<div id="splash" role="status" aria-label="Lantun">
-			<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-				<path d="M32.7 80.7A70 70 0 0 1 167.3 80.7M167.3 119.3A70 70 0 0 1 32.7 119.3M24 100C40 100 46 100 54 90C62 78 66 62 78 62C96 62 98 138 116 138C130 138 134 84 148 84C158 84 162 100 176 100" />
+			<svg viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
+				<path d="M50 44C50 30 92 24 95 42L104 108C106 122 116 123 132 119C160 113 180 126 178 146C176 170 146 172 108 171C66 170 48 162 48 132Z" />
+				<circle class="ball" cx="146" cy="70" r="23" />
 			</svg>
 			<div class="line" aria-hidden="true"></div>
 		</div>

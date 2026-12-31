@@ -1,11 +1,10 @@
 <script module lang="ts">
-	// Lantun's mark: a record with a sound wave running through it. Stroked paths in a 200x200
-	// viewport (`assets/favicon.svg` is the same wave on its icon tile).
-	export const WAVE =
-		'M24 100C40 100 46 100 54 90C62 78 66 62 78 62C96 62 98 138 116 138C130 138 134 84 148 84C158 84 162 100 176 100';
-	// The record's rim, open where the wave crosses it.
-	export const MARK = `M32.7 80.7A70 70 0 0 1 167.3 80.7M167.3 119.3A70 70 0 0 1 32.7 119.3${WAVE}`;
-	export const MARK_WIDTH = 15;
+	// Lantun's mark: a soft L that has just landed, and a ball still in the air ("lantun" is also to
+	// bounce). Filled shapes in a 200x200 viewport (`assets/favicon.svg` is the same on its tile).
+	export const FOOT =
+		'M50 44C50 30 92 24 95 42L104 108C106 122 116 123 132 119C160 113 180 126 178 146C176 170 146 172 108 171C66 170 48 162 48 132Z';
+	/** The ball as a path, for the canvas. */
+	export const MARK = `${FOOT}M123 70a23 23 0 1 0 46 0a23 23 0 1 0-46 0Z`;
 </script>
 
 <script lang="ts">
@@ -14,15 +13,6 @@
 	let { class: className = '' }: { class?: string } = $props();
 </script>
 
-<svg
-	viewBox="0 0 200 200"
-	fill="none"
-	stroke="currentColor"
-	stroke-width={MARK_WIDTH}
-	stroke-linecap="round"
-	stroke-linejoin="round"
-	aria-hidden="true"
-	class={className}
->
+<svg viewBox="0 0 200 200" fill="currentColor" aria-hidden="true" class={className}>
 	<path d={MARK} />
 </svg>

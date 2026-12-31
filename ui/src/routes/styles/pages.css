@@ -234,18 +234,18 @@ html.chromium:not([data-glass='off']) :is([data-slot='dialog-overlay'], [data-sl
 	background-color: rgb(0 0 0 / 0.62);
 }
 
-/* Icons come apart on hover and snap back: one rule for every 24px icon in a button or link. A
-   one-path icon just nudges. */
+/* Icons come apart on a press and snap back: one rule for every 24px icon in a button or link. A
+   one-path icon just nudges. Not on hover: moving the pointer across a toolbar looked broken. */
 @keyframes icon-split {
 	45% {
 		translate: var(--split) 0;
 	}
 }
-html:not([data-motion='off'], [data-motion='calm']) :is(button, a):hover svg[viewBox='0 0 24 24'] path {
+html:not([data-motion='off'], [data-motion='calm']) :is(button, a):active svg[viewBox='0 0 24 24'] path {
 	--split: -1.4px;
-	animation: icon-split 0.38s var(--ease-spring);
+	animation: icon-split 0.22s var(--ease-spring);
 }
-html:not([data-motion='off'], [data-motion='calm']) :is(button, a):hover svg[viewBox='0 0 24 24'] path:nth-child(even) {
+html:not([data-motion='off'], [data-motion='calm']) :is(button, a):active svg[viewBox='0 0 24 24'] path:nth-child(even) {
 	--split: 1.4px;
 }
 
