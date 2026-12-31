@@ -38,8 +38,8 @@ function getInitialLocale(): LocaleId {
 	}
 	// hasOwn, not `in`: localStorage is user-writable, and `in` would accept 'constructor'.
 	if (saved && Object.hasOwn(translations, saved)) return saved as LocaleId;
-	const hit = pickLocale(Object.keys(translations), navigator.language ?? '');
-	return (hit as LocaleId) ?? 'en';
+	// English until the listener picks one, whatever the system speaks.
+	return 'en';
 }
 
 let activeLocale = $state<LocaleId>(getInitialLocale());
