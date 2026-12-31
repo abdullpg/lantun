@@ -254,7 +254,7 @@
 </script>
 
 {#if loading}
-    <div class="flex h-full items-center justify-center"><LimusicLoader /></div>
+    <div class="flex h-full items-center justify-center"><LimusicLoader sticker /></div>
 {:else if error}
     <div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if album}

@@ -47,7 +47,7 @@ export type ThemeId =
 type Theme = { id: ThemeId; label: string; color: string };
 
 export const THEMES: Theme[] = [
-	{ id: 'default', label: 'Lantun', color: 'oklch(0.66 0.115 172)' },
+	{ id: 'default', label: 'Lantun', color: 'oklch(0.7 0.17 31)' },
 	{ id: 'catppuccin', label: 'Senja', color: 'oklch(0.66 0.115 32)' },
 	{ id: 'tokyonight', label: 'Samudra', color: 'oklch(0.66 0.115 262)' },
 	{ id: 'caffeine', label: 'Kopi', color: 'oklch(0.66 0.092 68)' },

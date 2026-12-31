@@ -494,7 +494,7 @@
 >
 	{#if loading}
 		<div class="flex h-full items-center justify-center">
-			<LimusicLoader class={compact ? 'size-8' : 'size-14'} />
+			<LimusicLoader sticker={!compact} class={compact ? 'size-8' : 'size-24'} />
 		</div>
 	{:else if lyrics?.instrumental}
 		<div class="flex flex-col items-center gap-3 py-8 text-4xl">

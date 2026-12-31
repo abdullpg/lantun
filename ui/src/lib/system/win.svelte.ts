@@ -118,10 +118,8 @@ export function initWin(): () => void {
 				.then(setVisible)
 				.catch((e) => console.error('window show failed', e))
 				// The loading screen (app.html) opens onto the app.
-				.finally(() => {
-					(window as { dismissSplash?: () => void }).dismissSplash?.();
-					riseIn();
-				})
+				// It resolves as it leaves (the mark may still be assembling), then the app rises.
+				.finally(() => Promise.resolve((window as { dismissSplash?: () => Promise<void> }).dismissSplash?.()).finally(riseIn))
 		);
 	const sync = () =>
 		w

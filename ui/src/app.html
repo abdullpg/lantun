@@ -15,7 +15,8 @@
 		<!-- The loading screen: plain HTML, so it is up with the first paint. It asks for the window
 		     itself (the app only shows it once mounted) and leaves when the app calls `dismissSplash`
 		     (win.svelte.ts). Only transform and opacity move: those stay smooth while the app's
-		     script keeps the main thread busy. -->
+		     script keeps the main thread busy. The three layers are baked from <lantun-logo>
+		     (catatan/logo/splash.py). -->
 		<style>
 			#splash {
 				position: fixed;
@@ -24,90 +25,282 @@
 				display: grid;
 				place-content: center;
 				justify-items: center;
-				gap: 2.5rem;
+				gap: 1.25rem;
 				border-radius: 12px;
-				background: #0b0c0f;
-				color: #eef2f1;
+				background: #0d1514;
+				color: #fff4e4;
+				font: 700 2.25rem/1 'Google Sans Variable', system-ui, sans-serif;
+				letter-spacing: -0.03em;
 			}
-			/* A bloom in the colour of the song you left on. */
-			#splash::before {
-				content: '';
-				position: absolute;
-				inset: 0;
-				background: radial-gradient(38% 42% at 50% 46%, color-mix(in oklab, var(--glow, #7fe0c6) 26%, transparent), transparent);
-				animation: splash-bloom 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-			}
-			#splash svg,
+			#splash .mark,
+			#splash .name,
 			#splash .line {
 				position: relative;
 			}
-			#splash svg {
-				width: 4.5rem;
-				height: 4.5rem;
-				animation: splash-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+			#splash .mark {
+				width: 8rem;
+				height: 8rem;
 			}
-			#splash .ball {
-				animation: splash-ball 0.42s cubic-bezier(0.4, 0, 0.9, 0.5) infinite alternate;
+			/* a shadow on the floor, not a glow: the mark is a thing standing somewhere */
+			#splash .mark::before {
+				content: '';
+				position: absolute;
+				left: 14%;
+				right: 14%;
+				top: 96%;
+				height: 9%;
+				border-radius: 50%;
+				background: #000;
+				filter: blur(5px);
+				opacity: 0.6;
 			}
-			@keyframes splash-ball {
-				from {
-					transform: translateY(-34px);
-				}
-				to {
-					transform: translateY(25px);
-				}
+			#splash .mark img,
+			#splash .mark i {
+				position: absolute;
 			}
-			#splash.done .ball {
-				animation: none;
+			#splash .mark img {
+				inset: 0;
+				width: 100%;
+				height: 100%;
 			}
+			#splash .foot {
+				filter: drop-shadow(3px 6px 5px rgb(90 20 30 / 0.42));
+				transform-origin: 53.7% 82.9%;
+			}
+			#splash .drop {
+				transform-origin: 71.3% 46.8%;
+			}
+			/* the puff of dough where the ball first lands */
+			#splash .mark i {
+				left: 45%;
+				top: 58%;
+				width: 10%;
+				height: 10%;
+				border-radius: 50%;
+				background: #fff4e4;
+				opacity: 0;
+			}
+			#splash .name span {
+				display: inline-block;
+			}
+			/* the player's wave, running: twice as wide as its window and shifted by one wavelength */
 			#splash .line {
 				width: 7rem;
-				height: 2px;
+				height: 0.75rem;
 				overflow: hidden;
-				border-radius: 2px;
-				background: rgb(255 255 255 / 0.1);
 			}
-			#splash .line::after {
-				content: '';
+			#splash .line svg {
 				display: block;
-				width: 40%;
+				width: 200%;
 				height: 100%;
-				border-radius: inherit;
-				background: var(--glow, #7fe0c6);
-				animation: splash-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+				fill: none;
+				stroke: #ff6f59;
+				stroke-width: 3;
+				stroke-linecap: round;
+				animation: splash-wave 0.7s linear infinite;
+			}
+
+			/* The cartoon starts when the window is actually on screen (`.go`): the ball drops in and
+			   splats, the tile pops out of the splat, the L springs up and catches it. Then a heartbeat. */
+			#splash:not(.go) .mark,
+			#splash:not(.go) .name {
+				visibility: hidden;
+			}
+			#splash.go:not(.calm) .mark {
+				animation: boot-beat 1.4s 1.75s infinite;
+			}
+			#splash.go:not(.calm) .mark::before {
+				animation: boot-shadow 1.5s both;
+			}
+			#splash.go:not(.calm) .tile {
+				animation: boot-tile 1.5s both;
+			}
+			#splash.go:not(.calm) .foot {
+				animation: boot-foot 1.5s both;
+			}
+			#splash.go:not(.calm) .drop {
+				animation:
+					boot-ball 1.5s both,
+					boot-hop 1.4s 1.68s infinite;
+			}
+			#splash.go:not(.calm) .mark i {
+				animation: boot-puff 0.55s 0.42s cubic-bezier(0.15, 0.7, 0.3, 1);
+			}
+			#splash.go:not(.calm) .name span {
+				animation: boot-letter 0.5s calc(0.85s + var(--i) * 55ms) backwards;
+			}
+			@keyframes boot-shadow {
+				0%,
+				26% {
+					transform: scale(0.15);
+					opacity: 0;
+				}
+				42% {
+					transform: scale(1.2);
+				}
+				62%,
+				100% {
+					transform: none;
+				}
+			}
+			@keyframes boot-tile {
+				0%,
+				28% {
+					transform: scale(0);
+					opacity: 0;
+				}
+				29% {
+					transform: scale(0.2);
+					opacity: 1;
+				}
+				42% {
+					transform: scale(1.17, 1.1);
+				}
+				52% {
+					transform: scale(0.93, 0.96);
+				}
+				62% {
+					transform: scale(1.04, 1.02);
+				}
+				72%,
+				100% {
+					transform: none;
+				}
+			}
+			@keyframes boot-foot {
+				0%,
+				34% {
+					transform: scale(1.5, 0);
+					opacity: 0;
+				}
+				35% {
+					transform: scale(1.4, 0.1);
+					opacity: 1;
+				}
+				47% {
+					transform: scale(0.76, 1.34);
+				}
+				58% {
+					transform: scale(1.17, 0.84);
+				}
+				68% {
+					transform: scale(0.95, 1.05);
+				}
+				74%,
+				77% {
+					transform: none;
+				}
+				81% {
+					transform: scale(1.1, 0.87);
+				}
+				90% {
+					transform: scale(0.97, 1.03);
+				}
+				100% {
+					transform: none;
+				}
+			}
+			@keyframes boot-ball {
+				0% {
+					transform: translate(-21.3%, -190%) scale(0.8, 1.25);
+					animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5);
+				}
+				26% {
+					transform: translate(-21.3%, 14.8%) scale(0.8, 1.28);
+				}
+				30% {
+					transform: translate(-21.3%, 14.8%) scale(1.6, 0.5);
+					animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+				}
+				47% {
+					transform: translate(-12%, -40%) scale(0.86, 1.18);
+				}
+				56% {
+					transform: translate(-6%, -45%) scale(1.02, 0.98);
+					animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+				}
+				73% {
+					transform: translate(0, 12%) scale(0.86, 1.16);
+				}
+				78% {
+					transform: translate(0, 12%) scale(1.35, 0.68);
+					animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+				}
+				89% {
+					transform: translate(0, -5%) scale(0.93, 1.09);
+				}
+				100% {
+					transform: none;
+				}
+			}
+			@keyframes boot-hop {
+				0%,
+				50%,
+				100% {
+					transform: none;
+				}
+				8% {
+					transform: translate(0, 11%) scale(1.22, 0.8);
+				}
+				28% {
+					transform: translate(0, -11%) scale(0.94, 1.07);
+				}
+			}
+			@keyframes boot-beat {
+				0%,
+				22%,
+				46%,
+				100% {
+					transform: none;
+				}
+				10% {
+					transform: scale(1.06);
+				}
+				32% {
+					transform: scale(1.03);
+				}
+			}
+			@keyframes boot-puff {
+				from {
+					transform: none;
+					opacity: 1;
+				}
+				to {
+					transform: translate(var(--x), var(--y)) scale(0.2);
+					opacity: 0;
+				}
+			}
+			@keyframes boot-letter {
+				from {
+					opacity: 0;
+					transform: translateY(70%) scale(0.6, 1.35);
+				}
+				60% {
+					opacity: 1;
+					transform: translateY(-14%) scale(1.06, 0.93);
+				}
 			}
 			/* On the way out the app under it takes the pointer at once; the script plays the rest. */
 			#splash.done {
 				pointer-events: none;
 			}
+			#splash.done .mark * {
+				animation: none !important;
+			}
+			#splash.done .name,
 			#splash.done .line,
-			#splash.done::before {
+			#splash.done .mark::before {
 				opacity: 0;
 				transition: opacity 0.18s;
 			}
-			@keyframes splash-in {
-				from {
-					opacity: 0;
-					transform: translateY(6px);
-				}
-			}
-			@keyframes splash-bloom {
-				from {
-					opacity: 0;
-					transform: scale(0.7);
-				}
-			}
-			@keyframes splash-run {
-				from {
-					transform: translateX(-100%);
-				}
+			@keyframes splash-wave {
 				to {
-					transform: translateX(250%);
+					transform: translateX(-12.5%);
 				}
 			}
 			@media (prefers-reduced-motion: reduce) {
 				#splash,
-				#splash::before,
+				#splash .mark::before,
 				#splash * {
 					animation: none !important;
 					transition: none !important;
@@ -115,11 +308,23 @@
 			}
 		</style>
 		<div id="splash" role="status" aria-label="Lantun">
-			<svg viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
-				<path d="M50 44C50 30 92 24 95 42L104 108C106 122 116 123 132 119C160 113 180 126 178 146C176 170 146 172 108 171C66 170 48 162 48 132Z" />
-				<circle class="ball" cx="146" cy="70" r="23" />
-			</svg>
-			<div class="line" aria-hidden="true"></div>
+			<div class="mark" aria-hidden="true">
+				<img class="tile" src="%sveltekit.assets%/brand/splash-tile.webp" alt="" />
+				<img class="foot" src="%sveltekit.assets%/brand/splash-foot.webp" alt="" />
+				<i style="--x: -3.4rem; --y: -0.6rem"></i>
+				<i style="--x: -2.3rem; --y: -2.2rem"></i>
+				<i style="--x: 2.5rem; --y: -2rem"></i>
+				<i style="--x: 3.6rem; --y: -0.4rem"></i>
+				<i style="--x: -1.4rem; --y: 1.3rem"></i>
+				<i style="--x: 1.7rem; --y: 1.2rem"></i>
+				<img class="drop" src="%sveltekit.assets%/brand/splash-ball.webp" alt="" />
+			</div>
+			<div class="name" aria-hidden="true">
+				<span style="--i: 0">L</span><span style="--i: 1">a</span><span style="--i: 2">n</span><span style="--i: 3">t</span><span style="--i: 4">u</span><span style="--i: 5">n</span>
+			</div>
+			<div class="line" aria-hidden="true">
+				<svg viewBox="0 0 224 12" preserveAspectRatio="none"><path d="M0 6Q7 1 14 6T28 6T42 6T56 6T70 6T84 6T98 6T112 6T126 6T140 6T154 6T168 6T182 6T196 6T210 6T224 6" /></svg>
+			</div>
 		</div>
 		<script>
 			(() => {
@@ -127,25 +332,39 @@
 				const tauri = window.__TAURI_INTERNALS__;
 				// The mini player is this same page in a small window: no loading screen there.
 				if (tauri && tauri.metadata.currentWindow.label !== 'main') return el.remove();
+				let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 				try {
-					const glow = localStorage.getItem('splash_glow')?.trim();
-					if (glow && /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl|oklch|oklab)a?\([^;{}]+\))$/i.test(glow)) {
-						el.style.setProperty('--glow', glow);
-					}
+					calm ||= JSON.parse(localStorage.getItem('appearance') || '{}').motion === 'off';
 				} catch {}
-				// Called once the app is mounted and the backend has answered, so nothing here holds
-				// it back: the way out plays over an app that already takes clicks.
+				if (calm) el.classList.add('calm');
+				let started = 0;
+				const go = () => {
+					started ||= performance.now();
+					el.classList.add('go');
+				};
+				// Called once the app is mounted and the backend has answered. The mark gets to finish
+				// assembling (1.5 s from when it appeared; a click skips that), then flies home. Resolves
+				// as it leaves, so the app can rise into view under it.
 				window.dismissSplash = () => {
 					window.dismissSplash = undefined;
+					go();
+					return new Promise((resolve) => {
+						const leave = () => {
+							clearTimeout(timer);
+							el.onpointerdown = null;
+							resolve();
+							leaveNow();
+						};
+						const timer = setTimeout(leave, calm || document.hidden ? 0 : Math.max(0, 1500 - (performance.now() - started)));
+						el.onpointerdown = leave;
+					});
+				};
+				const leaveNow = () => {
 					el.classList.add('done');
-					let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-					try {
-						calm ||= JSON.parse(localStorage.getItem('appearance') || '{}').motion === 'off';
-					} catch {}
 					if (calm || !el.animate) return el.remove();
 					// The mark flies to the title bar's corner, where it lives, over an app that is
 					// being put together under it (win.svelte.ts).
-					const logo = el.querySelector('svg');
+					const logo = el.querySelector('.mark');
 					if (!logo) return el.remove();
 					const r = logo.getBoundingClientRect();
 					const icon = document.querySelector('[data-app-mark]');
@@ -153,8 +372,8 @@
 					const found = home && home.width;
 					const x = found ? home.x + home.width / 2 : 24;
 					const y = found ? home.y + home.height / 2 : 24;
-					const size = found ? home.width * 0.82 : 16;
-					el.animate([{ backgroundColor: '#0b0c0f' }, { backgroundColor: 'rgb(11 12 15 / 0)' }], { duration: 240, delay: 110, fill: 'forwards' });
+					const size = found ? home.width / 0.907 : 18; // the tile is 196 of the layer's 216
+					el.animate([{ backgroundColor: '#0d1514' }, { backgroundColor: 'rgb(13 21 20 / 0)' }], { duration: 240, delay: 110, fill: 'forwards' });
 					const land = () => {
 						if (!el.isConnected) return;
 						el.remove();
@@ -169,7 +388,13 @@
 				};
 				// Never stuck over the app.
 				setTimeout(() => window.dismissSplash && window.dismissSplash(), 20000);
-				setTimeout(() => tauri && tauri.invoke('show_splash').catch(() => {}), 60);
+				setTimeout(() => {
+					if (!tauri) return go();
+					tauri
+						.invoke('show_splash')
+						.catch(() => {})
+						.finally(go);
+				}, 60);
 			})();
 		</script>
 		<div style="display: contents">%sveltekit.body%</div>

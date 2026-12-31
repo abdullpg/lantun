@@ -449,7 +449,7 @@
 				{:else}
 					<div class="flex flex-col gap-12" aria-busy={loadingMore}>
 						{#key home.sections.length}<div {@attach sentinel}></div>{/key}
-						{#if loadingMore}<div class="flex justify-center py-10"><LimusicLoader /></div>{/if}
+						{#if loadingMore}<div class="flex justify-center py-10"><LimusicLoader sticker /></div>{/if}
 					</div>
 				{/if}
 			{/if}

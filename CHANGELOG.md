@@ -7,12 +7,14 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 **Warna dari sampul, mesin Tauri dan Svelte yang lebih baru, dan sederet bug yang dibereskan**
 
 ### Sorotan
+- Logo baru yang hidup, buka aplikasinya berasa nonton kartun.
 - Warnanya sekarang ikut sampul lagu.
 - Bar tempel jadi kaca bening, tombol dan chip membulat.
 - Kartu masuknya mulus, ada blur gerak dikit.
 - Setumpuk bug udah dibasmi.
 
 ### Highlights
+- A new logo that moves; opening the app feels like a little cartoon.
 - Colours now follow your cover art.
 - Pinned bars turned to clean glass, buttons went round.
 - Cards slide in with a touch of motion blur.
@@ -20,6 +22,9 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 
 ### Tampilan
 - Logo baru: huruf L gemuk dengan bola yang memantul, di ikon aplikasi, layar pembuka, dan indikator muat.
+- Layar pembuka ala kartun: bola jatuh, kotak logo meletup keluar, huruf L menangkap bolanya. Klik untuk melewati. Latarnya polos dengan bayangan, tidak lagi berpendar.
+- Indikator muat halaman memakai stiker logo bergerak (bola keluar dari badan L, memantul, lalu masuk lagi).
+- Tema bawaan "Lantun" sekarang berwarna koral seperti logonya, di atas teal gelap; tema lain dan warna dari sampul tidak berubah.
 - Mini island yang bersembunyi sekarang menyusut ke garis menyala, isinya ikut terkumpul, dan pijarnya lebih ringan.
 - Default bahasa Inggris, teks lebih santai, dialog diberi kaca tipis, dan ikon pecah sebentar saat ditekan.
 - Sapaan di Beranda lebih santai dan berganti-ganti per hari; kartu masuk dengan blur gerak tipis, dan saat satu kartu disorot, tetangganya sedikit mengabur.

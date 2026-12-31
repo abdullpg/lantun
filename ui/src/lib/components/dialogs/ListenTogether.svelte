@@ -203,7 +203,7 @@
 		{#if waiting}
 			<!-- Asked to join / creating — waiting on the room. -->
 			<div class="flex min-w-0 flex-col items-center gap-4 py-12">
-				<LimusicLoader />
+				<LimusicLoader sticker />
 				<p class="text-center text-sm text-muted-foreground">
 					{lt.status === 'connecting'
 						? t('dialogs.listen_together.connecting')

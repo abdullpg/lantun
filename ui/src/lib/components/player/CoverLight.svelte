@@ -102,11 +102,6 @@
 			if (!corner) return;
 			if (c) {
 				root.style.setProperty('--cover-light', c);
-				try {
-					localStorage.setItem('splash_glow', c);
-				} catch {
-					// Private storage / sandboxed wallpaper iframe.
-				}
 			} else {
 				root.style.removeProperty('--cover-light');
 			}

@@ -324,7 +324,7 @@
 			<div class="m-auto"><ErrorState message={error} onRetry={load} /></div>
 		</div>
 	{:else if !stats || (stats.plays && !recap.data.ready)}
-		<div class="flex h-full"><LimusicLoader class="m-auto size-12" /></div>
+		<div class="flex h-full"><LimusicLoader sticker class="m-auto" /></div>
 	{:else if !slides.length}
 		<div class="rise flex h-full flex-col items-center justify-center gap-4 px-10 text-center">
 			<LogoMark class="size-16" />

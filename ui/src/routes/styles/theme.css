@@ -107,6 +107,20 @@
 	--sidebar: oklch(0.2 0.014 var(--hue));
 }
 
+/* The Lantun theme wears the logo: its coral on the ball's deep teal, cream text in the dark. The
+   red for "delete" moves towards crimson so it can't be mistaken for the coral. */
+.theme-default {
+	--ph: 31;
+	--art-h: 31;
+	--primary: oklch(0.56 0.17 31);
+	--destructive: oklch(0.52 0.21 12);
+}
+.dark.theme-default {
+	--primary: oklch(0.74 0.16 31);
+	--destructive: oklch(0.68 0.2 8);
+	--foreground: oklch(0.955 0.022 75);
+}
+
 /* The other colours of the wheel. The ids are older than the names: settings store them. */
 .theme-catppuccin { --ph: 32; --hue: 20; --art-h: 32; } /* Senja */
 .theme-tokyonight { --ph: 262; --hue: 262; --art-h: 262; } /* Samudra */
@@ -126,8 +140,8 @@
 	--card-foreground: oklch(0.985 0 0);
 	--popover: oklch(0 0 0);
 	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.82 0.11 172);
-	--primary-foreground: oklch(0.21 0.05 172);
+	--primary: oklch(0.74 0.16 31);
+	--primary-foreground: oklch(0.21 0.05 31);
 	--secondary: oklch(0.205 0 0);
 	--secondary-foreground: oklch(0.985 0 0);
 	--muted: oklch(0.17 0 0);
@@ -137,16 +151,16 @@
 	--destructive: oklch(0.704 0.191 22.216);
 	--border: oklch(1 0 0 / 14%);
 	--input: oklch(1 0 0 / 18%);
-	--ring: oklch(0.82 0.11 172);
-	--chart-1: oklch(0.82 0.11 172);
+	--ring: oklch(0.74 0.16 31);
+	--chart-1: oklch(0.74 0.16 31);
 	--chart-2: oklch(0.82 0 0);
 	--chart-3: oklch(0.65 0 0);
 	--chart-4: oklch(0.48 0 0);
 	--chart-5: oklch(0.32 0 0);
 	--sidebar: oklch(0 0 0);
 	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.82 0.11 172);
-	--sidebar-primary-foreground: oklch(0.21 0.05 172);
+	--sidebar-primary: oklch(0.74 0.16 31);
+	--sidebar-primary-foreground: oklch(0.21 0.05 31);
 	--sidebar-accent: oklch(0.24 0 0);
 	--sidebar-accent-foreground: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 14%);

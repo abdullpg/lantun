@@ -38,7 +38,7 @@ const PAD = 88;
 const BG = '#0b0c0f';
 const INK = '#eef2f1';
 const DIM = 'rgba(238,242,241,0.65)';
-const TEAL = '#7fe0c6';
+const CORAL = '#ff6f59';
 const FONT = "'Google Sans Variable', ui-sans-serif, sans-serif";
 /** The handwriting of the Recap's margin notes. */
 const HAND = "'Caveat Variable', 'Google Sans Variable', cursive";
@@ -212,7 +212,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	}
 
 	// Header: the mark and the name, the year's title in a pill.
-	logo(ctx, PAD, 98, 76, TEAL);
+	logo(ctx, PAD, 98, 76, CORAL);
 	ctx.fillStyle = INK;
 	ctx.font = font(600, 52);
 	ctx.textAlign = 'left';
@@ -244,7 +244,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 		const s = Math.min(cover.naturalWidth, cover.naturalHeight);
 		ctx.drawImage(cover, (cover.naturalWidth - s) / 2, (cover.naturalHeight - s) / 2, s, s, px, py, side, side);
 	} else {
-		logo(ctx, px + side * 0.3, py + side * 0.3, side * 0.4, TEAL);
+		logo(ctx, px + side * 0.3, py + side * 0.3, side * 0.4, CORAL);
 	}
 	const gloss = ctx.createLinearGradient(px, py, px + side * 0.7, py + side * 0.9);
 	gloss.addColorStop(0, 'rgba(255,255,255,0.18)');
@@ -257,7 +257,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'alphabetic';
 	leaning(ctx, W / 2, 894, -4, () => {
-		ctx.fillStyle = TEAL;
+		ctx.fillStyle = CORAL;
 		ctx.font = `700 60px ${HAND}`;
 		ctx.fillText(fit(ctx, d.songLabel, W - 2 * PAD), W / 2, 906);
 	});
@@ -309,7 +309,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 		ctx.fillText(fit(ctx, label, colW), x, 1442);
 		rows.slice(0, listRows).forEach((row, i) => {
 			const y = 1512 + i * 62;
-			ctx.fillStyle = TEAL;
+			ctx.fillStyle = CORAL;
 			ctx.font = font(600, 36);
 			ctx.fillText(String(i + 1), x, y);
 			ctx.fillStyle = INK;
@@ -322,7 +322,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	[...first, ...second].forEach((x, i) => {
 		const lit = chips[i] === d.change;
 		const y = !second.length ? 1776 : i < first.length ? 1704 : 1778;
-		pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, y, chipFont, lit ? TEAL : 'rgba(255,255,255,0.1)', lit ? BG : INK);
+		pill(ctx, chips[i], { cx: PAD + x + widths[i] / 2 }, y, chipFont, lit ? CORAL : 'rgba(255,255,255,0.1)', lit ? BG : INK);
 	});
 
 	// Footer.
@@ -331,7 +331,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
 	ctx.fillText('github.com/abdullpg/lantun', PAD, H - 62);
-	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(600, 30), TEAL, BG);
+	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(600, 30), CORAL, BG);
 
 	const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
 	if (!blob) throw new Error('no image');
