@@ -605,15 +605,16 @@ impl AppState {
             self.emit_guest_hint(); // guest playback is host-driven
             return;
         }
-        let gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        let video_id = {
+        let (gen, video_id) = {
             let mut q = self.queue.lock().await;
             if index >= q.items.len() {
                 return;
             }
+            // Only once there is a row to load: a bump alone would strand a load in flight.
+            let gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
             q.seek_to(index);
             q.lookahead_loaded = None;
-            q.items[index].video_id.clone()
+            (gen, q.items[index].video_id.clone())
         };
         if let Some(pos) = start.filter(|s| s.is_finite() && *s > 0.0) {
             *self.pending_seek.lock().unwrap() = Some((video_id.clone(), pos));

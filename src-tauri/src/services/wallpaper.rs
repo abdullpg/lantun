@@ -153,8 +153,16 @@ pub fn start(app: tauri::AppHandle, key: String) -> Result<String, String> {
     if let Some((_, task)) = running.take() {
         task.abort();
     }
-    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, PORT))
-        .map_err(|e| format!("wallpaper: port {PORT}: {e}"))?;
+    // The aborted server lets go of the port a moment later, not at once.
+    let mut tries = 0;
+    let listener = loop {
+        match std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, PORT)) {
+            Ok(listener) => break listener,
+            Err(_) if tries < 20 => tries += 1,
+            Err(e) => return Err(format!("wallpaper: port {PORT}: {e}")),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    };
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let own = key.clone();
     let task = tauri::async_runtime::spawn(async move {
