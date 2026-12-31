@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 pub const APP_EXE: &str = "lantun.exe";
 pub const UNINSTALLER: &str = "uninstall.exe";
-pub const PROFILE: &str = "com.limusic.desktop";
+pub const PROFILE: &str = "com.lantun.desktop";
+/// Where the profile lived before; the app copies it over and leaves it.
+pub const OLD_PROFILE: &str = "com.limusic.desktop";
 pub const MANIFEST: &str = "install-manifest.json";
 const STAGING: &str = ".setup-staging";
 const BACKUP: &str = ".setup-backup";
@@ -327,8 +329,8 @@ pub fn uninstall(
     system.unregister(dir)?;
     if wipe {
         for data in &layout.data {
-            // nothing but the two profile folders, whatever the layout says
-            if data.file_name().is_some_and(|n| n == PROFILE) && data.exists() {
+            // nothing but profile folders, whatever the layout says
+            if data.file_name().is_some_and(|n| n == PROFILE || n == OLD_PROFILE) && data.exists() {
                 report(90, "profile");
                 fs::remove_dir_all(data)?;
             }

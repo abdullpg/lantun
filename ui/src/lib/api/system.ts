@@ -20,7 +20,7 @@ export const openExternal = (url: string) => invoke<void>('open_external', { url
 /** Real quit (not close-to-tray). Same path as the tray's Quit item. */
 export const quitApp = () => invoke<void>('quit_app');
 
-/** Environment + the redacted tail of `limusic.log`, for pasting into a bug report. */
+/** Environment + the redacted tail of `lantun.log`, for pasting into a bug report. */
 export const diagnostics = () => invoke<string>('diagnostics');
 /** Just the environment block, for prefilling the GitHub bug form. */
 export const diagnosticsSummary = () => invoke<string>('diagnostics_summary');

@@ -411,7 +411,7 @@ impl Player {
         self.cancel_fade();
         // `demuxer-cache-time` is the *end* of the cached range, so this only catches a forward
         // seek past it. A backward seek can need the network too (mpv prunes behind the reader);
-        // the mpv log is what says which, when `LIMUSIC_MPV_LOG` is on.
+        // the mpv log is what says which, when `LANTUN_MPV_LOG` is on.
         let cached_to = self.mpv().get_property::<f64>("demuxer-cache-time").ok();
         let past_cache_end = cached_to.map_or(true, |c| position_secs > c);
         tracing::info!(to = position_secs, cached_to, past_cache_end, "seek");
@@ -465,7 +465,7 @@ impl Player {
     /// tls.c), so an https proxy is dropped without a word.
     ///
     /// Only the scheme is logged: a proxy URI can carry credentials in its userinfo and the warning
-    /// lands in `limusic.log`, which is what users attach to bug reports.
+    /// lands in `lantun.log`, which is what users attach to bug reports.
     pub fn set_http_proxy(&self, proxy: Option<&str>) -> Result<(), Error> {
         let p = proxy.unwrap_or("").trim();
         let usable = p.is_empty() || p.starts_with("http://");

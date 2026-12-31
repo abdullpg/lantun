@@ -457,13 +457,13 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_fetched_runtime_loads() {
-        let Some(dir_str) = std::env::var_os("LIMUSIC_TEST_RUNTIME_DIR") else {
-            eprintln!("skipped: set LIMUSIC_TEST_RUNTIME_DIR");
+        let Some(dir_str) = std::env::var_os("LANTUN_TEST_RUNTIME_DIR") else {
+            eprintln!("skipped: set LANTUN_TEST_RUNTIME_DIR");
             return;
         };
         let dir = std::path::Path::new(&dir_str);
         if !dir.join("onnxruntime.dll").is_file() {
-            eprintln!("skipped: set LIMUSIC_TEST_RUNTIME_DIR");
+            eprintln!("skipped: set LANTUN_TEST_RUNTIME_DIR");
             return;
         }
         let dir = std::fs::canonicalize(dir).unwrap();

@@ -133,7 +133,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // Last.fm's API key and secret, read once here: the environment, then
     // `<config dir>/lastfm.keys`, then whatever this build baked in. A distro package
     // cannot ship a secret, so the same binary has to find one on the machine (see
-    // `lastfm::init_keys`, and `LIMUSIC_PROXY` below for the same env-first shape).
+    // `lastfm::init_keys`, and `LANTUN_PROXY` below for the same env-first shape).
     lastfm::init_keys(&app.path().app_config_dir().unwrap_or_else(|_| data_dir.clone()));
     // Which display GDK actually opened: a Wayland connection that fails falls back to X11
     // without a word, and a report's log tail should say which one it was.
@@ -151,7 +151,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
 
     // Shared: the PoToken generator persists its session token through the same file,
     // and it is built before AppState takes ownership of everything else.
-    let (db, quarantined) = match Db::open_or_quarantine(&data_dir.join("limusic.sqlite")) {
+    let (db, quarantined) = match Db::open_or_quarantine(&data_dir.join("lantun.sqlite")) {
         Ok(v) => v,
         Err(e) => fatal(
             "Lantun could not open or create its database",
@@ -168,9 +168,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // Session bootstrap (context/15 startup ordering): load the persisted login session
     // (cookie/dataSyncId/visitorData) from settings; fetch visitorData anonymously
     // (context/04 §A) only if we've never stored one.
-    // `LIMUSIC_PROXY` overrides the stored setting, so a region-locked surface can be
+    // `LANTUN_PROXY` overrides the stored setting, so a region-locked surface can be
     // tested for one run without a system-wide VPN (CLAUDE.md).
-    let proxy = std::env::var("LIMUSIC_PROXY")
+    let proxy = std::env::var("LANTUN_PROXY")
         .ok()
         .filter(|p| !p.trim().is_empty())
         .or_else(|| db.get_setting("proxy").filter(|p| !p.trim().is_empty()))

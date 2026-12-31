@@ -83,7 +83,7 @@
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
 	import { MODES, STYLES, wordTimed, type KineticStyle } from '$lib/lyrics/kinetic/core';
 	import { Switch } from '$lib/components/ui/switch';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
 	import QueueList from './QueueList.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
@@ -1171,7 +1171,7 @@
 					aria-label={playback.paused ? t('player.play') : t('player.pause')}
 				>
 					{#if trackLoading()}
-						<LimusicLoader class="{short.current ? 'h-5 w-5' : 'h-6 w-6'} text-primary-foreground" />
+						<LantunLoader class="{short.current ? 'h-5 w-5' : 'h-6 w-6'} text-primary-foreground" />
 					{:else}
 						<PlayPauseIcon paused={playback.paused} class={short.current ? 'h-5 w-5' : 'h-6 w-6'} />
 					{/if}

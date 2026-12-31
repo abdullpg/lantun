@@ -15,7 +15,7 @@
 		ArrowTurnBackwardIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import SectionHeading from '../shell/SectionHeading.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
@@ -156,7 +156,7 @@
 						}}
 					>
 						{#if busy === item.id}
-							<LimusicLoader class="size-5 text-primary-foreground" />
+							<LantunLoader class="size-5 text-primary-foreground" />
 						{:else}
 							<HugeiconsIcon icon={PlayIcon} class="h-3.5 w-3.5" />
 						{/if}

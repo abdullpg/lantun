@@ -46,8 +46,8 @@ if (!existsSync(join(payload, 'lantun.exe'))) writeFileSync(join(payload, 'lantu
 
 // Stand-in profile folders, so "wipe it all" has something to delete.
 for (const dir of ['Roaming', 'Local']) {
-	mkdirSync(join(box, dir, 'com.limusic.desktop'), { recursive: true });
-	writeFileSync(join(box, dir, 'com.limusic.desktop', 'stand-in.db'), 'pretend library');
+	mkdirSync(join(box, dir, 'com.lantun.desktop'), { recursive: true });
+	writeFileSync(join(box, dir, 'com.lantun.desktop', 'stand-in.db'), 'pretend library');
 }
 
 if (scene !== 'fresh') {

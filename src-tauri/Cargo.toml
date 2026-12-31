@@ -1,5 +1,5 @@
 [package]
-name = "limusic-app"
+name = "lantun-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -31,6 +31,8 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
+# the folders the profile is copied between (app/migrate.rs); the version Tauri resolves them with
+dirs = "6"
 # Phase 2 extraction stack (cipher + PoToken). context/04, 05, 13.
 # BotGuard runs under deno_core + JSDOM, NOT in a hidden webview. Every token a real browser engine
 # mints is rejected by googlevideo; a minimal-DOM runtime is the only one that produces an accepted

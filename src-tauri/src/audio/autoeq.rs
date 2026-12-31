@@ -88,7 +88,7 @@ fn allowed(url: &str) -> Option<Url> {
 async fn get(url: Url, max: usize) -> Result<String, String> {
     let mut response = crate::http::client_no_redirect()?
         .get(url)
-        .header(reqwest::header::USER_AGENT, "Limusic")
+        .header(reqwest::header::USER_AGENT, "Lantun")
         .timeout(TIMEOUT)
         .send()
         .await

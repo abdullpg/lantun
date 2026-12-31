@@ -20,7 +20,7 @@
 		BookmarkCheck02Icon,
 		ArrowRight01Icon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
+	import LantunLoader from '$lib/components/shell/LantunLoader.svelte';
 	import TrackRow from '$lib/components/library/TrackRow.svelte';
 	import ErrorState from '$lib/components/shell/ErrorState.svelte';
 	import Shelf from '$lib/components/library/Shelf.svelte';
@@ -232,7 +232,7 @@
 {/snippet}
 
 {#if loading}
-	<div class="flex h-full items-center justify-center"><LimusicLoader sticker /></div>
+	<div class="flex h-full items-center justify-center"><LantunLoader sticker /></div>
 {:else if error}
 	<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if artist}

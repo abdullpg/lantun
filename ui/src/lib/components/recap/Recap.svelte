@@ -37,7 +37,7 @@
 		VolumeMute02Icon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import CoverLight from '../player/CoverLight.svelte';
 	import ErrorState from '../shell/ErrorState.svelte';
 	import * as api from '$lib/api';
@@ -324,7 +324,7 @@
 			<div class="m-auto"><ErrorState message={error} onRetry={load} /></div>
 		</div>
 	{:else if !stats || (stats.plays && !recap.data.ready)}
-		<div class="flex h-full"><LimusicLoader sticker class="m-auto" /></div>
+		<div class="flex h-full"><LantunLoader sticker class="m-auto" /></div>
 	{:else if !slides.length}
 		<div class="rise flex h-full flex-col items-center justify-center gap-4 px-10 text-center">
 			<LogoMark class="size-16" />

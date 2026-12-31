@@ -36,7 +36,7 @@
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
 	import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import { fade } from 'svelte/transition';
 	import * as Popover from '$lib/components/ui/popover';
 	import { slideMark } from '$lib/motion/slidemark';
@@ -587,7 +587,7 @@
 		title={hint(playback.paused ? t('player.play') : t('player.pause'), 'Space')}
 	>
 		{#if trackLoading()}
-			<LimusicLoader class="h-4 w-4 text-primary-foreground" />
+			<LantunLoader class="h-4 w-4 text-primary-foreground" />
 		{:else}
 			<!-- HugeiconsIcon freezes `icon` at mount: swap through altIcon/showAlt. -->
 			<PlayPauseIcon paused={playback.paused} class="h-5 w-5" />

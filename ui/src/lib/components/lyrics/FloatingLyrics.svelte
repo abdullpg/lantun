@@ -11,7 +11,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import CoverLyric from './CoverLyric.svelte';
 	import PlayPauseIcon from '../player/PlayPauseIcon.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import ResizeBorders from '../shell/ResizeBorders.svelte';
 
 	const askTranslate = () =>
@@ -116,7 +116,7 @@
 				<p class="truncate font-heading font-bold text-foreground">{playback.now.title}</p>
 			{/if}
 			{#if view === 'loading'}
-				<LimusicLoader class="mx-auto size-[1.6em]" />
+				<LantunLoader class="mx-auto size-[1.6em]" />
 			{/if}
 			<p class="truncate text-[0.6em] font-medium text-muted-foreground">{note}</p>
 		{/if}

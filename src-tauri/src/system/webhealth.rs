@@ -1,4 +1,4 @@
-//! Notices a main or mini window whose web process died or hung, says so in `limusic.log`, and
+//! Notices a main or mini window whose web process died or hung, says so in `lantun.log`, and
 //! gives the window back (#807).
 //!
 //! "The window froze, music kept playing" only says this process and mpv are fine. Four different
@@ -12,7 +12,7 @@
 //!
 //! 1 and 2 reload the page at the app root, at most [`Budget::MAX`] times per window in
 //! [`Budget::WINDOW`], and leave a [`WebRecovery`] for the page to tell the user about: a reload is
-//! a fallback and is never silent. `LIMUSIC_WEB_RECOVERY=0` keeps the logging and drops the reload
+//! a fallback and is never silent. `LANTUN_WEB_RECOVERY=0` keeps the logging and drops the reload
 //! and the kill, so a stuck process can be captured with `ui/perf/freezedump.sh` or gdb.
 //!
 //! Everything here is Linux (WebKitGTK) except the recovery slot and its command, which exist on
@@ -94,9 +94,9 @@ mod linux {
         crate::uptime().map_or(0, |d| d.as_secs() / 60)
     }
 
-    /// Off with `LIMUSIC_WEB_RECOVERY=0`: no reload, no kill, the logging stays.
+    /// Off with `LANTUN_WEB_RECOVERY=0`: no reload, no kill, the logging stays.
     fn recovery_enabled() -> bool {
-        std::env::var("LIMUSIC_WEB_RECOVERY").as_deref() != Ok("0")
+        std::env::var("LANTUN_WEB_RECOVERY").as_deref() != Ok("0")
     }
 
     /// Logs the open-file limit once. `raise_fd_limit` runs before logging exists, so its own
@@ -541,7 +541,7 @@ mod linux {
         );
         log_health_soon();
         if !recovery_enabled() {
-            tracing::warn!(window = %w.label, "webkit: LIMUSIC_WEB_RECOVERY=0, not reloading");
+            tracing::warn!(window = %w.label, "webkit: LANTUN_WEB_RECOVERY=0, not reloading");
             return;
         }
         // Our own kill was counted when it was decided on.
@@ -584,7 +584,7 @@ mod linux {
         let secs = since.elapsed().as_secs();
         tracing::warn!(window = %w.label, secs, "webkit: web process still not responding");
         if !recovery_enabled() {
-            tracing::warn!(window = %w.label, "webkit: LIMUSIC_WEB_RECOVERY=0, leaving it hung");
+            tracing::warn!(window = %w.label, "webkit: LANTUN_WEB_RECOVERY=0, leaving it hung");
             return;
         }
         if !budget_allows(&w.label) {

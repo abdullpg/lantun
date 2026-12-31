@@ -44,6 +44,31 @@ pub enum Screen {
     Setup,
     Remove(Remove),
     App,
+    /// The same card for the one-time copy of the old profile: starts by itself and, when the job
+    /// succeeds, closes by itself.
+    Move(Remove),
+}
+
+fn move_words(indonesian: bool) -> Words {
+    if indonesian {
+        Words {
+            title: "Lantun: mindahin datamu",
+            head: "Bentar, mindahin barangmu.",
+            body: "Lantun sekarang punya folder sendiri. Koleksi, unduhan, dan setelanmu lagi disalin ke sana. Folder lama gak diapa-apain.",
+            go: "Sabar ya",
+            close: "Tutup",
+            status: ["Lagi disalin...", "", "Gagal nyalin. Tutup Lantun atau Limusic (cek tray) dan pastiin disknya masih lega, terus buka Lantun lagi.", "", "Beres."],
+        }
+    } else {
+        Words {
+            title: "Lantun: moving your stuff",
+            head: "One sec, moving your stuff.",
+            body: "Lantun has its own folder now. Your library, downloads and settings are being copied into it. The old folder is left exactly as it is.",
+            go: "Hang on",
+            close: "Close",
+            status: ["Copying...", "", "Couldn't copy. Close Lantun or Limusic (check the tray) and make sure the disk has room, then open Lantun again.", "", "Done."],
+        }
+    }
 }
 
 struct Words {
@@ -128,6 +153,8 @@ struct State {
     sandbox: bool,
     remove: Option<Remove>,
     removing: bool,
+    /// The job starts without a click and the card closes when it succeeds.
+    auto: bool,
     /// Whether WebView2 is there now.
     check: fn() -> bool,
     busy: bool,
@@ -310,11 +337,11 @@ unsafe fn paint(hwnd: HWND) {
             text(
                 dc,
                 state.words.status[state.status - 1],
-                area(56, 300, 528, 24),
+                area(56, 294, 528, 40),
                 px(14),
                 true,
                 CORAL,
-                DT_SINGLELINE,
+                DT_WORDBREAK,
             );
         }
     });
@@ -474,7 +501,8 @@ unsafe fn update(hwnd: HWND, status: usize) {
         let Some(s) = s else { return false };
         s.status = status;
         s.busy = matches!(status, DOWNLOADING | INSTALLING);
-        s.installed = status == DONE && !s.removing;
+        // "carry on": WebView2 is there now, or the copy the app was waiting for is done
+        s.installed = status == DONE && (!s.removing || s.auto);
         s.installed
     });
     let _ = InvalidateRect(Some(hwnd), None, false);
@@ -491,6 +519,17 @@ unsafe fn update(hwnd: HWND, status: usize) {
             if on && id == CLOSE {
                 let _ = SetFocus(Some(b));
             }
+        }
+    }
+    // the copy can't be retried from here, so a greyed out "Hang on" would only mislead
+    if status == FAILED && STATE.with_borrow(|s| s.as_ref().is_some_and(|s| s.auto)) {
+        let px =
+            |n: i32| STATE.with_borrow(|s| s.as_ref().map_or(n, |s| (n as f32 * s.scale) as i32));
+        if let Ok(b) = GetDlgItem(Some(hwnd), PRIMARY) {
+            let _ = ShowWindow(b, SW_HIDE);
+        }
+        if let Ok(b) = GetDlgItem(Some(hwnd), CLOSE) {
+            let _ = SetWindowPos(b, None, px(56), px(336), 0, 0, SWP_NOSIZE | SWP_NOZORDER);
         }
     }
 }
@@ -530,10 +569,12 @@ pub fn show(screen: Screen, language: Option<String>, sandbox: bool, check: fn()
         Some(l) => l == "id",
         None => unsafe { GetUserDefaultUILanguage() & 0x3ff == 0x21 },
     };
+    let auto = matches!(screen, Screen::Move(_));
     let (words, remove) = match screen {
         Screen::Setup => (words(indonesian, false), None),
         Screen::App => (app_words(indonesian), None),
-        Screen::Remove(remove) => (words(indonesian, true), Some(remove)),
+        Screen::Remove(job) => (words(indonesian, true), Some(job)),
+        Screen::Move(job) => (move_words(indonesian), Some(job)),
     };
     let removing = remove.is_some();
     unsafe {
@@ -548,6 +589,7 @@ pub fn show(screen: Screen, language: Option<String>, sandbox: bool, check: fn()
             sandbox,
             remove,
             removing,
+            auto,
             check,
             busy: false,
             installed: false,
@@ -620,6 +662,9 @@ pub fn show(screen: Screen, language: Option<String>, sandbox: bool, check: fn()
         let _ = SetForegroundWindow(hwnd);
         if let Some(b) = first {
             let _ = SetFocus(Some(b));
+        }
+        if auto {
+            pressed(hwnd);
         }
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).as_bool() {

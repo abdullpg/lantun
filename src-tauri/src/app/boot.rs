@@ -3,8 +3,8 @@
 use super::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// Logs to stdout **and** to `<app data>/limusic.log`, truncated each launch (the previous run is
-/// kept as `limusic.log.1`).
+/// Logs to stdout **and** to `<app data>/lantun.log`, truncated each launch (the previous run is
+/// kept as `lantun.log.1`).
 ///
 /// The filter names `app_lib`, the `[lib]` name, because that is what every tracing target in this
 /// crate carries (`app_lib::orchestrator`). It said `limusic_app` until 2026-08-29, which only ever
@@ -25,8 +25,8 @@ pub(crate) fn init_logging(dir: &std::path::Path) {
                 "info,app_lib=debug,ort=warn,flacenc=warn,discord_rich_presence=error".into(),
         )
     };
-    let path = dir.join("limusic.log");
-    let _ = std::fs::rename(&path, dir.join("limusic.log.1"));
+    let path = dir.join("lantun.log");
+    let _ = std::fs::rename(&path, dir.join("lantun.log.1"));
     // ponytail: one file per launch, no size cap. A run long enough to matter is a run whose log
     // someone wants anyway; add rotation if that stops being true.
     let file = std::fs::File::create(&path).ok().map(std::sync::Mutex::new);
@@ -45,7 +45,7 @@ pub(crate) fn init_logging(dir: &std::path::Path) {
 /// `main.rs` sets `windows_subsystem = "windows"` in release, so a panic here writes to a stderr
 /// that is not connected to anything: the user sees a process start and disappear, with no window,
 /// no console and no log line. `init_logging` has already run by the time any caller gets here, so
-/// this reaches limusic.log (the writer is unbuffered, so the line lands before the exit).
+/// this reaches lantun.log (the writer is unbuffered, so the line lands before the exit).
 ///
 /// There is deliberately no dialog, although the dialog plugin is registered. `setup` runs on the
 /// main thread inside the event loop's `Ready` handler, and the plugin shows a message box by
@@ -72,7 +72,7 @@ pub(crate) fn webview2_failed() -> ! {
         "Lantun could not open its window because Microsoft Edge WebView2 failed to start. \
          Its install may be damaged, which can happen after a Windows reset.\n\n\
          To repair it: open Settings > Apps > Installed apps, find \"Microsoft Edge WebView2 \
-         Runtime\", choose Modify, then Repair. Then start Limusic again.",
+         Runtime\", choose Modify, then Repair. Then start Lantun again.",
     );
     unsafe { MessageBoxW(None, &text, &HSTRING::from("Lantun"), MB_OK | MB_ICONERROR) };
     fatal("the main window's WebView2 did not start", "see the WebView2 error above")
@@ -101,7 +101,7 @@ pub(crate) fn prepare_process() {
     if std::env::var_os(RESTARTED_ENV).is_none() {
         let args: Vec<String> =
             std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-        // A desktop-bound hotkey that found Limusic closed just opens it: its action is no link.
+        // A desktop-bound hotkey that found Lantun closed just opens it: its action is no link.
         if hotkeys::action_from_args(&args).is_none() {
             *LAUNCH_ARGS.lock().unwrap() = Some(args);
         }
@@ -137,12 +137,12 @@ pub(crate) fn prepare_process() {
         // so the AppImage picks its backend the way GTK does: Wayland on a Wayland session. Through
         // XWayland a frame costs more to present: `ui/perf/framecost.py`, one small animation at
         // 1300x720, CPU per frame across the UI process, the web compositor and Xwayland, 6.5 ms on
-        // X11 with SHM against 3.6 ms on Wayland. `LIMUSIC_GDK_BACKEND` wins over the user's
-        // GDK_BACKEND and any hook, because it is read here, last: `LIMUSIC_GDK_BACKEND=x11` is the
+        // X11 with SHM against 3.6 ms on Wayland. `LANTUN_GDK_BACKEND` wins over the user's
+        // GDK_BACKEND and any hook, because it is read here, last: `LANTUN_GDK_BACKEND=x11` is the
         // way back for a desktop where the Wayland backend misbehaves.
         //
         // ponytail: an escape hatch, not a setting.
-        if let Some(backend) = std::env::var_os("LIMUSIC_GDK_BACKEND") {
+        if let Some(backend) = std::env::var_os("LANTUN_GDK_BACKEND") {
             std::env::set_var("GDK_BACKEND", backend);
         }
         // Without this the window dies at startup with "Gdk-Message: Error 71 (Protocol error)
@@ -152,7 +152,7 @@ pub(crate) fn prepare_process() {
         }
         // On XWayland the proprietary driver cannot back the DMABUF renderer at all: "Failed to
         // create GBM buffer of size WxH: Invalid argument", zero frames, the window never paints.
-        // Any build lands there on an X11 session or with `LIMUSIC_GDK_BACKEND=x11`. It was a
+        // Any build lands there on an X11 session or with `LANTUN_GDK_BACKEND=x11`. It was a
         // no-op there at first, because the AppImage's WebKitGTK switched acceleration off by
         // itself; WEBKIT_FORCE_DMABUF_RENDERER below turns it back on there too (#936).
         // `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` keeps the renderer, and the GPU, while

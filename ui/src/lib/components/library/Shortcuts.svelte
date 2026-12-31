@@ -26,7 +26,7 @@
 		ListRestartIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import SectionHeading from '../shell/SectionHeading.svelte';
 	import ShortcutPicker from '../settings/ShortcutPicker.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
@@ -236,7 +236,7 @@
 								onclick={() => play(item)}
 							>
 								{#if busy === item.id}
-									<LimusicLoader class="size-7 text-white" />
+									<LantunLoader class="size-7 text-white" />
 								{:else}
 									<HugeiconsIcon icon={PlayIcon} class="h-5 w-5" />
 								{/if}

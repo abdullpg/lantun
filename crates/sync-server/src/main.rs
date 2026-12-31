@@ -1138,7 +1138,7 @@ async fn main() {
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
     let addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&addr).await.expect("bind");
-    tracing::info!(%addr, "limusic-sync listening (plain ws — front with Tailscale/Cloudflare for wss)");
+    tracing::info!(%addr, "lantun-sync listening (plain ws — front with Tailscale/Cloudflare for wss)");
 
     let server = Arc::new(Server::default());
 

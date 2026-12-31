@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
 
-use engine::{Layout, Options, PROFILE};
+use engine::{Layout, Options, OLD_PROFILE, PROFILE};
 use system::Installed;
 
 fn arg(name: &str) -> Option<String> {
@@ -93,16 +93,24 @@ impl Setup {
     }
 
     fn layout(&self, install: PathBuf) -> Result<Layout, String> {
+        // the profile and the folder it was copied from, unless that one is still Limusic's
+        let data = |roaming: PathBuf, local: PathBuf, old: bool| {
+            let ids = if old { &[PROFILE, OLD_PROFILE][..] } else { &[PROFILE] };
+            ids.iter().flat_map(|id| [roaming.join(id), local.join(id)]).collect()
+        };
         Ok(match &self.sandbox {
             Some(root) => Layout {
                 install,
-                data: vec![root.join("Roaming").join(PROFILE), root.join("Local").join(PROFILE)],
+                data: data(root.join("Roaming"), root.join("Local"), true),
                 start_menu: root.join("StartMenu"),
                 desktop: root.join("Desktop"),
             },
             None => Layout {
                 install,
-                data: vec![var("APPDATA").join(PROFILE), var("LOCALAPPDATA").join(PROFILE)],
+                #[cfg(windows)]
+                data: data(var("APPDATA"), var("LOCALAPPDATA"), !system::upstream()),
+                #[cfg(not(windows))]
+                data: Vec::new(),
                 #[cfg(windows)]
                 start_menu: system::start_menu().map_err(|e| e.to_string())?,
                 #[cfg(windows)]

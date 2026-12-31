@@ -1,8 +1,8 @@
 //! The text a user hands over when something breaks: what this machine is, plus the tail of
-//! `limusic.log` with the secrets taken out.
+//! `lantun.log` with the secrets taken out.
 //!
 //! A report used to cost a round of questions (version, distro, how they installed it) and then
-//! walking someone to `~/.local/share/limusic/limusic.log` by hand. This is that conversation,
+//! walking someone to `~/.local/share/limusic/lantun.log` by hand. This is that conversation,
 //! precomputed, behind one button in Settings ▸ About.
 //!
 //! Redaction is the part that is not allowed to be lazy. The blob is written to be pasted into a
@@ -41,9 +41,9 @@ const PREVIOUS_RUN_CHARS: usize = 20_000;
 /// reported as `set` instead of printed.
 const ENV_KEYS: &[&str] = &[
     "RUST_LOG",
-    "LIMUSIC_MPV_LOG",
-    "LIMUSIC_PROXY",
-    "LIMUSIC_DISABLED_CLIENTS",
+    "LANTUN_MPV_LOG",
+    "LANTUN_PROXY",
+    "LANTUN_DISABLED_CLIENTS",
     "WEBKIT_DISABLE_DMABUF_RENDERER",
     "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
     "WEBKIT_USE_SKIA_FOR_COMPOSITION",
@@ -51,8 +51,8 @@ const ENV_KEYS: &[&str] = &[
     "WEBKIT_SKIA_ENABLE_CPU_RENDERING",
     "__NV_DISABLE_EXPLICIT_SYNC",
     "GDK_BACKEND",
-    "LIMUSIC_GDK_BACKEND",
-    "LIMUSIC_WEB_RECOVERY",
+    "LANTUN_GDK_BACKEND",
+    "LANTUN_WEB_RECOVERY",
     "APPIMAGE",
 ];
 
@@ -64,13 +64,13 @@ const ENV_KEYS: &[&str] = &[
 /// AppImage run from /opt or a mounted volume. What the path is actually consulted for (is this an
 /// AppImage install) is already on the first line of the header via `install_kind`.
 const SECRET_ENV_KEYS: &[&str] =
-    &["LIMUSIC_PROXY", "LIMUSIC_COOKIE", "LIMUSIC_VISITOR_DATA", "APPIMAGE"];
+    &["LANTUN_PROXY", "LANTUN_COOKIE", "LANTUN_VISITOR_DATA", "APPIMAGE"];
 
 /// Environment header + redacted log tail, capped at [`MAX_CHARS`].
 pub fn report(app: &AppHandle, db: &Db) -> String {
     let mut out = String::new();
     out.push_str(
-        "# Limusic diagnostics. Paste this into your bug report.\n\
+        "# Lantun diagnostics. Paste this into your bug report.\n\
          # Cookies, tokens, signed URLs, file paths and IP addresses have been removed.\n\n",
     );
     out.push_str(&redact(&header(app, db)));
@@ -102,7 +102,7 @@ fn header(app: &AppHandle, db: &Db) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "Limusic {} ({} {}, {})",
+        "Lantun {} ({} {}, {})",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -218,15 +218,15 @@ fn include_previous(uptime: Option<Duration>, current_bytes: u64) -> bool {
 
 /// The log to include: this run, preceded by the previous one when this run has barely started.
 fn log_text(dir: &Path, budget: usize, uptime: Option<Duration>) -> String {
-    let current = dir.join("limusic.log");
-    let previous = dir.join("limusic.log.1");
+    let current = dir.join("lantun.log");
+    let previous = dir.join("lantun.log.1");
     let mut text = String::new();
     let current_bytes = std::fs::metadata(&current).map(|m| m.len()).unwrap_or(0);
     if include_previous(uptime, current_bytes) {
         if let Some(t) = tail(&previous, PREVIOUS_RUN_CHARS.min(budget / 2)) {
-            text.push_str("=== previous run (limusic.log.1) ===\n");
+            text.push_str("=== previous run (lantun.log.1) ===\n");
             text.push_str(&t);
-            text.push_str("\n=== this run (limusic.log) ===\n");
+            text.push_str("\n=== this run (lantun.log) ===\n");
         }
     }
     let left = budget.saturating_sub(text.len());
@@ -314,7 +314,7 @@ mod tests {
             "visitorData=CgtabcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123456789\n",
             "video_id=dQw4w9WgXcQ proxy at 127.0.0.1:8080\n",
             "INFO app_lib::potoken: session token still valid, skipping the bootstrap\n",
-            // mpv's own log reaches this file now (LIMUSIC_MPV_LOG), and at `v` it prints the
+            // mpv's own log reaches this file now (LANTUN_MPV_LOG), and at `v` it prints the
             // whole signed URL it was handed.
             "INFO mpv: [cplayer] Playing: https://rr5---sn-abc.googlevideo.com/videoplayback?expire=1789575360&sig=AE0s2JYwRgIhAIzeTLdUmzZHPIYZUZW7LL1NlnqZ50b1nk\n",
         );
@@ -361,14 +361,14 @@ mod tests {
     #[test]
     fn redaction_leaves_the_header_readable() {
         let header = concat!(
-            "Limusic 0.7.3 (linux x86_64, AppImage)\n",
+            "Lantun 0.7.3 (linux x86_64, AppImage)\n",
             "System: Fedora Linux 44 (KDE Plasma), kernel 7.1.8-200.fc44.x86_64, wayland session on KDE\n",
             "WebKitGTK: 2.50.6, NVIDIA: yes\n",
             "Signed in: yes | Proxy: no | Quality: HIGH | Normalize: yes | Crossfade: 5s | Music videos: yes | Disabled clients: none\n",
         );
         let out = redact(header);
         for kept in [
-            "Limusic 0.7.3",
+            "Lantun 0.7.3",
             "Fedora Linux 44",
             "7.1.8-200.fc44.x86_64",
             "WebKitGTK: 2.50.6",
@@ -416,12 +416,12 @@ mod tests {
         let dir = std::env::temp_dir().join("limusic-diag-prev-test");
         std::fs::create_dir_all(&dir).unwrap();
         let line = "x".repeat(99) + "\n";
-        std::fs::write(dir.join("limusic.log.1"), line.repeat(1000)).unwrap();
-        std::fs::write(dir.join("limusic.log"), line.repeat(1000)).unwrap();
+        std::fs::write(dir.join("lantun.log.1"), line.repeat(1000)).unwrap();
+        std::fs::write(dir.join("lantun.log"), line.repeat(1000)).unwrap();
 
         let young = log_text(&dir, 60_000, Some(Duration::from_secs(60)));
-        let (prev, this) = young.split_once("=== this run (limusic.log) ===").unwrap();
-        assert!(prev.starts_with("=== previous run (limusic.log.1) ===\n"), "{prev}");
+        let (prev, this) = young.split_once("=== this run (lantun.log) ===").unwrap();
+        assert!(prev.starts_with("=== previous run (lantun.log.1) ===\n"), "{prev}");
         assert!(prev.len() <= PREVIOUS_RUN_CHARS + 64, "{}", prev.len());
         assert!(this.len() > 30_000, "{}", this.len());
 

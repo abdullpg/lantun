@@ -54,7 +54,7 @@ pub async fn backup_manifest(path: String) -> Result<crate::backup::Manifest, St
 /// Put the ticked sections back, and answer the webview preferences to write when Settings was one
 /// of them. Most of what a restore lands is read once, at startup: the cookie and identity, the
 /// scrobbler's key, the Discord card, the scrobble rules, the Shortcuts, autostart, the Listen
-/// Together options and the proxy. The dialog starts Limusic again afterwards, so all of them read
+/// Together options and the proxy. The dialog starts Lantun again afterwards, so all of them read
 /// the restored rows instead of this session trying to re-read each one in place.
 #[tauri::command]
 pub async fn backup_restore(
@@ -77,7 +77,7 @@ pub async fn backup_restore(
 // --- Diagnostics ----------------------------------------------------------------------------
 
 /// The bug-report blob for Settings ▸ About: environment header plus the redacted tail of
-/// `limusic.log`. See `crate::diagnostics`.
+/// `lantun.log`. See `crate::diagnostics`.
 #[tauri::command]
 pub fn diagnostics(app: tauri::AppHandle, state: St<'_>) -> String {
     crate::diagnostics::report(&app, &state.db)

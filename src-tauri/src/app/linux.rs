@@ -310,13 +310,13 @@ pub(crate) fn gtk_has_gl() -> bool {
 /// Starts this process again on XWayland, where GTK makes its GL context with GLX instead of EGL
 /// (#728). Mesa 26.3.1 gives GTK no EGL config on Wayland (mesa#16934), and without GL in GTK,
 /// WebKit paints every frame on the CPU: hovers and animations crawl at full HD. A reporter on that
-/// Mesa: laggy on Wayland, smooth with `LIMUSIC_GDK_BACKEND=x11`. The price is XWayland's: a blurry
+/// Mesa: laggy on Wayland, smooth with `LANTUN_GDK_BACKEND=x11`. The price is XWayland's: a blurry
 /// window at a fractional scale, and a little more per frame to present.
 ///
 /// `exec`, so it stays one process: an AppImage keeps its mount, and nothing holds the
 /// single-instance name yet. It gets the environment it was launched with plus that one variable,
-/// so `run` reads argv and LIMUSIC_RESTARTED afresh and sets the NVIDIA switches for X11, and the
-/// diagnostics show `LIMUSIC_GDK_BACKEND=x11`. Returns only if the exec fails, which leaves the app
+/// so `run` reads argv and LANTUN_RESTARTED afresh and sets the NVIDIA switches for X11, and the
+/// diagnostics show `LANTUN_GDK_BACKEND=x11`. Returns only if the exec fails, which leaves the app
 /// on Wayland and [`opaque_without_gl`] keeping the window visible.
 ///
 /// ponytail: drop it once Mesa fixes #16934 and its fix has been out a while.
@@ -332,7 +332,7 @@ pub(crate) fn relaunch_on_x11(env: Vec<(std::ffi::OsString, std::ffi::OsString)>
         .args(args)
         .env_clear()
         .envs(env)
-        .env("LIMUSIC_GDK_BACKEND", "x11")
+        .env("LANTUN_GDK_BACKEND", "x11")
         .exec();
     eprintln!("limusic: could not start again ({err}), staying on Wayland");
 }

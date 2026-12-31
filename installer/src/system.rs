@@ -66,15 +66,17 @@ mod real {
     use winreg::RegKey;
 
     const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
-    const PROTOCOL: &str = r"SOFTWARE\Classes\limusic";
+    const CLASSES: &str = r"SOFTWARE\Classes";
+    /// `limusic://` stays for the invite links already out there.
+    const SCHEMES: [&str; 2] = ["lantun", "limusic"];
     const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
 
     fn unquote(s: String) -> String {
         s.trim().trim_matches('"').to_string()
     }
 
-    /// The Uninstall entry Lantun's installers leave behind, per user first.
-    pub fn installed() -> Option<Installed> {
+    /// An app's Uninstall entry and its key name, per user first.
+    fn entry_of(app: &str) -> Option<(String, RegKey)> {
         for hive in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
             for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
                 let Ok(all) =
@@ -86,27 +88,36 @@ mod real {
                     let Ok(entry) = all.open_subkey_with_flags(&name, KEY_READ | view) else {
                         continue;
                     };
-                    if entry.get_value::<String, _>("DisplayName").ok().as_deref() != Some("Lantun")
-                    {
-                        continue;
+                    if entry.get_value::<String, _>("DisplayName").ok().as_deref() == Some(app) {
+                        return Some((name, entry));
                     }
-                    // a product code means MSI, whose version number is not the app's
-                    let msi = name.starts_with('{');
-                    let version = (!msi)
-                        .then(|| entry.get_value::<String, _>("DisplayVersion").ok())
-                        .flatten()
-                        .and_then(|v| clean_version(&v));
-                    let location = entry
-                        .get_value::<String, _>("InstallLocation")
-                        .ok()
-                        .map(unquote)
-                        .filter(|l| !l.is_empty())
-                        .map(PathBuf::from);
-                    return Some(Installed { version, location, msi });
                 }
             }
         }
         None
+    }
+
+    /// The entry Lantun's installers leave behind.
+    pub fn installed() -> Option<Installed> {
+        let (name, entry) = entry_of("Lantun")?;
+        // a product code means MSI, whose version number is not the app's
+        let msi = name.starts_with('{');
+        let version = (!msi)
+            .then(|| entry.get_value::<String, _>("DisplayVersion").ok())
+            .flatten()
+            .and_then(|v| clean_version(&v));
+        let location = entry
+            .get_value::<String, _>("InstallLocation")
+            .ok()
+            .map(unquote)
+            .filter(|l| !l.is_empty())
+            .map(PathBuf::from);
+        Some(Installed { version, location, msi })
+    }
+
+    /// Whether upstream's Limusic is here too: then its links and its data stay its own.
+    pub fn upstream() -> bool {
+        entry_of("Limusic").is_some()
     }
 
     fn known(id: &windows::core::GUID) -> io::Result<PathBuf> {
@@ -149,16 +160,20 @@ mod real {
             key.set_value("NoRepair", &1u32)?;
             key.set_value("EstimatedSize", &size_kb)?;
 
-            // limusic:// links open the app
-            let (protocol, _) = user.create_subkey(PROTOCOL)?;
-            protocol.set_value("", &format!("URL:{PROFILE} protocol"))?;
-            protocol.set_value("URL Protocol", &"")?;
-            user.create_subkey(format!(r"{PROTOCOL}\DefaultIcon"))?
-                .0
-                .set_value("", &format!("\"{exe}\",0"))?;
-            user.create_subkey(format!(r"{PROTOCOL}\shell\open\command"))?
-                .0
-                .set_value("", &format!("\"{exe}\" \"%1\""))
+            // lantun:// links open the app
+            for scheme in SCHEMES.iter().filter(|s| **s == "lantun" || !upstream()) {
+                let protocol = format!(r"{CLASSES}\{scheme}");
+                let (key, _) = user.create_subkey(&protocol)?;
+                key.set_value("", &format!("URL:{PROFILE} protocol"))?;
+                key.set_value("URL Protocol", &"")?;
+                user.create_subkey(format!(r"{protocol}\DefaultIcon"))?
+                    .0
+                    .set_value("", &format!("\"{exe}\",0"))?;
+                user.create_subkey(format!(r"{protocol}\shell\open\command"))?
+                    .0
+                    .set_value("", &format!("\"{exe}\" \"%1\""))?;
+            }
+            Ok(())
         }
 
         /// Only entries that point at the folder being removed: another copy keeps its own.
@@ -174,8 +189,10 @@ mod real {
             if points_here(&entry, "InstallLocation") {
                 user.delete_subkey_all(&entry)?;
             }
-            if points_here(&format!(r"{PROTOCOL}\shell\open\command"), "") {
-                user.delete_subkey_all(PROTOCOL)?;
+            for scheme in SCHEMES {
+                if points_here(&format!(r"{CLASSES}\{scheme}\shell\open\command"), "") {
+                    user.delete_subkey_all(format!(r"{CLASSES}\{scheme}"))?;
+                }
             }
             if points_here(RUN, "Lantun") {
                 user.open_subkey_with_flags(RUN, KEY_SET_VALUE)?.delete_value("Lantun")?;
@@ -217,7 +234,7 @@ mod real {
 }
 
 #[cfg(windows)]
-pub use real::{desktop, installed, start_menu};
+pub use real::{desktop, installed, start_menu, upstream};
 
 #[cfg(test)]
 mod tests {

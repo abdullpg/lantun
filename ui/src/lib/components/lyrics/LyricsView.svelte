@@ -80,7 +80,7 @@
 	import { isGap } from '$lib/lyrics/lyricgap';
 	import LyricGap from './LyricGap.svelte';
 	import { isQuoted, toggleQuote } from '$lib/lyrics/quotes.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import LyricsSourcePicker from './LyricsSourcePicker.svelte';
 	import KaraokeButton from '../player/KaraokeButton.svelte';
@@ -494,7 +494,7 @@
 >
 	{#if loading}
 		<div class="flex h-full items-center justify-center">
-			<LimusicLoader sticker={!compact} class={compact ? 'size-8' : 'size-24'} />
+			<LantunLoader sticker={!compact} class={compact ? 'size-8' : 'size-24'} />
 		</div>
 	{:else if lyrics?.instrumental}
 		<div class="flex flex-col items-center gap-3 py-8 text-4xl">

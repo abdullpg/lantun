@@ -10,7 +10,7 @@
 		GoBackward15SecIcon,
 		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
 	import ShuffleMark from './ShuffleMark.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -108,7 +108,7 @@
 			{#if trackLoading()}
 				<!-- A play request is in flight somewhere (any row, any card) — pause/resume on
 				     whatever track is still "now playing" would race the switch about to land. -->
-				<LimusicLoader class="h-5 w-5 text-primary-foreground" />
+				<LantunLoader class="h-5 w-5 text-primary-foreground" />
 			{:else}
 				<PlayPauseIcon paused={playback.paused} />
 			{/if}

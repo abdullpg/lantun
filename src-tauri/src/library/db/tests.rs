@@ -878,7 +878,7 @@ fn song_days_count_one_song_per_local_day() {
 #[test]
 fn opening_the_db_moves_plays_into_listens() {
     let dir = qtest_dir("plays-to-listens");
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(SCHEMA_V0_8_1).unwrap();
@@ -1179,7 +1179,7 @@ fn qtest_dir(name: &str) -> std::path::PathBuf {
 #[test]
 fn open_or_quarantine_moves_a_corrupt_file_aside() {
     let dir = qtest_dir("corrupt");
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     std::fs::write(&path, b"this is not a sqlite file").unwrap();
     {
         let (d, aside) = Db::open_or_quarantine(&path).unwrap();
@@ -1198,7 +1198,7 @@ fn open_or_quarantine_moves_a_corrupt_file_aside() {
 #[test]
 fn open_or_quarantine_leaves_a_healthy_file_alone() {
     let dir = qtest_dir("healthy");
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     Db::open(&path).unwrap().set_setting("k", "v");
     let (d, aside) = Db::open_or_quarantine(&path).unwrap();
     assert_eq!(aside, None);
@@ -1218,7 +1218,7 @@ fn open_or_quarantine_leaves_a_healthy_file_alone() {
 #[test]
 fn open_or_quarantine_leaves_an_unopenable_path_alone() {
     let dir = qtest_dir("unopenable");
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     std::fs::create_dir(&path).unwrap();
     assert!(Db::open_or_quarantine(&path).is_err());
     assert!(path.is_dir(), "nothing was moved aside");
@@ -1231,14 +1231,14 @@ fn open_or_quarantine_leaves_an_unopenable_path_alone() {
 #[test]
 fn open_or_quarantine_drops_the_stale_wal_sidecars() {
     let dir = qtest_dir("sidecars");
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     std::fs::write(&path, b"this is not a sqlite file").unwrap();
-    std::fs::write(dir.join("limusic.sqlite-wal"), b"stale wal").unwrap();
-    std::fs::write(dir.join("limusic.sqlite-shm"), b"stale shm").unwrap();
+    std::fs::write(dir.join("lantun.sqlite-wal"), b"stale wal").unwrap();
+    std::fs::write(dir.join("lantun.sqlite-shm"), b"stale shm").unwrap();
     let (d, aside) = Db::open_or_quarantine(&path).unwrap();
     assert!(aside.is_some_and(|a| a.exists()), "the corrupt file is moved aside");
     for suffix in ["-wal", "-shm"] {
-        let now = std::fs::read(dir.join(format!("limusic.sqlite{suffix}"))).unwrap_or_default();
+        let now = std::fs::read(dir.join(format!("lantun.sqlite{suffix}"))).unwrap_or_default();
         assert!(!now.starts_with(b"stale"), "the fresh db inherited the old {suffix}");
     }
     drop(d);
@@ -1425,7 +1425,7 @@ const LEGACY_COOKIE: &str = "SAPISID=legacy-sapisid; SID=legacy-sid";
 /// are there, because every release keeps them as projections of the active account.
 fn assert_upgrades_cleanly(tag: &str, schema: &str, migrated_account: bool) {
     let dir = qtest_dir(&format!("upgrade-{tag}"));
-    let path = dir.join("limusic.sqlite");
+    let path = dir.join("lantun.sqlite");
     let now = now_secs();
     let later = now + 6 * 3600;
     let id = account_key(LEGACY_COOKIE).unwrap();

@@ -8,7 +8,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import * as api from '$lib/api';
 	import type { BrowseItem, PlaylistPage } from '$lib/api';
 	import { thumb } from '$lib/library/thumb';
@@ -178,7 +178,7 @@
 			onclick={() => act((p) => playFrom(item, p.items, null, item.id, undefined, p.continuation))}
 		>
 			{#if busy}
-				<LimusicLoader class="size-5" />
+				<LantunLoader class="size-5" />
 			{:else}
 				<HugeiconsIcon icon={PlayIcon} class="h-3.5 w-3.5" />
 			{/if}

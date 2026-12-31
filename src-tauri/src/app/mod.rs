@@ -10,6 +10,8 @@ mod boot;
 pub(crate) use boot::*;
 mod setup;
 pub(crate) use setup::*;
+mod migrate;
+pub(crate) use migrate::*;
 mod handlers;
 pub(crate) use handlers::*;
 mod events;

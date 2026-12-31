@@ -226,8 +226,8 @@ pub(super) fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
             "karaoke-cache" => &mut u.karaoke,
             "models" | "runtime" => &mut u.models,
             // Also a quarantined `limusic.corrupt-<stamp>.sqlite`.
-            n if n.starts_with("limusic.") && n.contains("sqlite") => &mut u.library,
-            n if n.starts_with("limusic.") => &mut u.other,
+            n if n.starts_with("lantun.") && n.contains("sqlite") => &mut u.library,
+            n if n.starts_with("lantun.") => &mut u.other,
             "cipher_cache" | "covers" | "app-icon.png" | "lyric-drafts" => &mut u.other,
             _ => &mut u.web,
         };

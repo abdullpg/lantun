@@ -68,7 +68,7 @@
 #      Wayland. The reason the hook gives, tauri#8541, was an abort in Ubuntu 20.04's GTK 3.24.20
 #      reading an xsettings key GNOME has since removed; the 3.24.41 we bundle reads the new key.
 #      Fixed by deleting the line, so GTK picks its backend itself and a user's own GDK_BACKEND
-#      counts again. `LIMUSIC_GDK_BACKEND=x11` forces X11 when a desktop needs it. On Wayland GTK
+#      counts again. `LANTUN_GDK_BACKEND=x11` forces X11 when a desktop needs it. On Wayland GTK
 #      reads the desktop's settings through GSettings, which is why 1b2 bundles the dconf module.
 #
 #   8. libxkbcommon compiles keymaps from the host's XKB data (/usr/share/X11/xkb, plus the user's

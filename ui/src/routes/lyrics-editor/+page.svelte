@@ -57,7 +57,7 @@
 		UserMultiple02Icon,
 		ViewIcon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
+	import LantunLoader from '$lib/components/shell/LantunLoader.svelte';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Slider } from '$lib/components/ui/slider';
@@ -2019,7 +2019,7 @@
 				<Button variant="ghost" disabled={submitting} onclick={() => (sendOpen = false)}>{t('common.cancel')}</Button>
 				<Button disabled={submitting} onclick={submit}>
 					{#if submitting}
-						<LimusicLoader class="size-4 text-current" />
+						<LantunLoader class="size-4 text-current" />
 					{:else if marking}
 						<HugeiconsIcon icon={MusicNote01Icon} class="size-4" />
 					{:else}

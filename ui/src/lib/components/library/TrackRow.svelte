@@ -13,7 +13,7 @@
 		VolumeHighIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
 	import { thumb } from '$lib/library/thumb';
@@ -356,7 +356,7 @@
 							: 'text-muted-foreground'}"
 				>
 					{#if pending}
-						<LimusicLoader class="absolute inset-0 m-auto size-3.5 text-primary" />
+						<LantunLoader class="absolute inset-0 m-auto size-3.5 text-primary" />
 					{:else}
 						<!-- Kept in flow on the playing row too, invisible: it is what sizes the column. -->
 						<span class={active ? 'invisible' : selectable ? '' : 'group-hover:invisible'}>

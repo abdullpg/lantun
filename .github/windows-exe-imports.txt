@@ -1,4 +1,4 @@
-# Load-time imports of limusic-app.exe on Windows (dumpbin /DEPENDENTS), checked by
+# Load-time imports of lantun-app.exe on Windows (dumpbin /DEPENDENTS), checked by
 # scripts/windows/check-imports.ps1 in windows-release.yml and checks.yml. One DLL per line,
 # compared case-insensitively; '#' starts a comment.
 #

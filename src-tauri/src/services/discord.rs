@@ -122,7 +122,7 @@ const MAX_BUTTON_URL: usize = 512;
 pub struct RpcConfig {
     /// Which slot Discord renders after "Listening to": `app` | `line1` | `line2`.
     status_line: String,
-    /// Replaces the registered application name in that slot. Empty keeps "Limusic".
+    /// Replaces the registered application name in that slot. Empty means "Lantun".
     app_name: String,
     /// What the card's first line (`details`) carries: `title` | `artist` | `album`.
     line1: String,
@@ -635,9 +635,9 @@ impl Presence {
         }
         let cfg = self.cfg.clone();
         let mut act = activity::Activity::new().activity_type(activity::ActivityType::Listening);
-        if !cfg.app_name.is_empty() {
-            act = act.name(field(&cfg.app_name));
-        }
+        // always named here: the registered application id is upstream's, and carries its name
+        let name = if cfg.app_name.is_empty() { "Lantun" } else { &cfg.app_name };
+        act = act.name(field(name));
 
         // "Hide details": the whole point is that nothing about the track leaves this machine, so
         // it short-circuits before any of it is attached. What friends see is the bare

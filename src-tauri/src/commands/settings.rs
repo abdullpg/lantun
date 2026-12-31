@@ -338,7 +338,7 @@ pub async fn get_global_hotkeys(
 #[derive(serde::Serialize)]
 pub struct HotkeyCommand {
     /// The program to run: the AppImage file itself (its inner binary moves on every launch), else
-    /// this executable. `limusic-app` alone is on PATH only for the deb and rpm.
+    /// this executable. `lantun-app` alone is on PATH only for the deb and rpm.
     program: String,
     /// Hyprland has no keyboard settings page, so Settings shows the config line to add.
     hyprland: bool,

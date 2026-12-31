@@ -6,7 +6,7 @@ license.workspace = true
 description = "Limusic Listen Together sync server (self-hosted WebSocket hub)"
 
 [[bin]]
-name = "limusic-sync"
+name = "lantun-sync"
 path = "src/main.rs"
 
 [dependencies]

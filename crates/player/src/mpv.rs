@@ -249,7 +249,7 @@ pub(super) fn spawn_deck_events(
 
 /// The env var that turns mpv's own log on, and the level it is given. mpv's names, so: `no`,
 /// `fatal`, `error`, `warn`, `info`, `v`, `debug`, `trace`.
-pub(super) const MPV_LOG_ENV: &str = "LIMUSIC_MPV_LOG";
+pub(super) const MPV_LOG_ENV: &str = "LANTUN_MPV_LOG";
 
 /// Ask mpv for its own log messages, which arrive as [`Event::LogMessage`] and are forwarded into
 /// `tracing` by [`event_loop`].
@@ -441,7 +441,7 @@ pub(super) fn event_loop(mut ev: EventContext, deck: usize, decks: Arc<Decks>) {
                         }
                         // Everything below `warn` lands at `info`, not `debug`: the app's default
                         // filter is `info`, so a `debug!` here would be silently dropped and
-                        // setting `LIMUSIC_MPV_LOG` would appear to do nothing. mpv only sends
+                        // setting `LANTUN_MPV_LOG` would appear to do nothing. mpv only sends
                         // these levels when that variable asked for them, so they are never noise.
                         match level {
                             "fatal" | "error" => {

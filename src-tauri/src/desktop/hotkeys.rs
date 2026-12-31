@@ -1,8 +1,8 @@
-//! System-wide global hotkeys management for Limusic.
+//! System-wide global hotkeys management for Lantun.
 //!
 //! Uses `tauri-plugin-global-shortcut` to listen for keyboard events at the OS level
 //! (e.g. Windows `RegisterHotKey`), allowing users to control playback even when
-//! Limusic is minimized to the system tray or running in the background.
+//! Lantun is minimized to the system tray or running in the background.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -196,8 +196,8 @@ impl HotkeysManager {
     }
 }
 
-/// The action in `limusic-app --hotkey <action>`, sent to the running instance. Wayland compositors
-/// don't pass keys to the X11 grab the shortcuts use unless a Limusic window has focus (Hyprland,
+/// The action in `lantun-app --hotkey <action>`, sent to the running instance. Wayland compositors
+/// don't pass keys to the X11 grab the shortcuts use unless a Lantun window has focus (Hyprland,
 /// GNOME), so there the desktop binds the key to this command instead.
 pub fn action_from_args(args: &[String]) -> Option<HotkeyAction> {
     let i = args.iter().position(|a| a == "--hotkey")?;
@@ -583,12 +583,12 @@ mod tests {
     fn hotkey_flag_names_an_action() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
-            action_from_args(&args(&["limusic-app", "--hotkey", "toggle_playlist"])),
+            action_from_args(&args(&["lantun-app", "--hotkey", "toggle_playlist"])),
             Some(HotkeyAction::TogglePlaylist)
         );
-        assert_eq!(action_from_args(&args(&["limusic-app", "--hotkey", "nope"])), None);
-        assert_eq!(action_from_args(&args(&["limusic-app", "--hotkey"])), None);
-        assert_eq!(action_from_args(&args(&["limusic-app", "https://music.youtube.com"])), None);
+        assert_eq!(action_from_args(&args(&["lantun-app", "--hotkey", "nope"])), None);
+        assert_eq!(action_from_args(&args(&["lantun-app", "--hotkey"])), None);
+        assert_eq!(action_from_args(&args(&["lantun-app", "https://music.youtube.com"])), None);
     }
 
     #[test]

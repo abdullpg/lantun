@@ -40,17 +40,17 @@ use crate::state::AppState;
 /// `src-tauri/lastfm.keys` into compile-time env, so they are never in source (the repo is
 /// public). Registered at <https://www.last.fm/api/account/create>. A build without them is what
 /// distro packages get, and [`KEYS`] is how those get credentials at runtime instead.
-const BAKED_KEY: &str = match option_env!("LIMUSIC_LASTFM_API_KEY") {
+const BAKED_KEY: &str = match option_env!("LANTUN_LASTFM_API_KEY") {
     Some(v) => v,
     None => "",
 };
-const BAKED_SECRET: &str = match option_env!("LIMUSIC_LASTFM_API_SECRET") {
+const BAKED_SECRET: &str = match option_env!("LANTUN_LASTFM_API_SECRET") {
     Some(v) => v,
     None => "",
 };
 
-const ENV_KEY: &str = "LIMUSIC_LASTFM_API_KEY";
-const ENV_SECRET: &str = "LIMUSIC_LASTFM_API_SECRET";
+const ENV_KEY: &str = "LANTUN_LASTFM_API_KEY";
+const ENV_SECRET: &str = "LANTUN_LASTFM_API_SECRET";
 /// Under the app's config dir, in the same `KEY=value` form `build.rs` reads, so one file works
 /// for both the build and a running install.
 const KEYS_FILE: &str = "lastfm.keys";
@@ -1266,7 +1266,7 @@ mod tests {
     #[test]
     fn parsing_keeps_the_two_keys_and_ignores_the_rest() {
         let text =
-            "# comment\n\nOTHER=1\n  LIMUSIC_LASTFM_API_KEY = k \nLIMUSIC_LASTFM_API_SECRET=s\n";
+            "# comment\n\nOTHER=1\n  LANTUN_LASTFM_API_KEY = k \nLANTUN_LASTFM_API_SECRET=s\n";
         assert_eq!(parse_keys(text), (Some("k".into()), Some("s".into())));
     }
 

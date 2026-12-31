@@ -37,7 +37,7 @@
 		AudioWave01Icon,
 		SpotifyIcon
 	} from '@hugeicons/core-free-icons';
-	import LimusicLoader from './LimusicLoader.svelte';
+	import LantunLoader from './LantunLoader.svelte';
 	import LastFmIcon from '../social/LastFmIcon.svelte';
 	import DiscordIcon from '../social/DiscordIcon.svelte';
 	import { appIcon } from '$lib/theme/appicon.svelte';
@@ -311,7 +311,7 @@
 		</button>
 		<button bind:this={menuButton} class={ICON} onclick={openMenu} title={t('a11y.app_menu')} aria-label={t('a11y.app_menu')} aria-haspopup="menu" aria-expanded={menuOpen}>
 			{#if connecting}
-				<LimusicLoader class="size-4" />
+				<LantunLoader class="size-4" />
 			{:else}
 				<HugeiconsIcon icon={MoreHorizontalIcon} class="ico-more size-4" />
 			{/if}

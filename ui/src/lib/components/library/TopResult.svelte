@@ -5,7 +5,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import type { BrowseItem } from '$lib/api';
 	import { asSong, openItem, playItem } from '$lib/library/browse';
 	import { openAddToPlaylist, playSong, playback, startRadio } from '$lib/player/player.svelte';
@@ -130,7 +130,7 @@
 			onclick={play}
 		>
 			{#if busy}
-				<LimusicLoader class="size-8 text-primary-foreground" />
+				<LantunLoader class="size-8 text-primary-foreground" />
 			{:else}
 				<HugeiconsIcon icon={PlayIcon} class="h-5 w-5" />
 			{/if}

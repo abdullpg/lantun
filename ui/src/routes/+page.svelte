@@ -13,7 +13,7 @@
 		ViewOffSlashIcon
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import LimusicLoader from '$lib/components/shell/LimusicLoader.svelte';
+	import LantunLoader from '$lib/components/shell/LantunLoader.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import MediaCardSkeleton from '$lib/components/library/MediaCardSkeleton.svelte';
 	import ErrorState from '$lib/components/shell/ErrorState.svelte';
@@ -449,7 +449,7 @@
 				{:else}
 					<div class="flex flex-col gap-12" aria-busy={loadingMore}>
 						{#key home.sections.length}<div {@attach sentinel}></div>{/key}
-						{#if loadingMore}<div class="flex justify-center py-10"><LimusicLoader sticker /></div>{/if}
+						{#if loadingMore}<div class="flex justify-center py-10"><LantunLoader sticker /></div>{/if}
 					</div>
 				{/if}
 			{/if}

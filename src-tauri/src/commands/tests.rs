@@ -9,10 +9,10 @@ fn storage_tally_sorts_the_data_dir() {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, vec![0u8; n]).unwrap();
     };
-    put("limusic.sqlite", 100);
-    put("limusic.sqlite-wal", 10);
-    put("limusic.corrupt-1.sqlite", 1);
-    put("limusic.log", 5);
+    put("lantun.sqlite", 100);
+    put("lantun.sqlite-wal", 10);
+    put("lantun.corrupt-1.sqlite", 1);
+    put("lantun.log", 5);
     put("downloads/dQw4w9WgXcQ.m4a", 1000);
     put("audio-cache/a", 20);
     put("audio-longcache/b.m4a", 60);

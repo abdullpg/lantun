@@ -98,7 +98,7 @@ fn deep_link_registers_limusic_scheme() {
     let schemes = base["plugins"]["deep-link"]["desktop"]["schemes"].as_array().unwrap();
     assert!(schemes.contains(&serde_json::json!("limusic")));
     // GIO and kde-open pass a URL only to a `%u`, and the bundler's own template has none.
-    assert!(include_str!("../../limusic.desktop").contains("Exec={{exec}} %u"));
+    assert!(include_str!("../../lantun.desktop").contains("Exec={{exec}} %u"));
 }
 
 #[test]

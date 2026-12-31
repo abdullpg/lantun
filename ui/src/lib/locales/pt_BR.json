@@ -85,7 +85,7 @@
 		"history": "Histórico",
 		"add_account": "Adicionar conta",
 		"remove_account": "Remover conta",
-		"remove_account_title": "Remover do Limusic?",
+		"remove_account_title": "Remover do Lantun?",
 		"remove_account_desc": "{name} é removida apenas desta lista. A conta do Google em si não é afetada, e você pode fazer login com ela novamente quando quiser.",
 		"saved_accounts_hint": "Selecione uma conta salva para alternar.",
 		"no_channels": "O YouTube não retornou nenhum canal selecionável.",
@@ -376,30 +376,30 @@
 			"language_hint": "Selecione o idioma de exibição da interface.",
 			"shortcuts_hint": "Abra os atalhos de teclado com {key}",
 			"autostart": "Iniciar com o sistema",
-			"autostart_hint": "Iniciar o Limusic automaticamente quando o sistema ligar.",
+			"autostart_hint": "Iniciar o Lantun automaticamente quando o sistema ligar.",
 			"close_to_tray": "Fechar na bandeja",
-			"close_to_tray_hint": "Manter o Limusic em execução em segundo plano ao fechar a janela.",
+			"close_to_tray_hint": "Manter o Lantun em execução em segundo plano ao fechar a janela.",
 			"discord_rpc": "Discord Rich Presence",
 			"discord_rpc_hint": "Mostrar a música atual no seu perfil do Discord.",
 			"update_banner": "Notificações de atualização",
-			"update_banner_hint": "Mostrar um aviso quando uma nova versão do Limusic estiver disponível.",
+			"update_banner_hint": "Mostrar um aviso quando uma nova versão do Lantun estiver disponível.",
 			"proxy": "Proxy HTTP/HTTPS",
 			"proxy_hint": "Encaminhar todas as requisições de rede por um servidor proxy personalizado.",
 			"proxy_placeholder": "http://host:porta (vazio = nenhum)",
 			"stream_clients": "Clientes de streaming",
 			"stream_clients_hint": "Desative um cliente para ignorá-lo ao resolver streams. Sobrescrito pela variável de ambiente {var}.",
 			"system_titlebar": "Usar barra de título do sistema",
-			"system_titlebar_hint": "Deixe sua área de trabalho desenhar a moldura e os botões da janela. O Limusic mantém sua própria barra de ferramentas abaixo dela.",
+			"system_titlebar_hint": "Deixe sua área de trabalho desenhar a moldura e os botões da janela. O Lantun mantém sua própria barra de ferramentas abaixo dela.",
 			"language_search": "Pesquisar idiomas",
-			"language_contribute": "Ajude a traduzir o Limusic",
+			"language_contribute": "Ajude a traduzir o Lantun",
 			"track_notifications": "Notificações de músicas",
-			"track_notifications_hint": "Mostra uma notificação quando uma nova música começa a tocar enquanto o Limusic está em segundo plano.",
+			"track_notifications_hint": "Mostra uma notificação quando uma nova música começa a tocar enquanto o Lantun está em segundo plano.",
 			"start_minimized": "Iniciar na bandeja ao ligar o sistema",
-			"start_minimized_hint": "Quando o Limusic inicia junto com o sistema, ele fica na bandeja até você abri-lo. Se você mesmo abrir o app, a janela sempre será exibida.",
-			"track_notifications_focused": "Também ao usar o Limusic",
-			"track_notifications_focused_hint": "Mostrar uma notificação também quando a próxima música começar sozinha enquanto o Limusic for a janela ativa. Músicas que você mesmo escolhe nunca exibem uma.",
+			"start_minimized_hint": "Quando o Lantun inicia junto com o sistema, ele fica na bandeja até você abri-lo. Se você mesmo abrir o app, a janela sempre será exibida.",
+			"track_notifications_focused": "Também ao usar o Lantun",
+			"track_notifications_focused_hint": "Mostrar uma notificação também quando a próxima música começar sozinha enquanto o Lantun for a janela ativa. Músicas que você mesmo escolhe nunca exibem uma.",
 			"play_on_start": "Retomar reprodução ao abrir",
-			"play_on_start_hint": "Começa a tocar sua última fila quando o Limusic abrir."
+			"play_on_start_hint": "Começa a tocar sua última fila quando o Lantun abrir."
 		},
 		"themes": {
 			"interface_font": "Fonte da interface",
@@ -453,7 +453,7 @@
 			"blur_playlist_header": "Desfocar cabeçalhos de playlists",
 			"blur_playlist_header_hint": "Mostra a capa da playlist desfocada atrás do cabeçalho. Suaviza capas que ficam pixeladas ao serem esticadas para a largura total.",
 			"matugen": "Paleta do papel de parede",
-			"matugen_hint": "Use todas as cores, incluindo a de destaque, da paleta que o Matugen, wallust ou pywal cria a partir do seu papel de parede. Configure o modelo do Limusic nessa ferramenta primeiro.",
+			"matugen_hint": "Use todas as cores, incluindo a de destaque, da paleta que o Matugen, wallust ou pywal cria a partir do seu papel de parede. Configure o modelo do Lantun nessa ferramenta primeiro.",
 			"classic_player": "Layout clássico do player",
 			"classic_player_hint": "A tela original do player: apenas a capa sobre uma cópia desfocada da mesma, com os detalhes da música na barra do player. Desativado usa o novo layout, com o título, artista e álbum abaixo da capa e a tela iluminada pelas cores da capa.",
 			"empty_click_player": "Clique no espaço vazio para abrir ou fechar o player",
@@ -498,7 +498,7 @@
 			"player_album": "Álbum e ano sob o título",
 			"player_album_hint": "Mostra o álbum da música e seu ano de lançamento após o nome dos artistas. Ao clicar no álbum, ele será aberto. Disponível apenas no novo layout.",
 			"match": "Combinar com meus outros dispositivos",
-			"match_hint": "Ao ativar, o Limusic pega o tema do seu celular e segue as alterações feitas nele. Ative essa opção no celular e as alterações feitas aqui serão aplicadas no celular."
+			"match_hint": "Ao ativar, o Lantun pega o tema do seu celular e segue as alterações feitas nele. Ative essa opção no celular e as alterações feitas aqui serão aplicadas no celular."
 		},
 		"playback": {
 			"audio_quality": "Qualidade de áudio",
@@ -563,7 +563,7 @@
 		"data": {
 			"clear_cache_button": "Limpar cache",
 			"used": "Espaço usado",
-			"used_hint": "Tudo o que o Limusic mantém neste computador.",
+			"used_hint": "Tudo o que o Lantun mantém neste computador.",
 			"library": "Biblioteca e configurações",
 			"library_hint": "Suas configurações, histórico de música, letras salvas e biblioteca de música local.",
 			"audio": "Cache de áudio",
@@ -575,7 +575,7 @@
 			"web": "Imagens e cache da web",
 			"web_hint": "Capas de álbuns e outros arquivos carregados pela janela do aplicativo, armazenados pelo mecanismo web do seu sistema.",
 			"other": "Outros",
-			"other_hint": "Registros, capas de álbuns dos seus arquivos locais e pequenos arquivos necessários para o Limusic reproduzir músicas.",
+			"other_hint": "Registros, capas de álbuns dos seus arquivos locais e pequenos arquivos necessários para o Lantun reproduzir músicas.",
 			"backup_export": "Fazer backup dos seus dados",
 			"backup_export_hint": "Salvar suas configurações, listas de reprodução, histórico de audição e conexões em um arquivo que você mantém. Você escolhe o que vai nele.",
 			"backup_export_action": "Exportar",
@@ -583,7 +583,7 @@
 			"backup_restore_hint": "Lê um arquivo de backup. Você escolhe quais partes dele restaurar, e elas substituirão os dados atuais.",
 			"backup_restore_action": "Importar",
 			"auto_backup": "Backups automáticos",
-			"auto_backup_hint": "O Limusic salva configurações, listas de reprodução locais, histórico de audição e conexões enquanto estiver em execução. Os backups não efetuados são executados ao reabrir o aplicativo. As credenciais de login não são incluídas no backup.",
+			"auto_backup_hint": "O Lantun salva configurações, listas de reprodução locais, histórico de audição e conexões enquanto estiver em execução. Os backups não efetuados são executados ao reabrir o aplicativo. As credenciais de login não são incluídas no backup.",
 			"auto_backup_enable": "Ativar backups automáticos",
 			"auto_backup_interval": "Fazer backup a cada",
 			"auto_backup_unit": "Unidade de tempo",
@@ -591,11 +591,11 @@
 			"auto_backup_days": "Dias",
 			"auto_backup_weeks": "Semanas",
 			"auto_backup_folder": "Mudar de pasta",
-			"auto_backup_retention": "O Limusic mantém os {count} backups automáticos mais recentes nesta pasta.",
+			"auto_backup_retention": "O Lantun mantém os {count} backups automáticos mais recentes nesta pasta.",
 			"auto_backup_last": "Último backup bem-sucedido: {date}",
 			"auto_backup_pending": "Aguardando o primeiro backup.",
 			"auto_backup_paused": "Os backups automáticos são pausados enquanto as configurações restauradas são aplicadas.",
-			"auto_backup_failed": "O backup automático precisa de atenção. O Limusic tentará novamente: {error}",
+			"auto_backup_failed": "O backup automático precisa de atenção. O Lantun tentará novamente: {error}",
 			"auto_backup_load_failed": "Não foi possível carregar as configurações de backup automático.",
 			"auto_backup_save_failed": "Não foi possível salvar as configurações de backup automático: {error}",
 			"auto_backup_invalid_interval": "Escolha um número inteiro entre 1 e {max}."
@@ -646,8 +646,8 @@
 			"status_line1": "Linha 1",
 			"status_line2": "Linha 2",
 			"app_name": "Nome da aplicação",
-			"app_name_hint": "Substitui \"Limusic\" onde quer que o nome do app apareça. Deixe em branco para mantê-lo.",
-			"app_name_placeholder": "Limusic",
+			"app_name_hint": "Substitui \"Lantun\" onde quer que o nome do app apareça. Deixe em branco para mantê-lo.",
+			"app_name_placeholder": "Lantun",
 			"line1": "Linha 1",
 			"line1_hint": "A linha em negrito, logo abaixo do cabeçalho.",
 			"line2": "Linha 2",
@@ -660,7 +660,7 @@
 			"cover": "Capa do álbum",
 			"cover_hint": "Mostra a capa ao lado da música.",
 			"badge": "Selo do provedor",
-			"badge_hint": "Marca a capa com um pequeno ícone do Limusic, como fazem os painéis do Spotify e do Apple Music.",
+			"badge_hint": "Marca a capa com um pequeno ícone do Lantun, como fazem os painéis do Spotify e do Apple Music.",
 			"line3": "Linha 3",
 			"line3_hint": "A última linha. O Discord também a usa como texto ao passar o mouse sobre a capa, então a capa do álbum precisa estar ativada.",
 			"timestamps": "Barra de progresso",
@@ -688,13 +688,13 @@
 		},
 		"hotkeys": {
 			"title": "Atalhos globais",
-			"description": "Controle a reprodução com atalhos de teclado personalizáveis, mesmo com o Limusic minimizado ou em segundo plano.",
+			"description": "Controle a reprodução com atalhos de teclado personalizáveis, mesmo com o Lantun minimizado ou em segundo plano.",
 			"enable": "Ativar atalhos globais",
 			"enable_hint": "Os atalhos globais estão desativados. Ative-os para detectar atalhos em todo o sistema.",
 			"off": "Desativado",
 			"rebind": "Alterar atalho",
 			"recording": "Segure uma tecla modificadora e pressione uma tecla...",
-			"wayland_hint": "No Wayland, esses comandos só funcionam enquanto o Limusic estiver em foco. Para usar um deles em qualquer lugar, copie o comando e associe uma tecla a ele nas configurações da sua área de trabalho.",
+			"wayland_hint": "No Wayland, esses comandos só funcionam enquanto o Lantun estiver em foco. Para usar um deles em qualquer lugar, copie o comando e associe uma tecla a ele nas configurações da sua área de trabalho.",
 			"clear": "Limpar atalho",
 			"reset": "Redefinir para o padrão",
 			"conflict": "Este atalho já está atribuído a \"{action}\"",
@@ -723,8 +723,8 @@
 			"action_toggle_repeat": "Alternar repetição",
 			"action_toggle_repeat_hint": "Percorre o modo de repetição: desativado, tudo, uma.",
 			"action_show_app": "Mostrar aplicativo",
-			"action_show_app_hint": "Traz a janela do Limusic para o primeiro plano.",
-			"hyprland_hint": "No Hyprland, esses comandos só funcionam enquanto o Limusic estiver em foco. Para usar um deles em qualquer lugar, copie a linha correspondente para o arquivo hyprland.lua.",
+			"action_show_app_hint": "Traz a janela do Lantun para o primeiro plano.",
+			"hyprland_hint": "No Hyprland, esses comandos só funcionam enquanto o Lantun estiver em foco. Para usar um deles em qualquer lugar, copie a linha correspondente para o arquivo hyprland.lua.",
 			"copy_command": "Copiar comando",
 			"copied": "Copiado",
 			"section_library": "Biblioteca",
@@ -738,7 +738,7 @@
 		},
 		"scrobbling": {
 			"account_disconnected": "Conecte sua conta do Last.fm para registrar o que você ouve.",
-			"account_connecting": "Aguardando você aprovar o Limusic no seu navegador.",
+			"account_connecting": "Aguardando você aprovar o Lantun no seu navegador.",
 			"connect": "Conectar",
 			"open_profile": "Abrir seu perfil do Last.fm",
 			"since": "Fazendo scrobbles desde {date}",
@@ -923,7 +923,7 @@
 			"reset_zoom": "Redefinir zoom",
 			"show_this_list": "Mostrar esta lista",
 			"refresh_page": "Recarregar página",
-			"quit_app": "Sair do Limusic",
+			"quit_app": "Sair do Lantun",
 			"like_song": "Curtir ou descurtir a música"
 		},
 		"tempo_pitch": {
@@ -1081,7 +1081,7 @@
 		"discord_tooltip_off": "Mostrar o que você toca no Discord",
 		"lastfm_scrobbling_as": "Scrobblando como {user}",
 		"lastfm_disconnected": "Last.fm desconectado",
-		"lastfm_approve_in_browser": "Aprove o Limusic no navegador",
+		"lastfm_approve_in_browser": "Aprove o Lantun no navegador",
 		"lastfm_connecting": "Conectando ao Last.fm — clique para cancelar",
 		"lastfm_scrobble_to": "Fazer scrobble no Last.fm",
 		"disconnect": "Desconectar",
@@ -1359,7 +1359,7 @@
 	"errors": {
 		"unreachable": "Não foi possível acessar o YouTube Music. Verifique sua conexão.",
 		"offline_title": "Sem conexão",
-		"offline_body": "O Limusic não consegue acessar o YouTube Music. Verifique sua conexão com a internet e tente novamente.",
+		"offline_body": "O Lantun não consegue acessar o YouTube Music. Verifique sua conexão com a internet e tente novamente.",
 		"generic_title": "Algo deu errado"
 	},
 	"search": {
@@ -1415,7 +1415,7 @@
 		"to_check": "{count} para verificar",
 		"not_found": "{count} não encontradas",
 		"keep_browsing_hint": "Você pode fechar isso, ele continua rodando. A barra lateral mostra o progresso.",
-		"pace_hint": "O Limusic vai devagar de propósito, cerca de uma música a cada dois segundos, para que o YouTube Music entenda como uso normal.",
+		"pace_hint": "O Lantun vai devagar de propósito, cerca de uma música a cada dois segundos, para que o YouTube Music entenda como uso normal.",
 		"waiting": "Fazendo uma pausa para ficar bem dentro dos limites do YouTube Music. A importação continua às {time}.",
 		"keep_browsing": "Continuar navegando",
 		"stop": "Parar",
@@ -1477,16 +1477,16 @@
 			"empty": "Não há músicas nessa lista.",
 			"unreadable": "Não foi possível ler esse arquivo. Use o zip que o Spotify enviou por e-mail, um dos arquivos JSON dentro dele ou um CSV.",
 			"csv_columns": "Esse CSV não tem uma coluna com os títulos das músicas.",
-			"spotify_changed": "O Spotify mudou a forma de compartilhar playlists. Uma atualização do Limusic corrigirá isso.",
+			"spotify_changed": "O Spotify mudou a forma de compartilhar playlists. Uma atualização do Lantun corrigirá isso.",
 			"busy": "Uma importação já está em andamento.",
 			"nothing_read": "Escolha uma playlist primeiro.",
 			"gone": "Essa importação não está mais aberta.",
 			"not_found": "Não foi possível encontrar isso no YouTube Music.",
-			"cooldown": "O YouTube Music pediu para o Limusic desacelerar, então as importações estão pausadas até às {time}. Tudo o que foi encontrado até agora está salvo."
+			"cooldown": "O YouTube Music pediu para o Lantun desacelerar, então as importações estão pausadas até às {time}. Tudo o que foi encontrado até agora está salvo."
 		},
 		"paste_link_hint": "Está só no YouTube como vídeo? Cole o link.",
 		"keep_updated": "Mantenha-se atualizado com o Spotify",
-		"keep_updated_desc": "O Limusic verifica a playlist do Spotify ao iniciar e a cada poucas horas, ele adiciona, remove ou reordena as músicas para mantê-las sincronizadas com a playlist.",
+		"keep_updated_desc": "O Lantun verifica a playlist do Spotify ao iniciar e a cada poucas horas, ele adiciona, remove ou reordena as músicas para mantê-las sincronizadas com a playlist.",
 		"auto_update_done": "{name} atualizado do Spotify: {added} adicionado, {removed} removido"
 	},
 	"comments": {
@@ -1589,13 +1589,13 @@
 		"nothing_in_range": "Nada foi reproduzido neste período.",
 		"empty_title": "Suas estatísticas começam aqui",
 		"empty": "Toque algumas músicas e esta página será preenchida com o que você ouve, quando e por quanto tempo.",
-		"on_device": "Contabilizadas neste dispositivo a partir do que você reproduz no Limusic. Nada é enviado para lugar nenhum.",
+		"on_device": "Contabilizadas neste dispositivo a partir do que você reproduz no Lantun. Nada é enviado para lugar nenhum.",
 		"clear": "Limpar histórico de reprodução",
 		"clear_title": "Limpar histórico de reprodução?",
 		"clear_desc": "Isso apaga todas as reproduções contabilizadas neste dispositivo, então suas estatísticas recomeçam e a lista \"Em repetição\" esvazia. Seu histórico do YouTube Music não é afetado.",
 		"clear_confirm": "Limpar histórico",
 		"cleared": "Histórico de reprodução limpo",
-		"on_linked": "Contabilizado a partir do que você reproduz no Limusic, neste computador e em qualquer dispositivo conectado com o qual você compartilhe o histórico. Ele permanece em seus dispositivos."
+		"on_linked": "Contabilizado a partir do que você reproduz no Lantun, neste computador e em qualquer dispositivo conectado com o qual você compartilhe o histórico. Ele permanece em seus dispositivos."
 	},
 	"columns": {
 		"label": "Colunas",
@@ -1616,7 +1616,7 @@
 			"runtime_linux": "O ONNX Runtime (da sua versão oficial no GitHub) e o plugin WebGPU do ONNX Runtime (de files.pythonhosted.org) também são baixados.",
 			"credit": "UVR-MDX-NET-Inst_HQ_3, UVR-MDX-NET-Inst_Main e UVR_MDXNET_3_9662, do Ultimate Vocal Remover por Anjok07 e aufr33, Licença MIT.",
 			"credit_link": "Ultimate Vocal Remover",
-			"redownload": "Para preparar uma música, o Limusic baixa o áudio dela mais uma vez.",
+			"redownload": "Para preparar uma música, o Lantun baixa o áudio dela mais uma vez.",
 			"directml": "Em uma placa de vídeo, o karaokê roda por meio do Microsoft DirectML, que pode enviar dados de uso para a Microsoft."
 		},
 		"experimental_tooltip": "Ainda em fase de ajustes. A qualidade Leve pode deixar um pouco dos vocais, e a Melhor é lenta sem uma placa de vídeo. Se uma música sair errada, por favor, nos avise.",
@@ -1649,7 +1649,7 @@
 		},
 		"setup": {
 			"title": "Configurar karaokê",
-			"desc": "O Limusic remove os vocais das músicas diretamente neste computador. Escolha uma qualidade para baixar apenas uma vez; você pode alterá-la depois.",
+			"desc": "O Lantun remove os vocais das músicas diretamente neste computador. Escolha uma qualidade para baixar apenas uma vez; você pode alterá-la depois.",
 			"local": "As músicas são preparadas neste computador e nada é enviado.",
 			"cache": "As músicas preparadas são mantidas no disco, então elas tocam imediatamente na próxima vez.",
 			"download": "Baixar {size}",
@@ -1658,12 +1658,12 @@
 			"progress": "{done} de {total} MB"
 		},
 		"unavailable": {
-			"not_installed": "O karaokê não está incluído nesta versão do Limusic.",
-			"corrupt": "Os arquivos do karaokê estão corrompidos. Tente ativar o karaokê novamente; se não resolver, reinstale o Limusic.",
+			"not_installed": "O karaokê não está incluído nesta versão do Lantun.",
+			"corrupt": "Os arquivos do karaokê estão corrompidos. Tente ativar o karaokê novamente; se não resolver, reinstale o Lantun.",
 			"vc_runtime": "O karaokê precisa de uma versão mais recente do Microsoft Visual C++ Redistributable (14.44 ou superior).",
 			"load_failed": "O karaokê não pôde ser iniciado neste computador.",
 			"proxy": "O karaokê não está disponível enquanto um proxy estiver configurado.",
-			"stopped": "O karaokê parou inesperadamente. Reinicie o Limusic para usá-lo novamente."
+			"stopped": "O karaokê parou inesperadamente. Reinicie o Lantun para usá-lo novamente."
 		},
 		"error": {
 			"incomplete_download": "O download do áudio da música não foi concluído. Tentando novamente em instantes.",
@@ -2133,7 +2133,7 @@
 	},
 	"recap": {
 		"banner_title": "Seu Recap de {year} chegou!",
-		"banner_body": "As músicas, os artistas e as horas que marcaram o seu ano no Limusic.",
+		"banner_body": "As músicas, os artistas e as horas que marcaram o seu ano no Lantun.",
 		"open": "Abrir Recap",
 		"title": "Recap {year}",
 		"close": "Fechar Recap",
@@ -2143,9 +2143,9 @@
 		"sound_on": "Tocar a trilha sonora",
 		"sound_off": "Silenciar a trilha sonora",
 		"volume": "Volume da trilha sonora",
-		"intro_kicker": "Limusic Recap",
+		"intro_kicker": "Lantun Recap",
 		"intro_title": "Seu ano, em replay.",
-		"intro_partial": "Contabilizado desde a primeira reprodução do Limusic em {date}.",
+		"intro_partial": "Contabilizado desde a primeira reprodução do Lantun em {date}.",
 		"intro_sticker": "{count} músicas",
 		"start": "Vamos lá",
 		"first_kicker": "Dia um",
@@ -2236,7 +2236,7 @@
 		"card_song": "Música do ano",
 		"card_minutes": "minutos escutados",
 		"empty_title": "Nada para recordar ainda",
-		"empty": "Toque algumas músicas no Limusic e seu Recap de {year} será preenchido aqui."
+		"empty": "Toque algumas músicas no Lantun e seu Recap de {year} será preenchido aqui."
 	},
 	"backup": {
 		"export_title": "Exportar um backup",
@@ -2248,7 +2248,7 @@
 		"restore_action": "Restaurar e reiniciar",
 		"restore_done": "Backup restaurado.",
 		"choose_file": "Escolha um arquivo de backup",
-		"choose_file_hint": "Um arquivo criado pelo Limusic, com extensão .json.",
+		"choose_file_hint": "Um arquivo criado pelo Lantun, com extensão .json.",
 		"kind_settings": "Configurações",
 		"kind_settings_hint": "Preferências, tema e aparência, seus Atalhos, listas de reprodução fixadas e itens salvos.",
 		"kind_playlists": "Playlists",
@@ -2273,18 +2273,18 @@
 		"unit_credentials_one": "chave",
 		"not_in_file": "Não está neste arquivo",
 		"picked": "{n} de {total} selecionados",
-		"file_made": "Feito com Limusic {version} em {date}",
+		"file_made": "Feito com Lantun {version} em {date}",
 		"change_file": "Mudar",
 		"warn_credentials": "O arquivo conterá as chaves de acesso às suas contas. Qualquer pessoa que o possua poderá agir em seu nome, portanto, guarde-o em um local seguro.",
 		"warn_credentials_restore": "Este arquivo contém as chaves de uma conta. Ao restaurá-lo, este computador entra com o usuário que fez o backup.",
 		"warn_replace": "A opção que você selecionar substituirá o que está atualmente neste computador.",
-		"restart_note": "Limusic volta a aplicá-lo.",
-		"file_filter": "Limusic backup",
-		"error_bad_file": "Esse arquivo não é um backup do Limusic, ou está corrompido.",
-		"error_too_new": "Esse backup foi feito por uma versão mais recente do Limusic."
+		"restart_note": "Lantun volta a aplicá-lo.",
+		"file_filter": "Lantun backup",
+		"error_bad_file": "Esse arquivo não é um backup do Lantun, ou está corrompido.",
+		"error_too_new": "Esse backup foi feito por uma versão mais recente do Lantun."
 	},
 	"recovery": {
-		"crashed": "A janela do Limusic parou de responder e foi recarregada. Sua música continuou tocando.",
-		"unresponsive": "A janela do Limusic parou de responder e foi recarregada. Sua música continuou tocando."
+		"crashed": "A janela do Lantun parou de responder e foi recarregada. Sua música continuou tocando.",
+		"unresponsive": "A janela do Lantun parou de responder e foi recarregada. Sua música continuou tocando."
 	}
 }

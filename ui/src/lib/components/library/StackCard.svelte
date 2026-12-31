@@ -9,7 +9,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon, ListRestartIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from '../shell/LogoMark.svelte';
-	import LimusicLoader from '../shell/LimusicLoader.svelte';
+	import LantunLoader from '../shell/LantunLoader.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
 	import { thumb } from '$lib/library/thumb';
@@ -119,7 +119,7 @@
 			}}
 		>
 			{#if busy}
-				<LimusicLoader class="size-6 text-primary-foreground" />
+				<LantunLoader class="size-6 text-primary-foreground" />
 			{:else}
 				<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" />
 			{/if}

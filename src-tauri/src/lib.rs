@@ -1,5 +1,4 @@
-//! Limusic Tauri app. Wires transport + player + db + orchestrator behind the command boundary.
-
+///! Lantun's Tauri app. Wires transport + player + db + orchestrator behind the command boundary.
 mod app;
 mod audio;
 mod commands;
@@ -58,9 +57,9 @@ use state::AppState;
 /// which `run` sets once it has read this. Windows keeps it too: the updater starts the per-user
 /// NSIS installer with a plain ShellExecute, and the installer starts the new version the same way.
 static AUTOSTARTED: AtomicBool = AtomicBool::new(false);
-const RESTARTED_ENV: &str = "LIMUSIC_RESTARTED";
+const RESTARTED_ENV: &str = "LANTUN_RESTARTED";
 
-/// What a cold launch was given, so `limusic-app 'https://music.youtube.com/watch?v=…'` or a
+/// What a cold launch was given, so `lantun-app 'https://music.youtube.com/watch?v=…'` or a
 /// `limusic://…` deep link opens once the SPA has mounted (#348). Taken once by
 /// `take_launch_args`, which flips this to `None`; any link arriving after that is emitted
 /// directly as `open-link`. Raw strings either way: the UI decides what is a link, so there is
@@ -94,19 +93,24 @@ pub fn run() {
         }
     }
 
+    // the profile used to be Limusic's; the first start under Lantun's own id copies it
+    if !move_profile() {
+        return;
+    }
+
     let mut builder = tauri::Builder::default();
 
     // Must be the first plugin registered (its documented requirement). A second launch —
     // e.g. clicking the app icon while we're hidden in the tray — re-shows this instance
     // instead of spawning a second one (which would fight over SQLite and mpv).
     //
-    // `LIMUSIC_MULTI=1` lifts the guard, because the guard is exactly what makes Listen Together
+    // `LANTUN_MULTI=1` lifts the guard, because the guard is exactly what makes Listen Together
     // impossible to test on one machine. Pair it with `XDG_DATA_HOME` (Linux) or `APPDATA`
     // (Windows) pointing somewhere else, or the second copy opens the first one's SQLite file and
     // the two fight over it, which is what the guard exists to prevent:
     //
-    //     LIMUSIC_MULTI=1 XDG_DATA_HOME=/tmp/limusic-b ./target/debug/limusic-app
-    if std::env::var_os("LIMUSIC_MULTI").is_none() {
+    //     LANTUN_MULTI=1 XDG_DATA_HOME=/tmp/limusic-b ./target/debug/lantun-app
+    if std::env::var_os("LANTUN_MULTI").is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // A hotkey bound in the desktop's own settings: run it, leave the window where it is.
             if let Some(action) = hotkeys::action_from_args(&args) {
@@ -114,7 +118,7 @@ pub fn run() {
                 return;
             }
             tray::show_main(app);
-            // `limusic-app <link>` against this instance (#348). argv[0] leads on every platform.
+            // `lantun-app <link>` against this instance (#348). argv[0] leads on every platform.
             if args.len() > 1 {
                 dispatch_open_links(app, args[1..].to_vec());
             }

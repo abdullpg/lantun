@@ -4,7 +4,7 @@ use super::*;
 
 /// Let app commands answer only the UI's own windows. Tauri checks capabilities for plugin
 /// commands, but without an app ACL manifest an app command is open to any webview on a local
-/// origin, and the hidden cipher webview is one: its `limusicharness://` document runs YouTube's
+/// origin, and the hidden cipher webview is one: its `lantunharness://` document runs YouTube's
 /// player.js. It needs no IPC, the bridge drives it through eval callbacks (`webview.rs`). The
 /// login windows load remote pages, which Tauri refuses on its own.
 pub(crate) fn only_ui<R: tauri::Runtime>(

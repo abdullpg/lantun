@@ -30,7 +30,7 @@
     import TrackFilter, {
         filterTracks,
     } from "$lib/components/library/TrackFilter.svelte";
-    import LimusicLoader from "$lib/components/shell/LimusicLoader.svelte";
+    import LantunLoader from "$lib/components/shell/LantunLoader.svelte";
     import Shelf from "$lib/components/library/Shelf.svelte";
     import ErrorState from "$lib/components/shell/ErrorState.svelte";
     import ArtistLine from "$lib/components/library/ArtistLine.svelte";
@@ -254,7 +254,7 @@
 </script>
 
 {#if loading}
-    <div class="flex h-full items-center justify-center"><LimusicLoader sticker /></div>
+    <div class="flex h-full items-center justify-center"><LantunLoader sticker /></div>
 {:else if error}
     <div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if album}

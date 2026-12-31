@@ -3,7 +3,7 @@
   "productName": "Lantun",
   "mainBinaryName": "lantun",
   "version": "2.2912.230122",
-  "identifier": "com.limusic.desktop",
+  "identifier": "com.lantun.desktop",
   "build": {
     "frontendDist": "../ui/build",
     "devUrl": "http://localhost:5183",
@@ -56,13 +56,13 @@
     },
     "linux": {
       "deb": {
-        "desktopTemplate": "limusic.desktop",
+        "desktopTemplate": "lantun.desktop",
         "depends": ["libwebkit2gtk-4.1-0", "libmpv2", "libc6 (>= 2.39)"],
         "conflicts": ["limusic"],
         "replaces": ["limusic"]
       },
       "rpm": {
-        "desktopTemplate": "limusic.desktop",
+        "desktopTemplate": "lantun.desktop",
         "conflicts": ["limusic"],
         "depends": [
           "libappindicator-gtk3",
@@ -76,7 +76,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["limusic"]
+        "schemes": ["lantun", "limusic"]
       }
     },
     "updater": {

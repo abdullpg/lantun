@@ -136,7 +136,7 @@ pub async fn export_eq_presets(
         .file()
         .set_parent(&window)
         .add_filter(&filter, &["json"])
-        .set_file_name("limusic-presets.json");
+        .set_file_name("lantun-presets.json");
     let Some(file) = dialog.blocking_save_file() else {
         return Ok(false);
     };
