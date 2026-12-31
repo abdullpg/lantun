@@ -593,14 +593,14 @@
 					<Button size="sm" onclick={openDownloadPage}>{t('settings.about.download_page')}</Button>
 				{/if}
 				{#if !updateState.installing}
+					<!-- "Later": the download stays on disk and the banner comes back on the next check. -->
 					<Button
 						variant="ghost"
-						size="icon-sm"
+						size="sm"
 						class="-mr-2 text-muted-foreground hover:text-foreground"
-						aria-label={t('common.close')}
 						onclick={() => (updateState.available = null)}
 					>
-						<HugeiconsIcon class="ico-turn" icon={Cancel01Icon} strokeWidth={2} />
+						{t('settings.about.update_later')}
 					</Button>
 				{/if}
 			</div>

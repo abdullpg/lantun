@@ -1,12 +1,18 @@
 // Updates, diagnostics, windows and theme files.
 
 import { invoke } from '@tauri-apps/api/core';
+import type { Channel } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 /** False on Linux builds that aren't the AppImage (.rpm, the AUR package): they update through the
  *  package manager, so the UI offers a download link instead of an install button. */
 export const canSelfUpdate = () => invoke<boolean>('can_self_update');
+/** Download the update behind `rid` to disk, or reuse the verified copy already there. */
+export const stageUpdate = (rid: number, progress: Channel<number>) =>
+	invoke<void>('stage_update', { rid, progress });
+/** Run the staged package. On Windows the app closes for the installer. */
+export const installStagedUpdate = (rid: number) => invoke<void>('install_update', { rid });
 /** Turn WebGL on where the app keeps it off (Linux). */
 export const webglOn = () => invoke<void>('webgl_on');
 /** The updater plugin's `check()` against the beta channel's manifest, as the metadata the

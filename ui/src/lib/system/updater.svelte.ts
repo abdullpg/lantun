@@ -4,10 +4,11 @@
 // fail. Settings' button opens the releases page there.
 import { check, Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { Channel } from '@tauri-apps/api/core';
 import { toast } from '../player/player.svelte';
 import { t } from '../i18n.svelte';
 import { friendlyNetError } from './neterr';
-import { canSelfUpdate, getSettings, openExternal } from '../api';
+import { canSelfUpdate, getSettings, installStagedUpdate, openExternal, stageUpdate } from '../api';
 
 const RELEASES_URL = 'https://github.com/abdullpg/lantun/releases';
 
@@ -31,17 +32,34 @@ export const updateState = $state({
 	installing: false // downloading/installing the update
 });
 
+type Found = { version: string; notes: string };
+
 // The resolved handle to download; kept out of reactive state (it's not serializable/renderable).
 let pending: Update | null = null;
-let inflightLook: Promise<boolean> | null = null;
+let inflightLook: Promise<Found | null> | null = null;
+let staged: { update: Update; done: Promise<void> } | null = null;
 
 function releaseUpdate(u: Update | null) {
 	if (!u) return;
 	(u as Update & { close?: () => Promise<void> }).close?.().catch(() => {});
 }
 
-async function look(): Promise<boolean> {
-	if (!UPDATES_ENABLED) return false;
+/** Get the package onto disk, once per handle. Rust reuses a copy from an earlier run. */
+function stage(update: Update): Promise<void> {
+	if (staged?.update === update) return staged.done;
+	const progress = new Channel<number>();
+	progress.onmessage = (p) => (updateState.progress = p);
+	updateState.progress = null;
+	const done = stageUpdate(update.rid, progress);
+	staged = { update, done };
+	done.catch(() => {
+		if (staged?.update === update) staged = null;
+	});
+	return done;
+}
+
+async function look(): Promise<Found | null> {
+	if (!UPDATES_ENABLED) return null;
 	if (inflightLook) return inflightLook;
 	const run = (async () => {
 		// The version is day-month-time, so it does not only go up (1 January sorts below 27 December):
@@ -57,11 +75,20 @@ async function look(): Promise<boolean> {
 			// (unlikely) IPC failure, fall back to the download link: it works everywhere, while
 			// "Update now" on a packaged build does not.
 			updateState.canInstall = await canSelfUpdate().catch(() => false);
-			updateState.available = { version: u.version, notes: (u.body ?? '').trim() };
-			return true;
+			const found = { version: u.version, notes: (u.body ?? '').trim() };
+			if (!updateState.canInstall) updateState.available = found;
+			// Download quietly; the banner waits for it. A failed download still shows the banner,
+			// and pressing install tries again.
+			else
+				stage(u)
+					.catch((e) => console.error('update download failed', e))
+					.finally(() => {
+						if (pending === u) updateState.available = found;
+					});
+			return found;
 		}
 		releaseUpdate(u);
-		return false;
+		return null;
 	})().finally(() => {
 		if (inflightLook === run) inflightLook = null;
 	});
@@ -70,7 +97,8 @@ async function look(): Promise<boolean> {
 }
 
 export function availableMessage(a: { version: string }): string {
-	return t('settings.about.update_available', { version: a.version });
+	const key = updateState.canInstall ? 'update_ready' : 'update_available';
+	return t(`settings.about.${key}`, { version: a.version });
 }
 
 /** The install button's words: the percent once the download says how big it is. */
@@ -100,6 +128,7 @@ export async function recheckForUpdates() {
 	if (updateState.installing) return;
 	releaseUpdate(pending);
 	pending = null;
+	staged = null;
 	updateState.available = null;
 	await checkForUpdatesQuiet();
 }
@@ -120,8 +149,10 @@ export async function checkForUpdatesInteractive(): Promise<{
 	}
 	updateState.checking = true;
 	try {
-		if (await look()) return { message: availableMessage(updateState.available!), error: false };
-		return { message: t('settings.about.up_to_date'), error: false };
+		const found = await look();
+		if (!found) return { message: t('settings.about.up_to_date'), error: false };
+		const key = updateState.canInstall ? 'update_downloading' : 'update_available';
+		return { message: t(`settings.about.${key}`, { version: found.version }), error: false };
 	} catch (e) {
 		// Rendered inline in the dialog rather than as a toast, so it misses the toast's own
 		// network wording and has to ask for it here.
@@ -138,15 +169,17 @@ export function openDownloadPage() {
 	openExternal(RELEASES_URL).catch((e) => toast.error(t('toasts.browser_failed', { error: String(e) })));
 }
 
-/** Download + install the pending update, then relaunch into the new version. */
+/** Install the pending update (downloading it first if that hasn't finished), then relaunch. */
 export async function installUpdate() {
 	if (!pending || updateState.installing) return;
 	updateState.installing = true;
 	try {
 		// Re-read the manifest first. A banner can sit on screen for hours, and an installer replaced
-		// in place since then no longer matches the signature it was offered with, so the plugin
-		// refuses it (#436, 1.2.0's Windows swap). `look` swaps `pending` for the current one.
-		if (!(await look()) || !pending) {
+		// in place since then no longer matches the signature it was offered with, so it would be
+		// refused (#436, 1.2.0's Windows swap). `look` swaps `pending` for the current one. With the
+		// manifest out of reach, the copy already on disk is still good.
+		const still = await look().catch(() => true);
+		if (!still || !pending) {
 			releaseUpdate(pending);
 			pending = null;
 			updateState.available = null;
@@ -159,14 +192,8 @@ export async function installUpdate() {
 			updateState.installing = false;
 			return;
 		}
-		let total = 0;
-		let got = 0;
-		updateState.progress = null;
-		await pending.downloadAndInstall((e) => {
-			if (e.event === 'Started') total = e.data.contentLength ?? 0;
-			else if (e.event === 'Progress') got += e.data.chunkLength;
-			if (total) updateState.progress = Math.min(100, Math.round((got / total) * 100));
-		});
+		await stage(pending);
+		await installStagedUpdate(pending.rid);
 		// Windows closes the app for the installer and reopens it itself; this is for the rest.
 		await relaunch();
 	} catch (e) {

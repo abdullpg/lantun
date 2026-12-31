@@ -329,6 +329,8 @@ pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         commands::theater_fullscreen,
         commands::can_self_update,
         commands::check_beta_update,
+        commands::stage_update,
+        commands::install_update,
         commands::open_external,
         commands::quit_app,
         commands::diagnostics,

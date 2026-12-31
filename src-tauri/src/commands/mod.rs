@@ -60,6 +60,8 @@ mod karaoke_cmds;
 pub(crate) use karaoke_cmds::*;
 mod theme;
 pub(crate) use theme::*;
+mod updates;
+pub(crate) use updates::*;
 
 type St<'a> = State<'a, Arc<AppState>>;
 

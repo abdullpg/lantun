@@ -117,6 +117,7 @@ pub(crate) fn autostart_entry_lost(name: &str) -> bool {
 /// Builds the app's state (database, player, transport, windows) once the event loop is up.
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    commands::drop_installed_update(&handle);
 
     // GtkSettings belongs to the main thread, which is where setup runs (#481).
     #[cfg(target_os = "linux")]
