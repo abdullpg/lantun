@@ -159,11 +159,13 @@ fn allowed(mut reply: Reply, manifest: &Manifest, event: &Event) -> Reply {
     // passing a song over is what a filter is for, and asking a named site was agreed to.
     reply.actions.retain(|a| {
         let unasked = matches!(a, Action::Toast { .. } | Action::Skip | Action::Fetch { .. });
+        if !(manifest.may(a.permission()) && (event.by_hand() || unasked)) {
+            return false;
+        }
+        // Only a fetch that would run counts against the cap.
         let fetch = matches!(a, Action::Fetch { .. });
         fetches += usize::from(fetch);
-        manifest.may(a.permission())
-            && (event.by_hand() || unasked)
-            && !(fetch && fetches > FETCHES)
+        !(fetch && fetches > FETCHES)
     });
     reply.actions.truncate(ACTIONS);
     for action in &mut reply.actions {

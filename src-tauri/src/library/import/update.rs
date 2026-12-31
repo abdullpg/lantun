@@ -187,7 +187,8 @@ pub(super) async fn run_update(state: Arc<AppState>, gen: u64, playlist_id: Stri
     let kept: HashSet<&str> = new_keys.iter().map(String::as_str).collect();
 
     // New on Spotify and not here already, in Spotify's order.
-    let add: Vec<SongItem> = with_job(gen, |j| {
+    // `None` is a cancelled job: stop here, or the new keys get saved with nothing added.
+    let Some(add): Option<Vec<SongItem>> = with_job(gen, |j| {
         let mut seen = HashSet::new();
         new_keys
             .iter()
@@ -197,8 +198,9 @@ pub(super) async fn run_update(state: Arc<AppState>, gen: u64, playlist_id: Stri
             .filter_map(|r| r.pick.clone())
             .filter(|p| !have.contains(p.video_id.as_str()) && seen.insert(p.video_id.clone()))
             .collect()
-    })
-    .unwrap_or_default();
+    }) else {
+        return;
+    };
 
     // Gone from Spotify: their videos, unless a track still there maps to the same one.
     let still: HashSet<&str> = songs.iter().map(|s| s.video_id.as_str()).collect();

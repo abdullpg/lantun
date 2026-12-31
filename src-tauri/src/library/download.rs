@@ -128,8 +128,11 @@ pub fn cancel(state: &AppState, video_id: &str) {
 
 /// Forget a finished or failed download: the row, and the file if it made it to disk.
 pub fn remove(state: &AppState, video_id: &str) {
-    if let Some(path) = state.db.get_download(video_id).and_then(|r| r.file_path) {
-        let _ = std::fs::remove_file(path);
+    // The thumbnail is either a local copy beside the audio or still a URL, which fails harmlessly.
+    if let Some(row) = state.db.get_download(video_id) {
+        for path in [row.file_path, row.thumbnail].into_iter().flatten() {
+            let _ = std::fs::remove_file(path);
+        }
     }
     state.db.delete_download(video_id);
     let _ = state.app.emit("downloads-changed", ());
@@ -237,6 +240,10 @@ fn spawn_worker_if_idle(state: &Arc<AppState>) {
             run_one(&state, row).await;
         }
         WORKER_RUNNING.store(false, Ordering::SeqCst);
+        // An enqueue between the last look and the line above found the worker "running".
+        if state.db.next_queued_download().is_some() {
+            spawn_worker_if_idle(&state);
+        }
     });
 }
 
@@ -490,6 +497,10 @@ pub(crate) async fn download_one(
     file.flush().await.map_err(io_err)?;
     file.sync_all().await.map_err(io_err)?;
     drop(file);
+    // An empty or short body must not be kept as a finished track.
+    if have == 0 || total.is_some_and(|t| have < t) {
+        return Err(DlError::Network(format!("truncated at {have} bytes")));
+    }
     tokio::fs::rename(&part, &dest).await.map_err(io_err)?;
     state.db.set_download_progress(video_id, have as i64, Some(have as i64));
     Ok((dest.to_string_lossy().into_owned(), have))
