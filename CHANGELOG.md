@@ -6,13 +6,28 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 
 **Warna dari sampul, mesin Tauri dan Svelte yang lebih baru, dan sederet bug yang dibereskan**
 
+### Sorotan
+- Warnanya sekarang ikut sampul lagu.
+- Bar tempel jadi kaca bening, tombol dan chip membulat.
+- Kartu masuknya mulus, ada blur gerak dikit.
+- Setumpuk bug udah dibasmi.
+
+### Highlights
+- Colours now follow your cover art.
+- Pinned bars turned to clean glass, buttons went round.
+- Cards slide in with a touch of motion blur.
+- A whole pile of bugs got squashed.
+
 ### Tampilan
+- Default bahasa Inggris, teks lebih santai, dialog diberi kaca tipis, dan ikon pecah sebentar saat disorot.
 - Sapaan di Beranda lebih santai dan berganti-ganti per hari; kartu masuk dengan blur gerak tipis, dan saat satu kartu disorot, tetangganya sedikit mengabur.
 - Chip, tombol, dan bar tempel seragam berbentuk kapsul; bar tempel jadi kaca buram yang rata, dan chip yang tidak dipilih polos.
 - Warna sampul dipilih dengan algoritma Material. Tema Material memakai peran warna M3 asli, dan di tema lain kartu serta sidebar ikut bernuansa sampul.
 - Setelan "latar sendiri" untuk lirik kinetik dihapus karena sudah tidak berpengaruh; "latar hidup" sekarang selalu terlihat.
 
 ### Perbaikan
+- Ganti lagu cepat tidak lagi menimpa lagu baru dengan yang lama, dan "Sebelumnya" tepat setelah perpindahan gapless tidak lagi mengulang dari awal.
+- Cache sampul tidak lagi bisa macet total; Listen Together, tautan perangkat, dan Last.fm tidak lagi menyambung ulang sesudah ditinggalkan.
 - Gagal menghapus dari pustaka tidak lagi menimpa daftar dengan data lama.
 - Dislike tidak lagi bisa menghapus lagu lain dari antrean, dan antrean awal tidak menimpa antrean yang lebih baru.
 - Mengubah volume lalu menahan Next tidak lagi membatalkan fade.
