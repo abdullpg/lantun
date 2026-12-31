@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 use crate::db::now_secs;
 use crate::download::DlError;
@@ -46,12 +46,7 @@ static QUEUE: Mutex<VecDeque<Pending>> = Mutex::new(VecDeque::new());
 static CACHING: AtomicBool = AtomicBool::new(false);
 
 fn cache_dir(state: &AppState) -> PathBuf {
-    let dir = state
-        .app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("audio-longcache");
+    let dir = crate::app::paths::cache(&state.app).join("audio");
     std::fs::create_dir_all(&dir).ok();
     cleanup_stale_parts(&dir);
     dir

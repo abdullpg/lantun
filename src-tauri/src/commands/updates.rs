@@ -8,8 +8,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, ResourceId, Webview};
 use tauri_plugin_updater::Update;
 
-fn folder(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates"))
+fn folder(app: &AppHandle) -> PathBuf {
+    crate::app::paths::cache(app).join("updates")
 }
 
 fn package(folder: &Path, version: &str) -> PathBuf {
@@ -27,9 +27,7 @@ fn keep(folder: &Path, version: &str, bytes: &[u8]) -> std::io::Result<()> {
 
 /// The package of the version now running has done its job.
 pub(crate) fn drop_installed_update(app: &AppHandle) {
-    if let Ok(folder) = folder(app) {
-        let _ = fs::remove_file(package(&folder, &app.package_info().version.to_string()));
-    }
+    let _ = fs::remove_file(package(&folder(app), &app.package_info().version.to_string()));
 }
 
 /// Download the update to disk. A copy already there that still matches its signature is reused.
@@ -40,7 +38,7 @@ pub async fn stage_update(
     progress: Channel<u8>,
 ) -> Result<(), String> {
     let update = webview.resources_table().get::<Update>(rid).map_err(|e| e.to_string())?;
-    let folder = folder(webview.app_handle())?;
+    let folder = folder(webview.app_handle());
     let have = fs::read(package(&folder, &update.version));
     if have.is_ok_and(|bytes| update.verify(&bytes).is_ok()) {
         return Ok(());
@@ -68,7 +66,7 @@ pub async fn stage_update(
 #[tauri::command]
 pub async fn install_update(webview: Webview, rid: ResourceId) -> Result<(), String> {
     let update = webview.resources_table().get::<Update>(rid).map_err(|e| e.to_string())?;
-    let folder = folder(webview.app_handle())?;
+    let folder = folder(webview.app_handle());
     let bytes = fs::read(package(&folder, &update.version)).map_err(|e| e.to_string())?;
     update.install(bytes).map_err(|e| e.to_string())
 }

@@ -1,6 +1,6 @@
 //! `PlayerJsFetcher` (context/05 §1) — fetch and disk-cache YouTube's `player.js`.
 //!
-//! `iframe_api` → player hash → `base.js`, cached under `cipher_cache/` with a 6-hour TTL. The
+//! `iframe_api` → player hash → `base.js`, cached under `cache/player/` with a 6-hour TTL. The
 //! hash pins the exact player we derive the STS from and decipher with (context/05 §3).
 
 use std::path::{Path, PathBuf};
@@ -38,8 +38,8 @@ pub struct PlayerJsFetcher {
 }
 
 impl PlayerJsFetcher {
-    pub fn new(app_data_dir: &Path) -> Self {
-        let cache_dir = app_data_dir.join("cipher_cache");
+    pub fn new(cache_root: &Path) -> Self {
+        let cache_dir = cache_root.join("player");
         let _ = std::fs::create_dir_all(&cache_dir);
         PlayerJsFetcher { cache_dir }
     }

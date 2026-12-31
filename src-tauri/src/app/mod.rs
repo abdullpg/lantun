@@ -11,6 +11,7 @@ pub(crate) use boot::*;
 mod setup;
 pub(crate) use setup::*;
 mod migrate;
+pub(crate) mod paths;
 pub(crate) use migrate::*;
 mod handlers;
 pub(crate) use handlers::*;

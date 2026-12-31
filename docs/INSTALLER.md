@@ -75,6 +75,18 @@ macOS dan Linux: tombol di Settings membuka halaman rilis.
 ## Data lama (`com.limusic.desktop`)
 
 Saat pertama dibuka, Lantun menyalin profil lama ke `com.lantun.desktop`, termasuk database
-(`lantun.sqlite`) dengan path di dalamnya diarahkan ke folder baru. Folder lama tidak diubah. Perlu
-ruang disk sebesar profil lama. Kalau gagal, aplikasi berhenti dan mencoba lagi saat dibuka
-berikutnya. Perubahan sesudah pindah tidak mengalir balik ke folder lama.
+dengan path di dalamnya diarahkan ke folder baru. Folder lama tidak diubah. Perlu ruang disk
+sebesar profil lama. Kalau gagal, aplikasi berhenti dan mencoba lagi saat dibuka berikutnya.
+Perubahan sesudah pindah tidak mengalir balik ke folder lama.
+
+## Letak data
+
+| Folder | Isi |
+|---|---|
+| Data: `%APPDATA%\com.lantun.desktop` | `db/` (database), `logs/`, `downloads/`, `covers/`, `plugins/`, `wallpaper/` |
+| Lokal: `%LOCALAPPDATA%\com.lantun.desktop` | `cache/` (`audio`, `stream`, `karaoke`, `player`, `updates`), `models/`, `runtime/`, `EBWebView/` |
+
+Isi folder lokal bisa diunduh atau dibuat ulang, jadi tidak ikut profil roaming. Di macOS dan Linux
+keduanya satu folder. Perpindahan cache keluar dari folder data berjalan tiap aplikasi dibuka, hanya
+memindah nama (tidak menyalin), dan dicoba lagi kalau gagal. Skema database diperbarui sendiri saat
+dibuka (`library/db/schema.rs`).

@@ -33,7 +33,7 @@
       "csp": "default-src 'self' customprotocol: asset:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: https:; font-src 'self' asset: http://asset.localhost data: https:; media-src 'self' asset: blob: http://127.0.0.1:* https://*.googlevideo.com; connect-src 'self' ipc: http://ipc.localhost https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/covers/*", "$APPDATA/downloads/*", "$APPDATA/audio-longcache/*"]
+        "scope": ["$APPDATA/covers/*", "$APPDATA/downloads/*", "$APPLOCALDATA/cache/audio/*"]
       }
     }
   },

@@ -213,27 +213,38 @@ pub(super) fn disk_size(path: &std::path::Path) -> u64 {
     std::fs::read_dir(path).into_iter().flatten().flatten().map(|e| disk_size(&e.path())).sum()
 }
 
-/// Sorts the app data dir's top-level entries. Anything we don't name is the webview's: on Linux
-/// WebKitGTK keeps its folders here, beside ours.
-pub(super) fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
+/// Sorts the data folder and the machine-local one (`paths.rs`; one folder outside Windows).
+/// Anything we don't name is the webview's.
+pub(super) fn tally(data: &std::path::Path, local: &std::path::Path) -> StorageUsage {
     let mut u = StorageUsage::default();
+    sort_into(data, &mut u);
+    if local != data {
+        sort_into(local, &mut u);
+    }
+    u
+}
+
+fn sort_into(dir: &std::path::Path, u: &mut StorageUsage) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name();
         let slot = match name.to_string_lossy().as_ref() {
+            "cache" => {
+                sort_into(&entry.path(), u);
+                continue;
+            }
+            // Also a quarantined `lantun.corrupt-<stamp>.sqlite`.
+            "db" => &mut u.library,
             "downloads" => &mut u.downloads,
-            "audio-cache" => &mut u.audio,
-            "audio-longcache" => &mut u.long_cache,
-            "karaoke-cache" => &mut u.karaoke,
+            "stream" => &mut u.audio,
+            "audio" => &mut u.long_cache,
+            "karaoke" => &mut u.karaoke,
             "models" | "runtime" => &mut u.models,
-            // Also a quarantined `limusic.corrupt-<stamp>.sqlite`.
-            n if n.starts_with("lantun.") && n.contains("sqlite") => &mut u.library,
-            n if n.starts_with("lantun.") => &mut u.other,
-            "cipher_cache" | "covers" | "app-icon.png" | "lyric-drafts" => &mut u.other,
+            "logs" | "player" | "updates" | "autoeq-index.md" | "covers" | "plugins"
+            | "wallpaper" | "app-icon.png" | "lyric-drafts" => &mut u.other,
             _ => &mut u.web,
         };
         *slot += disk_size(&entry.path());
     }
-    u
 }
 
 #[derive(serde::Serialize)]
@@ -261,21 +272,17 @@ pub async fn storage_usage(app: tauri::AppHandle) -> Result<StorageUsage, String
     tauri::async_runtime::spawn_blocking(move || {
         let p = app.path();
         let data = p.app_data_dir().map_err(|e| e.to_string())?;
-        let mut u = tally_data_dir(&data);
-        // The webview's folders outside the data dir: WebView2's under local data on Windows,
-        // WKWebView's cache and website data on macOS. Same dir as `data` elsewhere, skipped.
+        let local = crate::app::paths::local(&app);
+        let mut u = tally(&data, &local);
+        // The webview's folders outside those two: WKWebView's cache and website data on macOS,
+        // the XDG cache on Linux. On Windows the cache dir is the local one, already counted.
         #[allow(unused_mut)]
-        let mut extra = vec![p.app_local_data_dir(), p.app_cache_dir()];
+        let mut extra = vec![p.app_cache_dir()];
         #[cfg(target_os = "macos")]
         extra.push(p.home_dir().map(|h| h.join("Library/WebKit").join(&app.config().identifier)));
-        let mut seen = vec![data];
         for dir in extra.into_iter().flatten() {
-            if !seen.contains(&dir) {
-                // The AutoEQ headphone index sits beside the webview's folder and is not its cache.
-                let index = disk_size(&dir.join("autoeq-index.md"));
-                u.web += disk_size(&dir).saturating_sub(index);
-                u.other += index;
-                seen.push(dir);
+            if dir != data && dir != local {
+                u.web += disk_size(&dir);
             }
         }
         Ok(u)

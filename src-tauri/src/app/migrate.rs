@@ -52,22 +52,26 @@ fn copy_database(from: &Path, to: &Path) -> rusqlite::Result<()> {
     use rusqlite::{Connection, OpenFlags};
     Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_WRITE)?
         .execute("VACUUM INTO ?1", [to.to_string_lossy()])?;
-    let copy = Connection::open(to)?;
-    let columns = copy
+    repoint(&Connection::open(to)?, OLD_ID, NEW_ID)
+}
+
+/// Replace `from` with `to` in every text the database holds.
+fn repoint(db: &rusqlite::Connection, from: &str, to: &str) -> rusqlite::Result<()> {
+    let columns = db
         .prepare(
             "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'",
         )?
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let all = copy.unchecked_transaction()?;
+    let all = db.unchecked_transaction()?;
     for (table, column) in columns {
         all.execute(
             &format!(
                 "UPDATE \"{table}\" SET \"{column}\" = replace(\"{column}\", ?1, ?2)
                  WHERE typeof(\"{column}\") = 'text' AND instr(\"{column}\", ?1) > 0"
             ),
-            [OLD_ID, NEW_ID],
+            [from, to],
         )?;
     }
     all.commit()
@@ -82,7 +86,9 @@ pub(crate) fn copy_profile(old: &Path, new: &Path) -> io::Result<()> {
     let done = copy_tree(old, &staging).and_then(|()| {
         let database = old.join("limusic.sqlite");
         if database.exists() {
-            copy_database(&database, &staging.join("lantun.sqlite")).map_err(io::Error::other)?;
+            fs::create_dir_all(staging.join("db"))?;
+            copy_database(&database, &staging.join("db").join("lantun.sqlite"))
+                .map_err(io::Error::other)?;
         }
         fs::rename(&staging, new)
     });
@@ -92,9 +98,57 @@ pub(crate) fn copy_profile(old: &Path, new: &Path) -> io::Result<()> {
     done
 }
 
+/// Move what can be rebuilt out of the copied data folder into its place in the local one
+/// (`paths.rs`). Renames only, so it is instant, and whatever fails is tried again next start.
+pub(crate) fn tidy(data: &Path, local: &Path) {
+    let cache = local.join("cache");
+    let (kept, moved) = (data.join("audio-longcache"), cache.join("audio"));
+    let database = data.join("db").join("lantun.sqlite");
+    // The rows first: if the move then fails, the next start finds the folder still to be moved.
+    let rows = !kept.is_dir()
+        || moved.exists()
+        || !database.exists()
+        || rusqlite::Connection::open(&database)
+            .and_then(|db| repoint(&db, &kept.to_string_lossy(), &moved.to_string_lossy()))
+            .map_err(|e| eprintln!("repointing the audio cache failed: {e}"))
+            .is_ok();
+    for (from, to) in [
+        (kept, moved),
+        (data.join("karaoke-cache"), cache.join("karaoke")),
+        (data.join("cipher_cache"), cache.join("player")),
+        (data.join("models"), local.join("models")),
+        (data.join("runtime"), local.join("runtime")),
+        (local.join("autoeq-index.md"), cache.join("autoeq-index.md")),
+        (local.join("updates"), cache.join("updates")),
+        // `account_crypto` looks for its fallback key beside the database.
+        (data.join(".account_key"), data.join("db").join(".account_key")),
+    ] {
+        if !from.exists() || to.exists() || (!rows && from.ends_with("audio-longcache")) {
+            continue;
+        }
+        // shortcut: a rename cannot cross drives (a redirected Roaming folder); the old cache then
+        // just stays where it is and a new one fills up. Copy across if that is ever reported.
+        let parent = to.parent().map_or(Ok(()), fs::create_dir_all);
+        if let Err(e) = parent.and_then(|()| fs::rename(&from, &to)) {
+            eprintln!("moving {} failed: {e}", from.display());
+        }
+    }
+    let _ = fs::remove_dir_all(data.join("audio-cache")); // mpv's buffer, only ever throwaway
+}
+
 /// Copy what still needs copying, before anything opens the profile. `false`: stop here, so the app
 /// never starts on an empty library while the real one sits next door.
 pub(crate) fn move_profile() -> bool {
+    let done = copy_pending();
+    if done {
+        if let (Some(data), Some(local)) = (dirs::data_dir(), dirs::data_local_dir()) {
+            tidy(&data.join(NEW_ID), &local.join(NEW_ID));
+        }
+    }
+    done
+}
+
+fn copy_pending() -> bool {
     let todo = pending();
     if todo.is_empty() {
         return true;
@@ -132,7 +186,7 @@ mod tests {
         // the old app is still holding its database open
         copy_profile(&old, &new).unwrap();
 
-        let copy = rusqlite::Connection::open(new.join("lantun.sqlite")).unwrap();
+        let copy = rusqlite::Connection::open(new.join("db").join("lantun.sqlite")).unwrap();
         let moved: String =
             copy.query_row("SELECT file_path FROM downloads", [], |r| r.get(0)).unwrap();
         assert_eq!(moved, path.replace(OLD_ID, NEW_ID));
@@ -143,5 +197,41 @@ mod tests {
         assert_eq!(kept, path, "the old library is not rewritten");
         assert_eq!(fs::read_to_string(old.join("downloads").join("a.webm")).unwrap(), "song");
         assert!(!root.path().join(format!("{NEW_ID}.moving")).exists());
+    }
+
+    #[test]
+    fn the_caches_leave_the_data_folder_and_their_rows_follow() {
+        let root = tempfile::tempdir().unwrap();
+        let (data, local) = (root.path().join("data"), root.path().join("local"));
+        let song = data.join("audio-longcache").join("a.webm");
+        for dir in ["audio-longcache", "audio-cache", "models", "db", "downloads"] {
+            fs::create_dir_all(data.join(dir)).unwrap();
+        }
+        fs::write(&song, "song").unwrap();
+        fs::write(data.join("models").join("m.onnx"), "model").unwrap();
+        fs::write(data.join(".account_key"), "key").unwrap();
+        let database = data.join("db").join("lantun.sqlite");
+        let db = rusqlite::Connection::open(&database).unwrap();
+        db.execute_batch("CREATE TABLE audio_cache (file_path TEXT)").unwrap();
+        db.execute("INSERT INTO audio_cache VALUES (?1)", [song.to_string_lossy()]).unwrap();
+        drop(db);
+
+        tidy(&data, &local);
+        tidy(&data, &local); // the next start changes nothing
+
+        let db = rusqlite::Connection::open(&database).unwrap();
+        let path: String =
+            db.query_row("SELECT file_path FROM audio_cache", [], |r| r.get(0)).unwrap();
+        assert_eq!(Path::new(&path), local.join("cache").join("audio").join("a.webm"));
+        assert_eq!(fs::read_to_string(path).unwrap(), "song");
+        assert!(local.join("models").join("m.onnx").is_file());
+        assert!(
+            data.join("db").join(".account_key").is_file(),
+            "the key stays beside the database"
+        );
+        assert!(data.join("downloads").is_dir());
+        for gone in ["audio-longcache", "audio-cache", "models"] {
+            assert!(!data.join(gone).exists(), "{gone}");
+        }
     }
 }

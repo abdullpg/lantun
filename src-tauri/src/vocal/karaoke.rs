@@ -210,8 +210,8 @@ pub struct KaraokeEngine {
 
 #[allow(dead_code)]
 impl KaraokeEngine {
-    pub fn new(app: AppHandle, data_dir: &Path, models: Arc<ModelManager>) -> Arc<Self> {
-        let cache_dir = data_dir.join("karaoke-cache");
+    pub fn new(app: AppHandle, cache_root: &Path, models: Arc<ModelManager>) -> Arc<Self> {
+        let cache_dir = cache_root.join("karaoke");
         let limit_mb = app
             .try_state::<Arc<crate::state::AppState>>()
             .map(|st| crate::state::saved_karaoke_cache_limit_mb(&st.db))

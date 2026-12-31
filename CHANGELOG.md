@@ -24,6 +24,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 
 ### Nama dan data
 - Sisa nama "limusic" di aplikasi sudah jadi "lantun". Saat pertama dibuka, data lama disalin sekali ke folder baru (`com.lantun.desktop`); folder lama dibiarkan. Siapkan ruang disk sebesar data lama.
+- Folder data dirapikan: database di `db/`, log di `logs/`. Cache, model karaoke, dan unduhan update pindah ke folder lokal (`%LOCALAPPDATA%`), jadi tidak ikut profil roaming.
 - Discord menampilkan "Lantun".
 - Tautan `limusic://` tetap jalan, tautan baru `lantun://`.
 - Layanan milik proyek Limusic (lirik, Listen Together, aplikasi Android) tetap memakai nama mereka.

@@ -127,10 +127,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         let _ = commands::BUTTON_LAYOUT.set(layout.into());
     }
 
-    // App data dir for the SQLite file and mpv's on-disk audio cache.
+    // What is the user's goes in the data folder, what can be rebuilt stays local (`paths.rs`).
     let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
-    std::fs::create_dir_all(&data_dir).ok();
-    init_logging(&data_dir);
+    std::fs::create_dir_all(data_dir.join("db")).ok();
+    init_logging(&data_dir.join("logs"));
+    let local_dir = paths::local(&handle);
+    let cache = paths::cache(&handle);
     // Last.fm's API key and secret, read once here: the environment, then
     // `<config dir>/lastfm.keys`, then whatever this build baked in. A distro package
     // cannot ship a secret, so the same binary has to find one on the machine (see
@@ -147,12 +149,13 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // Every platform, so `take_web_recovery` always has its state; only Linux fills it.
     app.manage(webhealth::RecoverySlot::default());
     app.manage(preview::Preview::default());
-    let cache_dir = data_dir.join("audio-cache");
+    let cache_dir = cache.join("stream");
     std::fs::create_dir_all(&cache_dir).ok();
 
     // Shared: the PoToken generator persists its session token through the same file,
     // and it is built before AppState takes ownership of everything else.
-    let (db, quarantined) = match Db::open_or_quarantine(&data_dir.join("lantun.sqlite")) {
+    let (db, quarantined) = match Db::open_or_quarantine(&data_dir.join("db").join("lantun.sqlite"))
+    {
         Ok(v) => v,
         Err(e) => fatal(
             "Lantun could not open or create its database",
@@ -312,8 +315,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     };
 
     // Phase 2 extraction stack: cipher + PoToken hidden webviews behind the orchestrator.
-    let config = Arc::new(PlayerConfigStore::new(&data_dir));
-    let cipher = Arc::new(CipherDeobfuscator::new(handle.clone(), &data_dir, config));
+    let config = Arc::new(PlayerConfigStore::new(&cache));
+    let cipher = Arc::new(CipherDeobfuscator::new(handle.clone(), &cache, config));
     let potoken = Arc::new(PoTokenGenerator::new(db.clone()));
     let orchestrator =
         Arc::new(Orchestrator::new(it.clone(), clients.clone(), cipher.clone(), potoken.clone()));
@@ -441,12 +444,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     }
 
     // Karaoke model manager
-    let karaoke_model_mgr = Arc::new(karaoke_model::ModelManager::new(&data_dir));
+    let karaoke_model_mgr = Arc::new(karaoke_model::ModelManager::new(&local_dir));
     app.manage(karaoke_model_mgr.clone());
 
     // Karaoke engine
     let karaoke_engine =
-        karaoke::KaraokeEngine::new(handle.clone(), &data_dir, karaoke_model_mgr.clone());
+        karaoke::KaraokeEngine::new(handle.clone(), &cache, karaoke_model_mgr.clone());
     app.manage(karaoke_engine);
     app_state.spawn_karaoke_listener();
 

@@ -144,8 +144,8 @@ impl PlayerConfigStore {
     /// Load bundled configs overlaid with the cached remote file (context/05 `initialize`,
     /// synchronous part). The rate-limited remote refresh is
     /// `refresh_rate_limited`, scheduled by the caller off the hot path.
-    pub fn new(app_data_dir: &Path) -> Self {
-        let cache_file = app_data_dir.join("cipher_cache").join("player_configs.json");
+    pub fn new(cache_root: &Path) -> Self {
+        let cache_file = cache_root.join("player").join("player_configs.json");
         let mut entries = parse_table(BUNDLED);
         if let Ok(cached) = std::fs::read_to_string(&cache_file) {
             entries.extend(parse_table(&cached));

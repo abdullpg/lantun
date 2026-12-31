@@ -1,31 +1,30 @@
 use super::*;
 
 #[test]
-fn storage_tally_sorts_the_data_dir() {
-    let dir = std::env::temp_dir().join(format!("limusic-storage-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let put = |rel: &str, n: usize| {
+fn storage_tally_sorts_the_data_and_local_dirs() {
+    let root = tempfile::tempdir().unwrap();
+    let (data, local) = (root.path().join("data"), root.path().join("local"));
+    let put = |dir: &std::path::Path, rel: &str, n: usize| {
         let p = dir.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, vec![0u8; n]).unwrap();
     };
-    put("lantun.sqlite", 100);
-    put("lantun.sqlite-wal", 10);
-    put("lantun.corrupt-1.sqlite", 1);
-    put("lantun.log", 5);
-    put("downloads/dQw4w9WgXcQ.m4a", 1000);
-    put("audio-cache/a", 20);
-    put("audio-longcache/b.m4a", 60);
-    put("karaoke-cache/x/y.flac", 300);
-    put("models/m.onnx", 40);
-    put("runtime/onnx/lib.so", 2);
-    put("cipher_cache/p.js", 7);
-    put("WebKitCache/Version 16/r", 50);
-    put("localstorage/s", 3);
-    let u = tally_data_dir(&dir);
-    let _ = std::fs::remove_dir_all(&dir);
+    put(&data, "db/lantun.sqlite", 100);
+    put(&data, "db/lantun.sqlite-wal", 10);
+    put(&data, "db/lantun.corrupt-1.sqlite", 1);
+    put(&data, "logs/lantun.log", 5);
+    put(&data, "downloads/dQw4w9WgXcQ.m4a", 1000);
+    put(&data, "WebKitCache/Version 16/r", 50);
+    put(&data, "localstorage/s", 3);
+    put(&local, "cache/stream/a", 20);
+    put(&local, "cache/audio/b.m4a", 60);
+    put(&local, "cache/karaoke/x/y.flac", 300);
+    put(&local, "cache/player/p.js", 7);
+    put(&local, "models/m.onnx", 40);
+    put(&local, "runtime/onnx/lib.so", 2);
+    put(&local, "EBWebView/Default/f", 4);
     assert_eq!(
-        u,
+        tally(&data, &local),
         StorageUsage {
             library: 111,
             downloads: 1000,
@@ -33,10 +32,11 @@ fn storage_tally_sorts_the_data_dir() {
             long_cache: 60,
             karaoke: 300,
             models: 42,
-            web: 53,
+            web: 57,
             other: 12
         }
     );
+    assert_eq!(tally(&data, &data).library, 111, "one folder for both is counted once");
 }
 
 #[test]

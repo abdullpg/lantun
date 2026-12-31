@@ -100,9 +100,7 @@ pub async fn autoeq_index(
     app: tauri::AppHandle,
     refresh: bool,
 ) -> Result<crate::autoeq::Index, String> {
-    use tauri::Manager;
-    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
-    crate::autoeq::index(&dir, refresh).await
+    crate::autoeq::index(&crate::app::paths::cache(&app), refresh).await
 }
 
 /// Download one headphone's ParametricEQ and make it the equalizer called `id` (else the first).

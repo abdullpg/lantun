@@ -89,7 +89,7 @@ A download is something the user asked for; this is a courtesy copy the app keep
 track already played once doesn't cost the network again on a replay — including right after
 Offline Mode or a dropped connection comes back. Same chunked fetch as a real download
 (`download::download_one`, parameterized on the destination dir so both share it), written to
-`<app-data-dir>/audio-longcache/` and tracked in the `audio_cache` table (`video_id`, `file_path`,
+`<app-local-data-dir>/cache/audio/` and tracked in the `audio_cache` table (`video_id`, `file_path`,
 `bytes`, `last_played_at`).
 
 **Trigger.** `AppState::keep_for_later` (from `emit_now_playing`) calls `playcache::remember` as
@@ -151,7 +151,7 @@ With the network down but DNS hanging, a page used to reach its copy only after 
   Quick picks as `BrowseItem` kind song, an artist's top songs) and drops shelves left empty; the
   parent page stays even if its list is empty.
 - Covers: `Db::local_covers` swaps a song's thumbnail for the local file (`<videoId>.jpg` in
-  `downloads/` or `audio-longcache/`; downloads win). Everything else keeps its web URL and falls back
+  `downloads/` or `cache/audio/`; downloads win). Everything else keeps its web URL and falls back
   to the placeholder. The audio cache asks for a small cover (`small_cover`: `=w300-h300` on
   lh3/ggpht, `mqdefault` on i.ytimg); explicit downloads are unchanged.
 - `Db::snapshot_songs` reads song rows with SQLite `json_each`, so offline search no longer parses

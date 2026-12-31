@@ -3,7 +3,7 @@
 use super::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// Logs to stdout **and** to `<app data>/lantun.log`, truncated each launch (the previous run is
+/// Logs to stdout **and** to `<app data>/logs/lantun.log`, truncated each launch (the previous run is
 /// kept as `lantun.log.1`).
 ///
 /// The filter names `app_lib`, the `[lib]` name, because that is what every tracing target in this
@@ -25,6 +25,7 @@ pub(crate) fn init_logging(dir: &std::path::Path) {
                 "info,app_lib=debug,ort=warn,flacenc=warn,discord_rich_presence=error".into(),
         )
     };
+    let _ = std::fs::create_dir_all(dir);
     let path = dir.join("lantun.log");
     let _ = std::fs::rename(&path, dir.join("lantun.log.1"));
     // ponytail: one file per launch, no size cap. A run long enough to matter is a run whose log
