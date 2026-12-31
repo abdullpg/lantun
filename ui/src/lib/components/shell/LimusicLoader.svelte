@@ -5,7 +5,7 @@
 
 	// The loader is the logo at work. Two forms:
 	// `sticker`, for a page or panel that is loading: the logo's loop as an animated WebP, baked
-	// from <lantun-logo> (catatan/logo/splash.py), so it costs no script and no GL context.
+	// from <lantun-logo> (scripts/brand.py), so it costs no script and no GL context.
 	// Otherwise, inside buttons and rows: one colour (`currentColor`), the ball bouncing on the L.
 	//
 	// That ball moves by `cy`, not a transform, so it never makes a layer, and a scroller painted
