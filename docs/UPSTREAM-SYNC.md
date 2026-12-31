@@ -11,6 +11,10 @@ left, and how to do the next sync without redoing the thinking.
   rows), in Lantun's own design, instead of merging its markup.
 - **Leave** features that exist to move a person to upstream's app.
 - Versions, `productName` and the icon set stay Lantun's (`Cargo.toml`, `tauri.conf.json`, `Cargo.lock`).
+- Names are Lantun's: `lantun-app`, `com.lantun.desktop`, `LANTUN_*`, `lantun.sqlite`, `lantun.log`,
+  `LantunLoader`. Rename them in anything ported, and run `node scripts/rename-brand.mjs` after taking
+  locale files. Limusic's services, and formats that hold existing data (backup format, `limusic:*`
+  storage keys, `limusic_*` settings, crypto domain strings), keep the old name.
 
 ## Last check: `upstream/dev` `894cf92e` (2.1.0-beta.2 line, checked 2027-01-01)
 

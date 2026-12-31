@@ -26,7 +26,8 @@ Get it from the [latest release](https://github.com/abdullpg/lantun/releases/lat
 - 2.3 is built and tried on Windows 11. macOS has not been tested since the code was reorganised.
 - Linux releases are **paused**: Windows and macOS first, until both are steady. Older Linux packages
   are still on earlier releases.
-- Automatic updates are off; new versions are installed by hand.
+- On Windows the app downloads updates itself and asks before installing. Until a release carries
+  `latest.json`, new versions are still installed by hand; on macOS they always are.
 
 ## System requirements
 

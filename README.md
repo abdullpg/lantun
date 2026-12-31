@@ -24,7 +24,7 @@ Ambil dari [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 - Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan.
 - Versi 2.3 dibangun dan dicoba di Windows 11. macOS belum diuji sejak kode ditata ulang.
 - Rilis Linux **dihentikan sementara**: fokusnya Windows dan macOS dulu sampai keduanya stabil. Paket Linux lama masih ada di rilis sebelumnya.
-- Pembaruan otomatis dimatikan; versi baru dipasang manual.
+- Di Windows aplikasi mengunduh update sendiri lalu bertanya sebelum memasang. Selama rilis belum membawa `latest.json`, versi baru tetap dipasang manual; di macOS selalu manual.
 
 ## Kebutuhan sistem
 
@@ -176,6 +176,7 @@ Layanan Limusic Lyrics, Listen Together, dan aplikasi Android adalah milik proye
 
 ## Yang berbeda dari Limusic
 
+- Folder data sendiri (`com.lantun.desktop`); data dari versi lama disalin sekali saat pertama dibuka
 - Nama, logo, dan tampilan sendiri: sidebar ikon, beranda dengan sampul lagu yang sedang diputar, pencarian sebagai popup, Settings berkelompok
 - Bar judul bersih dengan satu menu
 - Tema Lantun (jade), Senja, Samudra, Kopi, Gemerlap, Embun, AMOLED, Mono, dan Material You, dengan gerak ala iOS yang bisa dimatikan

@@ -12,6 +12,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Bar tempel jadi kaca bening, tombol dan chip membulat.
 - Kartu masuknya mulus, ada blur gerak dikit.
 - Setumpuk bug udah dibasmi.
+- Update diunduh diam-diam, tinggal pasang kapan mau.
 
 ### Highlights
 - A new logo that moves; opening the app feels like a little cartoon.
@@ -19,6 +20,16 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Pinned bars turned to clean glass, buttons went round.
 - Cards slide in with a touch of motion blur.
 - A whole pile of bugs got squashed.
+- Updates download quietly; install them when you like.
+
+### Nama dan data
+- Sisa nama "limusic" di aplikasi sudah jadi "lantun". Saat pertama dibuka, data lama disalin sekali ke folder baru (`com.lantun.desktop`); folder lama dibiarkan. Siapkan ruang disk sebesar data lama.
+- Discord menampilkan "Lantun".
+- Tautan `limusic://` tetap jalan, tautan baru `lantun://`.
+- Layanan milik proyek Limusic (lirik, Listen Together, aplikasi Android) tetap memakai nama mereka.
+
+### Update
+- Di Windows, update diunduh di latar, disimpan di disk, dan tanda tangannya dicek. Banner muncul setelah siap: Pasang dan Mulai Ulang, atau Nanti. Menutup aplikasi tidak membuat unduhannya diulang.
 
 ### Tampilan
 - Logo baru: huruf L gemuk dengan bola yang memantul, di ikon aplikasi, layar pembuka, dan indikator muat.
@@ -50,6 +61,8 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Updater: `allowDowngrades` pindah dari kode web ke `tauri.conf.json`, mengikuti plugin updater 2.14.
 - Svelte 5.64, Fontsource 6, tailwind-variants 4, `cargo update` untuk semua crate. Sintaks usang (`{@const}`, `class:`, `use:`) sudah dimigrasi.
 - `ui/code-sync.mjs`: `--include` bisa bertingkat dan diulang, blok terpotong tidak lagi menimpa berkas utuh.
+- Crate aplikasi bernama `lantun-app`; variabel lingkungan `LIMUSIC_*` jadi `LANTUN_*` (`lastfm.keys` lama masih terbaca).
+- LantunSetup, installer sendiri, sudah bisa memasang dan mencopot di sandbox; belum dipakai di rilis. Lihat `docs/INSTALLER.md`.
 
 ## 2.2912.230122 (2026-12-29)
 

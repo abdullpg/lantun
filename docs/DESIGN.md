@@ -46,10 +46,10 @@ tertukar dengan koral. Tema lain dan warna dari sampul tidak ikut.
 | Keadaan | Varian |
 | --- | --- |
 | Ikon aplikasi, favicon, avatar, latar apa pun | berkotak (selalu aman) |
-| Satu warna di dalam tombol, baris, pengganti sampul | `LogoMark` / `LimusicLoader` (`currentColor`) |
+| Satu warna di dalam tombol, baris, pengganti sampul | `LogoMark` / `LantunLoader` (`currentColor`) |
 | Tanpa kotak di latar gelap | `bare` |
 | Tanpa kotak di latar terang | `bare` dengan `--lantun-ink` koral atau bola |
-| Halaman atau panel sedang memuat | stiker `LimusicLoader sticker` |
+| Halaman atau panel sedang memuat | stiker `LantunLoader sticker` |
 | Layar pembuka, halaman pahlawan | `<lantun-logo>` atau tiga lapisan `splash-*.webp` |
 
 Jangan: krem tanpa kotak di latar terang, bola gelap tanpa kotak di latar gelap, memiringkan atau
