@@ -1123,7 +1123,8 @@
 			translate 0.42s cubic-bezier(0.32, 0.72, 0, 1),
 			scale 0.42s cubic-bezier(0.32, 0.72, 0, 1),
 			width 0.42s cubic-bezier(0.32, 0.72, 0, 1),
-			opacity 0.2s ease;
+			opacity 0.2s ease,
+			filter 0.3s ease;
 	}
 	.island:not([data-pill]) .island-pill {
 		translate: 0 -34px;
@@ -1209,6 +1210,82 @@
 			display: none;
 		}
 	}
+	/* The pill's own pieces travel into the line instead of fading where they stand: the cover to its
+	   left end, the bars to its right, the title pressed flat between them. Same curve and time as the
+	   shape, so nothing is cut off on the way. */
+	/* Name and timing in one declaration: the CSS minifier turns a nameless `animation` into `none`. */
+	.island[data-pill][data-tuck] > .island-cover {
+		animation: gather-cover 0.38s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+	}
+	.island[data-pill][data-tuck] > .island-title {
+		animation: gather-title 0.38s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+	}
+	.island[data-pill][data-tuck] > .island-bars {
+		animation: gather-bars 0.38s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+	}
+	@keyframes gather-cover {
+		60% {
+			opacity: 1;
+		}
+		to {
+			translate: 168px -6px;
+			scale: 0.09;
+			rotate: 90deg;
+			opacity: 0;
+			visibility: hidden;
+			display: none;
+		}
+	}
+	@keyframes gather-title {
+		40% {
+			opacity: 0.8;
+		}
+		to {
+			translate: 126px -10px;
+			scale: 0.22 0.12;
+			filter: blur(3px);
+			opacity: 0;
+			visibility: hidden;
+			display: none;
+		}
+	}
+	@keyframes gather-bars {
+		60% {
+			opacity: 1;
+		}
+		to {
+			translate: -70px -9px;
+			scale: 1 0.3;
+			opacity: 0;
+			visibility: hidden;
+			display: none;
+		}
+	}
+	/* And grow back out of it on waking. Removing `data-tuck` swaps the animation, which restarts it. */
+	.island:not([data-tuck]) > .island-cover {
+		animation: island-wake-cover 0.4s cubic-bezier(0.34, 1.3, 0.64, 1) backwards;
+	}
+	.island:not([data-tuck]) > .island-title {
+		animation: island-wake 0.4s cubic-bezier(0.32, 0.72, 0, 1) 0.04s backwards;
+	}
+	.island:not([data-tuck]) > .island-bars {
+		animation: island-wake 0.4s cubic-bezier(0.32, 0.72, 0, 1) 0.08s backwards;
+	}
+	/* The cover already carries a drop shadow, which a blur can't be mixed into. */
+	@keyframes island-wake-cover {
+		from {
+			opacity: 0;
+			scale: 0.2;
+			rotate: -90deg;
+		}
+	}
+	@keyframes island-wake {
+		from {
+			opacity: 0;
+			scale: 0.5;
+			filter: blur(8px);
+		}
+	}
 	:global(html[data-motion='off']) .island[data-pill][data-tuck] {
 		transition: none;
 	}
@@ -1229,7 +1306,7 @@
 		height: 4px;
 		border-radius: 2px;
 		cursor: pointer;
-		animation: island-tuck 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.14s backwards;
+		animation: island-tuck 0.34s cubic-bezier(0.34, 1.4, 0.64, 1) 0.2s backwards;
 		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff);
 	}
 	/* Eleven slices of the same colours hanging from the line. Only their scale moves. */
@@ -1258,7 +1335,7 @@
 	@keyframes island-tuck {
 		from {
 			opacity: 0;
-			scale: 2.6 1;
+			scale: 0.25 1;
 		}
 	}
 	:global(html[data-motion='off']) .island-tuck {
