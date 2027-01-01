@@ -2,10 +2,11 @@
 
 ## Keadaan sekarang
 
-- **Yang dirilis** masih installer bawaan Tauri (NSIS `-setup.exe` dan `.msi`).
-- **LantunSetup** (`installer/`) adalah installer sendiri dalam Rust. Sudah bisa memasang,
-  memperbarui, memperbaiki, turun versi, dan mencopot, tetapi **belum ikut rilis** dan baru diuji di
-  sandbox, belum pernah memasang di PC sungguhan.
+- **LantunSetup** (`installer/`), installer sendiri dalam Rust, ikut rilis sejak 3.101.724 dan
+  jadi unduhan utama. Bisa memasang, memperbarui, memperbaiki, turun versi, dan mencopot; diuji di
+  sandbox, baru mulai dipakai di PC sungguhan.
+- Installer bawaan Tauri (NSIS `-setup.exe` dan `.msi`) tetap ikut rilis, dan **update otomatis
+  masih memakai NSIS** sampai LantunSetup terbukti di PC sungguhan.
 
 ## Mencobanya tanpa menyentuh PC
 
@@ -71,9 +72,9 @@ lanjut. Aplikasi utama memakai kartu yang sama. Kartu itu juga dipakai saat data
    setelah aplikasi ditutup. Tanda tangannya dicek sebelum dipakai ulang dan sebelum dijalankan.
 3. Banner muncul: **Pasang dan Mulai Ulang** atau **Nanti**.
 
-**Rilis terakhir (`lantun-v2.2912.230122`) tidak punya `latest.json`**, jadi aplikasi belum pernah
-menemukan update. `latest.json` butuh tanda tangan dengan kunci pemilik
-(`scripts/release-windows.sh`).
+`latest.json` ada sejak 3.101.724. Butuh tanda tangan dengan kunci pemilik: workflow rilis
+membuatnya sendiri kalau secret `TAURI_SIGNING_PRIVATE_KEY` terpasang di repo; kalau tidak, buat di
+komputer pemilik dengan `scripts/release-windows.sh` lalu unggah.
 
 macOS dan Linux: tombol di Settings membuka halaman rilis.
 

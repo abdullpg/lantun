@@ -35,9 +35,10 @@ Ambil di [rilis terbaru](https://github.com/abdullpg/lantun/releases/latest).
 
 | Sistem | Berkas | Cara pasang |
 | --- | --- | --- |
-| Windows 10/11 | `-setup.exe` atau `.msi` | jalanin aja installernya |
+| Windows 10/11 | `LantunSetup_*.exe` | jalanin aja, installer buatan sendiri |
 | macOS 15+ (Apple Silicon) | `.dmg` | seret ke Applications, lalu `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
+- `LantunSetup` masang buat akunmu aja, nggak perlu admin, dan versi lama langsung ditimpa. Di rilis juga ada `-setup.exe` model lama, sama `.msi` buat semua akun (minta admin, cocok buat orang IT). Pilih satu aja.
 - Installernya nggak pakai sertifikat berbayar, jadi Windows dan macOS bakal ngasih peringatan.
 - Dibikin dan dicoba di Windows 11. Versi macOS belum dicoba lagi sejak kodenya ditata ulang.
 - Rilis Linux **istirahat dulu**: fokus Windows sama macOS sampai dua-duanya stabil. Paket Linux lama masih ada di rilis sebelumnya.

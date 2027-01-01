@@ -19,9 +19,10 @@ name: Checks
 # so it is NOT free of the system setup. `-p innertube -p listen-protocol` is the subset that
 # builds on a bare runner.
 
+# Pull requests and on demand only: the owner pushes straight to main and does not want it tested
+# on every push.
 on:
-  push:
-    branches: [main, master, dev]
+  workflow_dispatch:
   pull_request:
 
 # A second push to the same PR makes the earlier run irrelevant.

@@ -35,9 +35,10 @@ Grab it from the [latest release](https://github.com/abdullpg/lantun/releases/la
 
 | System | File | Install |
 | --- | --- | --- |
-| Windows 10/11 | `-setup.exe` or `.msi` | run the installer |
+| Windows 10/11 | `LantunSetup_*.exe` | run it, our own installer |
 | macOS 15+ (Apple Silicon) | `.dmg` | drag to Applications, then `xattr -dr com.apple.quarantine /Applications/Lantun.app` |
 
+- `LantunSetup` installs just for you, no admin needed, and updates an older install in place. The release also has the classic `-setup.exe`, and a `.msi` that installs for everyone (needs admin, handy for IT). Pick one, not several.
 - The installers aren't signed by a paid certificate, so Windows and macOS will warn you.
 - Built and tried on Windows 11. macOS builds haven't been tried since the code got reorganised.
 - Linux releases are **on pause**: Windows and macOS first until both are solid. Older Linux packages are still on earlier releases.

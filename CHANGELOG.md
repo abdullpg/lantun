@@ -83,7 +83,7 @@ Angka depan naik ke 3 karena ini update besar. Mulai rilis ini nomornya `<besar>
 - Svelte 5.64, Fontsource 6, tailwind-variants 4, `cargo update` untuk semua crate. Sintaks usang (`{@const}`, `class:`, `use:`) sudah dimigrasi.
 - `ui/code-sync.mjs`: `--include` bisa bertingkat dan diulang, blok terpotong tidak lagi menimpa berkas utuh.
 - Crate aplikasi bernama `lantun-app`; variabel lingkungan `LIMUSIC_*` jadi `LANTUN_*` (`lastfm.keys` lama masih terbaca).
-- LantunSetup, installer sendiri, sudah bisa memasang dan mencopot di sandbox; belum dipakai di rilis. Isinya dipadatkan LZMA (sekitar 85 MB), dan `uninstall.exe` yang ditinggalkan hanya beberapa MB. `node scripts/build.mjs` sekalian membungkusnya. Lihat `docs/INSTALLER.md`.
+- LantunSetup, installer sendiri, ikut rilis sebagai unduhan utama Windows. Isinya dipadatkan LZMA (sekitar 85 MB), dan `uninstall.exe` yang ditinggalkan hanya beberapa MB. `node scripts/build.mjs` sekalian membungkusnya. Lihat `docs/INSTALLER.md`.
 
 ## 2.2912.230122 (2026-12-29)
 
