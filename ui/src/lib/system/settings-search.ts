@@ -111,6 +111,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.general.play_on_start', 'settings.general.play_on_start_hint'],
 			['settings.general.autostart', 'settings.general.autostart_hint'],
 			['settings.general.start_minimized', 'settings.general.start_minimized_hint', 'settings.general.autostart'],
+			['settings.general.open_sound', 'settings.general.open_sound_hint'],
 			['settings.general.system_titlebar', 'settings.general.system_titlebar_hint']
 		]
 	],

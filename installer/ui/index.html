@@ -42,12 +42,22 @@
   .top a, .top button { padding: 4px 10px; border-radius: 99px; font-size: 13px; opacity: .6; text-decoration: none; }
   .top a:hover, .top button:hover { opacity: 1; background: rgb(255 255 255 / .09); }
   .top [aria-pressed=true] { opacity: 1; background: rgb(255 255 255 / .13); }
+  /* The note: struck through when off, never a filled pill like the language next to it. */
+  .top #mute { font-size: 16px; }
+  .top #mute[aria-pressed=true] { opacity: .6; background: none; }
+  .top #mute[aria-pressed=true]:hover { opacity: 1; background: rgb(255 255 255 / .09); }
+  .top #mute[aria-pressed=false] { opacity: .4; text-decoration: line-through; }
 
   /* One slot for every object: same place, same box, on every step. */
-  .thing { position: absolute; right: 44px; top: 128px; width: 260px; height: 300px; pointer-events: none; transition: opacity .3s, translate .4s var(--ease), filter .3s; }
-  .thing img { display: block; width: 100%; height: 100%; object-fit: contain; animation: float 6s ease-in-out infinite alternate; filter: drop-shadow(0 18px 18px rgb(0 0 0 / .4)); }
+  .thing { position: absolute; z-index: 1; right: 44px; top: 128px; width: 260px; height: 300px; pointer-events: none; transition: opacity .3s, translate .4s var(--ease), filter .3s; }
+  /* The object arrives once (the swap above) and then rests: an endless float kept the GPU busy for nothing. */
+  /* It moves only when someone touches it: picked up, it springs back and the line takes the splash. */
+  .thing img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 18px 18px rgb(0 0 0 / .4)); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; transition: translate .7s cubic-bezier(.3,1.55,.4,1), rotate .7s cubic-bezier(.3,1.55,.4,1); }
+  .thing img.held { cursor: grabbing; transition: none; }
+  .win.busy .thing img { pointer-events: none; }
+  .thing img.bump { animation: bump .6s var(--ease); }
+  @keyframes bump { 35% { scale: 1.07 .9; } 65% { scale: .96 1.05; } }
   .thing.swap { opacity: 0; translate: 0 26px; filter: blur(12px); }
-  @keyframes float { from { translate: 0 -6px; rotate: -1.5deg; } to { translate: 0 6px; rotate: 1.5deg; } }
 
   /* Blur is for things in motion only: at rest every word on screen is sharp. */
   .past { position: absolute; top: 66px; left: 56px; max-width: 520px; font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .4; animation: line-in .6s var(--ease); }
@@ -67,7 +77,7 @@
   @keyframes sung { 0% { opacity: 0; translate: 0 .35em; filter: blur(10px); color: var(--accent); } 45% { opacity: 1; translate: 0; filter: none; color: var(--accent); } }
   .on .body { animation: line-in .7s .4s var(--ease) both; }
 
-  .news { list-style: none; }
+  .news { list-style: none; position: relative; max-height: 270px; overflow: auto; scrollbar-width: none; margin-top: -18px; padding: 18px 0 40px; -webkit-mask: linear-gradient(transparent, #000 34px, #000 calc(100% - 40px), transparent); }
   .news li { font-size: 20px; font-weight: 700; line-height: 1.3; padding: 6px 0; opacity: .45; transition: opacity .45s, color .45s; cursor: pointer; }
   .news li.now { opacity: 1; color: var(--accent); }
 
@@ -102,6 +112,12 @@
   .seek svg { position: absolute; inset: 4px 0; width: 100%; height: 16px; overflow: visible; }
   .seek path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .2s var(--ease); }
   .seek:hover path { stroke-width: 7; } .seek:active path { stroke-width: 11; }
+  /* The logo's ball rides the head of the line. It lands once at 100%, and rolls off and stays put if setup fails. */
+  .ball { position: absolute; left: -9px; top: 3px; width: 18px; height: 18px; pointer-events: none; }
+  .ball i { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(ellipse 3.5px 2.6px at 36% 32%, #fff4e4 96%, transparent) #14211f; box-shadow: 0 0 0 2px var(--accent); transform-origin: 50% 100%; transition: translate .45s cubic-bezier(.5,0,.3,1.4), box-shadow .4s; }
+  .ball.fell i { translate: -26px 14px; }
+  .ball.land i { animation: land .9s var(--ease); }
+  @keyframes land { 35% { translate: 0 -28px; scale: .94 1.08; } 62% { translate: 0 0; scale: 1.2 .76; } 76% { scale: .94 1.08; } }
   .times { display: flex; justify-content: space-between; font-size: 12px; opacity: .55; font-variant-numeric: tabular-nums; }
   .transport { display: flex; justify-content: center; align-items: center; margin-top: 4px; position: relative; height: 70px; }
   .play { display: grid; grid-template-columns: 44px 1fr 16px; align-items: center; width: 260px; height: 60px; padding: 0 8px; border-radius: 99px; background: var(--ink); color: #15100a; font-weight: 700; font-size: 17px; box-shadow: 0 12px 30px rgb(0 0 0 / .35); transition: scale .15s, translate .2s var(--ease), background .25s; }
@@ -143,11 +159,12 @@
     <div class="brand"><img src="assets/logo.svg" alt="">Lantun <small id="ver"></small></div>
     <span class="sandbox" id="sandbox" data-t="sandbox" hidden></span>
     <a id="repo" target="_blank" rel="noopener">GitHub</a>
+    <button id="mute">&#9834;</button>
     <button data-lang="en">EN</button><button data-lang="id">ID</button>
     <button aria-label="Minimize">&#8211;</button><button id="close" aria-label="Close">&#10005;</button>
   </header>
 
-  <div class="thing" id="thing" aria-hidden="true"><img alt=""></div>
+  <div class="thing" id="thing" aria-hidden="true"><img alt="" draggable="false"></div>
 
   <p class="past" id="past"></p>
   <div class="stage" id="stage">
@@ -203,7 +220,7 @@
   </div>
 
   <footer class="deck">
-    <div class="seek" id="seek"><svg aria-hidden="true"><path id="rest" stroke="rgb(255 255 255 / .28)"/><path id="played" stroke="var(--accent)"/></svg></div>
+    <div class="seek" id="seek"><svg aria-hidden="true"><path id="rest" stroke="rgb(255 255 255 / .28)"/><path id="played" stroke="var(--accent)"/></svg><b class="ball" id="ball" aria-hidden="true"><i></i></b></div>
     <div class="times"><span id="tl"></span><span id="tr"></span></div>
     <div class="transport">
       <button class="side" id="back"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span></span></button>
@@ -223,15 +240,15 @@
 const T = {
   en: {
     lines: ["What's here", "What's new", "The fine print", "Who's listening", "Pick a spot", "Cooking", "You're in"],
-    unknown: "Which one is that?", sandbox: "Sandbox: your PC isn't touched", noAll: "Installing for everyone isn't ready yet.",
+    unknown: "Which one is that?", sandbox: "Sandbox: your PC isn't touched", asking: "Waiting for your OK in the Windows prompt", sound: "Sound",
     oops: "That didn't work.", retry: "Try again", copying: "Copying", removing: "Removing",
     bytes: "bytes", now: "Now", after: "after", same: "same size", needs: "Needs", free: "free on that drive", frees: "Frees up",
     steps: { shortcuts: "Adding shortcuts", registry: "Registering with Windows", profile: "Deleting your profile", done: "Done" },
-    err: { running: "Lantun is still open. Close it (check the tray), then try again.", foreign: "That folder already holds other things. Pick an empty one.", unmanaged: "The old installer put this copy there. Update it first, or remove it in Windows Settings.", msi: "This copy came from the .msi. Remove it in Windows Settings first.", space: "Not enough room on that drive. Clear some space, then try again.", folder: "That folder can't be used. Give a full path that isn't a drive or a Windows folder.", sandbox: "In the sandbox, the folder has to stay inside it.", other: "The log has the details." },
+    err: { admin: "Windows didn't get your OK, so nothing changed. Try again, or go back.", running: "Lantun is still open. Close it (check the tray), then try again.", foreign: "That folder already holds other things. Pick an empty one.", unmanaged: "The old installer put this copy there. Update it first, or remove it in Windows Settings.", msi: "This copy came from the .msi. Remove it in Windows Settings first.", space: "Not enough room on that drive. Clear some space, then try again.", folder: "That folder can't be used. Give a full path that isn't a drive or a Windows folder.", sandbox: "In the sandbox, the folder has to stay inside it.", other: "The log has the details." },
     splash: "Checking what's on this PC", splashU: "Finding your Lantun",
     h0: "New stuff just dropped.", h0u: "Here's what you missed.", changes: "changes", more: "more releases",
     h1: "The fine print, no cap.", tabLic: "License", tabNote: "Good to know",
-    h2: "Who's this for?", me: "just me", all: "everyone here", meS: "Installs for your account. No admin password.", allS: "Installs for every account. Windows will ask for admin permission.",
+    h2: "Who's this for?", me: "just me", all: "everyone here", meS: "Installs for your account. No admin password.", allS: "Installs for every account, in Program Files. Windows asks for your OK when you press install.",
     h3: "Drop it in", with: "with", desk: "a desktop shortcut", and: "and", menu: "a Start menu entry", browse: "Browse for a folder",
     showLog: "Show log", logAt: "Setup log saved to ", yours: "yours", thisOne: "this one", installed: "installed", byDate: "newer by date, even with a smaller number",
     found: { older: "You've got an older one.", same: "Already got this one.", newer: "Yours is newer.", uninstall: "Breaking up?" },
@@ -255,15 +272,15 @@ const T = {
   },
   id: {
     lines: ["Yang ada", "Yang baru", "Catatan kecil", "Siapa aja", "Pilih tempat", "Lagi dimasak", "Udah jadi"],
-    unknown: "Itu versi yang mana?", sandbox: "Sandbox: PC-mu gak diapa-apain", noAll: "Pasang buat semua orang belum bisa.",
+    unknown: "Itu versi yang mana?", sandbox: "Sandbox: PC-mu gak diapa-apain", asking: "Nunggu izinmu di jendela Windows", sound: "Suara",
     oops: "Gagal nih.", retry: "Coba lagi", copying: "Menyalin", removing: "Menghapus",
     bytes: "byte", now: "Sekarang", after: "jadi", same: "ukurannya sama", needs: "Butuh", free: "kosong di drive itu", frees: "Lega",
     steps: { shortcuts: "Bikin pintasan", registry: "Daftar ke Windows", profile: "Hapus datamu", done: "Kelar" },
-    err: { running: "Lantun masih kebuka. Tutup dulu (cek tray), terus coba lagi.", foreign: "Folder itu udah ada isinya. Pilih yang kosong.", unmanaged: "Yang ini dipasang installer lama. Perbarui dulu, atau hapus lewat Setelan Windows.", msi: "Yang ini dari .msi. Hapus dulu lewat Setelan Windows.", space: "Ruang di drive itu gak cukup. Kosongin dulu, terus coba lagi.", folder: "Folder itu gak bisa dipakai. Tulis path lengkap yang bukan drive atau folder Windows.", sandbox: "Di sandbox, foldernya harus tetap di dalam sandbox.", other: "Detailnya ada di log." },
+    err: { admin: "Windows belum dapat izinmu, jadi belum ada yang diubah. Coba lagi, atau balik.", running: "Lantun masih kebuka. Tutup dulu (cek tray), terus coba lagi.", foreign: "Folder itu udah ada isinya. Pilih yang kosong.", unmanaged: "Yang ini dipasang installer lama. Perbarui dulu, atau hapus lewat Setelan Windows.", msi: "Yang ini dari .msi. Hapus dulu lewat Setelan Windows.", space: "Ruang di drive itu gak cukup. Kosongin dulu, terus coba lagi.", folder: "Folder itu gak bisa dipakai. Tulis path lengkap yang bukan drive atau folder Windows.", sandbox: "Di sandbox, foldernya harus tetap di dalam sandbox.", other: "Detailnya ada di log." },
     splash: "Ngecek apa yang ada di PC ini", splashU: "Nyari Lantun-mu",
     h0: "Ada yang baru nih.", h0u: "Ini yang kamu lewatin.", changes: "perubahan", more: "rilis lainnya",
     h1: "Syaratnya, jujur aja.", tabLic: "Lisensi", tabNote: "Perlu tahu",
-    h2: "Buat siapa nih?", me: "aku aja", all: "semua orang", meS: "Dipasang buat akunmu aja. Gak perlu password admin.", allS: "Dipasang buat semua akun. Windows bakal minta izin admin.",
+    h2: "Buat siapa nih?", me: "aku aja", all: "semua orang", meS: "Dipasang buat akunmu aja. Gak perlu password admin.", allS: "Dipasang buat semua akun, di Program Files. Windows minta izinmu pas tombol pasang ditekan.",
     h3: "Taruh di", with: "pakai", desk: "pintasan di desktop", and: "dan", menu: "entri di menu Start", browse: "Cari folder lain",
     showLog: "Lihat log", logAt: "Log pemasangan disimpan di ", yours: "punyamu", thisOne: "yang ini", installed: "terpasang", byDate: "lebih baru menurut tanggal, walau angkanya lebih kecil",
     found: { older: "Punyamu versi lama nih.", same: "Versi ini udah ada.", newer: "Punyamu lebih baru.", uninstall: "Mau udahan?" },
@@ -304,7 +321,7 @@ let DIRS = { me: 'C:\\Users\\you\\AppData\\Local\\Lantun', all: 'C:\\Program Fil
 const pages = $$('.page');
 let lang = q.get('lang') === 'id' ? 'id' : 'en', scene = 'fresh', came = null, step = 0, pick = '', job = 'install', armed = false;
 let doc = 'lic', who = 'me', pct = 0, sing = 0, timer, swap, splashTimer;
-let running = false, failed = '', inSandbox = false, auto = false, waits = 0, retry;
+let running = false, failed = '', inSandbox = false, auto = false, shared = false, waits = 0, retry;
 let SIZE = null; // bytes, from Rust: what's there, what's coming, what's free
 // 1024-based, as Explorer shows it
 const unit = (n) => {
@@ -340,15 +357,18 @@ function words(el, text) {
 function news() {
   const t = T[lang];
   let items = DATA.news[lang];
-  if (scene === 'older') {
-    const missed = DATA.history.slice(0, DATA.history.findIndex((r) => r.version === HAVE.older.version));
+  const had = scene === 'older' ? DATA.history.findIndex((r) => r.version === HAVE.older.version) : -1;
+  // a version this setup has never heard of gets the highlights instead
+  if (had > 0) {
+    const missed = DATA.history.slice(0, had);
     items = missed.slice(0, 3).map((r) => (lang === 'id' && r.title ? `${day(r.date)}: ${r.title}` : `v${r.version} · ${day(r.date)} · ${r.changes} ${t.changes}`));
     if (missed.length > 3) items.push(`+ ${missed.length - 3} ${t.more}`);
   }
   $('#news').replaceChildren(...items.map((n, i) => Object.assign(document.createElement('li'), { textContent: n, onclick: () => { sing = i; lyric(); } })));
   lyric();
 }
-function lyric() { const li = $$('#news li'); li.forEach((e, i) => e.classList.toggle('now', i === sing % li.length)); }
+// A long list scrolls to keep the line being read in view, like lyrics do.
+function lyric() { const li = $$('#news li'); li.forEach((e, i) => e.classList.toggle('now', i === sing % li.length)); const now = li[sing % li.length]; if (now) $('#news').scrollTo({ top: now.offsetTop - 90, behavior: 'smooth' }); }
 // The object leaves and the next one arrives in the very same box.
 function show(name) {
   const box = $('#thing'), img = box.firstElementChild, src = `assets/${name}.webp`;
@@ -407,18 +427,23 @@ function paint(moved) {
   $$('[data-doc]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.doc === doc));
   $('#sheet').textContent = doc === 'lic' ? DATA.license : NOTE[lang];
   $$('[data-who]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.who === who));
-  $('#whoS').textContent = app ? `${t.meS} ${t.noAll}` : who === 'me' ? t.meS : t.allS;
+  $('#whoS').textContent = who === 'me' ? t.meS : t.allS;
   $$('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  $('#mute').setAttribute('aria-pressed', !quiet);
+  $('#mute').title = $('#mute').ariaLabel = t.sound;
   $$('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.scene === scene));
 
   const gone = job === 'save' || job === 'wipe';
   // a removal can't be stopped half way, so there is nothing to cancel
-  $('#back').hidden = p === DONE || (p === COOK && running && gone) || (step === 0 && !(scene === 'uninstall' && came));
+  const waiting = auto && p === NEWS; // the app asked for an update, nothing started yet
+  $('#back').hidden = waiting || p === DONE || (p === COOK && running && gone) || (step === 0 && !(scene === 'uninstall' && came));
   $('#back span').textContent = p === COOK && !failed ? t.cancel : t.back;
   $('#next').hidden = p === COOK && !failed;
   $('#next span').textContent = { [FOUND]: () => (armed ? t.sure : t.pick[pick][2]), [NEWS]: () => (scene === 'older' ? t.update : t.install), [TERMS]: () => t.accept, [WHO]: () => t.next, [WHERE]: () => t.go, [COOK]: () => t.retry, [DONE]: () => (gone ? t.close : t.launch) }[p]();
   $('#next').classList.toggle('danger', p === FOUND && pick === 'wipe');
-  $('#later').hidden = p !== DONE || gone;
+  $('#later').hidden = !waiting && (p !== DONE || gone);
+  // while it works there is nothing to fiddle with: only cancel, the log and minimise
+  $('#win').classList.toggle('busy', p === COOK && !failed);
   $('#tl').textContent = t.lines[p];
   $('#tr').textContent = p === COOK ? pct + '%' : `${step + 1} / ${FLOW[scene].length}`;
 }
@@ -429,6 +454,93 @@ function logOpen(open) {
   $('#logBtn').setAttribute('aria-expanded', open);
   (open ? $('#logClose') : $('#logBtn')).focus({ preventScroll: true });
 }
+// A small gamelan, not a UI beep. Slendro as bars are really tuned (five uneven steps, the octave a
+// touch wide), each bar paired with one a few hertz off so it beats, a mallet's knock at the front.
+// Each step strikes its note; the finish plays them back, slowing down, with a gong on the last one.
+const CENTS = [0, 231, 474, 717, 955]; // barang, gulu, dada, lima, nem
+const pitch = (d) => 294 * 2 ** ((CENTS[((d % 5) + 5) % 5] + 1208 * Math.floor(d / 5)) / 1200);
+const TUNE = [3, 2, 3, 4, 3, 2, 1]; // by page, FOUND to DONE: a fresh install walks 3 5 6 5 3 2
+let ac, quiet = false, touched = false;
+try { quiet = localStorage.getItem('quiet') === '1'; } catch {}
+let rang = false, carried = false; // carried: an admin run continues a window that already said hello
+function ready() {
+  if (quiet || !window.AudioContext) return false;
+  ac ??= new AudioContext();
+  ac.resume();
+  rang = true;
+  return true;
+}
+// one sine that swells and dies away; `droop` lets it settle down from a hair sharp, as bronze does
+function tone(hz, at, loud, secs, attack = .004, droop = 0) {
+  const osc = ac.createOscillator(), vol = ac.createGain();
+  osc.frequency.setValueAtTime(hz * (1 + droop), at);
+  if (droop) osc.frequency.exponentialRampToValueAtTime(hz, at + .4);
+  vol.gain.setValueAtTime(0, at);
+  vol.gain.linearRampToValueAtTime(loud, at + attack);
+  vol.gain.exponentialRampToValueAtTime(.0001, at + secs);
+  osc.connect(vol).connect(ac.destination);
+  osc.start(at);
+  osc.stop(at + secs);
+}
+// the mallet landing: a few milliseconds of noise around the bar's upper ring
+function knock(hz, at, loud, q = 2) {
+  const hit = ac.createBuffer(1, Math.ceil(ac.sampleRate * .02), ac.sampleRate), data = hit.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 4;
+  const src = ac.createBufferSource(), band = ac.createBiquadFilter(), vol = ac.createGain();
+  src.buffer = hit;
+  band.type = 'bandpass';
+  band.frequency.value = hz;
+  band.Q.value = q;
+  vol.gain.value = loud;
+  src.connect(band).connect(vol).connect(ac.destination);
+  src.start(at);
+}
+// a struck bar: its overtones are not whole multiples of the note, and die much sooner
+function bar(f, at, secs) {
+  for (const [hz, loud, life] of [[f, .07, 1], [f + 5, .05, 1], [f * 2.76, .022, .28], [f * 5.4, .008, .1]]) tone(hz, at, loud, secs * life);
+  knock(f * 3.2, at, .06);
+}
+// two octaves down, slow to speak, beating wide
+function gong(f, at) {
+  for (const [hz, loud, secs] of [[f / 4, .05, 3.6], [f / 4 + 1.6, .04, 3.6], [f / 2, .08, 2.8], [f / 2 + 2.3, .05, 2.8], [f, .018, 1.4]]) tone(hz, at, loud, secs, .03, .012);
+}
+function ring(degree, secs = 1.2) {
+  if (ready()) bar(pitch(degree), ac.currentTime, secs);
+}
+// wood on wood, like a dalang's knock on the puppet box: every press that moves no step
+function dhodhog(after = 0, loud = 1) {
+  if (!ready()) return;
+  const at = ac.currentTime + after;
+  knock(820, at, .3 * loud, 7);
+  tone(187, at, .07 * loud, .09, .002);
+}
+// something failed: two hard knocks, then a low bar with a hand laid on it. No buzzer.
+function gagal() {
+  dhodhog(0, 1.3);
+  dhodhog(.15, 1.3);
+  if (ready()) bar(pitch(-1), ac.currentTime + .34, .35);
+}
+// hello: two knocks, then a short solo line that meets the gong, as a gamelan piece opens (its buka)
+function buka() {
+  if (!ready()) return;
+  dhodhog(.05);
+  dhodhog(.24, .7);
+  const t0 = ac.currentTime + .4;
+  [[3, 0], [4, .2], [3, .42], [1, .74]].forEach(([d, at], i) => bar(pitch(d), t0 + at, i === 3 ? 2.4 : .8));
+  gong(pitch(1), t0 + .74);
+}
+// everything walked, in order; the players slow down into the end
+function phrase() {
+  if (!ready()) return;
+  const notes = FLOW[scene].map((p) => TUNE[p]);
+  let at = ac.currentTime;
+  notes.forEach((n, i) => {
+    const last = i === notes.length - 1;
+    bar(pitch(n), at, last ? 2.4 : .9);
+    if (last) gong(pitch(n), at);
+    else at += .24 + .18 * (i / (notes.length - 1)) ** 2;
+  });
+}
 function go(n) {
   step = Math.max(0, Math.min(FLOW[scene].length - 1, n));
   armed = false;
@@ -438,10 +550,17 @@ function go(n) {
   waits = 0;
   // a folder typed by hand survives going back and forth
   const dir = $('#dir');
-  if (page() === WHERE && (!dir.value || Object.values(DIRS).includes(dir.value))) dir.value = who === 'all' ? DIRS.all : DIRS.me;
+  if (page() === WHERE) {
+    // for everyone it's Program Files and nowhere else
+    dir.readOnly = who === 'all';
+    if (who === 'all') dir.value = DIRS.all;
+    else if (!dir.value || Object.values(DIRS).includes(dir.value)) dir.value = DIRS.me;
+  }
   if (page() !== COOK) logOpen(false);
   if (page() === COOK) install();
   paint(true);
+  if (page() === DONE) phrase();
+  else if (touched) ring(TUNE[page()]); // silent until someone has clicked or typed
 }
 // The one button. Anything that changes an existing install states what it will do before this.
 function forward() {
@@ -496,12 +615,18 @@ async function apply() {
   let n = 0;
   running = true;
   timer = setInterval(() => nextQuote(++n), 4000);
+  if (job === 'install' ? who === 'all' : shared) $('#act').textContent = T[lang].asking;
   try {
-    await app.core.invoke('apply', { order: { job, dir: $('#dir').value, desktop, menu } });
+    const handed = await app.core.invoke('apply', { order: { job, dir: $('#dir').value, desktop, menu, all: who === 'all', lang, quiet } });
     running = false;
     clearInterval(timer);
+    // Windows said yes: the admin window carries on from here
+    if (handed) return leave();
     progress(100, T[lang].steps.done);
-    if (auto) return void setTimeout(() => { app.core.invoke('launch'); leave(); }, 900);
+    if (auto) {
+      phrase();
+      return void setTimeout(() => { app.core.invoke('launch'); leave(); }, 2400);
+    }
     setTimeout(() => go(step + 1), 700);
   } catch (e) {
     running = false;
@@ -510,6 +635,7 @@ async function apply() {
     // the app that asked for the update is still on its way out
     if (auto && String(e) === 'running' && waits++ < 20) return void (retry = setTimeout(apply, 500));
     failed = String(e);
+    gagal();
     note(T[lang].err[failed] ?? failed);
     paint();
   }
@@ -549,13 +675,45 @@ function frame(now) {
     SEEK.stepWater(water, dt / 1000);
   }
   const x0 = 3, end = width - 3, x = x0 + Math.min(1, Math.max(0, shown)) * (end - x0), a = amp * amp * (3 - 2 * amp);
-  $('#played').setAttribute('d', x > x0 + .5 ? surface(x0, x, .55 - .25 * a, SEEK.AMP * a, x0, end) : '');
+  const line = x > x0 + .5 ? surface(x0, x, .55 - .25 * a, SEEK.AMP * a, x0, end) : '';
+  $('#played').setAttribute('d', line);
+  // the ball rides the wave's last point, and holds still once it has landed or fallen
+  const landed = !failed && (page() === DONE || (page() === COOK && pct === 100)) && shown > .99;
+  const ball = $('#ball');
+  ball.style.transform = `translate(${x}px, ${landed || failed || !line ? 0 : line.slice(line.lastIndexOf(' ') + 1) - 8}px)`;
+  ball.classList.toggle('land', landed);
+  ball.classList.toggle('fell', !!failed);
   $('#rest').setAttribute('d', end > x + .5 ? surface(x, end, .45, 0, x0, end) : '');
 }
 const atX = (e) => e.clientX - svg.getBoundingClientRect().left;
-$('#seek').addEventListener('pointermove', (e) => water && SEEK.poke(water, atX(e), -Math.min(22, Math.abs(e.movementX) * 1.6 + 3)));
+$('#seek').addEventListener('pointermove', (e) => water && !$('#win').classList.contains('busy') && SEEK.poke(water, atX(e), -Math.min(22, Math.abs(e.movementX) * 1.6 + 3)));
+// The object can be picked up and let go, or tapped. Not while a job runs.
+const toy = $('#thing img');
+let grab = null;
+toy.onpointerdown = (e) => {
+  grab = { x: e.clientX, y: e.clientY, far: 0 };
+  toy.setPointerCapture(e.pointerId);
+  toy.classList.remove('bump');
+  toy.classList.add('held');
+};
+toy.onpointermove = (e) => {
+  if (!grab) return;
+  const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
+  grab.far = Math.max(grab.far, Math.hypot(dx, dy));
+  toy.style.translate = `${dx}px ${dy}px`;
+  toy.style.rotate = `${Math.max(-14, Math.min(14, dx / 14))}deg`;
+};
+toy.onpointerup = toy.onpointercancel = () => {
+  if (!grab) return;
+  const at = toy.getBoundingClientRect();
+  if (water) SEEK.poke(water, at.left + at.width / 2 - svg.getBoundingClientRect().left, -Math.min(30, 12 + grab.far / 8));
+  toy.classList.remove('held');
+  toy.style.translate = toy.style.rotate = '';
+  if (grab.far < 6) toy.classList.add('bump');
+  grab = null;
+};
 // Clicking an earlier part of the line goes back to that step.
-$('#seek').addEventListener('click', (e) => { const n = Math.floor((atX(e) / width) * FLOW[scene].length); if (page() !== COOK && page() !== DONE && n < step) go(n); });
+$('#seek').addEventListener('click', (e) => { const n = Math.floor((atX(e) / width) * FLOW[scene].length); if (!auto && page() !== COOK && page() !== DONE && n < step) go(n); });
 
 function leave() {
   if (running) return;
@@ -563,7 +721,7 @@ function leave() {
   if (app) setTimeout(() => app.window.getCurrentWindow().close(), 300);
 }
 // Opening: the name is sung while the PC is looked over.
-function open(next) {
+function open(next, after) {
   clearInterval(timer); clearTimeout(splashTimer);
   [scene, came, who, job] = [next, null, 'me', next === 'uninstall' ? 'save' : 'install'];
   pick = CHOICES[scene]?.[0] ?? '';
@@ -572,26 +730,50 @@ function open(next) {
   $('#name').replaceChildren(...[...'Lantun'].map((c, i) => Object.assign(document.createElement('span'), { textContent: c, style: `--i:${i}` })));
   $('#splash').classList.remove('done');
   $('#mark').play?.();
+  if (!carried) buka();
   go(0);
-  splashTimer = setTimeout(() => { $('#splash').classList.add('done'); $$('.page.on .w').forEach((w) => { w.style.animation = 'none'; w.offsetWidth; w.style.animation = ''; }); }, still ? 0 : 1400);
+  splashTimer = setTimeout(() => {
+    $('#splash').classList.add('done');
+    $$('.page.on .w').forEach((w) => { w.style.animation = 'none'; w.offsetWidth; w.style.animation = ''; });
+    // nothing is started while the loading screen is still up
+    after?.();
+  }, still ? 0 : 1400);
+}
+// The app closed itself to be updated: leaving without updating hands it back.
+function dismiss() {
+  if (running) return;
+  if (app && auto && page() !== DONE && pct < 100) app.core.invoke('launch');
+  leave();
 }
 $('#next').onclick = forward;
 $('#back').onclick = backward;
-$('#later').onclick = $('#close').onclick = leave;
+$('#later').onclick = $('#close').onclick = dismiss;
 $$('[data-scene]').forEach((b) => (b.onclick = () => open(b.dataset.scene)));
 $$('[data-lang]').forEach((b) => (b.onclick = () => { lang = b.dataset.lang; if (page() === NEWS) news(); paint(); }));
 $$('[data-doc]').forEach((b) => (b.onclick = () => { doc = b.dataset.doc; paint(); }));
 $$('[data-who]').forEach((b) => (b.onclick = () => { who = b.dataset.who; paint(); }));
 $$('.tap').forEach((b) => (b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
 $('#logBtn').onclick = () => logOpen(!$('#log').classList.contains('open'));
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => (touched = true), true);
+// a press that struck no note of its own still answers
+addEventListener('click', () => (rang = false), true);
+addEventListener('click', (e) => { if (!rang && e.target.closest('button, a, #news li')) dhodhog(); });
+$('#mute').onclick = () => {
+  quiet = !quiet;
+  try { localStorage.setItem('quiet', quiet ? '1' : '0'); } catch {}
+  if (quiet) { ac?.close(); ac = undefined; } // stops a phrase half way too
+  else ring(TUNE[page()]);
+  paint();
+};
 $('#logClose').onclick = () => logOpen(false);
 $('#dir').oninput = () => paint();
 addEventListener('keydown', (e) => {
+  if (!$('#splash').classList.contains('done')) return;
   if (e.key === 'Escape') return logOpen(false);
   if (e.target.closest('input, button, a, .sheet')) return;
   // Keys only read on: they never start an install or remove anything.
   if ((e.key === 'ArrowDown' || e.key === 'Enter') && (page() === TERMS || page() === WHO || (page() === NEWS && scene === 'fresh'))) go(step + 1);
-  if (e.key === 'ArrowUp' && step > 0 && page() !== COOK && page() !== DONE) go(step - 1);
+  if (e.key === 'ArrowUp' && step > 0 && !auto && page() !== COOK && page() !== DONE) go(step - 1);
 });
 
 $('#ver').textContent = 'v' + DATA.version;
@@ -602,9 +784,11 @@ $('#log').inert = true;
 async function boot() {
   $('[aria-label=Minimize]').onclick = () => app.window.getCurrentWindow().minimize();
   $('#repo').onclick = (e) => { e.preventDefault(); app.core.invoke('open_repo', { url: DATA.repo }); };
-  $('[data-who=all]').disabled = true;
   await app.event.listen('setup', onStep);
   const pc = await app.core.invoke('look').catch(() => null);
+  if (pc?.lang === 'en' || pc?.lang === 'id') lang = pc.lang;
+  if (pc?.quiet) quiet = true; // muted in the window that asked for admin
+  shared = !!pc?.installed?.machine;
   if (pc?.sandbox) {
     inSandbox = true;
     $('#sandbox').hidden = false;
@@ -625,11 +809,20 @@ async function boot() {
   // also with no registry entry left: the uninstaller still removes what its folder holds
   if (pc?.uninstall) [HAVE.same, found] = [pc.installed ? HAVE[found] : { version: '?' }, 'uninstall'];
   auto = !!(pc?.update && pc.installed);
-  if (!auto) return open(found);
-  HAVE.older = HAVE[found];
-  open('older');
-  job = 'update';
-  go(FLOW.older.indexOf(COOK));
+  // the app's updater stops at what's new and waits; an admin run already has its yes
+  const todo = pc?.go ?? (auto ? 'update' : null);
+  if (!todo) return open(found);
+  const at = { install: 'fresh', update: 'older', repair: 'same', back: 'newer', save: 'uninstall', wipe: 'uninstall' }[todo];
+  if (pc.installed) HAVE[at] = HAVE[found];
+  carried = !!pc.go;
+  open(at, () => go(FLOW[at].indexOf(pc.go ? COOK : NEWS)));
+  job = todo;
+  if (at === 'uninstall') pick = todo;
+  if (pc.go) {
+    who = 'all';
+    $('#dir').value = DIRS.all;
+    $$('.tap').forEach((b, i) => b.setAttribute('aria-pressed', [pc.desktop, pc.menu][i] !== false));
+  }
 }
 if (app) boot();
 else open(q.get('scene') in FLOW ? q.get('scene') : 'fresh');

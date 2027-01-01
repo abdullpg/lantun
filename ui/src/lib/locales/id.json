@@ -938,6 +938,8 @@
 			"track_notifications_hint": "Tampilkan notifikasi saat lagu baru dimulai saat Lantun berada di latar belakang.",
 			"track_notifications_focused": "Sambil menggunakan Lantun",
 			"track_notifications_focused_hint": "Tampilkan juga notifikasi ketika lagu berikutnya mulai sendiri saat Lantun adalah jendela aktif. Lagu yang kamu pilih sendiri tidak akan menampilkan notifikasi.",
+			"open_sound": "Bunyi pembuka",
+			"open_sound_hint": "Satu frase gamelan pendek tiap Lantun dibuka.",
 			"start_minimized": "Mulai di baki sistem saat komputer menyala",
 			"start_minimized_hint": "Saat Lantun dimulai bersama sistem, aplikasi tetap berada di baki sistem sampai kamu membukanya. Membuka aplikasi secara manual akan selalu menampilkan jendela.",
 			"system_titlebar": "Gunakan bilah judul sistem",

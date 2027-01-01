@@ -1,4 +1,4 @@
-// A thin light that follows the pointer over glass panels and cards. One element is moved into
+// A faint light that follows the pointer over glass panels and cards. One element is moved into
 // whichever surface is under the pointer, so no surface carries styles of its own and nothing at all
 // runs while the pointer is still. Its look is `.pointer-glow` (routes/styles/gestures.css).
 const SURFACES = '.glass, [data-settings-card], [data-card-art]';

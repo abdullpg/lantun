@@ -30,7 +30,13 @@ pub(super) async fn preview(
             }
             Ok(hit)
         }
-        Err(e) => saved().ok_or(e),
+        // A failed ask is often the first sign the connection dropped: then nothing is wrong with
+        // the source, there is just nothing saved from it.
+        Err(e) => match saved() {
+            Some(hit) => Ok(hit),
+            None if !crate::http::network_reachable().await => Err(NOT_SAVED.into()),
+            None => Err(e),
+        },
     }
 }
 

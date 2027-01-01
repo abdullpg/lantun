@@ -5,9 +5,33 @@
 - **LantunSetup** (`installer/`), installer sendiri dalam Rust, ikut rilis sejak 3.101.724 dan
   jadi unduhan utama. Bisa memasang, memperbarui, memperbaiki, turun versi, dan mencopot; diuji di
   sandbox, baru mulai dipakai di PC sungguhan.
-- **Update otomatis memakai LantunSetup** (diberi `/UPDATE`: tanpa tanya, ganti berkas, buka
-  Lantun lagi). Pemasangan dari `.msi` tetap diperbarui dengan `.msi`. Installer bawaan Tauri (NSIS
-  `-setup.exe` dan `.msi`) tetap ikut rilis.
+- **LantunSetup satu-satunya installer Windows**, termasuk untuk update otomatis (diberi
+  `/UPDATE`: tanya dulu, ganti berkas, buka Lantun lagi). NSIS dan `.msi` bawaan Tauri tidak
+  dibangun lagi. Pemasangan lama dari `-setup.exe` diperbarui di tempat; yang dari `.msi` harus
+  dicopot dulu lewat Windows.
+
+## Untuk semua orang (butuh admin)
+
+- Foldernya tetap `C:\Program Files\Lantun`, tidak bisa diganti, supaya akun tanpa admin tidak bisa
+  menukar berkas yang dijalankan akun lain. Entri Windows di HKLM, pintasan di Start menu dan desktop
+  bersama.
+- Izin baru diminta saat tombol pasang ditekan. Kalau disetujui, salinan admin membuka jendelanya
+  sendiri dan meneruskan (`--go`, hanya berlaku dengan admin). Kalau ditolak, tidak ada yang berubah
+  dan muncul **Balik** serta **Coba lagi**.
+- Perbarui, perbaiki, dan copot atas pemasangan seperti ini meminta izin yang sama, termasuk update
+  otomatis. Saat dicopot, `uninstall.exe` dipindah ke `C:\Windows\Temp` dan dihapus Windows saat
+  PC dinyalakan ulang.
+- "Hapus semuanya" membersihkan profil akun yang menjalankannya. Kalau akun biasa meminjam password
+  admin lain, profilnya sendiri tetap ada.
+- Di sandbox tidak ada permintaan izin sungguhan; `LANTUN_SETUP_UAC=deny` memerankan penolakan.
+
+## Bunyi dan benda
+
+- Tiap langkah memukul satu nada (slendro, tiruan bilah gamelan, dibuat dengan WebAudio, tanpa berkas
+  suara). Di akhir nada-nada yang dilewati dimainkan lagi, melambat, dengan gong di nada terakhir.
+  Diam selama memuat dan memasang. Tombol ♪ di kepala jendela mematikannya; pilihan itu ikut ke
+  jendela admin (`--quiet`).
+- Foto benda bisa diangkat atau diketuk; tidak bisa saat pekerjaan berjalan.
 
 ## Mencobanya tanpa menyentuh PC
 
@@ -31,7 +55,7 @@ tahu dirinya di sandbox.
 
 ## Membuat yang sungguhan
 
-`node scripts/build.mjs` membangun aplikasi dan NSIS, lalu sekalian membungkus LantunSetup ke
+`node scripts/build.mjs` membangun aplikasi, lalu membungkus LantunSetup ke
 `target/release/bundle/lantun-setup/LantunSetup_<versi>_x64.exe`. `node scripts/build.mjs --setup`
 hanya membungkus ulang dari build terakhir.
 
@@ -53,7 +77,7 @@ Versi diambil dari `src-tauri/tauri.conf.json`.
 | Terpasang lewat MSI | Ditolak |
 | Lantun masih terbuka | Ditolak, tidak ada berkas yang diganti |
 | Disk kurang | Ditolak |
-| `/UPDATE` atau `--update` | Tanpa pertanyaan: progres, lalu Lantun dibuka lagi |
+| `/UPDATE` atau `--update` | Halaman "yang baru" dengan **Perbarui** atau **Nanti**; Lantun dibuka lagi di kedua pilihan |
 
 Berkas baru disiapkan di samping yang lama lalu ditukar; kalau gagal, yang lama dikembalikan.
 Daftar berkas yang dipasang dicatat di `install-manifest.json`, dan copot hanya menghapus itu.

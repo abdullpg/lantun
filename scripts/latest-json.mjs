@@ -1,5 +1,5 @@
 // Write target/release/bundle/latest.json, which the in-app updater reads, from the signed
-// installers of the version in tauri.conf.json. Used by release-windows.sh and the release workflow.
+// LantunSetup of the version in tauri.conf.json. Used by release-windows.sh and the release workflow.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,11 +10,7 @@ const version = JSON.parse(read('src-tauri/tauri.conf.json')).version;
 const log = read('CHANGELOG.md').split(/^## /m);
 const notes = (log.find((s) => s.startsWith(version + ' ')) ?? '').split('\n').slice(1).join('\n').trim();
 
-// throws when a signature is missing: no latest.json is better than a broken one
-const entry = (kind, name) => ({
-	signature: read(`target/release/bundle/${kind}/${name}.sig`).trim(),
-	url: `https://github.com/abdullpg/lantun/releases/download/lantun-v${version}/${name}`
-});
+const name = `LantunSetup_${version}_x64.exe`;
 writeFileSync(
 	join(root, 'target/release/bundle/latest.json'),
 	JSON.stringify(
@@ -24,10 +20,11 @@ writeFileSync(
 			pub_date: new Date().toISOString(),
 			platforms: {
 				// our own installer: the updater passes it /UPDATE, and it swaps the files and reopens
-				'windows-x86_64': entry('lantun-setup', `LantunSetup_${version}_x64.exe`),
-				// an app installed from the .msi asks for this one first; without it, it would be
-				// handed LantunSetup, which refuses to touch an .msi install
-				'windows-x86_64-msi': entry('msi', `Lantun_${version}_x64_en-US.msi`)
+				'windows-x86_64': {
+					// throws when the signature is missing: no latest.json is better than a broken one
+					signature: read(`target/release/bundle/lantun-setup/${name}.sig`).trim(),
+					url: `https://github.com/abdullpg/lantun/releases/download/lantun-v${version}/${name}`
+				}
 			}
 		},
 		null,

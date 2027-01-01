@@ -7,7 +7,8 @@ use super::*;
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-pub(crate) const UI_SETTINGS: [&str; 47] = [
+pub(crate) const UI_SETTINGS: [&str; 48] = [
+    "open_sound",
     "volume",
     "offline_mode",
     "audio_cache_limit_mb",
@@ -60,6 +61,7 @@ pub(crate) const UI_SETTINGS: [&str; 47] = [
 /// Settings represented by switches in the UI. Keep their persisted representation canonical so
 /// every subsystem reads the same meaning instead of treating an arbitrary string differently.
 pub(super) const BOOLEAN_UI_SETTINGS: &[&str] = &[
+    "open_sound",
     "offline_mode",
     "normalize_volume",
     "enable_history",

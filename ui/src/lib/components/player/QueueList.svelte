@@ -9,6 +9,7 @@
 	import { ArrowTurnBackwardIcon, InfinityIcon } from '@hugeicons/core-free-icons';
 	import TrackRow from '$lib/components/library/TrackRow.svelte';
 	import NowPlayingPill from '$lib/components/player/NowPlayingPill.svelte';
+	import Toy from '$lib/components/shell/Toy.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import * as api from '$lib/api';
@@ -405,7 +406,10 @@
 				{@render rows(view.autoplay, wins[1])}
 			{/if}
 		{:else}
-			<p class="p-4 text-sm text-muted-foreground">{t('player.empty_queue')}</p>
+			<div class="flex flex-col items-center gap-3 px-4 py-8">
+				<Toy class="size-28" />
+				<p class="text-sm text-muted-foreground">{t('player.empty_queue')}</p>
+			</div>
 		{/if}
 	</div>
 	{#if away && appearance.nowPlayingPill}

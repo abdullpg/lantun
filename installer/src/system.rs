@@ -16,6 +16,9 @@ pub struct Installed {
     pub location: Option<PathBuf>,
     #[serde(default)]
     pub msi: bool,
+    /// Installed for every account: changing it takes admin.
+    #[serde(default)]
+    pub machine: bool,
 }
 
 /// The registry is outside input and the version ends up in the page: digits and dots only.
@@ -43,14 +46,20 @@ impl Sandbox {
     }
     pub fn installed(&self) -> Option<Installed> {
         let found: Installed = serde_json::from_str(&fs::read_to_string(self.file()).ok()?).ok()?;
-        Some(Installed { version: found.version.as_deref().and_then(clean_version), ..found })
+        let machine = found.location.as_ref().is_some_and(|l| l.starts_with(self.program_files()));
+        let version = found.version.as_deref().and_then(clean_version);
+        Some(Installed { version, machine, ..found })
+    }
+    /// The stand-in for Program Files.
+    pub fn program_files(&self) -> PathBuf {
+        self.0.join("ProgramFiles")
     }
 }
 
 impl System for Sandbox {
     fn register(&self, install: &Path, version: &str, _size_kb: u32) -> io::Result<()> {
-        let entry =
-            Installed { version: Some(version.into()), location: Some(install.into()), msi: false };
+        let location = Some(install.into());
+        let entry = Installed { version: Some(version.into()), location, ..Default::default() };
         fs::write(self.file(), serde_json::to_string_pretty(&entry).map_err(io::Error::other)?)
     }
     fn unregister(&self, _install: &Path) -> io::Result<()> {
@@ -65,8 +74,10 @@ impl System for Sandbox {
     }
 }
 
-/// HKCU only: this setup installs for the person running it.
-pub struct Real;
+/// HKCU for one account, HKLM (with admin) for every account.
+pub struct Real {
+    pub machine: bool,
+}
 
 #[cfg(windows)]
 mod real {
@@ -80,12 +91,20 @@ mod real {
     const SCHEMES: [&str; 2] = ["lantun", "limusic"];
     const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
 
+    fn root(machine: bool) -> winreg::HKEY {
+        if machine {
+            HKEY_LOCAL_MACHINE
+        } else {
+            HKEY_CURRENT_USER
+        }
+    }
+
     fn unquote(s: String) -> String {
         s.trim().trim_matches('"').to_string()
     }
 
-    /// An app's Uninstall entry and its key name, per user first.
-    fn entry_of(app: &str) -> Option<(String, RegKey)> {
+    /// An app's Uninstall entry, its key name and whether it is machine-wide. Per user first.
+    fn entry_of(app: &str) -> Option<(String, RegKey, bool)> {
         for hive in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
             for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
                 let Ok(all) =
@@ -98,7 +117,7 @@ mod real {
                         continue;
                     };
                     if entry.get_value::<String, _>("DisplayName").ok().as_deref() == Some(app) {
-                        return Some((name, entry));
+                        return Some((name, entry, hive == HKEY_LOCAL_MACHINE));
                     }
                 }
             }
@@ -108,7 +127,7 @@ mod real {
 
     /// The entry Lantun's installers leave behind.
     pub fn installed() -> Option<Installed> {
-        let (name, entry) = entry_of("Lantun")?;
+        let (name, entry, machine) = entry_of("Lantun")?;
         // a product code means MSI, whose version number is not the app's
         let msi = name.starts_with('{');
         let version = (!msi)
@@ -121,7 +140,7 @@ mod real {
             .map(unquote)
             .filter(|l| !l.is_empty())
             .map(PathBuf::from);
-        Some(Installed { version, location, msi })
+        Some(Installed { version, location, msi, machine })
     }
 
     /// Whether upstream's Limusic is here too: then its links and its data stay its own.
@@ -145,10 +164,68 @@ mod real {
     pub fn desktop() -> io::Result<PathBuf> {
         known(&windows::Win32::UI::Shell::FOLDERID_Desktop)
     }
+    // Asked from Windows, not read from the environment: the user can change their own variables,
+    // and an admin run must not be steered by them.
+    pub fn common_start_menu() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_CommonPrograms)
+    }
+    pub fn public_desktop() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_PublicDesktop)
+    }
+    pub fn program_files() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_ProgramFiles)
+    }
+    pub fn local_data() -> io::Result<PathBuf> {
+        known(&windows::Win32::UI::Shell::FOLDERID_LocalAppData)
+    }
+    /// A full path: a bare name is looked for beside this exe first.
+    pub fn explorer() -> io::Result<PathBuf> {
+        Ok(known(&windows::Win32::UI::Shell::FOLDERID_Windows)?.join("explorer.exe"))
+    }
+
+    pub fn elevated() -> bool {
+        unsafe { windows::Win32::UI::Shell::IsUserAnAdmin() }.as_bool()
+    }
+
+    /// Windows asks the person for permission; `false` when they say no.
+    pub fn run_as_admin(exe: &Path, args: &str) -> bool {
+        use windows::core::{w, HSTRING};
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let started = unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            ShellExecuteW(
+                None,
+                w!("runas"),
+                &HSTRING::from(exe.as_os_str()),
+                &HSTRING::from(args),
+                None,
+                SW_SHOWNORMAL,
+            )
+        };
+        // anything up to 32 is an error code
+        started.0 as usize > 32
+    }
+
+    /// A running program can't delete itself: move the uninstaller out of its folder and let
+    /// Windows drop it at the next restart. Needs admin.
+    pub fn retire(me: &Path, install: &Path) {
+        use windows::core::HSTRING;
+        use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_DELAY_UNTIL_REBOOT};
+        let Ok(windows) = known(&windows::Win32::UI::Shell::FOLDERID_Windows) else { return };
+        let away = windows.join("Temp").join(format!("lantun-old-{}.exe", std::process::id()));
+        if fs::rename(me, &away).is_ok() {
+            let _ = unsafe {
+                MoveFileExW(&HSTRING::from(away.as_os_str()), None, MOVEFILE_DELAY_UNTIL_REBOOT)
+            };
+            let _ = fs::remove_dir(install);
+        }
+    }
 
     impl System for Real {
         fn register(&self, install: &Path, version: &str, size_kb: u32) -> io::Result<()> {
-            let user = RegKey::predef(HKEY_CURRENT_USER);
+            let user = RegKey::predef(root(self.machine));
             let exe = install.join(APP_EXE).display().to_string();
             let (key, _) = user.create_subkey(format!(r"{UNINSTALL}\Lantun"))?;
             for (name, value) in [
@@ -187,23 +264,25 @@ mod real {
 
         /// Only entries that point at the folder being removed: another copy keeps its own.
         fn unregister(&self, install: &Path) -> io::Result<()> {
+            let owner = RegKey::predef(root(self.machine));
+            // starting with Windows is each account's own choice, whoever installed
             let user = RegKey::predef(HKEY_CURRENT_USER);
             let here = install.display().to_string();
-            let points_here = |key: &str, value: &str| {
-                user.open_subkey(key)
+            let points_here = |hive: &RegKey, key: &str, value: &str| {
+                hive.open_subkey(key)
                     .and_then(|k| k.get_value::<String, _>(value))
                     .is_ok_and(|v| points_into(&v, &here))
             };
             let entry = format!(r"{UNINSTALL}\Lantun");
-            if points_here(&entry, "InstallLocation") {
-                user.delete_subkey_all(&entry)?;
+            if points_here(&owner, &entry, "InstallLocation") {
+                owner.delete_subkey_all(&entry)?;
             }
             for scheme in SCHEMES {
-                if points_here(&format!(r"{CLASSES}\{scheme}\shell\open\command"), "") {
-                    user.delete_subkey_all(format!(r"{CLASSES}\{scheme}"))?;
+                if points_here(&owner, &format!(r"{CLASSES}\{scheme}\shell\open\command"), "") {
+                    owner.delete_subkey_all(format!(r"{CLASSES}\{scheme}"))?;
                 }
             }
-            if points_here(RUN, "Lantun") {
+            if points_here(&user, RUN, "Lantun") {
                 user.open_subkey_with_flags(RUN, KEY_SET_VALUE)?.delete_value("Lantun")?;
             }
             Ok(())
@@ -243,7 +322,10 @@ mod real {
 }
 
 #[cfg(windows)]
-pub use real::{desktop, installed, start_menu, upstream};
+pub use real::{
+    common_start_menu, desktop, elevated, explorer, installed, local_data, program_files,
+    public_desktop, retire, run_as_admin, start_menu, upstream,
+};
 
 #[cfg(test)]
 mod tests {

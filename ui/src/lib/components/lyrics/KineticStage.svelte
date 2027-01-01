@@ -667,12 +667,11 @@
 		untrack(() => wake());
 	});
 
-	// The translation at the foot does not just appear: it is carried in from the side with a
-	// shutter smear that resolves as it lands, like every other line on the stage.
+	// The translation at the foot fades in out of a slight blur and stays where it is.
 	const glossIn = (_: Element, { calm }: { calm: boolean }) => ({
 		duration: calm ? 0 : 340,
 		easing: (t: number) => 1 - Math.pow(1 - t, 3),
-		css: (t: number) => `opacity:${t};translate:${(1 - t) * -3}em 0;filter:blur(${(1 - t) * 0.12}em)`
+		css: (t: number) => `opacity:${t};filter:blur(${(1 - t) * 0.25}em)`
 	});
 </script>
 

@@ -2,6 +2,39 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 3.101.1433 (2027-01-01)
+
+**One installer that asks first, a gamelan hello, and lyrics controls back in kinetic mode**
+
+### Highlights
+- Updates stop at what's new now: pick Update now or Maybe later.
+- Lantun says hi with a short gamelan phrase when it opens. Turn it off in Settings.
+- LantunSetup can install for everyone on the PC. Windows asks for your OK first; say no and nothing changes.
+- The installer plays a note per step, and its duck, dice and marbles can be picked up.
+- The duck also turns up when your queue is empty or you're offline.
+- Fixed: you can change the lyrics source, translation and karaoke again while kinetic lyrics are on.
+- Fixed: no more dark band behind translations, no more clipped lyric tooltip on the island, and a softer hover light.
+- Windows has one installer only now, LantunSetup. Still on the old .msi? Uninstall it in Windows first.
+
+### Sorotan
+- Update sekarang berhenti dulu di halaman yang baru: pilih Perbarui sekarang atau Nanti aja.
+- Lantun nyapa pakai satu frase gamelan pendek pas dibuka. Bisa dimatiin di Settings.
+- LantunSetup bisa masang buat semua orang di PC. Windows minta izinmu dulu; kalau ditolak, nggak ada yang berubah.
+- Installernya bunyi satu nada tiap langkah, terus bebek, dadu, sama kelerengnya bisa diangkat.
+- Bebeknya juga nongol pas antrean kosong atau lagi offline.
+- Dibenerin: sumber lirik, terjemahan, dan karaoke bisa diganti lagi pas lirik kinetik nyala.
+- Dibenerin: pita gelap di belakang terjemahan hilang, tooltip lirik di island nggak kepotong lagi, kilau hover lebih kalem.
+- Windows sekarang cuma punya satu installer, LantunSetup. Masih pakai .msi lama? Copot dulu lewat Windows.
+
+### Aplikasi dan lirik
+- Sumber lirik yang belum tersimpan tidak lagi tampil "Unreachable" saat offline.
+- Daftar "What's new" di installer tidak meluber lagi.
+
+### Untuk kontributor
+- NSIS dan MSI tidak dibangun lagi: `scripts/build.mjs [--setup]`, `latest.json` hanya berisi LantunSetup.
+- `src-tauri/sounds/buka.wav` dibuat dari synth di `installer/ui/index.html`.
+- `ui/src/lib/components/shell/Toy.svelte` (bebek yang bisa ditarik).
+
 ## 3.101.1235 (2027-01-01)
 
 **Kinetic lyrics fill the screen, lyrics on the progress bar, and a lighter island**

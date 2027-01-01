@@ -16,6 +16,31 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '3.101.1433',
+		date: '2027-01-01',
+		body: `Build 3.101.1433
+
+**One installer that asks first, a gamelan hello, lyrics controls back in kinetic mode**
+
+- Windows updates stop at what's new: pick Update now or Maybe later.
+- A short gamelan phrase plays when Lantun opens. Turn it off in Settings.
+- LantunSetup can install for everyone on the PC; Windows asks for your OK first.
+- The installer plays a note per step, and its objects can be picked up. The duck also shows up on an empty queue or offline.
+- Fixed: change lyrics source, translation and karaoke while kinetic lyrics are on.
+- Fixed: the dark band behind translations, the clipped island tooltip, the strong hover light.
+- Windows ships LantunSetup only. Still on the old .msi? Uninstall it first.
+
+**Bahasa Indonesia**
+
+- Update berhenti dulu di halaman yang baru: Perbarui sekarang atau Nanti aja.
+- Ada bunyi gamelan pendek pas Lantun dibuka. Bisa dimatiin di Settings.
+- LantunSetup bisa masang buat semua orang di PC; Windows minta izinmu dulu.
+- Installernya bunyi tiap langkah dan bendanya bisa diangkat. Bebeknya juga nongol pas antrean kosong atau offline.
+- Dibenerin: sumber lirik, terjemahan, dan karaoke bisa diganti pas lirik kinetik nyala.
+- Dibenerin: pita gelap di belakang terjemahan, tooltip island kepotong, kilau hover kelewat terang.
+- Windows cuma LantunSetup sekarang. Masih pakai .msi lama? Copot dulu.`
+	},
+	{
 		version: '3.101.1235',
 		date: '2027-01-01',
 		body: `Build 3.101.1235

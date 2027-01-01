@@ -87,6 +87,69 @@ impl Setup {
         }
     }
 
+    /// Where an install for every account goes. Not typed by anyone: only admins can write there,
+    /// so nobody can swap the files other accounts run.
+    fn shared_dir(&self) -> PathBuf {
+        match &self.sandbox {
+            Some(root) => system::Sandbox(root.clone()).program_files().join("Lantun"),
+            #[cfg(windows)]
+            None => system::program_files()
+                .unwrap_or_else(|_| r"C:\Program Files".into())
+                .join("Lantun"),
+            #[cfg(not(windows))]
+            None => PathBuf::new(),
+        }
+    }
+
+    fn needs_admin(&self, order: &Order) -> bool {
+        if order.job == "install" {
+            return order.all;
+        }
+        self.installed().is_some_and(|i| i.machine && !i.msi)
+    }
+
+    /// Ask Windows for admin and let that copy do the job, from its own window. `false` means this
+    /// process can carry on itself; "admin" that the person said no.
+    fn hand_over(&self, order: &Order) -> Result<bool, String> {
+        if self.sandbox.is_some() {
+            // a try-out never asks Windows; LANTUN_SETUP_UAC=deny plays the "no"
+            return match std::env::var("LANTUN_SETUP_UAC").as_deref() {
+                Ok("deny") => Err("admin".into()),
+                _ => Ok(false),
+            };
+        }
+        #[cfg(windows)]
+        if !system::elevated() {
+            let mut exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            // the temp copy can be swapped by anyone: removing starts the admin run from the
+            // uninstaller in Program Files instead
+            if matches!(order.job.as_str(), "save" | "wipe") && arg("--from").is_some() {
+                let kept = self.installed().and_then(|i| i.location);
+                if let Some(kept) =
+                    kept.map(|d| d.join(engine::UNINSTALLER)).filter(|k| k.is_file())
+                {
+                    exe = kept;
+                }
+            }
+            let lang = if order.lang == "id" { "id" } else { "en" };
+            // only words from this file go on the command line
+            let job = JOBS.iter().find(|j| **j == order.job).ok_or("job")?;
+            let mut args = format!("--go {job} --lang {lang}");
+            for (add, word) in [
+                (flag("/UPDATE") || flag("--update"), " /UPDATE"),
+                (!order.desktop, " --no-desktop"),
+                (!order.menu, " --no-menu"),
+                (order.quiet, " --quiet"),
+            ] {
+                if add {
+                    args.push_str(word);
+                }
+            }
+            return if system::run_as_admin(&exe, &args) { Ok(true) } else { Err("admin".into()) };
+        }
+        Ok(false)
+    }
+
     fn log_path(&self) -> PathBuf {
         match &self.sandbox {
             Some(root) => root.join("setup.log"),
@@ -94,34 +157,40 @@ impl Setup {
         }
     }
 
-    fn layout(&self, install: PathBuf) -> Result<Layout, String> {
+    fn layout(&self, install: PathBuf, machine: bool) -> Result<Layout, String> {
         // the profile and the folder it was copied from, unless that one is still Limusic's
         let data = |roaming: PathBuf, local: PathBuf, old: bool| {
             let ids = if old { &[PROFILE, OLD_PROFILE][..] } else { &[PROFILE] };
             ids.iter().flat_map(|id| [roaming.join(id), local.join(id)]).collect()
         };
         Ok(match &self.sandbox {
-            Some(root) => Layout {
-                install,
-                data: data(root.join("Roaming"), root.join("Local"), true),
-                start_menu: root.join("StartMenu"),
-                desktop: root.join("Desktop"),
-            },
-            None => Layout {
-                install,
-                #[cfg(windows)]
-                data: data(var("APPDATA"), var("LOCALAPPDATA"), !system::upstream()),
-                #[cfg(not(windows))]
-                data: Vec::new(),
-                #[cfg(windows)]
-                start_menu: system::start_menu().map_err(|e| e.to_string())?,
-                #[cfg(windows)]
-                desktop: system::desktop().map_err(|e| e.to_string())?,
-                #[cfg(not(windows))]
-                start_menu: PathBuf::new(),
-                #[cfg(not(windows))]
-                desktop: PathBuf::new(),
-            },
+            Some(root) => {
+                let shared = if machine { "Public" } else { "" };
+                Layout {
+                    install,
+                    data: data(root.join("Roaming"), root.join("Local"), true),
+                    start_menu: root.join(shared).join("StartMenu"),
+                    desktop: root.join(shared).join("Desktop"),
+                }
+            }
+            #[cfg(windows)]
+            None => {
+                let (start_menu, desktop) = if machine {
+                    (system::common_start_menu(), system::public_desktop())
+                } else {
+                    (system::start_menu(), system::desktop())
+                };
+                Layout {
+                    install,
+                    // shortcut: a wipe clears the profile of the account that runs it. When a
+                    // standard account borrows another's admin password, its own profile stays.
+                    data: data(var("APPDATA"), var("LOCALAPPDATA"), !system::upstream()),
+                    start_menu: start_menu.map_err(|e| e.to_string())?,
+                    desktop: desktop.map_err(|e| e.to_string())?,
+                }
+            }
+            #[cfg(not(windows))]
+            None => return Err("Windows only".into()),
         })
     }
 
@@ -210,6 +279,7 @@ struct Size {
 #[derive(Serialize)]
 struct Dirs {
     me: String,
+    all: String,
     log: String,
 }
 
@@ -219,8 +289,14 @@ struct Pc {
     /// Started to remove Lantun (`--uninstall`).
     uninstall: bool,
     /// Started by the app's updater (`/UPDATE` is what Tauri's updater passes to an installer):
-    /// no questions, just the progress, then Lantun again.
+    /// what's new with "update" or "later", and Lantun again either way.
     update: bool,
+    /// The job an admin run was started for, and the choices made before Windows was asked.
+    go: Option<String>,
+    lang: Option<String>,
+    desktop: bool,
+    menu: bool,
+    quiet: bool,
     /// The folder everything happens in, when this is a try-out.
     sandbox: Option<String>,
     dirs: Dirs,
@@ -243,9 +319,17 @@ fn look(setup: tauri::State<Setup>) -> Pc {
         size,
         uninstall: flag("--uninstall"),
         update: flag("/UPDATE") || flag("--update"),
+        // without admin `--go` means nothing, so a shortcut or a script can't start a job unasked
+        go: arg("--go")
+            .filter(|j| JOBS.contains(&j.as_str()) && (setup.sandbox.is_some() || is_admin())),
+        lang: arg("--lang"),
+        desktop: !flag("--no-desktop"),
+        menu: !flag("--no-menu"),
+        quiet: flag("--quiet"),
         sandbox: setup.sandbox.as_ref().map(|p| p.display().to_string()),
         dirs: Dirs {
             me: setup.default_dir().display().to_string(),
+            all: setup.shared_dir().display().to_string(),
             log: setup.log_path().display().to_string(),
         },
     }
@@ -258,6 +342,20 @@ struct Order {
     dir: String,
     desktop: bool,
     menu: bool,
+    /// For every account on this PC (install only; other jobs follow what is there).
+    all: bool,
+    /// The page's language and whether it was muted, for the admin run's window.
+    lang: String,
+    quiet: bool,
+}
+
+const JOBS: [&str; 6] = ["install", "update", "repair", "back", "save", "wipe"];
+
+fn is_admin() -> bool {
+    #[cfg(windows)]
+    return system::elevated();
+    #[cfg(not(windows))]
+    false
 }
 
 #[derive(Serialize, Clone)]
@@ -272,20 +370,22 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
     if !removing && found.as_ref().is_some_and(|i| i.msi) {
         return Err("msi".into());
     }
+    let machine = setup.needs_admin(order);
     // an uninstaller with no registry entry left still knows which folder it came from
     let existing = found
         .and_then(|i| i.location)
         .or_else(|| arg("--from").filter(|_| removing).map(PathBuf::from));
     let target = match (&existing, order.job.as_str()) {
         (Some(dir), _) if order.job != "install" => dir.clone(),
+        (_, "install") if machine => setup.shared_dir(),
         (_, "install") => setup.chosen(&order.dir)?,
         _ => setup.default_dir(),
     };
-    let layout = setup.layout(target)?;
+    let layout = setup.layout(target, machine)?;
     let system: Box<dyn engine::System> = match &setup.sandbox {
         Some(root) => Box::new(system::Sandbox(root.clone())),
         #[cfg(windows)]
-        None => Box::new(system::Real),
+        None => Box::new(system::Real { machine }),
         #[cfg(not(windows))]
         None => return Err("Windows only".into()),
     };
@@ -339,21 +439,37 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
         let code = e.code();
         setup.log(&format!("stopped: {code}"));
         code
-    })
+    })?;
+    // an admin removal runs from inside the folder it empties
+    #[cfg(windows)]
+    if removing && machine && setup.sandbox.is_none() {
+        if let Ok(me) = std::env::current_exe() {
+            if me.parent() == Some(layout.install.as_path()) {
+                system::retire(&me, &layout.install);
+            }
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
-async fn apply(app: tauri::AppHandle, order: Order) -> Result<(), String> {
+async fn apply(app: tauri::AppHandle, order: Order) -> Result<bool, String> {
     let setup = app.state::<Setup>();
     if setup.busy.swap(true, Ordering::SeqCst) {
         return Err("busy".into());
     }
     setup.cancel.store(false, Ordering::SeqCst);
     let handle = app.clone();
+    // `true`: an admin copy took the job over, and this window is done
     let done = tauri::async_runtime::spawn_blocking(move || {
-        work(&handle.state::<Setup>(), &order, &|step| {
+        let setup = handle.state::<Setup>();
+        if setup.needs_admin(&order) && setup.hand_over(&order)? {
+            return Ok(true);
+        }
+        work(&setup, &order, &|step| {
             let _ = handle.emit("setup", step);
         })
+        .map(|()| false)
     })
     .await;
     app.state::<Setup>().busy.store(false, Ordering::SeqCst);
@@ -373,7 +489,16 @@ fn launch(setup: tauri::State<Setup>) {
         setup.log("sandbox: Lantun is not started, it would use your real profile");
         return;
     }
-    let _ = std::process::Command::new(dir.join(engine::APP_EXE)).spawn();
+    let exe = dir.join(engine::APP_EXE);
+    // from an admin setup Lantun would start as admin too: the desktop's Explorer starts it instead
+    #[cfg(windows)]
+    if system::elevated() {
+        if let Ok(explorer) = system::explorer() {
+            let _ = std::process::Command::new(explorer).arg(exe).spawn();
+        }
+        return;
+    }
+    let _ = std::process::Command::new(exe).spawn();
 }
 
 /// The GitHub link in the header. Only a plain github.com address is handed to Windows.
@@ -384,9 +509,12 @@ fn is_repo(url: &str) -> bool {
 
 #[tauri::command]
 fn open_repo(url: String) {
-    if is_repo(&url) {
-        let _ = std::process::Command::new("explorer").arg(url).spawn();
+    #[cfg(windows)]
+    if let (true, Ok(explorer)) = (is_repo(&url), system::explorer()) {
+        let _ = std::process::Command::new(explorer).arg(url).spawn();
     }
+    #[cfg(not(windows))]
+    let _ = url;
 }
 
 /// The installed uninstaller can't delete itself: it carries on from a copy in the temp folder.
@@ -394,6 +522,10 @@ fn moved_to_temp(sandbox: Option<&Path>) -> bool {
     let Ok(me) = std::env::current_exe() else { return false };
     // also when double-clicked with no flag: uninstall.exe only ever uninstalls
     if me.file_name().is_none_or(|n| !n.eq_ignore_ascii_case(engine::UNINSTALLER)) {
+        return false;
+    }
+    // an admin run stays in Program Files: a copy in temp could be swapped before it starts
+    if flag("--go") && is_admin() {
         return false;
     }
     let copy = std::env::temp_dir().join("lantun-uninstall.exe");
@@ -413,13 +545,25 @@ fn moved_to_temp(sandbox: Option<&Path>) -> bool {
 }
 
 /// Held while this setup runs: a second one would clear the first one's staging folder.
+/// `patient`: the admin copy waits for the window that started it to close.
 #[cfg(windows)]
-fn only_one() -> bool {
-    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+fn only_one(patient: bool) -> bool {
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
     use windows::Win32::System::Threading::CreateMutexW;
-    // the handle is never closed: it lasts as long as the process
-    let made = unsafe { CreateMutexW(None, false, windows::core::w!("LantunSetup")) };
-    made.is_ok() && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS
+    for _ in 0..if patient { 50 } else { 1 } {
+        // the winning handle is never closed: it lasts as long as the process
+        match unsafe { CreateMutexW(None, false, windows::core::w!("LantunSetup")) } {
+            Ok(held) if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS => {
+                let _ = unsafe { CloseHandle(held) };
+            }
+            Ok(_) => return true,
+            Err(_) => {}
+        }
+        if patient {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+    false
 }
 
 fn main() {
@@ -437,8 +581,21 @@ fn main() {
     }
     // after the move: the copy must not find the original still holding it
     #[cfg(windows)]
-    if sandbox.is_none() && !only_one() {
+    if sandbox.is_none() && !only_one(flag("--go")) {
         return;
+    }
+    // running as admin, the person's own variables must not steer the WebView
+    #[cfg(windows)]
+    if sandbox.is_none() && system::elevated() {
+        for (name, _) in std::env::vars_os() {
+            if name.to_string_lossy().to_uppercase().starts_with("WEBVIEW2_") {
+                std::env::remove_var(name);
+            }
+        }
+        // and its own profile: the window that asked for admin may still hold the usual one
+        if let Ok(local) = system::local_data() {
+            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", local.join("com.lantun.setup-admin"));
+        }
     }
     if let Some(root) = &sandbox {
         if let Err(e) = claim(root) {
@@ -457,9 +614,20 @@ fn main() {
                     busy: AtomicBool::new(false),
                     cancel: AtomicBool::new(false),
                 };
-                let order =
-                    Order { job: "save".into(), dir: String::new(), desktop: false, menu: false };
-                nowebview::Screen::Remove(Box::new(move || work(&setup, &order, &|_| {}).is_ok()))
+                let order = Order {
+                    job: "save".into(),
+                    dir: String::new(),
+                    desktop: false,
+                    menu: false,
+                    all: false,
+                    lang: arg("--lang").unwrap_or_default(),
+                    quiet: true,
+                };
+                nowebview::Screen::Remove(Box::new(move || {
+                    // handed to an admin copy, that one does the removing
+                    let handed = setup.needs_admin(&order) && setup.hand_over(&order) != Ok(false);
+                    !handed && work(&setup, &order, &|_| {}).is_ok()
+                }))
             } else {
                 nowebview::Screen::Setup
             };
@@ -471,14 +639,17 @@ fn main() {
         }
     }
     let mut context = tauri::generate_context!();
+    // the opening notes sound before anyone has clicked. One window, so nothing else must match these
+    let mut browser = String::from(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required",
+    );
     // a try-out window can be driven by a test (webdriver-style); the real setup never opens a port
     if let (Some(_), Some(port)) =
         (&sandbox, std::env::var("LANTUN_SETUP_PORT").ok().and_then(|p| p.parse::<u16>().ok()))
     {
-        context.config_mut().app.windows[0].additional_browser_args = Some(format!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-        ));
+        browser.push_str(&format!(" --remote-debugging-port={port}"));
     }
+    context.config_mut().app.windows[0].additional_browser_args = Some(browser);
     tauri::Builder::default()
         .manage(Setup { sandbox, busy: AtomicBool::new(false), cancel: AtomicBool::new(false) })
         // closing mid-way would leave the job half done

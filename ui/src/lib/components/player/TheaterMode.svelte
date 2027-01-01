@@ -741,7 +741,9 @@
 				</div>
 			{/if}
 
-			{#if lyricsShown && !kineticOn}
+			<!-- Under the kinetic stage the list is hidden but stays mounted: its footer (source,
+			     translation, karaoke) is the only way to change the lyrics, and it sits in the header. -->
+			{#if lyricsShown || kineticOn}
 				<div
 					bind:this={lyricsCol}
 					data-reveal="2"
@@ -749,7 +751,7 @@
 					data-theater-lyrics
 					class="min-h-0 min-w-0 flex-col overflow-hidden 2xl:[&_[data-line]]:text-[2.25em] {centered
 						? 'flex-1 [&_.mx-auto]:max-w-4xl xl:[&_[data-line]]:text-[2.25em]'
-						: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics
+						: 'flex-[1.2]'} [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden {noLyrics || kineticOn
 						? 'hidden'
 						: 'flex'}"
 					style="padding-block:0 {roomFree ? headerH : `${dockClear + 16}px`}"

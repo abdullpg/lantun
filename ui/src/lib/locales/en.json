@@ -1046,6 +1046,8 @@
 			"track_notifications_hint": "Show a notification when a new song starts while Lantun is in the background.",
 			"track_notifications_focused": "Also while using Lantun",
 			"track_notifications_focused_hint": "Also show a notification when the next song starts on its own while Lantun is the active window. Songs you pick yourself never show one.",
+			"open_sound": "Opening sound",
+			"open_sound_hint": "A short gamelan phrase when Lantun opens.",
 			"start_minimized": "Launch to tray on startup",
 			"start_minimized_hint": "When Lantun starts with your system, it stays in the tray until you open it. Opening it yourself always shows the window.",
 			"system_titlebar": "Use system title bar",

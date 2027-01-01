@@ -846,6 +846,11 @@
 		await api.setSetting('shuffle_whole_queue', settings.shuffle_whole_queue);
 	}
 
+	async function setOpenSound(on: boolean) {
+		settings.open_sound = on ? 'true' : 'false';
+		await api.setSetting('open_sound', settings.open_sound);
+	}
+
 	async function setUpdateBanner(on: boolean) {
 		settings.update_banner = on ? 'true' : 'false';
 		await api.setSetting('update_banner', settings.update_banner);
@@ -1559,6 +1564,13 @@
 										control: startMinimizedSwitch
 									})}
 								{/if}
+								{#if navigator.userAgent.includes('Windows')}
+									{@render row({
+										title: t('settings.general.open_sound'),
+										desc: t('settings.general.open_sound_hint'),
+										control: openSoundSwitch
+									})}
+								{/if}
 								{#if !systemTitlebarFixed}
 									{@render row({
 										title: t('settings.general.system_titlebar'),
@@ -1855,6 +1867,7 @@
 	/>{/snippet}
 {#snippet playOnStartSwitch()}<Switch checked={playOnStartOn} onCheckedChange={setPlayOnStart} />{/snippet}
 {#snippet autostartSwitch()}<Switch checked={autostartOn} onCheckedChange={setAutostart} />{/snippet}
+{#snippet openSoundSwitch()}<Switch checked={settings.open_sound !== 'false'} onCheckedChange={setOpenSound} />{/snippet}
 {#snippet startMinimizedSwitch()}<Switch checked={startMinimizedOn} onCheckedChange={setStartMinimized} />{/snippet}
 {#snippet backupExportButton()}<Button
 		variant="outline"

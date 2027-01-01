@@ -173,7 +173,29 @@ pub async fn show_main(state: St<'_>, window: tauri::WebviewWindow) -> Result<bo
     window.unminimize().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;
     crate::tray::set_main_visible(window.app_handle(), true);
+    #[cfg(windows)]
+    if state.db.get_setting("open_sound").as_deref() != Some("false") {
+        hello();
+    }
     Ok(true)
+}
+
+/// A short gamelan phrase as the window first appears. Windows plays it, not the page: a page can't
+/// sound before a click, and loosening that would have to be done for every window alike.
+#[cfg(windows)]
+fn hello() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows::core::PCWSTR;
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+    /// Made by the installer's own synth (`installer/ui/index.html`, `buka`).
+    static SOUND: &[u8] = include_bytes!("../../sounds/buka.wav");
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.swap(true, Ordering::Relaxed) {
+        // with SND_MEMORY the "name" is the file itself, which has to outlive the playing
+        let _ = unsafe {
+            PlaySoundW(PCWSTR(SOUND.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT)
+        };
+    }
 }
 
 /// The window, for the loading screen in `app.html`, long before the UI is mounted: no

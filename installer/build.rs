@@ -15,6 +15,10 @@ fn app_version() {
 
 fn main() {
     app_version();
+    // this exe can run as admin out of Downloads: take DLLs from System32, never from beside it
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    }
     // only these commands can be called from the page
     // a clean PC has no Visual C++ runtime, and the setup must start on it
     let windows = tauri_build::WindowsAttributes::new().static_vc_runtime(true);

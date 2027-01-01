@@ -377,15 +377,11 @@ jobs:
 
       - name: Build
         shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           # Built here, with beforeBuildCommand emptied: left on, tauri runs it from website/ on CI.
           (cd ui && pnpm build)
-          sign=false
-          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && sign=true
-          tauri build --config "{\"build\":{\"beforeBuildCommand\":\"\"},\"bundle\":{\"createUpdaterArtifacts\":$sign}}"
+          # The app only: Windows ships one installer, our own, packed below.
+          tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
 
       # A warning, not a gate: an import that changed on purpose must not hold a release back.
       - name: Import table check
@@ -414,8 +410,6 @@ jobs:
           if-no-files-found: error
           path: |
             target/release/bundle/lantun-setup/*.exe
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/msi/*.msi
             target/release/bundle/latest.json
 
   macos:
@@ -716,8 +710,8 @@ jobs:
             dmg=''
             printf '\n**macOS:** no `.dmg` this time, its build hit a snag. / `.dmg` belum ada di rilis ini, build-nya gagal.\n' >> notes.md
           fi
-          printf '\n**Install:** Windows `LantunSetup_*.exe`, our own installer (`-setup.exe`/`.msi` also work)%s. Not code signed, so expect a warning. Linux is on pause.\n' "$dmg" >> notes.md
-          printf '**Pasang:** Windows `LantunSetup_*.exe`, installer buatan sendiri (`-setup.exe`/`.msi` juga bisa)%s. Belum ditandatangani, jadi bakal ada peringatan. Linux istirahat dulu.\n' "$dmg" >> notes.md
+          printf '\n**Install:** Windows `LantunSetup_*.exe`, our own installer%s. Not code signed, so expect a warning. Linux is on pause.\n' "$dmg" >> notes.md
+          printf '**Pasang:** Windows `LantunSetup_*.exe`, installer buatan sendiri%s. Belum ditandatangani, jadi bakal ada peringatan. Linux istirahat dulu.\n' "$dmg" >> notes.md
           mapfile -t files < <(find dist -type f)
           # A second attempt (the Mac asked for again) adds its files and rewrites the note.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

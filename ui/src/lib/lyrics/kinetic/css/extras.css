@@ -56,23 +56,26 @@
 .kx-asides span.kx-hit {
 	opacity: 1;
 }
-/* What the line means: one bar along the bottom, the same in every look, so the eye knows where to
-   find it. Its own dark ground keeps it readable over paper, a photograph or a field of colour. */
+/* What the line means: at the foot, just above the controls, the same place in every look. No
+   ground of its own (a dark bar read as a stripe over pale fields): the look's ink, ringed in the
+   colour of its field. */
 .kx-foot {
 	position: absolute;
 	right: var(--kx-right, 0px);
 	bottom: var(--kx-bottom, 0px);
 	left: 0;
-	padding: 5cqh 8% 4.5cqh;
+	padding: 0 8% 1cqh;
 	text-align: center;
-	background: linear-gradient(to top, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.35) 55%, transparent);
 }
 .kx-gloss {
 	margin: 0;
 	text-wrap: balance;
 	font: 600 min(1.7cqw, 3cqh) / 1.35 'Kx Grot', sans-serif;
-	color: #f8fafc;
-	text-shadow: 0 0.05em 0.3em rgb(0 0 0 / 0.75);
+	color: var(--kx-ink, var(--foreground));
+	text-shadow:
+		0 0 0.2em var(--kx-bg, var(--background)),
+		0 0 0.5em var(--kx-bg, var(--background)),
+		0 0 1.2em var(--kx-bg, var(--background));
 }
 /* The blurred flower in the foreground ducks under the translation. */
 .kx-stage[data-foot] .kx .kx-near {
