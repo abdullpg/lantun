@@ -386,7 +386,6 @@ jobs:
           sign=false
           [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && sign=true
           tauri build --config "{\"build\":{\"beforeBuildCommand\":\"\"},\"bundle\":{\"createUpdaterArtifacts\":$sign}}"
-          if [ "$sign" = true ]; then node scripts/latest-json.mjs; fi
 
       # A warning, not a gate: an import that changed on purpose must not hold a release back.
       - name: Import table check
@@ -394,10 +393,20 @@ jobs:
         shell: pwsh
         run: ./scripts/windows/check-imports.ps1 -Exe target/release/lantun.exe
 
-      # Our own installer, packed around the app that was just built.
+      # Our own installer, packed around the app that was just built. The in-app updater runs it
+      # too, so it is signed and latest.json is written after it.
       - name: LantunSetup
         shell: bash
-        run: node scripts/build.mjs --setup
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          node scripts/build.mjs --setup
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+            tauri signer sign --app-version "$version" "target/release/bundle/lantun-setup/LantunSetup_${version}_x64.exe"
+            node scripts/latest-json.mjs
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

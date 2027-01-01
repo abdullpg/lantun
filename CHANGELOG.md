@@ -2,7 +2,7 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## 3.101.1135 (2027-01-01)
+## 3.101.1235 (2027-01-01)
 
 **Kinetic lyrics fill the screen, lyrics on the progress bar, and a lighter island**
 
@@ -14,6 +14,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - The resting island redraws half as often.
 - The Space style now visibly curves.
 - Fixed: blank covers after the rename, lyrics twitching after an animation, blur popping back while you scroll.
+- In-app updates on Windows now run LantunSetup, our own installer, and reopen the app by themselves.
 
 ### Sorotan
 - Tiap gaya lirik kinetik pakai latarnya sendiri lagi dan penuh selayar. Nggak ada lagi kartu, pita gelap, atau huruf buram.
@@ -23,6 +24,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Island yang lagi tidur sekarang gambar ulangnya setengahnya saja.
 - Gaya Angkasa sekarang kelihatan belok-belok.
 - Dibenerin: sampul kosong habis ganti nama, lirik geser dikit habis animasi, blur muncul-hilang pas di-scroll.
+- Update dari dalam aplikasi di Windows sekarang lewat LantunSetup, installer buatan sendiri, dan Lantun kebuka lagi sendiri.
 
 ### Teater dan lirik
 - Mesin lirik kinetik dikembalikan ke versi 2.2912.230122, lalu diperbaiki di atasnya.

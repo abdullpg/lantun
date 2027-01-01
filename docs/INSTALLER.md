@@ -5,8 +5,9 @@
 - **LantunSetup** (`installer/`), installer sendiri dalam Rust, ikut rilis sejak 3.101.724 dan
   jadi unduhan utama. Bisa memasang, memperbarui, memperbaiki, turun versi, dan mencopot; diuji di
   sandbox, baru mulai dipakai di PC sungguhan.
-- Installer bawaan Tauri (NSIS `-setup.exe` dan `.msi`) tetap ikut rilis, dan **update otomatis
-  masih memakai NSIS** sampai LantunSetup terbukti di PC sungguhan.
+- **Update otomatis memakai LantunSetup** (diberi `/UPDATE`: tanpa tanya, ganti berkas, buka
+  Lantun lagi). Pemasangan dari `.msi` tetap diperbarui dengan `.msi`. Installer bawaan Tauri (NSIS
+  `-setup.exe` dan `.msi`) tetap ikut rilis.
 
 ## Mencobanya tanpa menyentuh PC
 

@@ -16,9 +16,9 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
-		version: '3.101.1135',
+		version: '3.101.1235',
 		date: '2027-01-01',
-		body: `Build 3.101.1135
+		body: `Build 3.101.1235
 
 **Full-screen kinetic lyrics, lyrics on the progress bar, lighter island**
 
@@ -27,6 +27,7 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 - The style picker shows a real preview of every style.
 - A thin light follows your mouse over panels and cards. The resting island redraws half as often.
 - Fixed: blank covers after the rename, lyrics twitching after an animation, blur popping back while scrolling.
+- Windows updates now run LantunSetup, our own installer, which reopens the app when it's done.
 
 **Bahasa Indonesia**
 
@@ -34,7 +35,8 @@ export const FORK_CHANGELOG: ReleaseNote[] = [
 - Sorot progress bar buat baca lirik di detik itu. Reff atau yang paling sering diulang warnanya beda.
 - Pilihan gaya ada pratinjaunya.
 - Ada kilau tipis yang ngikutin mouse. Island yang lagi tidur lebih hemat.
-- Dibenerin: sampul kosong habis ganti nama, lirik geser dikit habis animasi, blur muncul-hilang pas di-scroll.`
+- Dibenerin: sampul kosong habis ganti nama, lirik geser dikit habis animasi, blur muncul-hilang pas di-scroll.
+- Update di Windows sekarang lewat LantunSetup, installer sendiri, dan aplikasinya kebuka lagi sendiri.`
 	},
 	{
 		version: '3.101.724',

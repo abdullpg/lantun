@@ -23,9 +23,10 @@ writeFileSync(
 			notes,
 			pub_date: new Date().toISOString(),
 			platforms: {
-				'windows-x86_64': entry('nsis', `Lantun_${version}_x64-setup.exe`),
+				// our own installer: the updater passes it /UPDATE, and it swaps the files and reopens
+				'windows-x86_64': entry('lantun-setup', `LantunSetup_${version}_x64.exe`),
 				// an app installed from the .msi asks for this one first; without it, it would be
-				// handed the NSIS setup and end up installed twice
+				// handed LantunSetup, which refuses to touch an .msi install
 				'windows-x86_64-msi': entry('msi', `Lantun_${version}_x64_en-US.msi`)
 			}
 		},
