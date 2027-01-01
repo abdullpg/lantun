@@ -3290,7 +3290,7 @@ dependencies = [
 
 [[package]]
 name = "innertube"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -3628,7 +3628,7 @@ dependencies = [
 
 [[package]]
 name = "karaoke"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "anyhow",
  "flacenc",
@@ -3740,7 +3740,7 @@ dependencies = [
 
 [[package]]
 name = "lantun-app"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "any_ascii",
  "anyhow",
@@ -4234,7 +4234,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "listen-protocol"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "serde",
  "serde_json",
@@ -5456,7 +5456,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "player"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "anyhow",
  "hound",
@@ -7382,7 +7382,7 @@ dependencies = [
 
 [[package]]
 name = "sync-server"
-version = "2.2912.230122"
+version = "3.101.724"
 dependencies = [
  "futures-util",
  "listen-protocol",

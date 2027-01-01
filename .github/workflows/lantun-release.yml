@@ -738,9 +738,10 @@ jobs:
           dmg=', macOS 15+ `.dmg`'
           if [ -z "$(find dist -name '*.dmg')" ]; then
             dmg=''
-            printf '\n**macOS:** `.dmg` belum tersedia untuk rilis ini karena ada kesalahan di sistem.\n' >> notes.md
+            printf '\n**macOS:** no `.dmg` this time, its build hit a snag. / `.dmg` belum ada di rilis ini, build-nya gagal.\n' >> notes.md
           fi
-          printf '\nPasang: Windows `-setup.exe`/`.msi`%s. Installer belum ditandatangani. Linux dihentikan sementara.\n' "$dmg" >> notes.md
+          printf '\n**Install:** Windows `-setup.exe`/`.msi`%s. Not signed, so expect a warning. Linux is on pause.\n' "$dmg" >> notes.md
+          printf '**Pasang:** Windows `-setup.exe`/`.msi`%s. Belum ditandatangani, jadi bakal ada peringatan. Linux istirahat dulu.\n' "$dmg" >> notes.md
           mapfile -t files < <(find dist -type f)
           # A second attempt (the Mac asked for again) adds its files and rewrites the note.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

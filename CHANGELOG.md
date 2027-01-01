@@ -2,17 +2,13 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
-## Belum dirilis
+## 3.101.724 (2027-01-01)
 
-**Warna dari sampul, mesin Tauri dan Svelte yang lebih baru, dan sederet bug yang dibereskan**
+**Big Update: new logo, cover colours, newer Tauri and Svelte, and a pile of bugs squashed**
 
-### Sorotan
-- Logo baru yang hidup, buka aplikasinya berasa nonton kartun.
-- Warnanya sekarang ikut sampul lagu.
-- Bar tempel jadi kaca bening, tombol dan chip membulat.
-- Kartu masuknya mulus, ada blur gerak dikit.
-- Setumpuk bug udah dibasmi.
-- Update diunduh diam-diam, tinggal pasang kapan mau.
+The front number jumped to 3 because this one's big. Versions now read `<big>.<month+day>.<hour+minute>` (3.101.724 = 1 January, 07:24).
+
+Angka depan naik ke 3 karena ini update besar. Mulai rilis ini nomornya `<besar>.<bulan+tanggal>.<jam+menit>` (3.101.724 = 1 Januari 07:24), jadi tidak lagi terbaca turun versi.
 
 ### Highlights
 - A new logo that moves; opening the app feels like a little cartoon.
@@ -22,10 +18,20 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - A whole pile of bugs got squashed.
 - Updates download quietly; install them when you like.
 
+### Sorotan
+- Logo baru yang hidup, buka aplikasinya berasa nonton kartun.
+- Warnanya sekarang ikut sampul lagu.
+- Bar tempel jadi kaca bening, tombol dan chip membulat.
+- Kartu masuknya mulus, ada blur gerak dikit.
+- Setumpuk bug udah dibasmi.
+- Update diunduh diam-diam, tinggal pasang kapan mau.
+
 ### Teater dan lirik
 - Baris lirik yang baru naik sambil menajam (motion blur) di mode teater; mati kalau Motion atau Glass dimatikan.
 - Kata yang belum dinyanyikan lebih terbaca.
 - Ikon menu titik-tiga sama di semua layar, dan urutan tombol dock teater sama dengan Now Playing.
+- Lirik kinetik tidak lagi bergeser atau meredup saat kontrol muncul; dok, panel, dan tombol atas jadi kaca buram di atasnya.
+- **F1** menyembunyikan semuanya, termasuk jam.
 
 ### Halaman Audio
 - Knob dua arah (balance, bass, treble, gain) terisi dari tengah, dengan titik di posisi nol.
@@ -77,7 +83,7 @@ Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/
 - Svelte 5.64, Fontsource 6, tailwind-variants 4, `cargo update` untuk semua crate. Sintaks usang (`{@const}`, `class:`, `use:`) sudah dimigrasi.
 - `ui/code-sync.mjs`: `--include` bisa bertingkat dan diulang, blok terpotong tidak lagi menimpa berkas utuh.
 - Crate aplikasi bernama `lantun-app`; variabel lingkungan `LIMUSIC_*` jadi `LANTUN_*` (`lastfm.keys` lama masih terbaca).
-- LantunSetup, installer sendiri, sudah bisa memasang dan mencopot di sandbox; belum dipakai di rilis. Lihat `docs/INSTALLER.md`.
+- LantunSetup, installer sendiri, sudah bisa memasang dan mencopot di sandbox; belum dipakai di rilis. Isinya dipadatkan LZMA (sekitar 85 MB), dan `uninstall.exe` yang ditinggalkan hanya beberapa MB. `node scripts/build.mjs` sekalian membungkusnya. Lihat `docs/INSTALLER.md`.
 
 ## 2.2912.230122 (2026-12-29)
 

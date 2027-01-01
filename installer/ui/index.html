@@ -327,7 +327,7 @@ function compare() {
 
 // This build, and what the mockup pretends is already on the PC. Releases are compared by date.
 const [NOW] = DATA.history;
-const HAVE = { older: DATA.history[3], same: NOW, newer: { version: '2.101.80000', date: '2027-01-01' } };
+const HAVE = { older: DATA.history[3], same: NOW, newer: { version: '3.201.800', date: '2027-01-01' } };
 const page = () => FLOW[scene][step];
 const day = (d) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00'));
 

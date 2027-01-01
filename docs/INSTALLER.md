@@ -23,7 +23,7 @@ memakai profil asli.
 
 ## Kapan PC asli disentuh
 
-Hanya kalau ketiganya terpenuhi: build release, aplikasinya dikemas di dalam (`LANTUN_PAYLOAD`), dan
+Hanya kalau ketiganya terpenuhi: build release, aplikasinya ditempel di ujung exe (`--pack`), dan
 tanpa `--sandbox`. Selain itu selalu sandbox. `uninstall.exe` yang tertinggal di dalam sandbox tetap
 tahu dirinya di sandbox.
 
@@ -35,7 +35,8 @@ hanya membungkus ulang dari build terakhir.
 
 Manual: siapkan folder berisi `lantun.exe`, `libmpv-2.dll`, dan `vcruntime/`, jalankan
 `node installer/data.mjs`, lalu
-`LANTUN_PAYLOAD=<folder> cargo build --release --manifest-path installer/Cargo.toml`.
+`cargo build --release --manifest-path installer/Cargo.toml`, lalu
+`lantun-setup.exe --pack <folder> --out <berkas.exe>` (isinya dipadatkan LZMA dan ditempel di ujung).
 
 Versi diambil dari `src-tauri/tauri.conf.json`.
 

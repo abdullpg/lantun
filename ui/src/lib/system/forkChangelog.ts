@@ -16,6 +16,31 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '3.101.724',
+		date: '2027-01-01',
+		body: `Build 3.101.724
+
+**Big Update: new logo, cover colours, and a pile of bugs squashed**
+
+- A new logo that moves, a cartoon splash and a fresh loading sticker.
+- Colours follow your cover art. Pinned bars are clean glass, buttons went round, cards slide in with a bit of motion blur.
+- Theater: lyric lines sharpen as they rise, kinetic lyrics stay put when controls show up, controls are frosted glass, **F1** clears the screen.
+- Audio page tidied: two-way knobs fill from the middle, gain numbers match, meters read easier.
+- Windows updates download in the background, get signature-checked, then ask **Install and restart** or **Later**.
+- Your data is copied into Lantun's own folder on first launch (the old one is left alone). Keep that much disk space free.
+- Linux is on pause; Windows and macOS first.
+
+**Bahasa Indonesia**
+
+- Logo baru yang bergerak, layar pembuka ala kartun, dan indikator muat baru.
+- Warna mengikuti sampul lagu. Bar tempel jadi kaca, tombol dan chip membulat, kartu masuk dengan blur gerak tipis.
+- Teater: baris lirik naik sambil menajam, lirik kinetik diam di tempat saat kontrol muncul, kontrol jadi kaca buram, **F1** menyembunyikan semuanya.
+- Halaman Audio dirapikan: knob dua arah dari tengah, angka gain seragam, meter lebih jelas.
+- Update di Windows diunduh di latar, tanda tangannya dicek, lalu ditanya **Pasang dan Mulai Ulang** atau **Nanti**.
+- Data dipindahkan ke folder Lantun sendiri saat pertama dibuka (folder lama dibiarkan). Siapkan ruang disk sebesar data lama.
+- Linux dihentikan sementara; fokus Windows dan macOS dulu.`
+	},
+	{
 		version: '2.2912.230122',
 		date: '2026-12-29',
 		body: `Build 2.2912.230122

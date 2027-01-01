@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const target = join(root, 'target');
 const exe = join(target, 'release', process.platform === 'win32' ? 'LantunSetup.exe' : 'LantunSetup');
-const VERSIONS = { older: '2.2912.122751', same: null, newer: '2.101.80000', uninstall: null };
+const VERSIONS = { older: '2.2912.122751', same: null, newer: '3.201.800', uninstall: null };
 
 const scene = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'fresh';
 if (scene !== 'fresh' && !(scene in VERSIONS)) throw new Error(`unknown scene: ${scene}`);

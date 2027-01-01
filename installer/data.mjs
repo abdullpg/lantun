@@ -14,8 +14,8 @@ const changelog = read('CHANGELOG.md');
 const latest = changelog.split(/^## /m)[1];
 const bullets = (title) =>
 	(latest.split(`### ${title}\n`)[1] ?? '').split(/^###/m)[0].split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
-// Every release, newest first. Order in this file is release order: the version numbers are not
-// sortable (2.101.x, 1 January, is "smaller" than 2.2912.x, 29 December).
+// Every release, newest first. Order in this file is release order: before 3.101.724 the version
+// numbers were day-month, so 2.101.x would have sorted below 2.2912.x.
 const history = changelog.split(/^## /m).slice(1).flatMap((s) => {
 	const head = s.match(/^(\d\S+) \((\d{4}-\d\d-\d\d)\)/);
 	if (!head) return [];
