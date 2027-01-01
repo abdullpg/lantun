@@ -35,7 +35,10 @@ if (arg !== "--msi") {
 	mkdirSync(stage, { recursive: true });
 	cpSync(join(root, "target", "release", "lantun.exe"), join(stage, "lantun.exe"));
 	for (const name of ["libmpv-2.dll", "vcruntime"])
-		cpSync(join(root, "src-tauri", name), join(stage, name), { recursive: true });
+		cpSync(join(root, "src-tauri", name), join(stage, name), {
+			recursive: true,
+			filter: (from) => !from.endsWith(".gitkeep"),
+		});
 	run("node", [join(root, "installer", "data.mjs")]);
 	run("cargo", ["build", "--release", "--manifest-path", join(root, "installer", "Cargo.toml")], {
 		CARGO_TARGET_DIR: join(root, "target"),

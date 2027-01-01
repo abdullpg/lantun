@@ -34,8 +34,11 @@
 		RepeatIcon,
 		RepeatOne01Icon,
 		VolumeHighIcon,
-		VolumeMute02Icon
+		VolumeMute02Icon,
+		SmileIcon,
+		Video01Icon
 	} from '@hugeicons/core-free-icons';
+	import { slideMark } from '$lib/motion/slidemark';
 	import LogoMark from '../shell/LogoMark.svelte';
 	import * as api from '$lib/api';
 	import { Button } from '$lib/components/ui/button';
@@ -81,10 +84,11 @@
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import KineticStage from '../lyrics/KineticStage.svelte';
 	import { lyricsFor, nowLyrics, setNowLyrics } from '$lib/lyrics/nowlyrics.svelte';
-	import { MODES, STYLES, wordTimed, type KineticStyle } from '$lib/lyrics/kinetic/core';
+	import { MODES, STYLES, wordTimed } from '$lib/lyrics/kinetic/core';
 	import { Switch } from '$lib/components/ui/switch';
 	import LantunLoader from '../shell/LantunLoader.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
+	import SeekLyric from './SeekLyric.svelte';
 	import QueueList from './QueueList.svelte';
 	import SpeedPicker from './SpeedPicker.svelte';
 	import EffectsButton from './EffectsButton.svelte';
@@ -441,19 +445,11 @@
 		};
 	}
 
-	const STYLE_CARD_CLASS: Partial<Record<KineticStyle, string>> = {
-		auto: 'bg-gradient-to-r from-primary/25 via-foreground/10 to-primary/20 font-semibold tracking-wide',
-		sorot: 'bg-gradient-to-b from-zinc-700/80 to-zinc-950 font-black tracking-tight uppercase',
-		sinema: 'bg-gradient-to-r from-stone-900 via-stone-800 to-amber-900/60 font-serif italic',
-		gelombang: 'bg-gradient-to-tr from-slate-950 via-indigo-950/80 to-slate-800 font-extrabold uppercase',
-		senja: 'bg-gradient-to-b from-zinc-900 to-neutral-950 font-black italic uppercase tracking-tight',
-		gugus: 'bg-gradient-to-b from-neutral-800 to-black font-black uppercase tracking-tighter',
-		lorong: 'bg-gradient-to-b from-slate-900 via-stone-900 to-black font-bold tracking-widest uppercase',
-		blok: 'bg-indigo-600/85 text-white font-black uppercase tracking-tight',
-		brat: 'bg-lime-500/85 text-black font-semibold lowercase',
-		denyut: 'bg-gradient-to-br from-rose-600/80 to-neutral-900 font-black uppercase',
-		angkasa: 'bg-gradient-to-b from-slate-950 via-indigo-950/70 to-black font-serif'
-	};
+	// The panel's on/off tiles.
+	const KINETIC_TILES = [
+		{ key: 'kineticLive', label: 'live', icon: Video01Icon },
+		{ key: 'kineticReactions', label: 'reactions', icon: SmileIcon }
+	] as const;
 </script>
 
 <svelte:window onkeydown={onKey} onpointermove={onPointerMove} />
@@ -597,11 +593,10 @@
 	{#if kineticOn && !cinema}
 		<KineticStage
 			lyrics={words}
-			videoId={playback.now?.videoId ?? ''}
-			active={shown}
 			top="0px"
 			bottom={`${dockClear + 18}px`}
 			right="0px"
+			full={false}
 		/>
 	{/if}
 
@@ -868,7 +863,7 @@
 			<div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 [scrollbar-width:thin]">
 				<div role="group" aria-label={t('kinetic.style_label')}>
 					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.style_label')}</p>
-					<div class="grid grid-cols-3 gap-2">
+					<div class="grid grid-cols-3 gap-x-2 gap-y-2.5">
 						{#each STYLES as v (v)}
 							{const activeStyle = $derived(appearance.kineticStyle === v)}
 							<button
@@ -876,13 +871,36 @@
 								aria-pressed={activeStyle}
 								disabled={!appearance.theaterKinetic}
 								onclick={() => setAppearance({ kineticStyle: v })}
-								class="flex h-11 cursor-pointer items-center justify-center truncate rounded-xl border px-2 text-xs transition-all disabled:cursor-default disabled:opacity-40 {v === 'auto'
-									? 'col-span-3 h-9'
-									: ''} {STYLE_CARD_CLASS[v] ?? 'bg-foreground/[0.06] font-medium'} {activeStyle
-									? 'border-primary ring-2 ring-primary/60 text-foreground'
-									: 'border-foreground/12 text-foreground/85 hover:border-foreground/30 hover:text-foreground'}"
+								class="group min-w-0 cursor-pointer disabled:cursor-default disabled:opacity-40 {v === 'auto' ? 'col-span-3' : ''}"
 							>
-								<span class="truncate">{t(`kinetic.${v}`)}</span>
+								{#if v === 'auto'}
+									<span
+										class="flex items-center gap-3 rounded-xl border p-2 text-left {activeStyle
+											? 'border-primary bg-primary/12'
+											: 'border-foreground/10 bg-foreground/[0.04] group-enabled:group-hover:border-foreground/30'}"
+									>
+										<span class="grid w-28 shrink-0 grid-cols-2 gap-0.5 overflow-hidden rounded-lg">
+											{#each ['sorot', 'bunga', 'strip', 'retro'] as s (s)}
+												<img src="/pratinjau/{s}.webp" alt="" loading="lazy" decoding="async" class="aspect-video w-full object-cover" />
+											{/each}
+										</span>
+										<span class="min-w-0">
+											<span class="block text-xs font-semibold">{t('kinetic.auto')}</span>
+											<span class="line-clamp-3 block text-[0.6875rem] leading-snug text-muted-foreground">{t('kinetic.style_hint')}</span>
+										</span>
+									</span>
+								{:else}
+									<img
+										src="/pratinjau/{v}.webp"
+										alt=""
+										loading="lazy"
+										decoding="async"
+										class="aspect-video w-full rounded-lg bg-foreground/[0.06] object-cover {activeStyle
+											? 'ring-2 ring-primary'
+											: 'ring-1 ring-foreground/12 group-enabled:group-hover:ring-foreground/45'}"
+									/>
+									<span class="mt-1 block truncate text-[0.6875rem] {activeStyle ? 'font-semibold' : 'text-muted-foreground'}">{t(`kinetic.${v}`)}</span>
+								{/if}
 							</button>
 						{/each}
 					</div>
@@ -890,7 +908,10 @@
 
 				<div role="group" aria-label={t('kinetic.mode_label')}>
 					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.mode_label')}</p>
-					<div class="grid grid-cols-3 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1">
+					<div
+						{@attach fromAction(slideMark)}
+						class="grid grid-cols-3 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1 [--mark-bg:var(--primary)] {appearance.theaterKinetic ? '' : 'opacity-40'}"
+					>
 						{#each MODES as v (v)}
 							{const activeMode = $derived(appearance.kineticMode === v)}
 							<button
@@ -898,8 +919,8 @@
 								aria-pressed={activeMode}
 								disabled={!appearance.theaterKinetic}
 								onclick={() => setAppearance({ kineticMode: v })}
-								class="cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40 {activeMode
-									? 'bg-primary text-primary-foreground'
+								class="relative cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium disabled:cursor-default {activeMode
+									? 'text-primary-foreground'
 									: 'text-muted-foreground hover:text-foreground'}"
 							>
 								{t(`kinetic.${v}`)}
@@ -924,28 +945,31 @@
 					/>
 				</div>
 
-				<div class="flex flex-col gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-3.5">
-					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						<span>{t('kinetic.live')}</span>
-						<Switch
-							checked={appearance.kineticLive}
+				<div class="grid grid-cols-2 gap-2">
+					{#each KINETIC_TILES as tile (tile.key)}
+						{const on = $derived(appearance[tile.key])}
+						<button
+							type="button"
+							aria-pressed={on}
 							disabled={!appearance.theaterKinetic}
-							onCheckedChange={(kineticLive) => setAppearance({ kineticLive })}
-						/>
-					</label>
-					<label class="flex cursor-pointer items-center justify-between gap-3 text-sm">
-						<span>{t('kinetic.reactions')}</span>
-						<Switch
-							checked={appearance.kineticReactions}
-							disabled={!appearance.theaterKinetic}
-							onCheckedChange={(kineticReactions) => setAppearance({ kineticReactions })}
-						/>
-					</label>
+							title={t(`kinetic.${tile.label}_hint`)}
+							onclick={() => setAppearance({ [tile.key]: !on })}
+							class="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-1.5 py-2.5 text-center text-[0.6875rem] leading-tight transition-colors disabled:cursor-default disabled:opacity-40 {on
+								? 'border-primary/60 bg-primary/15 text-foreground'
+								: 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground enabled:hover:text-foreground'}"
+						>
+							<HugeiconsIcon icon={tile.icon} class="size-5 {on ? 'text-primary' : ''}" />
+							{t(`kinetic.${tile.label}`)}
+						</button>
+					{/each}
 				</div>
 
 				<div role="group" aria-label={t('kinetic.color_label')}>
 					<p class="mb-2 text-xs font-medium text-muted-foreground">{t('kinetic.color_label')}</p>
-					<div class="grid grid-cols-2 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1">
+					<div
+						{@attach fromAction(slideMark)}
+						class="grid grid-cols-2 gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.05] p-1 [--mark-bg:var(--primary)] {appearance.theaterKinetic ? '' : 'opacity-40'}"
+					>
 						{#each [['color_cover', ''], ['color_own', appearance.kineticColor || '#e0487a']] as const as [key, hex] (key)}
 							{const picked = $derived(!appearance.kineticColor === !hex)}
 							<button
@@ -953,8 +977,8 @@
 								aria-pressed={picked}
 								disabled={!appearance.theaterKinetic}
 								onclick={() => setAppearance({ kineticColor: hex })}
-								class="cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40 {picked
-									? 'bg-primary text-primary-foreground'
+								class="relative cursor-pointer truncate rounded-full px-2 py-1.5 text-xs font-medium disabled:cursor-default {picked
+									? 'text-primary-foreground'
 									: 'text-muted-foreground hover:text-foreground'}"
 							>
 								{t(`kinetic.${key}`)}
@@ -1012,6 +1036,7 @@
 					class="m3-seek m3-seek-theater wavy relative flex min-w-0 flex-1 items-center {cinema ? 'on-art' : ''}"
 					style="--pct:{pct}%"
 				>
+					<SeekLyric />
 					<M3SeekWave
 						pct={pct / 100}
 						paused={playback.paused || !shown || calm || !windowView.visible || !pageVisible}
@@ -1039,9 +1064,6 @@
 						}}
 						aria-label={t('player.seek')}
 					/>
-					{#if seekDrag !== null}
-						<span class="seek-bubble" style="left:{pct}%" aria-hidden="true">{fmt(shownPosition)}</span>
-					{/if}
 				</div>
 				<span class="min-w-[5ch] text-left">{fmt(shownDuration)}</span>
 			</div>

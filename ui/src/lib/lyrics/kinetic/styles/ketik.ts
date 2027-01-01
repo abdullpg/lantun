@@ -1,7 +1,14 @@
+// After reference videos 21 and 22, frame by frame: one line typed rightward under a block cursor,
+// a great gem growing in from the left edge, the word echoed in italic above and below where it
+// lands, a double pen loop, dashes thrown off it, the named thing flying in, and the ground turning
+// over halfway through a long line. Some lines ring the thing round the words instead, string the
+// words across with it, or stack them beside it.
 import { writing } from '../core.ts';
 import { OUT, lean, make, spring, stroke, type Room, type Scene } from './common.ts';
 
+/** Grounds in `../css/ketik.css`, every one turned from the cover's own hue. */
 const GROUNDS = 4;
+/** A thing a line can be about, and its picture (`static/emoji3d`, Fluent Emoji, MIT). */
 const NAMED: [RegExp, string][] = [
 	[/\b(phone|call(ed|ing)?|telepon|ponsel)\b/i, 'ponsel'],
 	[/\b(heart|love[ds]?|cinta|hati|sayang)\b/i, 'hati'],
@@ -24,6 +31,7 @@ const picture = (name: string, cls: string) => {
 	return img;
 };
 
+/** A short line that names a thing gets a show of its own; the rest are typed along the line. */
 const layout = (row: number, words: number, thing: string | undefined) => {
 	if (thing && words <= 4) return (['ring', 'spread'] as const)[row % 2];
 	if (thing && row % 2) return 'column';
@@ -50,21 +58,12 @@ export function ketik({ host, tl, calm }: Room): Scene {
 		wear = layout(row, texts.length, thing);
 		const old = sheet;
 		if (old && !calm) {
-			old
-				.animate([{}, { opacity: 0, translate: '-14cqw 0', scale: '1.3 1', filter: 'blur(1.4cqh)' }], {
-					duration: 200,
-					easing: 'ease-in',
-					fill: 'forwards'
-				})
-				.finished.then(() => old.remove(), () => old.remove());
+			old.animate([{}, { opacity: 0, translate: '-14cqw 0', scale: '1.3 1', filter: 'blur(1.6cqh)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+				.finished.then(() => old.remove(), () => {});
+			// The picture tears into scan lines for a blink.
 			const scan = page.appendChild(make('i', '', 'kx-scan'));
-			scan
-				.animate([{ opacity: 1, translate: '0 -3cqh' }, { opacity: 0, translate: '0 2cqh' }], {
-					duration: 260,
-					easing: 'steps(4)',
-					fill: 'forwards'
-				})
-				.finished.then(() => scan.remove(), () => scan.remove());
+			scan.animate([{ opacity: 1, translate: '0 -3cqh' }, { opacity: 0, translate: '0 2cqh' }], { duration: 260, easing: 'steps(4)', fill: 'forwards' })
+				.finished.then(() => scan.remove(), () => {});
 		} else old?.remove();
 		sheet = page.appendChild(make('div', '', `kx-leaf kx-lay-${wear}`));
 		lean(sheet, row);
@@ -74,13 +73,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			for (let k = 0; k < RING; k++) {
 				const token = sheet.appendChild(picture(thing!, 'kx-token'));
 				token.style.animationDelay = `${-(k / RING) * 11}s`;
-				if (!calm)
-					token.animate([{ scale: 0, filter: 'blur(0.1em)' }, { scale: 1, filter: 'blur(0)' }], {
-						duration: 480,
-						delay: k * 45,
-						easing: spring(),
-						fill: 'backwards'
-					});
+				if (!calm) token.animate([{ scale: 0, filter: 'blur(0.12em)' }, { scale: 1, filter: 'blur(0)' }], { duration: 480, delay: k * 45, easing: spring(), fill: 'backwards' });
 			}
 		line = sheet.appendChild(make('p', ''));
 		spans = texts.map((text) => {
@@ -90,60 +83,61 @@ export function ketik({ host, tl, calm }: Room): Scene {
 		});
 		line.append(...spans.flatMap((el) => [el, ' ']));
 		if (wear === 'spread') line.insertBefore(picture(thing!, 'kx-middle'), spans[Math.ceil(spans.length / 2)] ?? null);
+		// A long line is set smaller before it is let run off the edge.
 		if (wear === 'line') {
-			const over = line.offsetHeight / Math.max(1, page.clientHeight * 0.42);
+			// Wrapped, so only a very long one needs setting smaller.
+			const over = line.offsetHeight / (page.clientHeight * 0.42);
 			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.sqrt(over)}px`;
 		} else {
+			// A column stands whole on the picture, and no word sticks out of its box.
 			const widest = Math.max(...spans.map((el) => el.offsetWidth));
-			const over = Math.max(line.offsetHeight / Math.max(1, page.clientHeight * 0.86), widest / Math.max(1, line.clientWidth));
+			const over = Math.max(line.offsetHeight / (page.clientHeight * 0.86), widest / line.clientWidth);
 			if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / (widest > line.clientWidth ? over : Math.sqrt(over))}px`;
 		}
 	};
 
+	/** The word as it is typed, and everything that goes off around it. */
 	const land = (el: HTMLElement, k: number, ms: number) => {
 		const letters = [...el.children] as HTMLElement[];
+		// A timed word is typed as long as it is sung; a line timed as a whole, straight through.
 		const at = writing(spans.map((s) => s.textContent!), k, ms, tl.timed);
-		const each = at.lasts / Math.max(1, letters.length);
+		const each = at.lasts / letters.length;
 		letters.forEach((c, n) => {
 			const delay = at.delay + n * each;
 			c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'backwards' });
+			// The block cursor stands right after the newest letter, and lingers on the last.
 			c.animate([{ opacity: 1 }, { opacity: 1 }], { pseudoElement: '::after', duration: each, delay });
 		});
+		// The thin caret waits for the block to be done. Told to CSS: the caret does not exist yet.
 		el.style.setProperty('--kx-typed', `${at.delay + at.lasts}ms`);
+		// Such a line lands all at once: only its last word is made a fuss of.
 		if (wear === 'ring' || wear === 'spread' || (!tl.timed && k < spans.length - 1)) return;
 		if (thing && wear === 'line' && NAMED.some(([re, name]) => name === thing && re.test(el.textContent!))) {
 			const prize = sheet!.appendChild(picture(thing, 'kx-flown'));
-			prize.style.left = `${Math.min(84, (el.offsetLeft / Math.max(1, page.clientWidth)) * 100 + 7)}cqw`;
-			prize.animate(
-				[
-					{ opacity: 0, translate: '6cqw -18cqh', rotate: '50deg', filter: 'blur(0.8cqh)' },
-					{ opacity: 1, translate: '0 0', rotate: '-8deg', filter: 'blur(0)' }
-				],
-				{ duration: 520, delay: at.delay, fill: 'backwards', easing: spring() }
-			);
+			prize.style.left = `${Math.min(84, (el.offsetLeft / page.clientWidth) * 100 + 7)}cqw`;
+			prize.animate([{ opacity: 0, translate: '6cqw -18cqh', rotate: '50deg', filter: 'blur(1cqh)' }, { opacity: 1, translate: '0 0', rotate: '-8deg', filter: 'blur(0)' }], {
+				duration: 520,
+				delay: at.delay,
+				fill: 'backwards',
+				easing: spring()
+			});
 		}
+		// Every other short word is let be.
 		if (el.textContent!.length < 4 && k % 2) return;
 		const x = line.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
 		const y = line.offsetTop + el.offsetTop + el.offsetHeight / 2;
 		if (wear === 'line')
-			for (const [dy, cls] of [
-				[-2.1, 'kx-over'],
-				[1.15, 'kx-under-word']
-			] as const) {
+			for (const [dy, cls] of [[-2.1, 'kx-over'], [1.15, 'kx-under-word']] as const) {
 				const echo = sheet!.appendChild(make('b', el.textContent!, cls));
 				echo.style.left = `${x}px`;
 				echo.style.top = `${y + dy * el.offsetHeight}px`;
 				echo.style.opacity = '0';
-				echo
-					.animate(
-						[
-							{ opacity: 0, translate: `-50% ${dy * 0.3}em` },
-							{ opacity: 0.85, translate: '-50% 0', offset: 0.3 },
-							{ opacity: 0, translate: '-50% 0' }
-						],
-						{ duration: 900, delay: at.delay, easing: OUT, fill: 'forwards' }
-					)
-					.finished.then(() => echo.remove(), () => echo.remove());
+				echo.animate([{ opacity: 0, translate: `-50% ${dy * 0.3}em` }, { opacity: 0.85, translate: '-50% 0', offset: 0.3 }, { opacity: 0, translate: '-50% 0' }], {
+					duration: 900,
+					delay: at.delay,
+					easing: OUT,
+					fill: 'forwards'
+				}).finished.then(() => echo.remove(), () => {});
 			}
 		for (let n = 0; n < 7; n++) {
 			const tick = sheet!.appendChild(make('i', '', 'kx-tick'));
@@ -152,28 +146,26 @@ export function ketik({ host, tl, calm }: Room): Scene {
 			tick.style.opacity = '0';
 			const a = n * 51 + k * 23;
 			const from = el.offsetWidth * 0.6;
-			tick
-				.animate(
-					[
-						{ transform: `rotate(${a}deg) translateX(${from}px) scaleX(1)`, opacity: 0.8 },
-						{ transform: `rotate(${a}deg) translateX(${from + page.clientWidth * 0.13}px) scaleX(0.2)`, opacity: 0 }
-					],
-					{ duration: 620, delay: at.delay, easing: OUT, fill: 'forwards' }
-				)
-				.finished.then(() => tick.remove(), () => tick.remove());
+			tick.animate(
+				[
+					{ transform: `rotate(${a}deg) translateX(${from}px) scaleX(1)`, opacity: 0.8 },
+					{ transform: `rotate(${a}deg) translateX(${from + page.clientWidth * 0.13}px) scaleX(0.2)`, opacity: 0 }
+				],
+				{ duration: 620, delay: at.delay, easing: OUT, fill: 'forwards' }
+			).finished.then(() => tick.remove(), () => {});
 		}
+		// One loop at a time, on the word that earns it.
 		if (el.textContent!.length >= 5) {
 			line.querySelectorAll('svg').forEach((s) => s.remove());
 			for (const tilt of [-2.5, 2]) {
 				const loop = el.appendChild(stroke(true));
 				loop.style.rotate = `${tilt}deg`;
-				loop.querySelector('path')!.animate(
-					[
-						{ strokeDasharray: '700', strokeDashoffset: '700' },
-						{ strokeDasharray: '700', strokeDashoffset: '0' }
-					],
-					{ duration: 520, delay: at.delay + (tilt > 0 ? 130 : 0), easing: OUT, fill: 'backwards' }
-				);
+				loop.querySelector('path')!.animate([{ strokeDasharray: '700', strokeDashoffset: '700' }, { strokeDasharray: '700', strokeDashoffset: '0' }], {
+					duration: 520,
+					delay: at.delay + (tilt > 0 ? 130 : 0),
+					easing: OUT,
+					fill: 'backwards'
+				});
 			}
 		}
 	};
@@ -186,6 +178,7 @@ export function ketik({ host, tl, calm }: Room): Scene {
 				set(tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/));
 			}
 			const upto = i < 0 ? 0 : tl.timed ? w.n + 1 : spans.length;
+			// Halfway along a long line the ground turns over.
 			if (!turned && wear === 'line' && spans.length >= 7 && upto > spans.length * 0.6) {
 				turned = true;
 				paint(row + 1);

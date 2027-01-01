@@ -49,60 +49,36 @@
 		0 0 0.3em var(--kx-bg, var(--background)),
 		0 0 0.9em var(--kx-bg, var(--background));
 }
-.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='paragraf']) .kx-asides p {
-	padding: 0.1em 0.5em;
-	border-radius: 0.3em;
-	background: color-mix(in oklab, var(--kx-bg, var(--background)) 85%, transparent);
-}
-.kx-asides span {
+.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='paragraf']) .kx-asides p { padding: 0.1em 0.5em; border-radius: 0.3em; background: color-mix(in oklab, var(--kx-bg, var(--background)) 85%, transparent); }.kx-asides span {
 	opacity: 0.35;
 	transition: opacity 0.14s ease-out;
 }
 .kx-asides span.kx-hit {
 	opacity: 1;
 }
-
-/* Lirik arti / terjemahan: tinggi & scrim tetap stabil, transisi teks berjalan seperti scroll vertikal
-   di dalam satu sel grid (1/1) sehingga gradient bawah tidak pernah melompat naik/turun. */
+/* What the line means: one bar along the bottom, the same in every look, so the eye knows where to
+   find it. Its own dark ground keeps it readable over paper, a photograph or a field of colour. */
 .kx-foot {
 	position: absolute;
 	right: var(--kx-right, 0px);
-	bottom: 0;
+	bottom: var(--kx-bottom, 0px);
 	left: 0;
-	z-index: 3;
-	padding: 5.5cqh 8% calc(max(2.25rem, var(--kx-bottom, 0px)) + 2.2cqh);
+	padding: 5cqh 8% 4.5cqh;
 	text-align: center;
-	background: linear-gradient(to top, rgb(0 0 0 / 0.56), rgb(0 0 0 / 0.28) 56%, transparent);
-	opacity: 0;
-	transition:
-		opacity 0.32s ease,
-		padding-bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-		right 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.kx-foot[data-shown] {
-	opacity: 1;
-}
-.kx-gloss-slot {
-	display: grid;
-	place-items: center;
-	min-height: 2.8em;
-	overflow: hidden;
-	font: 600 min(1.75cqw, 3.1cqh) / 1.35 'Kx Grot', sans-serif;
+	background: linear-gradient(to top, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.35) 55%, transparent);
 }
 .kx-gloss {
-	grid-area: 1 / 1;
 	margin: 0;
-	max-width: 100%;
 	text-wrap: balance;
+	font: 600 min(1.7cqw, 3cqh) / 1.35 'Kx Grot', sans-serif;
 	color: #f8fafc;
-	text-shadow: 0 0.05em 0.32em rgb(0 0 0 / 0.78);
-	will-change: transform, opacity;
+	text-shadow: 0 0.05em 0.3em rgb(0 0 0 / 0.75);
 }
 /* The blurred flower in the foreground ducks under the translation. */
 .kx-stage[data-foot] .kx .kx-near {
 	bottom: -34cqh;
 }
 /* Only bare lettering makes room for them: a picture or a surface fills the stage to its edge. */
-.kx-stage[data-foot] .kx:is([data-look='sorot'], [data-look='tipo'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='halaman'], [data-look='tulisan']) {
-	bottom: 16cqh;
+.kx-stage[data-foot] .kx:is([data-look='sorot'], [data-look='tipo'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='senja'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='halaman'], [data-look='tulisan'], [data-look='gugus']) {
+	bottom: 17cqh;
 }

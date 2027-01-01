@@ -59,7 +59,7 @@ Older machine? Turn off **Rain on the glass** and pick **Light** for kinetic lyr
 
 ### Player
 
-Big cover, lyrics running along, queue, lyrics and comments right next to it.
+Big cover, lyrics running along, queue, lyrics and comments right next to it. Hover the progress bar to read what is sung at that moment; the chorus, or the most replayed part, is drawn in its own colour.
 
 ![Player with the queue](assets/docs/lantun-player.png)
 
@@ -75,13 +75,13 @@ Hit `T`.
 
 ![Theater mode with synced lyrics](assets/docs/lantun-theater.png)
 
-The text button at the top right turns on **kinetic lyrics**: words move with the song, in 22 styles, including retro (typewriter, cassette, record sleeve, real TV), wide lens, typed, waves, flowers, film, phone screens, handwriting and **brat** (one flat colour that changes every line, led by the green and the white). Leave it on **Automatic** and the lyrics pick the style.
+The text button at the top right turns on **kinetic lyrics**: words move with the song, in 30 styles, including retro (typewriter, cassette, record sleeve, real TV), wide lens, typed, waves, flowers, film, phone screens, handwriting and **brat** (one flat colour that changes every line, led by the green and the white). Leave it on **Automatic** and the lyrics pick the style.
 
 ![Six kinetic lyric styles](assets/docs/lantun-kinetik.png)
 
 *Song, lyrics and cover in that picture are made up.*
 
-- **Uses your theater backdrop.** Rain, cover or a moving background stays behind the words. Paper and photo styles show up as sheets on top. Prefer each style's own background? Switch that on.
+- **Every style brings its own background** and fills the screen. The panel shows a preview of each one. Theater's rain and scenes are for theater without kinetic lyrics, and for wallpaper mode.
 - **Translation** sits small underneath in handwriting. Through **Groq** it also gets the title, artist, album and album description, and is told not to invent anything.
 - **Emoji reactions** pop into a corner on some words and long breaks. Can be turned off.
 - A style sticks around for 3 to 6 lines, and the camera eases in once a line has been sung.

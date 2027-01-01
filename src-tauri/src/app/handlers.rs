@@ -272,6 +272,7 @@ pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         commands::link_continue_here,
         commands::link_play_on,
         commands::get_lyrics,
+        commands::most_replayed,
         commands::translate_lyrics,
         commands::groq_models,
         commands::choose_lyrics_source,

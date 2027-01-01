@@ -113,22 +113,6 @@ html.chromium:not([data-glass='off'], [data-motion='calm'], [data-motion='off'])
 .m3-seek:active .m3-seek-svg > :not(.m3-seek-thumb) {
 	stroke-width: 8px;
 }
-.seek-bubble {
-	position: absolute;
-	bottom: calc(100% + 0.5rem);
-	translate: -50% 0;
-	z-index: 2;
-	pointer-events: none;
-	border-radius: 0.625rem;
-	padding: 0.25rem 0.625rem;
-	background: var(--popover);
-	color: var(--popover-foreground);
-	font-size: 1.125rem;
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-}
-
 /* A track row being swiped (`swiperow.ts`): its contents slide and the action shows in the gap. */
 [data-swipe] {
 	position: relative;

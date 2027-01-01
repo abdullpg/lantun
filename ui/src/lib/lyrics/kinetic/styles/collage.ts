@@ -1,9 +1,12 @@
 import { Spring, stressed } from '../core.ts';
 import { OUT, make, step, stroke, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
+/** Public-domain plates (Redouté, Audubon), their paper turned white so they sit on ours. */
 const PRINTS = ['anemon', 'burung', 'mawar', 'lonceng'];
 const CUTS = ['label', 'pen', 'book', 'big', 'type', 'marker'];
 
+/** A scrapbook page: prints pasted around, the cover taped in as a photograph, and the line set
+ *  across it in cut-out labels, the pen, the book italic and the display serif. */
 export function collage({ host, tl, calm, title }: Room): Scene {
 	const board = host.appendChild(make('div', '', 'kx-board'));
 	const prints = ['kx-print kx-first', 'kx-print kx-second-print'].map((cls) => {
@@ -11,6 +14,7 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 		img.alt = '';
 		return img;
 	});
+	// A red thread across the sheet, and the song's name written under its print.
 	const ns = 'http://www.w3.org/2000/svg';
 	const thread = document.createElementNS(ns, 'svg');
 	thread.setAttribute('class', 'kx-thread');
@@ -33,6 +37,7 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 			const w = tl.words[Math.max(0, i)];
 			if (w.row !== row) {
 				row = w.row;
+				// Fresh prints every four lines.
 				prints.forEach((img, n) => {
 					const src = `/kolase/${PRINTS[(Math.floor(row / 4) + n) % PRINTS.length]}.webp`;
 					if (img.getAttribute('src') === src) return;
@@ -48,22 +53,15 @@ export function collage({ host, tl, calm, title }: Room): Scene {
 				leaveAside(line, calm);
 				line.style.fontSize = '';
 				line.replaceChildren(...spans.flatMap((el) => [el, ' ']));
-				// Read-all lalu write-all agar tidak memicu forced reflow per kata.
-				const maxW = line.clientWidth * 0.86;
-				if (maxW > 0) {
-					const overflowing = spans
-						.map((el) => ({ el, over: el.offsetWidth / maxW }))
-						.filter((x) => x.over > 1);
-					if (overflowing.length) {
-						const sizes = overflowing.map((x) => parseFloat(getComputedStyle(x.el).fontSize));
-						overflowing.forEach((x, idx) => {
-							x.el.style.fontSize = `${sizes[idx] / x.over}px`;
-							x.el.style.setProperty('--kx-tip', '0deg');
-						});
-					}
+				for (const el of spans) {
+					const over = el.offsetWidth / (line.clientWidth * 0.86);
+					if (over <= 1) continue;
+					el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / over}px`;
+					el.style.setProperty('--kx-tip', '0deg');
 				}
-				const over = line.offsetHeight / Math.max(1, host.clientHeight * 0.7);
+				const over = line.offsetHeight / (host.clientHeight * 0.7);
 				if (over > 1) line.style.fontSize = `${parseFloat(getComputedStyle(line).fontSize) / Math.sqrt(over)}px`;
+				// The camera moves across the desk to each new line, never jumping there.
 				push.aim(row % 2 ? 1.06 : 1);
 				pan.aim(((row % 3) - 1) * 1.6);
 				arrive(line, calm);

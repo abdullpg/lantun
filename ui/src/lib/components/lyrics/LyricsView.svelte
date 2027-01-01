@@ -486,7 +486,7 @@
 	ontouchmove={onUserScroll}
 	data-lyrics-scroll
 	data-browsing={browsing || undefined}
-	class="relative min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden {browsing ? '[html:not(.chromium)_&_[data-line]]:!transition-none [&_[data-line]]:!blur-none' : ''} {compact
+	class="relative min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden {browsing ? '[html:not(.chromium)_&_[data-line]]:!transition-none' : ''} {compact
 		? 'px-2'
 		: expanded
 			? 'px-10 py-6'

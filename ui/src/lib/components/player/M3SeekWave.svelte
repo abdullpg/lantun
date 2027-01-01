@@ -5,6 +5,8 @@
 	import { heightAt, newWater, poke, still, stepWater, type Water } from '$lib/rain/waterline';
 	import { frameAfter } from '$lib/motion/pace';
 	import { AMP, travel } from '$lib/motion/seekwave';
+	import { playback } from '$lib/player/player.svelte';
+	import { seekMarks } from '$lib/lyrics/seekmarks.svelte';
 
 	let {
 		pct,
@@ -30,6 +32,26 @@
 	// wave lies flat while it is being dragged.
 	const ios = $derived(theme.id !== 'material');
 	const thickness = $derived(ios ? strokeWidth + 1.5 : strokeWidth);
+
+	// The chorus (or most replayed part) is painted into the line itself: one colour while it is
+	// ahead, another once the wave has run over it.
+	const uid = $props.id();
+	const marks = $derived(seekMarks());
+	const REST = 'var(--seek-rest, var(--secondary))';
+	const SUNG = 'oklch(from var(--primary) 0.82 0.16 calc(h + 70))';
+	const AHEAD = `color-mix(in oklab, ${SUNG} 60%, ${REST})`;
+	/** The marked stretches as shares of the line. */
+	const parts = $derived(
+		playback.duration > 0
+			? marks.paint.map(([from, to]) => [from, to].map((ms) => Math.min(1, Math.max(0, ms / (playback.duration * 1000)))))
+			: []
+	);
+	/** Hard-edged stops: `base` all along, `mark` over the marked stretches. */
+	const stops = (base: string, mark: string) => [
+		[0, base],
+		...parts.flatMap(([from, to]) => [[from, base], [from, mark], [to, mark], [to, base]]),
+		[1, base]
+	] as [number, string][];
 
 	let svgEl: SVGSVGElement | undefined = $state();
 	let pathEl: SVGPathElement | undefined = $state();
@@ -246,11 +268,20 @@
 		class="m3-seek-svg pointer-events-none absolute inset-0 h-full w-full overflow-visible"
 		aria-hidden="true"
 	>
+		{#if parts.length}
+			{#each [['played', 'var(--primary)', SUNG], ['rest', REST, AHEAD]] as [name, base, mark] (name)}
+				<linearGradient id="{uid}-{name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100%" y2="0">
+					{#each stops(base, mark) as [at, colour], i (i)}
+						<stop offset={at} style="stop-color:{colour}" />
+					{/each}
+				</linearGradient>
+			{/each}
+		{/if}
 		<path
 			bind:this={unplayedEl}
 			class="m3-seek-unplayed"
 			fill="none"
-			stroke="var(--secondary)"
+			stroke={parts.length ? `url(#${uid}-rest)` : REST}
 			stroke-width={thickness}
 			stroke-linecap="round"
 			stroke-linejoin="round"
@@ -258,7 +289,7 @@
 		<path
 			bind:this={pathEl}
 			fill="none"
-			stroke="var(--primary)"
+			stroke={parts.length ? `url(#${uid}-played)` : 'var(--primary)'}
 			stroke-width={thickness}
 			stroke-linecap="round"
 			stroke-linejoin="round"

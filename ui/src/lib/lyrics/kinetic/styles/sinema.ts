@@ -1,157 +1,65 @@
-// Sinema (referensi editorial sinematik): sampul lagu penuh di sisi kanan yang menyatu lewat
-// gradasi halus ke warna foto di sisi kiri, dengan kolom lirik bergulir mulus (baris lewat,
-// baris aktif besar kata-per-kata, dan 2 baris berikutnya). Mendukung lirik by-word & by-line.
-import { Spring, paced, sectionsOf } from '../core.ts';
-import { make, step, type Room, type Scene } from './common.ts';
+// The cover as a film: the whole picture as a still to one side, its own blur filling the frame
+// behind, black bars above and below, and the line set in a fine italic beside it. Each section dips
+// through black and changes sides.
+import { paced, sectionsOf } from '../core.ts';
+import { OUT, fit, make, type Room, type Scene, fadeAway, focusIn } from './common.ts';
+import { key, lockup } from './posters.ts';
 
-type RowView = {
-	el: HTMLElement;
-	spans: HTMLElement[];
-	paced: boolean;
-};
-
-export function sinema({ host, tl, calm }: Room): Scene {
+export function sinema({ host, tl, light, calm }: Room): Scene {
 	const film = host.appendChild(make('div', '', 'kx-film'));
 	const shot = film.appendChild(make('i', '', 'kx-shot'));
-	const artWrap = film.appendChild(make('div', '', 'kx-cinema-art'));
-	const artImg = artWrap.appendChild(make('i', '', 'kx-cinema-photo'));
-	film.appendChild(make('i', '', 'kx-cinema-scrim'));
-
-	const stage = film.appendChild(make('div', '', 'kx-cinema-ui'));
-	const col = stage.appendChild(make('div', '', 'kx-cinema-col'));
-	const track = col.appendChild(make('div', '', 'kx-cinema-track'));
-
-	// Windowed DOM: hanya merender baris di sekitar baris aktif agar ringan & selalu sinkron.
-	const views = new Map<number, RowView>();
-	const scroll = new Spring(0, 120, 21);
-	let activeRow = -1;
-	let activeWord = -1;
+	const still = film.appendChild(make('i', '', 'kx-still'));
+	film.append(make('i', '', 'kx-sun'));
+	const caption = film.appendChild(make('p', '', 'kx-caption'));
+	const dip = film.appendChild(make('i', '', 'kx-dip'));
+	let spans: HTMLElement[] = [];
+	let row = -1;
 	let part = -1;
 	let age = 0;
-	let clock = 0;
-	let paceLineStart = 0;
-	let paceStepMs = 240;
-	let first = true;
-
-	const buildRow = (r: number): RowView => {
-		const el = make('p', '', 'kx-cinema-row');
-		el.dataset.row = String(r);
-		const texts = tl.timed ? tl.rows[r].map((w) => w.text) : tl.rows[r][0].text.trim().split(/\s+/);
-		const spans = texts.map((t) => make('span', t));
-		el.append(...spans.flatMap((s) => [s, ' ']));
-		return { el, spans, paced: !tl.timed };
-	};
-
-	const syncWindow = (centerRow: number) => {
-		const from = Math.max(0, centerRow - 2);
-		const to = Math.min(tl.rows.length - 1, centerRow + 3);
-		for (const [r, v] of views) {
-			if (r < from || r > to) {
-				v.el.remove();
-				views.delete(r);
-			}
-		}
-		for (let r = from; r <= to; r++) {
-			let v = views.get(r);
-			if (!v) {
-				v = buildRow(r);
-				views.set(r, v);
-				// Sisipkan dalam urutan baris yang benar.
-				const after = [...views.entries()]
-					.filter(([k]) => k > r)
-					.sort((a, b) => a[0] - b[0])[0]?.[1].el;
-				if (after) track.insertBefore(v.el, after);
-				else track.append(v.el);
-			}
-			const rel = r - centerRow;
-			v.el.dataset.rel = rel < -1 ? 'far-past' : rel === -1 ? 'past' : rel === 0 ? 'now' : rel === 1 ? 'next' : 'far-next';
-		}
-	};
-
-	const aimTrack = (centerRow: number, snap: boolean) => {
-		const cur = views.get(centerRow)?.el;
-		if (!cur) return;
-		// Posisikan baris aktif tepat di pusat optik vertikal (46% tinggi panggung).
-		const target = -(cur.offsetTop + cur.offsetHeight * 0.5);
-		scroll.follow(target, Math.max(300, host.clientHeight * 0.9), 0, snap || calm);
-	};
-
 	return {
 		show(i) {
-			const safe = Math.max(0, i);
-			const w = tl.words[safe];
-			const rowChanged = w.row !== activeRow;
-			if (rowChanged) {
-				const jumped = activeRow >= 0 && Math.abs(w.row - activeRow) > 2;
-				activeRow = w.row;
-				const nextPart = sectionsOf(tl)[activeRow];
-				if (nextPart !== part) {
-					part = nextPart;
-					// Berganti suasana subtle per section tanpa memotong gambar.
-					film.dataset.mood = String(part % 2);
-				}
-				syncWindow(activeRow);
-				// Baca posisi setelah class data-rel aktif agar ukuran baris aktif terukur akurat.
-				void track.offsetHeight;
-				aimTrack(activeRow, first || jumped);
-				first = false;
-
-				if (!tl.timed) {
-					paceLineStart = clock;
-					const line = tl.rows[activeRow][0];
-					const v = views.get(activeRow);
-					paceStepMs = paced(v?.spans.length ?? 1, Math.max(800, line.end - line.start));
-				}
-			}
-			activeWord = i;
-			const curView = views.get(activeRow);
-			if (!curView) return undefined;
-
-			// Tandai baris lewat sudah terisi, baris mendatang redup.
-			for (const [r, v] of views) {
-				if (r < activeRow) {
-					for (const s of v.spans) s.classList.add('kx-hit');
-				} else if (r > activeRow) {
-					for (const s of v.spans) s.classList.remove('kx-hit');
-				}
-			}
-
-			if (tl.timed) {
-				curView.spans.forEach((el, k) => {
-					const hit = i >= 0 && k <= w.n;
-					el.classList.toggle('kx-hit', hit);
-				});
-				return i >= 0 ? curView.spans[Math.min(w.n, curView.spans.length - 1)] : undefined;
-			}
-
-			// Mode line-by-line: kata pertama langsung menyala, sisanya menyapu halus di frame().
-			curView.spans.forEach((el, k) => el.classList.toggle('kx-hit', i >= 0 && (calm || k === 0)));
-			return i >= 0 ? curView.spans[0] : undefined;
-		},
-		frame(dt, bloom = 0, speed = 1) {
-			const sdt = dt * Math.max(0.5, Math.min(2, speed));
-			clock += sdt;
-			if (!calm) {
-				age += sdt;
-				const breathe = 1.04 + 0.035 * (1 - Math.cos(age * 0.14));
-				shot.style.scale = String(breathe + bloom * 0.015);
-				artImg.style.transform = `scale(${(1.03 + 0.03 * Math.sin(age * 0.18)).toFixed(4)}) translate3d(${(Math.sin(age * 0.11) * -0.8).toFixed(2)}%, 0, 0)`;
-			}
-			// Sapuan kata halus untuk lirik line-synced.
-			if (!tl.timed && !calm && activeRow >= 0 && activeWord >= 0) {
-				const curView = views.get(activeRow);
-				if (curView) {
-					const elapsedMs = (clock - paceLineStart) * 1000;
-					const upto = Math.min(curView.spans.length - 1, Math.floor(elapsedMs / Math.max(60, paceStepMs)));
-					for (let k = 0; k < curView.spans.length; k++) {
-						curView.spans[k].classList.toggle('kx-hit', k <= upto);
+			const w = tl.words[Math.max(0, i)];
+			if (w.row !== row) {
+				row = w.row;
+				const next = sectionsOf(tl)[row];
+				if (next !== part) {
+					part = next;
+					age = 0;
+					film.dataset.side = part % 2 ? 'right' : 'left';
+					if (!calm && !light) {
+						dip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: OUT });
+						// Found out of focus and over-bright, as a lens finds a new shot.
+						film.animate([{ filter: 'blur(14px) brightness(1.35)' }, { filter: 'blur(0) brightness(1)' }], { duration: 900, easing: OUT });
 					}
 				}
+				const texts = tl.timed ? tl.rows[row].map((x) => x.text) : tl.rows[row][0].text.split(/\s+/);
+				spans = texts.map((text) => make('span', text));
+				fadeAway(caption, calm || light);
+				caption.style.fontSize = '';
+				caption.replaceChildren(...spans.flatMap((el) => [el, ' ']));
+				const tall = caption.offsetHeight / (host.clientHeight * 0.6);
+				if (tall > 1) caption.style.fontSize = `${parseFloat(getComputedStyle(caption).fontSize) / Math.sqrt(tall)}px`;
+				if (row % 2 === 0 && texts.length > 2 && texts.length < 12) {
+					caption.style.fontSize = '';
+					lockup(caption, spans, key(texts, tl.timed ? tl.rows[row] : undefined), caption.clientWidth, host.clientHeight * 0.62);
+				}
+				fit(caption, host, 0.4);
+				focusIn(caption, calm || light);
 			}
-			track.style.transform = `translate3d(0, ${step(scroll, dt, calm).toFixed(2)}px, 0)`;
+			spans.forEach((el, k) => {
+				const sung = i >= 0 && (!tl.timed || k <= w.n);
+				if (sung && !el.classList.contains('kx-hit') && !tl.timed) el.style.transitionDelay = `${k * paced(spans.length, w.end - w.start)}ms`;
+				el.classList.toggle('kx-hit', sung);
+			});
+			return i >= 0 ? spans[tl.timed ? w.n : 0] : undefined;
 		},
-		destroy() {
-			views.clear();
+		frame(dt) {
+			age += dt;
+			// A slow push in, as on a long take: the still a little, what is behind it more.
+			if (calm) return;
+			// In and back out: stopped at its furthest, the picture stood dead for the rest of a part.
+			still.style.scale = String(1 + 0.045 * (1 - Math.cos(age * 0.22)));
+			shot.style.scale = String(1.14 + 0.1 * (1 - Math.cos(age * 0.16)));
 		}
 	};
 }

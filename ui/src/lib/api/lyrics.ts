@@ -3,6 +3,10 @@
 import { invoke } from '@tauri-apps/api/core';
 
 // --- lyrics ---------------------------------------------------------------------------------
+/** YouTube's "most replayed" slices of a song, `[start_ms, length_ms, 0..1]`. */
+export const mostReplayed = (videoId: string) =>
+	invoke<[number, number, number][]>('most_replayed', { videoId });
+
 export interface LyricWord {
 	text: string;
 	start_ms: number;

@@ -16,6 +16,27 @@ export interface ReleaseNote {
 
 export const FORK_CHANGELOG: ReleaseNote[] = [
 	{
+		version: '3.101.1135',
+		date: '2027-01-01',
+		body: `Build 3.101.1135
+
+**Full-screen kinetic lyrics, lyrics on the progress bar, lighter island**
+
+- Every kinetic style brings its own background again and fills the screen. No more cards, dark bands or soft letters.
+- Hover any progress bar to read what is sung there. The chorus (or most replayed part) has its own colour.
+- The style picker shows a real preview of every style.
+- A thin light follows your mouse over panels and cards. The resting island redraws half as often.
+- Fixed: blank covers after the rename, lyrics twitching after an animation, blur popping back while scrolling.
+
+**Bahasa Indonesia**
+
+- Tiap gaya lirik kinetik pakai latarnya sendiri lagi, penuh selayar.
+- Sorot progress bar buat baca lirik di detik itu. Reff atau yang paling sering diulang warnanya beda.
+- Pilihan gaya ada pratinjaunya.
+- Ada kilau tipis yang ngikutin mouse. Island yang lagi tidur lebih hemat.
+- Dibenerin: sampul kosong habis ganti nama, lirik geser dikit habis animasi, blur muncul-hilang pas di-scroll.`
+	},
+	{
 		version: '3.101.724',
 		date: '2027-01-01',
 		body: `Build 3.101.724

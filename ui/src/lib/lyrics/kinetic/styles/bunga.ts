@@ -1,12 +1,18 @@
+// After the reference (baaaronnnn), kept restrained: one real flower spray photographed on black
+// (CC0, `static/bunga`) large to one side, light burning in from the upper left, and a few fine
+// words of serif. No stickers, no spokes.
 import { sectionsOf } from '../core.ts';
 import { OUT, fit, lean, make, type Room, type Scene, arrive, leaveAside } from './common.ts';
 
 export function bunga({ host, tl, light, calm }: Room): Scene {
 	const garden = host.appendChild(make('div', '', 'kx-garden'));
-	const spray = garden.appendChild(document.createElement('img'));
-	spray.alt = '';
-	spray.src = '/bunga/anggrek.webp';
-	spray.className = 'kx-spray';
+	for (const [name, cls] of [['anggrek', 'kx-spray'], ['aster', 'kx-near']]) {
+		const img = garden.appendChild(document.createElement('img'));
+		img.alt = '';
+		img.src = `/bunga/${name}.webp`;
+		img.className = cls;
+	}
+	// Petals torn loose: cut out of the same photograph, each with its own torn outline.
 	for (let k = 0; k < 6; k++)
 		garden.appendChild(make('i', '', 'kx-petal')).style.cssText =
 			`--n:${k};top:${8 + ((k * 37) % 70)}cqh;background-image:url('/bunga/kelopak-${(k % 3) + 1}.webp')`;
@@ -37,6 +43,7 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				garden.appendChild(block);
 				arrive(block, calm || light);
 				fit(block, host, 0.38);
+				// Set low in some takes: a long line is made smaller rather than run off the bottom.
 				const tall = block.offsetHeight / Math.max(1, host.clientHeight * 0.92 - block.offsetTop);
 				if (tall > 1) block.style.fontSize = `${parseFloat(getComputedStyle(block).fontSize) / Math.sqrt(tall)}px`;
 			}
@@ -45,8 +52,8 @@ export function bunga({ host, tl, light, calm }: Room): Scene {
 				if (el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
 				if (!calm)
-					el.animate([{ opacity: 0, filter: 'blur(0.24em) brightness(1.25)' }, { opacity: 1, filter: 'blur(0) brightness(1)' }], {
-						duration: 580,
+					el.animate([{ opacity: 0, filter: 'blur(0.3em) brightness(1.3)' }, { opacity: 1, filter: 'blur(0) brightness(1)' }], {
+						duration: 620,
 						delay: tl.timed ? 0 : k * 80,
 						easing: OUT,
 						fill: 'backwards'

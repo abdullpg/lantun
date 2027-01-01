@@ -1,7 +1,6 @@
-// Denyut / Pulse (`../css/denyut.css`): perbaikan logika highlight belakang teks + lookahead
-// baris berikutnya sehingga cakram transisi merah hanya muncul bila baris berikutnya benar-benar
-// menuju shot merah dalam section yang sama, dengan ukuran pil proporsional & rapi.
-import { sectionsOf, shotOf, type Shot } from '../core.ts';
+// Denyut (`../css/denyut.css`): red and black on paper, and every line gets the shot its words ask
+// for (`shotOf` in `../core.ts`), never the same one twice running.
+import { shotOf, type Shot } from '../core.ts';
 import { make, type Room, type Scene } from './common.ts';
 import { inside, key, lockup, sheet, sung, turn } from './posters.ts';
 
@@ -13,10 +12,12 @@ const draw = <K extends keyof SVGElementTagNameMap>(tag: K, set: Record<string, 
 	return el;
 };
 let paths = 0;
+/** Type set along a path and filling it from end to end, so none of it can run off. Gives back one
+ *  element a word. */
 function along(svg: SVGElement, d: string, texts: string[], length: number, size: number) {
 	const id = `kx-p-path-${paths++}`;
 	draw('path', { id, d, fill: 'none' }, svg);
-	const text = draw('text', { 'font-size': String(Math.min(size, length / Math.max(1, texts.join(' ').length * 0.66))) }, svg);
+	const text = draw('text', { 'font-size': String(Math.min(size, length / (texts.join(' ').length * 0.66))) }, svg);
 	const path = draw('textPath', { href: `#${id}`, textLength: String(length), lengthAdjust: 'spacingAndGlyphs' }, text);
 	return texts.map((t) => {
 		const word = draw('tspan', {}, path);
@@ -28,65 +29,41 @@ const RED: readonly Shot[] = ['jalan', 'jam'];
 
 export function denyut(room: Room): Scene {
 	const on = sheet(room, 'denyut');
+	// The red that bursts over the paper for the loud shots.
 	const disc = on.field.appendChild(make('i', '', 'kx-p-disc'));
 	let line: HTMLElement | undefined;
 	let shot: Shot | undefined;
-	let nextIsRed = false;
 	let spans: Element[] = [];
-	const parts = sectionsOf(room.tl);
-
-	const textsOfRow = (r: number) =>
-		room.tl.timed ? room.tl.rows[r].map((x) => x.text.trim()) : room.tl.rows[r][0].text.trim().split(/\s+/);
-
 	return sung(room, {
 		build(texts, row) {
-			const prevShot = shot;
-			shot = shotOf(texts, row + (room.lap ?? 0), prevShot);
-
-			// Lookahead: cek apakah baris berikutnya (di section yang sama) akan memakai shot merah.
-			nextIsRed = false;
-			if (row + 1 < room.tl.rows.length && parts[row + 1] === parts[row]) {
-				const upcoming = shotOf(textsOfRow(row + 1), row + 1 + (room.lap ?? 0), shot);
-				nextIsRed = RED.includes(upcoming);
-			}
-
-			const isRed = RED.includes(shot);
-			const repaint = on.field.hasAttribute('data-red') !== isRed;
-			const hadMark = !!line?.querySelector('[data-mark]');
-			const { next, come } = turn(room, on.field, line, row, repaint || hadMark);
+			shot = shotOf(texts, row + (room.lap ?? 0), shot);
+			// The paper turns red or back, or a marked word would lose its disc: the old line goes at once.
+			const repaint = on.field.hasAttribute('data-red') !== RED.includes(shot);
+			const { next, come } = turn(room, on.field, line, row, repaint || !!line?.querySelector('[data-mark]'));
 			line = next;
-			if (repaint && !room.calm)
-				next.animate(
-					[
-						{ opacity: 0, filter: 'blur(0.06em)' },
-						{ opacity: 1, filter: 'blur(0)' }
-					],
-					{ duration: 150, delay: isRed ? 160 : 50, fill: 'backwards' }
-				);
+			// The new words wait for the colour under them.
+			if (repaint && !room.calm) next.animate([{ opacity: 0, filter: 'blur(0.08em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 120, delay: RED.includes(shot) ? 180 : 60, fill: 'backwards' });
 			next.dataset.shot = shot;
-			on.field.toggleAttribute('data-red', isRed);
-			disc.style.opacity = isRed ? '1' : '0';
-			if (isRed) {
-				disc.style.borderRadius = '50%';
-				disc.style.scale = '3.8';
-			} else {
-				disc.style.scale = '0';
-			}
-			on.ink(isRed ? '#fff6f3' : '#242022');
+			// A loud shot grows out of the mark left on the last word; a quiet one takes the mark back.
+			on.field.toggleAttribute('data-red', RED.includes(shot));
+			// It fades where it stands: shrinking back would sweep it across the new words.
+			disc.style.opacity = RED.includes(shot) ? '1' : '0';
+			if (RED.includes(shot)) disc.style.scale = '3.8';
+			on.ink(RED.includes(shot) ? '#fff6f3' : '#242022');
 			const [wide, high] = on.room();
 			const words = make('p', '');
-			const set = () =>
-				texts.map((t) => {
-					const span = make('span', t);
-					words.append(span, ' ');
-					return span;
-				});
+			const set = () => texts.map((t) => {
+				const span = make('span', t);
+				words.append(span, ' ');
+				return span;
+			});
 			const all = texts.join(' ');
 
 			if (shot === 'jam' || shot === 'orbit') {
 				const side = `${Math.min(wide, high * 1.1)}px`;
 				Object.assign(next.style, { width: side, height: side });
 				const face = draw('svg', { viewBox: '0 0 100 100', class: 'kx-p-round' }, next);
+				// The line round the circle, as often as it takes to go once round.
 				const times = Math.max(1, Math.round(44 / (all.length + 3)));
 				const round = along(face, 'M50 7a43 43 0 1 1-.1 0', Array.from({ length: times }, () => [...texts, '·']).flat(), 268, 7);
 				if (shot === 'orbit') {
@@ -106,15 +83,13 @@ export function denyut(room: Room): Scene {
 			} else if (shot === 'sebar') {
 				spans = texts.map((t, k) => {
 					const word = words.appendChild(make('span', ''));
-					word.append(
-						...[...t].map((c, j) => {
-							const letter = make('b', c);
-							letter.style.rotate = `${((k + j) * 47) % 11 - 5}deg`;
-							letter.style.translate = `0 ${(((k + j) * 31) % 5 - 2) * 0.02}em`;
-							return letter;
-						})
-					);
-					if (k < texts.length - 1) words.append(' ');
+					word.append(...[...t].map((c, j) => {
+						const letter = make('b', c);
+						// Scattered, still a word: more than this and the letters rode over each other.
+						letter.style.rotate = `${((k + j) * 47) % 13 - 6}deg`;
+						letter.style.translate = `0 ${(((k + j) * 31) % 7 - 3) * 0.02}em`;
+						return letter;
+					}));
 					return word;
 				});
 				next.appendChild(words);
@@ -126,22 +101,17 @@ export function denyut(room: Room): Scene {
 				if (shot === 'puncak') {
 					lockup(words, spans as HTMLElement[], key(texts, room.tl.timed ? room.tl.rows[row] : undefined), wide * 0.86, high);
 					inside(words, [wide * 0.92, high * 0.9]);
-				} else if (shot === 'jalan') {
+				}
+				else if (shot === 'jalan') {
 					inside(words, [wide * 0.82, high * 0.72]);
-				} else {
+				}
+				else {
 					inside(words, [wide * (shot === 'satu' ? 0.9 : 0.66), high * (shot === 'satu' ? 0.8 : 0.6)]);
 					if (shot === 'lingkar') {
 						const loop = draw('svg', { viewBox: '0 0 200 100', class: 'kx-p-loop' }, next);
+						// Drawn once the last word is there: round words not yet shown it stood empty.
 						const sungBy = room.tl.rows[row];
-						draw(
-							'path',
-							{
-								d: 'M22 30C60-4 170 2 190 42C204 80 130 98 78 94C26 90-2 70 8 48C18 24 70 6 132 12',
-								pathLength: '1',
-								style: `animation-delay:${sungBy[sungBy.length - 1].start - sungBy[0].start + 150}ms`
-							},
-							loop
-						);
+						draw('path', { d: 'M22 30C60-4 170 2 190 42C204 80 130 98 78 94C26 90-2 70 8 48C18 24 70 6 132 12', pathLength: '1', style: `animation-delay:${sungBy[sungBy.length - 1].start - sungBy[0].start + 150}ms` }, loop);
 						draw('circle', { cx: '168', cy: '18', r: '3.4' }, loop);
 					}
 				}
@@ -150,34 +120,27 @@ export function denyut(room: Room): Scene {
 			return spans as unknown as HTMLElement[];
 		},
 		lit(el, k) {
-			// Highlight pil transisi hanya muncul jika baris berikutnya benar-benar shot merah.
-			if (!nextIsRed || k !== spans.length - 1 || !(el instanceof HTMLElement) || !line || RED.includes(shot!)) return;
-			if ((el.textContent?.trim().length ?? 0) < 3) return;
-			const redKey = shot === 'lingkar' || shot === 'satu' ? line.querySelector('.kx-p-key') : null;
-			if (redKey && redKey !== el) return;
-
+			// The last word of a line is marked, and that mark is where the next colour grows from.
+			if (k !== spans.length - 1 || !(el instanceof HTMLElement) || !line || RED.includes(shot!)) return;
+			// Where the word that carries the line is red and is not this one, the disc would swallow it.
+			const red = shot === 'lingkar' || shot === 'satu' ? line.querySelector('.kx-p-key') : null;
+			if (red && red !== el) return;
+			// The letters, not the box: a word set on its own row is as wide as the whole line.
 			const letters = document.createRange();
 			letters.selectNodeContents(el);
-			const to = letters.getBoundingClientRect();
-			const from = on.field.getBoundingClientRect();
-			if (!to.width || !to.height || !from.width) return;
-
+			const [to, from] = [letters.getBoundingClientRect(), on.field.getBoundingClientRect()];
+			// The field may be shot at an angle: only its own width says how big a screen px is.
 			const k2 = on.field.offsetWidth / Math.max(1, from.width);
-			const cx = (to.x + to.width / 2 - from.x - from.width / 2) * k2;
-			const cy = (to.y + to.height / 2 - from.y - from.height / 2) * k2;
-			const across = Math.max(1, disc.offsetWidth);
-			// Ukuran pas (sedikit bantalan) agar tidak menelan kata baris lain.
-			const sx = Math.min(0.65, (to.width * k2 * 1.14) / across);
-			const sy = Math.min(0.24, (to.height * k2 * 1.18) / across);
-
+			// Put in place unseen, then grown: it does not travel there.
 			disc.style.transition = 'none';
-			disc.style.borderRadius = '999px';
 			disc.style.scale = '0';
-			disc.style.translate = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
+			disc.style.translate = `${(to.x + to.width / 2 - from.x - from.width / 2) * k2}px ${(to.y + to.height / 2 - from.y - from.height / 2) * k2}px`;
 			void disc.offsetWidth;
 			disc.style.transition = '';
 			disc.style.opacity = '1';
-			disc.style.scale = `${sx.toFixed(3)} ${sy.toFixed(3)}`;
+			// An oval the size of the word: a circle as wide as a long one took in the lines round it.
+			const across = Math.max(1, disc.offsetWidth);
+			disc.style.scale = `${(to.width * k2 * 1.2) / across} ${(to.height * k2 * 1.2) / across}`;
 			el.setAttribute('data-mark', '');
 		}
 	});

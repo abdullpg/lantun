@@ -2,6 +2,39 @@
 
 Perubahan Lantun. Versi di dalam aplikasi (Settings > About) ada di `ui/src/lib/forkChangelog.ts`.
 
+## 3.101.1135 (2027-01-01)
+
+**Kinetic lyrics fill the screen, lyrics on the progress bar, and a lighter island**
+
+### Highlights
+- Every kinetic style brings its own background again and fills the whole screen. No more cards, dark bands or soft letters.
+- Hover any progress bar to read what is sung there. The chorus (or the most replayed part) has its own colour.
+- The style picker shows a real preview of every style.
+- A thin light follows your mouse over panels and cards.
+- The resting island redraws half as often.
+- The Space style now visibly curves.
+- Fixed: blank covers after the rename, lyrics twitching after an animation, blur popping back while you scroll.
+
+### Sorotan
+- Tiap gaya lirik kinetik pakai latarnya sendiri lagi dan penuh selayar. Nggak ada lagi kartu, pita gelap, atau huruf buram.
+- Sorot progress bar mana pun buat baca lirik di detik itu. Bagian reff (atau yang paling sering diulang) warnanya beda.
+- Pilihan gaya sekarang ada pratinjau aslinya.
+- Ada kilau tipis yang ngikutin mouse di panel dan kartu.
+- Island yang lagi tidur sekarang gambar ulangnya setengahnya saja.
+- Gaya Angkasa sekarang kelihatan belok-belok.
+- Dibenerin: sampul kosong habis ganti nama, lirik geser dikit habis animasi, blur muncul-hilang pas di-scroll.
+
+### Teater dan lirik
+- Mesin lirik kinetik dikembalikan ke versi 2.2912.230122, lalu diperbaiki di atasnya.
+- Mode "ikut latar teater" dan sakelar "Latar bawaan tiap gaya" dihapus. Latar teater (hujan, scene) tetap untuk teater biasa dan mode wallpaper.
+- Filter blur seluruh layar di gaya Sinema dan Lensa dicabut, juga pita hitam Sinema dan bayangan gelap atas-bawah di latar terang.
+- Lirik per kata muncul di tooltip progress bar: pemutar, island, dan teater.
+- Data "paling sering diulang" diambil dari YouTube tanpa akun.
+
+### Untuk kontributor
+- `ui/src/lib/motion/pointerglow.ts` (kilau pointer), `ui/src/lib/lyrics/lyricat.ts` (tes `lyricat.check.ts`), `ui/static/pratinjau/` (dibuat lokal).
+- `scripts/build.mjs` tidak lagi ikut membungkus `.gitkeep`.
+
 ## 3.101.724 (2027-01-01)
 
 **Big Update: new logo, cover colours, newer Tauri and Svelte, and a pile of bugs squashed**

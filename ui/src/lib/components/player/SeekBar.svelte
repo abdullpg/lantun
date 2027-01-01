@@ -5,6 +5,7 @@
 	import { fmtClock as fmt } from '$lib/player/clock';
 	import { t } from '$lib/i18n.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
+	import SeekLyric from './SeekLyric.svelte';
 	import LiveBadge from '../shell/LiveBadge.svelte';
 
 	// Seek: while dragging, hold a local value so incoming mpv position ticks can't yank the thumb
@@ -27,15 +28,6 @@
 		seekDrag = null;
 		api.seek(v);
 	}
-	// Where the pointer is along the upright line, 0 at its foot. Null away from it.
-	let hoverAt = $state<number | null>(null);
-	function onHover(e: PointerEvent) {
-		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		hoverAt = Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height));
-	}
-	const markAt = $derived(seekDrag !== null ? seekPct : hoverAt);
-	const hint = (label: string, keys: string) => `${label} (${keys})`;
-
 	/** Just the line, standing up: the collapsed stage has no room for the times or the wave. */
 	let { bare = false }: { bare?: boolean } = $props();
 </script>
@@ -51,12 +43,12 @@
 		oninput={onSeekInput}
 		onchange={onSeekCommit}
 		aria-label={t('player.seek')}
-		title={hint(t('player.seek'), '← / →')}
 	/>
 {/snippet}
 
 {#snippet track(cls: string)}
 	<div class="m3-seek wavy relative flex items-center {cls}" style="--pct:{seekPct * 100}%">
+		<SeekLyric />
 		<M3SeekWave
 			pct={seekPct}
 			paused={playback.paused}
@@ -64,24 +56,13 @@
 			dragging={seekDrag !== null}
 		/>
 		{@render line('w-full flex-1')}
-		{#if seekDrag !== null && !bare}
-			<span class="seek-bubble" style="left:{seekPct * 100}%" aria-hidden="true">{fmt(shownPosition)}</span>
-		{/if}
 	</div>
 {/snippet}
 
 {#if bare}
 	{#if !playback.now?.live}
-		<div
-			class="seek-upright shrink-0 self-stretch"
-			role="presentation"
-			onpointermove={onHover}
-			onpointerleave={() => (hoverAt = null)}
-		>
+		<div class="seek-upright shrink-0 self-stretch">
 			{@render track('')}
-			{#if markAt !== null && shownDuration > 0}
-				<span class="seek-mark" style="bottom:{markAt * 100}%" aria-hidden="true">{fmt(markAt * shownDuration)}</span>
-			{/if}
 		</div>
 	{/if}
 {:else if playback.now?.live}

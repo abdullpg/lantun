@@ -321,6 +321,9 @@ html[data-motion='off'] :is(.moods .mood:hover .mood-spin, .animate-heart-pop, .
    slower. The durations come from the Motion tokens (calm shortens them, off makes them 0), and the
    overshoot it had on `scale` is gone: a line eases in and eases out, once. */
 .lyric-line {
+	/* A layer of its own for good: one made only for the `scale` transition was drawn again when it
+	   ended, and the words jumped a hair. */
+	will-change: transform;
 	transition-property: color, opacity, scale;
 	/* Letting go is the slower half, so the line settles back instead of snapping. */
 	transition-duration: calc(var(--dur-slow) * 2.5);

@@ -159,7 +159,6 @@ export function serveWallpaper(): () => void {
 					kineticColor: appearance.kineticColor,
 					kineticWide: appearance.kineticWide,
 					kineticLive: appearance.kineticLive,
-					kineticOwnBackground: appearance.kineticOwnBackground,
 					kineticReactions: appearance.kineticReactions,
 					theaterEffects: appearance.theaterEffects,
 					vividBackground: appearance.vividBackground,

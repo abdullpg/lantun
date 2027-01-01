@@ -138,6 +138,11 @@
 		rgb(24 12 3 / 0.56)
 	);
 }
+/* Only beside a side panel. No band across the top or the foot: the controls carry their own glass,
+   and a dark stripe over a pale field read as a fault. */
+.kx-stage[data-field]:not([data-full]) .kx-shade {
+	background: linear-gradient(to left, color-mix(in oklab, var(--background) 80%, transparent) var(--kx-right), transparent calc(var(--kx-right) * 1.35));
+}
 /* Depth: the big words stand off the field, and the neon ones bloom into the dark. */
 .kx-stage[data-field] .kx-mid > span,
 .kx-stage[data-field] .kx-phrase {

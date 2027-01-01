@@ -78,6 +78,7 @@
 	import { flip } from 'svelte/animate';
 	import { installImgFallback, retryBrokenImages } from '$lib/library/imgfallback';
 	import { installPressFx } from '$lib/motion/pressfx';
+	import { installPointerGlow } from '$lib/motion/pointerglow';
 	import { swipeAway } from '$lib/motion/swipeaway';
 	import { autoBackupStatus, diagnostics, isLocalId } from '$lib/api';
 	import { syncBackupWebPrefs } from '$lib/system/automatic-backup';
@@ -295,6 +296,7 @@
 		}
 		// First: it reveals the window (see initWin).
 		const teardownWin = initWin();
+		const teardownGlow = installPointerGlow();
 		checkForUpdatesQuiet();
 		// Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
 		// mounted for days and a mount-only check would never see a release published in between.
@@ -359,6 +361,7 @@
 			teardownZoom();
 			teardownShortcuts();
 			teardownIsland();
+			teardownGlow();
 			teardownPressFx();
 			teardownErrorLog();
 		};

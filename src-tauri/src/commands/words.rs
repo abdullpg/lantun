@@ -24,6 +24,19 @@ pub async fn get_lyrics(
     crate::lyrics::get_lyrics(state.inner(), req, source).await
 }
 
+/// YouTube's "most replayed" slices of a song, `(start_ms, length_ms, 0..=1)`, for the seek bar.
+/// Empty for a file of one's own and for a video with too few views to have the graph.
+#[tauri::command]
+pub async fn most_replayed(
+    state: St<'_>,
+    video_id: String,
+) -> Result<Vec<(u64, u64, f64)>, String> {
+    let Some(web) = state.clients.get("WEB").filter(|_| video_id.len() == 11) else {
+        return Ok(Vec::new());
+    };
+    state.it.most_replayed(web, &video_id).await.map_err(|e| e.to_string())
+}
+
 /// Translate whatever lines of this song's (already cached) lyrics don't already have a
 /// translation, to the user's locale. A no-op, returning the lyrics unchanged, once every line
 /// already has one — so the lyrics view can call this freely without worrying about re-asking

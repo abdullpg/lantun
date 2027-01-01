@@ -55,7 +55,8 @@ fn copy_database(from: &Path, to: &Path) -> rusqlite::Result<()> {
     repoint(&Connection::open(to)?, OLD_ID, NEW_ID)
 }
 
-/// Replace `from` with `to` in every text the database holds.
+/// Replace `from` with `to` in every text the database holds, including paths stored inside JSON,
+/// where each Windows backslash is doubled.
 fn repoint(db: &rusqlite::Connection, from: &str, to: &str) -> rusqlite::Result<()> {
     let columns = db
         .prepare(
@@ -65,14 +66,17 @@ fn repoint(db: &rusqlite::Connection, from: &str, to: &str) -> rusqlite::Result<
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let all = db.unchecked_transaction()?;
+    let quoted = |path: &str| path.replace('\\', "\\\\");
     for (table, column) in columns {
-        all.execute(
-            &format!(
-                "UPDATE \"{table}\" SET \"{column}\" = replace(\"{column}\", ?1, ?2)
-                 WHERE typeof(\"{column}\") = 'text' AND instr(\"{column}\", ?1) > 0"
-            ),
-            [from, to],
-        )?;
+        for (from, to) in [(from.to_owned(), to.to_owned()), (quoted(from), quoted(to))] {
+            all.execute(
+                &format!(
+                    "UPDATE \"{table}\" SET \"{column}\" = replace(\"{column}\", ?1, ?2)
+                     WHERE typeof(\"{column}\") = 'text' AND instr(\"{column}\", ?1) > 0"
+                ),
+                [from, to],
+            )?;
+        }
     }
     all.commit()
 }
@@ -105,13 +109,19 @@ pub(crate) fn tidy(data: &Path, local: &Path) {
     let (kept, moved) = (data.join("audio-longcache"), cache.join("audio"));
     let database = data.join("db").join("lantun.sqlite");
     // The rows first: if the move then fails, the next start finds the folder still to be moved.
-    let rows = !kept.is_dir()
-        || moved.exists()
-        || !database.exists()
-        || rusqlite::Connection::open(&database)
+    // Done once, marked by a file; it also repairs a profile 3.101.724 moved while leaving the
+    // paths inside JSON behind.
+    let done = data.join("db").join(".cache-paths");
+    let mut rows = true;
+    if database.exists() && !done.exists() && kept.is_dir() != moved.exists() {
+        rows = rusqlite::Connection::open(&database)
             .and_then(|db| repoint(&db, &kept.to_string_lossy(), &moved.to_string_lossy()))
             .map_err(|e| eprintln!("repointing the audio cache failed: {e}"))
             .is_ok();
+        if rows {
+            let _ = fs::write(&done, "");
+        }
+    }
     for (from, to) in [
         (kept, moved),
         (data.join("karaoke-cache"), cache.join("karaoke")),
@@ -197,6 +207,30 @@ mod tests {
         assert_eq!(kept, path, "the old library is not rewritten");
         assert_eq!(fs::read_to_string(old.join("downloads").join("a.webm")).unwrap(), "song");
         assert!(!root.path().join(format!("{NEW_ID}.moving")).exists());
+    }
+
+    #[test]
+    fn a_profile_already_moved_gets_the_paths_inside_its_json_repaired() {
+        let root = tempfile::tempdir().unwrap();
+        let (data, local) = (root.path().join("data"), root.path().join("local"));
+        let moved = local.join("cache").join("audio");
+        fs::create_dir_all(&moved).unwrap();
+        fs::create_dir_all(data.join("db")).unwrap();
+        let old = data.join("audio-longcache").join("a.jpg");
+        let database = data.join("db").join("lantun.sqlite");
+        let db = rusqlite::Connection::open(&database).unwrap();
+        db.execute_batch("CREATE TABLE listen_songs (song_json TEXT)").unwrap();
+        let json = serde_json::json!({ "thumbnail": old }).to_string();
+        db.execute("INSERT INTO listen_songs VALUES (?1)", [&json]).unwrap();
+        drop(db);
+
+        tidy(&data, &local);
+
+        let db = rusqlite::Connection::open(&database).unwrap();
+        let json: String =
+            db.query_row("SELECT song_json FROM listen_songs", [], |r| r.get(0)).unwrap();
+        let song: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(Path::new(song["thumbnail"].as_str().unwrap()), moved.join("a.jpg"));
     }
 
     #[test]

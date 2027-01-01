@@ -1,14 +1,18 @@
-// Four poster looks (`../css/posters.css`): blok, cetak (dengan tali jemuran & bayangan realistis),
-// balon, dan angkasa (kamera Spring 4-sumbu mulus anti patah-patah + WebGL hemat GPU).
-import { Spring, paced, peak, SMALL } from '../core.ts';
+// Four poster looks (`../css/posters.css`): a stacked block, a printed sheet, pastel balloons and a
+// night the camera travels across. A line is never swapped where it stands: the old one is carried
+// off as the new one comes, and nothing moves up or down.
+import { paced, peak, SMALL } from '../core.ts';
 import { sky } from '../../webgl/sky.ts';
-import { OUT, arrive, leaveAside, make, step, type Room, type Scene } from './common.ts';
+import { OUT, arrive, leaveAside, make, type Room, type Scene } from './common.ts';
 
+// Asked for early: a line measured in a fallback face would be set at the wrong size.
 if (typeof document !== 'undefined')
 	for (const face of ["900 40px 'Kx Lebar'", "40px 'Kx Poster'", "40px 'Kx Script'", "40px 'Kx Quirk'"]) document.fonts?.load(face);
 
 export type Line = {
+	/** The line's words, in order: build one element for each and give them back. */
 	build(texts: string[], row: number): HTMLElement[];
+	/** A word just lit. */
 	lit?(el: HTMLElement, k: number): void;
 };
 
@@ -25,14 +29,10 @@ export function sung({ tl, calm }: Room, line: Line): Scene {
 			spans.forEach((el, k) => {
 				if (i < 0 || (tl.timed && k > w.n) || el.classList.contains('kx-hit')) return;
 				el.classList.add('kx-hit');
+				// A line timed as a whole still arrives word by word.
 				if (!calm)
-					el.animate(
-						[
-							{ opacity: 0, scale: 1.1, filter: 'blur(0.08em)' },
-							{ opacity: 1, scale: 1, filter: 'blur(0)' }
-						],
-						{ duration: 250, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: OUT, fill: 'backwards' }
-					);
+					el.animate([{ opacity: 0, scale: 1.12, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }],
+						{ duration: 260, delay: tl.timed ? 0 : k * paced(spans.length, w.end - w.start), easing: OUT, fill: 'backwards' });
 				line.lit?.(el, k);
 			});
 			return undefined;
@@ -41,58 +41,47 @@ export function sung({ tl, calm }: Room, line: Line): Scene {
 	};
 }
 
+/** The field a look is printed on, and the room its words have: the stage, or only the card. */
 export function sheet({ host }: Room, name: string) {
 	const field = host.appendChild(make('div', '', `kx-p kx-p-${name}`));
 	const stage = host.closest<HTMLElement>('.kx-stage');
 	return {
 		field,
+		/** The translation under it is written in the same ink. */
 		ink: (ink: string) => stage?.style.setProperty('--kx-brat-ink', ink),
-		room(): [number, number] {
-			const card = host.hasAttribute('data-sheet') && stage?.hasAttribute('data-auto');
-			return card ? [field.clientWidth * 0.86, field.clientHeight * 0.8] : [host.clientWidth * 0.8, host.clientHeight * 0.7];
-		}
+		room: (): [number, number] => [host.clientWidth * 0.8, host.clientHeight * 0.7]
 	};
 }
-
+/** Where each line is shot from. The angle is what changes between lines; within one the camera
+ *  only eases a few degrees. */
 const CAMERA = [
 	['scale(1)', 'scale(1.04)'],
-	['perspective(1100px) rotateY(10deg)', 'perspective(1100px) rotateY(6deg)'],
-	['rotate(-2.5deg) scale(1.04)', 'rotate(-1.5deg) scale(1.02)'],
-	['perspective(1100px) rotateY(-10deg)', 'perspective(1100px) rotateY(-6deg)'],
-	['perspective(1100px) rotateX(9deg)', 'perspective(1100px) rotateX(5deg)']
+	['perspective(1100px) rotateY(11deg)', 'perspective(1100px) rotateY(7deg)'],
+	['rotate(-3deg) scale(1.05)', 'rotate(-2deg) scale(1.02)'],
+	['perspective(1100px) rotateY(-11deg)', 'perspective(1100px) rotateY(-7deg)'],
+	['perspective(1100px) rotateX(11deg)', 'perspective(1100px) rotateX(6deg)']
 ].map((pair) => pair.map((transform) => ({ transform })));
 const moves = new WeakMap<HTMLElement, Animation>();
-
+/** The old line slides off as the new one slides in. Where the field changes colour with the new
+ *  line (`cut`), the old one is dropped instead: sliding over it, it would vanish into it. */
 export function turn({ tl, calm, lap = 0 }: Room, field: HTMLElement, old: HTMLElement | undefined, row: number, cut = false) {
 	if (old) {
-		try {
-			moves.get(old)?.commitStyles();
-		} catch {
-			// Element sudah lepas sebelum animasi selesai.
-		}
+		// The copy left behind starts where the camera had got to.
+		moves.get(old)?.commitStyles();
 		if (!cut) leaveAside(old, calm, '100cqw');
 		old.remove();
 	}
 	const next = field.appendChild(make('div', '', 'kx-p-line'));
 	const words = tl.rows[row];
 	const ms = Math.max(1400, Math.min(8000, words[words.length - 1].end - words[0].start + 400));
-	if (!calm)
-		moves.set(
-			next,
-			next.animate(CAMERA[(row + lap) % CAMERA.length], {
-				duration: ms,
-				easing: 'cubic-bezier(.37,0,.63,1)',
-				iterations: 3,
-				direction: 'alternate',
-				fill: 'forwards'
-			})
-		);
+	// Out, back and out again: held over a long note or a silence, the shot does not freeze.
+	if (!calm) moves.set(next, next.animate(CAMERA[(row + lap) % CAMERA.length], { duration: ms, easing: 'cubic-bezier(.37,0,.63,1)', iterations: 3, direction: 'alternate', fill: 'forwards' }));
 	return { next, come: () => old && !cut && arrive(next, calm, '100cqw') };
 }
-
+/** Shrink a line set in `em` until it is inside its room. */
 export function inside(el: HTMLElement, [wide, high]: [number, number]) {
-	for (let n = 0; n < 5; n++) {
-		const over = Math.max(el.scrollWidth / Math.max(1, wide), el.offsetHeight / Math.max(1, high));
+	for (let n = 0; n < 6; n++) {
+		const over = Math.max(el.scrollWidth / wide, el.offsetHeight / high);
 		if (over <= 1.01) return;
 		el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / Math.max(1.04, over)}px`;
 	}
@@ -100,6 +89,8 @@ export function inside(el: HTMLElement, [wide, high]: [number, number]) {
 export const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export const key = peak;
 
+/** The word that carries the line huge in the middle, what comes before it small above and the rest
+ *  small below. Every row is measured and set to a width, which CSS cannot do. */
 export function lockup(into: HTMLElement, spans: HTMLElement[], k: number, wide: number, high: number) {
 	const row = (some: HTMLElement[], target: number, most: number) => {
 		const el = into.appendChild(make('i', '', 'kx-lockup'));
@@ -109,17 +100,20 @@ export function lockup(into: HTMLElement, spans: HTMLElement[], k: number, wide:
 		el.style.fontSize = `${size}px`;
 		return { el, size, width: el.offsetWidth };
 	};
+	// Four to a row, and never one word left over on a row of its own under them.
 	const chunks = (some: HTMLElement[]) => {
 		const out: HTMLElement[][] = [];
 		for (let n = 0; n < some.length; ) out.push(some.slice(n, (n += some.length - n === 5 ? 3 : 4)));
 		return out;
 	};
 	into.replaceChildren();
+	// The big one first, to know how wide the small ones may be; the rest go round it.
 	const big = row([spans[k]], wide, high * 0.5);
 	for (const some of chunks(spans.slice(0, k))) into.insertBefore(row(some, big.width * 0.82, big.size * 0.32).el, big.el);
 	for (const some of chunks(spans.slice(k + 1))) row(some, big.width * 0.82, big.size * 0.32);
 }
 
+/** Wide capitals stacked into one block, every row as wide as the others. */
 export function blok(room: Room): Scene {
 	const on = sheet(room, 'blok');
 	let line: HTMLElement | undefined;
@@ -131,6 +125,7 @@ export function blok(room: Room): Scene {
 			on.field.toggleAttribute('data-flip', flip);
 			on.ink(flip ? '#f7f8ff' : '#3a46f0');
 			const [wide, high] = on.room();
+			// Too much to stack: it is said quietly instead, the way the loud part is answered.
 			const quiet = texts.length > 14;
 			next.toggleAttribute('data-quiet', quiet);
 			const spans = texts.map((t) => make('span', t));
@@ -140,6 +135,7 @@ export function blok(room: Room): Scene {
 			} else {
 				const all = texts.join(' ').length;
 				const count = texts.length < 3 ? texts.length : Math.min(4, Math.max(2, Math.round(Math.sqrt(all / 5))));
+				// Stacked even, one word given a row of its own, or the whole block tipped.
 				const shape = texts.length < 3 ? 'rata' : (['rata', 'besar', 'miring'] as const)[(row + (room.lap ?? 0)) % 3];
 				next.dataset.v = shape;
 				const big = key(texts);
@@ -155,12 +151,13 @@ export function blok(room: Room): Scene {
 					rows[rows.length - 1].append(spans[k], ' ');
 				});
 				const block = Math.min(wide * 0.92, high * 2);
-				for (const r of rows) {
+				for (const [n, r] of rows.entries()) {
 					r.style.fontSize = '100px';
 					r.style.fontSize = `${Math.min((100 * block) / Math.max(1, r.offsetWidth), (high * (shape === 'besar' ? 1.3 : 1)) / Math.max(1.6, rows.length))}px`;
+					// Every row of a line at the same angle: tipped against each other they ran together.
 					r.style.rotate = `${(row % 2 ? 1 : -1) * (2 + (row % 3))}deg`;
 				}
-				const over = next.offsetHeight / Math.max(1, high);
+				const over = next.offsetHeight / high;
 				if (over > 1) for (const r of rows) r.style.fontSize = `${parseFloat(r.style.fontSize) / over}px`;
 				if (shape === 'besar')
 					for (const r of rows) if (!r.contains(spans[big])) r.style.fontSize = `${parseFloat(r.style.fontSize) * 0.45}px`;
@@ -171,6 +168,8 @@ export function blok(room: Room): Scene {
 	});
 }
 
+/** Photographs of small things (CC0, THIRD-PARTY-NOTICES.md) rather than drawn shapes. Six, so the
+ *  four places of `bentuk` never hold the same thing twice in one picture. */
 export const THINGS = ['/retro/piringan.webp', '/retro/kaset.webp', '/benda/bebek.webp', '/benda/dadu.webp', '/benda/jepitan.webp', '/benda/kelereng.webp'];
 export function thing(into: HTMLElement, n: number, cls: string) {
 	const img = into.appendChild(document.createElement('img'));
@@ -180,22 +179,8 @@ export function thing(into: HTMLElement, n: number, cls: string) {
 	return img;
 }
 
-/** Tali jemuran melengkung natural (kurva catenary) beserta bayangan lembutnya di dinding kertas. */
-function clothesline(into: HTMLElement) {
-	const ns = 'http://www.w3.org/2000/svg';
-	const svg = into.appendChild(document.createElementNS(ns, 'svg'));
-	svg.setAttribute('class', 'kx-p-cord');
-	svg.setAttribute('viewBox', '0 0 1000 180');
-	svg.setAttribute('preserveAspectRatio', 'none');
-	const shadow = svg.appendChild(document.createElementNS(ns, 'path'));
-	shadow.setAttribute('class', 'kx-p-cord-shadow');
-	shadow.setAttribute('d', 'M-20 42 Q500 148 1020 36');
-	const rope = svg.appendChild(document.createElementNS(ns, 'path'));
-	rope.setAttribute('class', 'kx-p-cord-rope');
-	rope.setAttribute('d', 'M-20 26 Q500 124 1020 20');
-	return svg;
-}
-
+/** Red and black ink on white: a word said over and over swarms the sheet, another line frames the
+ *  cover like a print stuck on it, the rest are set as a poster. */
 export function cetak(room: Room): Scene {
 	const on = sheet(room, 'cetak');
 	let line: HTMLElement | undefined;
@@ -215,14 +200,11 @@ export function cetak(room: Room): Scene {
 			words.append(...spans.flatMap((el) => [el, ' ']));
 			const [wide, high] = on.room();
 			if (mode === 'bingkai') {
-				const hang = next.appendChild(make('div', '', 'kx-p-gallery'));
-				clothesline(hang);
-				const sway = hang.appendChild(make('div', '', 'kx-p-sway-wrap'));
-				const frame = sway.appendChild(make('div', '', 'kx-p-frame'));
+				const frame = next.appendChild(make('div', '', 'kx-p-frame'));
 				frame.appendChild(make('div', '', 'kx-p-photo'));
 				frame.appendChild(words);
-				const pin = thing(frame, 4, 'kx-p-hang');
-				pin.src = '/benda/jepitan.webp';
+				// Hung up on a line, with whatever was lying about beside it.
+				thing(frame, 0, 'kx-p-hang').src = '/benda/jepitan.webp';
 			} else {
 				next.appendChild(words);
 				if (mode === 'kerumun') {
@@ -236,13 +218,7 @@ export function cetak(room: Room): Scene {
 						copy.style.top = `${50 + Math.sin(a) * 40 * far}%`;
 						copy.style.fontSize = `${2 + ((k * 7) % 5)}cqmin`;
 						copy.style.rotate = `${((k * 37) % 60) - 30}deg`;
-						if (!room.calm)
-							copy.animate([{ opacity: 0, scale: 0, filter: 'blur(0.08em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], {
-								duration: 240,
-								delay: k * 48,
-								easing: OUT,
-								fill: 'backwards'
-							});
+						if (!room.calm) copy.animate([{ opacity: 0, scale: 0, filter: 'blur(0.1em)' }, { opacity: 1, scale: 1, filter: 'blur(0)' }], { duration: 240, delay: k * 55, easing: OUT, fill: 'backwards' });
 					}
 				}
 				inside(words, [mode === 'kerumun' ? wide * 0.62 : wide, high * 0.75]);
@@ -253,8 +229,10 @@ export function cetak(room: Room): Scene {
 	});
 }
 
+/** A pink or cream field by turns, small things drifting over it, one word of the line set tall. */
 export function balon(room: Room): Scene {
 	const on = sheet(room, 'balon');
+	// Loose petals blown across the pastel field: real cut-outs, drifting, never nailed down.
 	const drift = on.field.appendChild(make('div', '', 'kx-p-drift'));
 	for (let k = 0; k < 4; k++) {
 		const p = drift.appendChild(make('i', '', 'kx-p-confetti'));
@@ -279,6 +257,7 @@ export function balon(room: Room): Scene {
 	});
 }
 
+/** Words that are drawn as well as written, and the drawing. */
 const DRAWINGS: readonly [RegExp, string, string][] = [
 	[/^(eyes?|see|look(ing)?|mata|lihat|pandang(an)?)$/, 'mata', '<path class="f" d="M4 30Q50-6 96 30Q50 66 4 30Z"/><circle class="i" cx="50" cy="30" r="17"/><circle class="p" cx="50" cy="30" r="7"/>'],
 	[/^(moon|night|bulan|malam)$/, 'bulan', '<path class="f" d="M62 4A27 27 0 1 0 62 56A34 34 0 0 1 62 4Z"/>'],
@@ -286,6 +265,9 @@ const DRAWINGS: readonly [RegExp, string, string][] = [
 ];
 const SHUT = /\b(close|shut|tutup|pejam(kan)?|terpejam)\b/i;
 
+/** More words carry a sign, drawn in the same ink as the eye/moon/heart above (silhouette `f`,
+ *  inner accent `i`, dark detail `p`) so they read as laid on the sky with the lettering, not as
+ *  pasted-on colour emoji. Same 100x60 box, hung beside the word on the way. */
 const SIGNS: readonly [RegExp, string, string][] = [
 	[/^(fire|flame|burn|api|membakar)$/, 'api', '<path class="f" d="M50 4C62 16 74 26 74 40a24 24 0 0 1-48 0C26 26 38 16 50 4Z"/><path class="i" d="M50 24c7 8 12 12 12 19a12 12 0 0 1-24 0c0-7 5-11 12-19Z"/><circle class="p" cx="50" cy="44" r="5"/>'],
 	[/^(stars?|bintang)$/, 'bintang', '<path class="f" d="M50 2l9 20h21L63 35l6 21-19-12-19 12 6-21L20 22h21Z"/><circle class="i" cx="50" cy="30" r="8"/><circle class="p" cx="50" cy="30" r="3"/>'],
@@ -320,6 +302,8 @@ const SIGNS: readonly [RegExp, string, string][] = [
 	[/^(dark|gelap)$/, 'bulan', '<path class="f" d="M62 4A27 27 0 1 0 62 56A34 34 0 0 1 62 4Z"/>']
 ];
 
+/** A dashed curve of light from where one word ends to where the next begins, a bright point at
+ *  each end. Coordinates are px from the world's left edge and middle line. */
 function thread(into: HTMLElement, [x0, y0]: number[], [cx, cy]: number[], [x1, y1]: number[]) {
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = into.appendChild(document.createElementNS(ns, 'svg'));
@@ -329,89 +313,90 @@ function thread(into: HTMLElement, [x0, y0]: number[], [cx, cy]: number[], [x1, 
 		for (const [name, value] of Object.entries(set)) el.setAttribute(name, value);
 	};
 	put('path', { d: `M${x0} ${y0}Q${cx} ${cy} ${x1} ${y1}` });
-	for (const [x, y] of [
-		[x0, y0],
-		[x1, y1]
-	])
-		put('circle', { cx: String(x), cy: String(y), r: '3' });
+	for (const [x, y] of [[x0, y0], [x1, y1]]) put('circle', { cx: String(x), cy: String(y), r: '3' });
 	return svg;
 }
 
-/** Angkasa: kamera 4-sumbu berbasis Spring di frame() agar meluncur mulus mengikuti setiap kata
- *  tanpa pernah patah-patah atau restart CSS transition. */
+/** White serif on a black sky: the words stand along one long curving way, a dashed thread from
+ *  each to the next, and the camera travels it, turning so the sung word is level. */
 export function angkasa(room: Room): Scene {
 	const { calm, tl, light } = room;
 	const on = sheet(room, 'angkasa');
+	// A touch of WebGL: the star field behind the words, parallaxed by the camera. One shared canvas;
+	// where it is refused (or light/calm) the CSS night stands and nothing else changes.
 	const skybox = !light && !calm ? sky() : null;
 	if (skybox) on.field.prepend(skybox.canvas);
 	let age = 0;
+	let camAt: [number, number, number] = [0, 0, 0];
 	const world = on.field.appendChild(make('div', '', 'kx-p-world'));
+	/** Where the next word starts, in px, and the way the path is heading there, in radians. */
 	let [x, y, heading] = [0, 0, 0];
+	/** Where the thread left off and which way it was going: it runs on from line to line. */
 	let end: [number, number, number] | undefined;
 	const lines: HTMLElement[] = [];
+	/** A wide shot, a close one, a plain one, by line. */
 	let zoom = 1;
 	let started = false;
-
-	// Kamera spring sinematik mulus (critically damped ringan agar mengalir kontinyu antar kata).
-	const camX = new Spring(0, 56, 15);
-	const camY = new Spring(0, 56, 15);
-	const camA = new Spring(0, 48, 14);
-	const camS = new Spring(1, 52, 14);
-
+	/** What the camera frames for each word: [x, y, heading, width]. */
 	const places = new WeakMap<HTMLElement, [number, number, number, number]>();
-	const applyWorld = (cx: number, cy: number, ca: number, cs: number) => {
-		world.style.transform = `translate3d(${(on.field.clientWidth / 2).toFixed(1)}px, ${(on.field.clientHeight / 2).toFixed(1)}px, 0) scale(${cs.toFixed(4)}) rotate(${(-ca).toFixed(4)}rad) translate3d(${(-cx).toFixed(1)}px, ${(-cy).toFixed(1)}px, 0)`;
-	};
-
+	/** The way the path was heading where each word's line began. */
+	const starts = new WeakMap<HTMLElement, number>();
 	const look = (el: HTMLElement) => {
 		const [px, py, angle, w] = places.get(el)!;
-		const near = Math.min(zoom, (on.room()[0] * 0.88) / Math.max(1, w));
+		// The camera takes most of the bend, not all of it: turned fully with each word, a curving
+		// line read as a straight one.
+		const begun = starts.get(el)!;
+		const turn = begun + (angle - begun) * 0.7;
+		const near = Math.min(zoom, (on.room()[0] * 0.9) / Math.max(1, w));
+		// Aimed a little behind the word, so the way it came stays in the picture.
 		const back = tl.timed ? Math.min((on.room()[0] * 0.13) / near, w * 0.5) : 0;
-		const fx = px - Math.cos(angle) * back;
-		const fy = py - Math.sin(angle) * back;
-		if (!started || calm) {
-			started = true;
-			camX.set(fx);
-			camY.set(fy);
-			camA.set(angle);
-			camS.set(near);
-			applyWorld(fx, fy, angle, near);
-			return;
-		}
-		camX.aim(fx);
-		camY.aim(fy);
-		camA.aim(angle);
-		camS.aim(near);
+		const [fx, fy] = [px - Math.cos(angle) * back, py - Math.sin(angle) * back];
+		camAt = [fx, fy, turn];
+		world.style.transform = `translate(${on.field.clientWidth / 2}px, ${on.field.clientHeight / 2}px) scale(${near}) rotate(${-turn}rad) translate(${-fx}px, ${-fy}px)`;
+		if (started) return;
+		// The first shot is simply there: nothing to travel from.
+		started = true;
+		world.style.transition = 'none';
+		void world.offsetWidth;
+		world.style.transition = '';
 	};
-
 	let now: HTMLElement | undefined;
 	const inner = sung(room, {
 		build(texts, row) {
 			on.ink('#f1eaff');
 			const v = row + (room.lap ?? 0);
-			zoom = [1, 0.82, 1.12][v % 3];
+			zoom = [1, 0.8, 1.14][v % 3];
 			const group = world.appendChild(make('div', ''));
 			lines.push(group);
 			if (v % 3 === 1) group.dataset.font = 'tulis';
+			// Two lines back is out of sight.
 			if (lines.length > 3) lines.shift()!.remove();
 			lines.forEach((line, k) => (line.dataset.age = String(lines.length - 1 - k)));
 			const [wide, high] = on.room();
 			const gap = wide * 0.09;
-			const bend = tl.timed ? ((v >> 1) % 2 ? -1.45 : 1.45) / Math.max(4, texts.length) : 0;
+			// The way bends one way for two lines, then the other: arcs, never a knot. A line lit all at
+			// once runs straight, so it can be read whole.
+			const bend = tl.timed ? ((v >> 1) % 2 ? -1.6 : 1.6) / Math.max(4, texts.length) : 0;
 			const shuts = SHUT.test(texts.join(' '));
 			const from = [x, y];
+			const began = heading;
 			const big = key(texts, tl.timed ? tl.rows[row] : undefined);
 			const spans = texts.map((t, k) => {
 				const el = group.appendChild(make('span', ''));
 				el.append(...[...t].map((c) => make('b', c)));
-				const size = texts.length < 3 ? 1 : k === big ? 1.65 : SMALL.test(bare(t)) ? 0.64 : 0.88;
+				// The word that carries the line stands large, the little ones small.
+				const size = texts.length < 3 ? 1 : k === big ? 1.7 : SMALL.test(bare(t)) ? 0.62 : 0.86;
 				el.style.setProperty('--s', String(size));
 				inside(el, [wide * 0.75, high * 0.5]);
 				const w = el.offsetWidth;
 				const [ux, uy] = [Math.cos(heading), Math.sin(heading)];
 				const [cx, cy] = [x + (ux * w) / 2, y + (uy * w) / 2];
+				el.style.left = `${cx}px`;
+				el.style.top = `${cy}px`;
 				el.style.rotate = `${heading}rad`;
 				places.set(el, [cx, cy, heading, w]);
+				starts.set(el, began);
+				// The thread meets every word at one height off the way; a big word stands up from it.
 				const unit = el.offsetHeight / size;
 				const low = unit * 0.14;
 				const lift = (size - 1) * unit * 0.2;
@@ -440,7 +425,9 @@ export function angkasa(room: Room): Scene {
 				heading += bend;
 				return el;
 			});
-			for (let m = 0; m < 8; m++) {
+			// Dust hanging round the way. It stands in the same space as the words, so it passes by as
+			// the camera travels.
+			for (let m = 0; m < 9; m++) {
 				const some = (n: number) => Math.abs(Math.sin((v + 1) * 91.7 + m * 37.3 + n * 11.1) * 4375.85) % 1;
 				const mote = group.appendChild(make('i', '', 'kx-p-mote'));
 				const along = some(1);
@@ -463,34 +450,21 @@ export function angkasa(room: Room): Scene {
 			look(el);
 			el.parentElement?.querySelectorAll(`[data-of="${k}"]`).forEach((n) => n.setAttribute('data-on', ''));
 			if (calm) return;
-			[...el.children].forEach((c, j) =>
-				c.animate([{ opacity: 0, filter: 'blur(0.06em)' }, { opacity: 1, filter: 'blur(0)' }], {
-					duration: 170,
-					delay: j * 38,
-					fill: 'backwards'
-				})
-			);
+			[...el.children].forEach((c, j) => c.animate([{ opacity: 0, filter: 'blur(0.08em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, delay: j * 45, fill: 'backwards' }));
 		}
 	});
 	return {
 		show(i) {
 			inner.show(i);
+			// The stage marks this word so the chorus bloom and the camera know where to look.
 			return i < 0 ? undefined : now;
 		},
-		frame(dt, bloom = 0, speed = 1) {
+		frame(dt) {
 			inner.frame(dt);
-			const sdt = dt * Math.max(0.5, Math.min(2, speed));
-			age += sdt;
-			const cx = step(camX, dt, calm);
-			const cy = step(camY, dt, calm);
-			const ca = step(camA, dt, calm);
-			const cs = step(camS, dt, calm);
-			if (started) applyWorld(cx, cy, ca, cs);
-			if (!calm) on.field.style.transform = `translate3d(${(Math.sin(age * 0.65) * 0.35).toFixed(2)}cqw, 0, 0)`;
-			if (skybox && !skybox.lost()) skybox.draw(cx * 0.015 + age * 0.008, ca, sdt, bloom);
-		},
-		destroy() {
-			if (skybox && skybox.canvas.parentElement === on.field) skybox.canvas.remove();
+			age += dt;
+			// Handheld sideways only (the camera never bobs words up/down): a breath so the sky is alive.
+			if (!calm) on.field.style.transform = `translateX(${Math.sin(age * 0.7) * 0.4}cqw)`;
+			if (skybox && !skybox.lost()) skybox.draw(camAt[0] * 0.02 + age * 0.01, camAt[2], dt);
 		}
 	};
 }

@@ -225,7 +225,6 @@ export const appearance = $state({
 	/** The cover flows behind the words instead of a flat field. */
 	kineticLive: true,
 	/** The kinetic styles' own pictures and fields, in place of theater's background. */
-	kineticOwnBackground: false,
 	/** Pictures and a few words that answer what is sung (`lyrics/kinetic/reactions.json`). */
 	kineticReactions: true,
 	/** Serve the kinetic stage to Wallpaper Engine or Lively on this computer; `wallKey` is in its address. */
@@ -857,7 +856,7 @@ function readStored(): void {
 			'lyricsWordByWord',
 			'lyricsWholeLine',
 			'smoothFrames',
-			'wallRainOn', 'wallDesktop', 'kineticLive', 'kineticOwnBackground', 'kineticReactions',
+			'wallRainOn', 'wallDesktop', 'kineticLive', 'kineticReactions',
 			'customCursor',
 			'rainFall', 'rainEverywhere', 'rainLightning', 'rainClock', 'rainAuto'
 		] as const) {

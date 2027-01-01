@@ -1,5 +1,5 @@
-/* Denyut (`../styles/denyut.ts`): kertas bertekstur, tipografi tegas, & transisi warna merah
-   yang dikalibrasi agar tidak menelan kata tetangga. */
+/* Denyut (`../styles/denyut.ts`): grainy paper, black type and one loud colour that follows what the
+   section says (`data-tone`). */
 .kx-stage {
 	--p-red: #e2373d;
 }
@@ -16,34 +16,30 @@
 	--p-red: #c27a00;
 }
 .kx .kx-p-denyut {
-	isolation: isolate;
 	background: radial-gradient(64cqw 72cqh at 40% 36%, #fdf6f4 30%, #f0e4e2 65%, #c9b8b8), url('/kertas/putih.webp') center / 50cqmax;
 	background-blend-mode: multiply;
 	color: #242022;
 	font-family: 'Kx Lebar', 'Kx Grot', sans-serif;
 	font-weight: 800;
 }
+/* A circle that grows from the middle until it is the whole field. */
 .kx .kx-p-disc {
 	grid-area: 1 / 1;
-	z-index: 0;
 	width: 100cqmin;
 	aspect-ratio: 1;
 	border-radius: 50%;
 	background: radial-gradient(circle at 40% 34%, color-mix(in oklab, var(--p-red), #fff 14%), var(--p-red) 45%, color-mix(in oklab, var(--p-red), #000 22%));
 	scale: 0;
-	transition:
-		scale 0.48s cubic-bezier(0.65, 0, 0.2, 1),
-		opacity 0.22s ease,
-		border-radius 0.3s ease;
+	transition: scale 0.55s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.2s;
 }
-.kx .kx-p-denyut [data-shot] {
-	position: relative;
-	z-index: 1;
-	color: #242022;
-}
+/* Stronger than the red of a key word, or that word stayed red on its own red disc. */
 .kx .kx-p-denyut [data-shot] p span[data-mark] {
 	color: #fff6f3;
-	transition: color 0.16s 0.12s ease;
+	/* White only once the red has grown under it. */
+	transition: color 0.15s 0.25s;
+}
+.kx .kx-p-denyut [data-shot] {
+	color: #242022;
 }
 .kx .kx-p-denyut [data-shot='jalan'],
 .kx .kx-p-denyut [data-shot='jam'] {
@@ -58,12 +54,12 @@
 	line-height: 1.04;
 	letter-spacing: -0.035em;
 	text-transform: uppercase;
-	text-shadow: 0.03em 0.07em 0.02em rgb(0 0 0 / 0.14), 0.08em 0.2em 0.4em rgb(20 8 30 / 0.3);
 }
 .kx .kx-p-denyut b {
 	display: inline-block;
 	font-weight: inherit;
 }
+
 .kx .kx-p-denyut [data-shot='satu'] p {
 	font-size: min(17cqw, 30cqh);
 	color: var(--p-red);
@@ -83,21 +79,9 @@
 .kx .kx-p-denyut [data-shot='jalan'] p {
 	max-width: 70cqw;
 	text-wrap: balance;
-	rotate: -3.5deg;
-	font-size: min(7cqw, 12cqh);
-	line-height: 1.14;
+	font-size: min(9cqw, 16cqh);
 }
-.kx .kx-p-denyut [data-shot='jalan'] p span:nth-of-type(3n) {
-	font-weight: 400;
-	font-stretch: 78%;
-}
-.kx .kx-p-denyut [data-shot='jalan'] span.kx-p-key {
-	display: block;
-	font-size: 2.05em;
-	font-weight: 900;
-	font-stretch: 118%;
-	line-height: 0.96;
-}
+
 .kx .kx-p-denyut [data-shot='lingkar'] span.kx-p-key {
 	display: block;
 	font-size: 1.7em;
@@ -126,6 +110,7 @@
 		stroke-dashoffset: 1;
 	}
 }
+/* A clock face of type, and type round the cover. */
 .kx .kx-p-denyut [data-shot='jam'] > *,
 .kx .kx-p-denyut [data-shot='orbit'] > * {
 	grid-area: 1 / 1;
@@ -173,6 +158,7 @@
 	text-wrap: balance;
 	font-size: min(4.4cqw, 7.6cqh);
 }
+
 .kx .kx-p-wave {
 	height: auto;
 	overflow: visible;
@@ -185,4 +171,28 @@
 .kx .kx-p-wave tspan.kx-p-echo {
 	fill: var(--p-red);
 	fill-opacity: 0.55;
+}
+
+/* Depth: a soft long shadow under the type, away from the lamp at the upper left. */
+.kx .kx-p-denyut [data-shot] p {
+	text-shadow: 0.03em 0.07em 0.02em rgb(0 0 0 / 0.14), 0.08em 0.2em 0.4em rgb(20 8 30 / 0.34);
+}
+/* The long line is set in sizes, not in one: the word that carries it towers, the rest step aside. */
+.kx .kx-p-denyut [data-shot='jalan'] p {
+	rotate: -4deg;
+	font-size: min(7cqw, 12cqh);
+}
+.kx .kx-p-denyut [data-shot='jalan'] p span:nth-of-type(3n) {
+	font-weight: 400;
+	font-stretch: 78%;
+}
+.kx .kx-p-denyut [data-shot='jalan'] span.kx-p-key {
+	display: block;
+	font-size: 2.1em;
+	font-weight: 900;
+	font-stretch: 118%;
+	line-height: 0.96;
+}
+.kx .kx-p-denyut [data-shot='jalan'] p {
+	line-height: 1.14;
 }

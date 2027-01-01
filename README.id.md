@@ -59,7 +59,7 @@ Komputernya pas-pasan? Matiin **Hujan di kaca** dan pilih mode **Ringan** buat l
 
 ### Player
 
-Sampul gede, lirik jalan, antrean, lirik, dan komentar nempel di sampingnya.
+Sampul gede, lirik jalan, antrean, lirik, dan komentar nempel di sampingnya. Sorot progress bar buat baca lirik di detik itu; reff, atau bagian yang paling sering diulang, warnanya beda sendiri.
 
 ![Player dengan antrean](assets/docs/lantun-player.png)
 
@@ -75,13 +75,13 @@ Pencet `T`.
 
 ![Mode teater dengan lirik sinkron](assets/docs/lantun-theater.png)
 
-Tombol teks di kanan atas nyalain **lirik kinetik**: kata-katanya gerak ngikutin lagu, ada 22 gaya, dari retro (mesin ketik, kaset, piringan, TV asli), lensa, ketik, gelombang, bunga, sinema, layar HP, tulisan tangan, sampai **brat** (satu warna polos yang ganti tiap baris, utamanya hijau dan putih). Biarin di **Otomatis** biar liriknya yang milih gaya.
+Tombol teks di kanan atas nyalain **lirik kinetik**: kata-katanya gerak ngikutin lagu, ada 30 gaya, dari retro (mesin ketik, kaset, piringan, TV asli), lensa, ketik, gelombang, bunga, sinema, layar HP, tulisan tangan, sampai **brat** (satu warna polos yang ganti tiap baris, utamanya hijau dan putih). Biarin di **Otomatis** biar liriknya yang milih gaya.
 
 ![Enam gaya lirik kinetik](assets/docs/lantun-kinetik.png)
 
 *Lagu, lirik, dan sampul di gambar itu karangan sendiri.*
 
-- **Ikut latar teater.** Hujan, sampul, atau latar gerak yang kamu pakai tetap kelihatan di belakang. Gaya kertas dan foto muncul jadi lembaran di atasnya. Mau tiap gaya pakai latarnya sendiri? Tinggal nyalain.
+- **Tiap gaya bawa latarnya sendiri** dan penuh selayar. Di panelnya ada pratinjau tiap gaya. Hujan dan scene teater dipakai teater tanpa lirik kinetik, juga mode wallpaper.
 - **Terjemahan** ditulis kecil di bawah pakai tulisan tangan. Kalau lewat **Groq**, judul, artis, album, dan deskripsi albumnya ikut dikirim, plus dilarang ngarang. Terjemahan Google (bawaan) nggak pakai itu.
 - **Reaksi emoji** nongol di pojok pada kata tertentu dan jeda panjang. Bisa dimatiin.
 - Satu gaya bertahan 3 sampai 6 baris, dan kameranya maju pelan begitu barisnya kelar dinyanyiin.

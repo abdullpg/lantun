@@ -1,105 +1,117 @@
-/* The light over the whole picture (`../light.ts`).
-   Dikalibrasi ulang: cahaya ambient & halation natural tanpa neon generik atau chromatic split murah. */
+/* The light over the whole picture (`../light.ts`). */
 .kx-light {
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
 	pointer-events: none;
-	container-type: size;
-	z-index: 4;
 }
 .kx-light > i {
 	position: absolute;
 	display: block;
 }
-/* Key-light ambient halus dan lembut (respons cepat 0.28s, radius lebar agar tidak terasa seperti senter sempit). */
+/* The lamp and the dark round it, one sheet larger than the stage, slid to where the word is. */
 .kx-light > .kx-spot {
-	top: -140cqmax;
-	left: -140cqmax;
-	width: 280cqmax;
-	height: 280cqmax;
+	top: -130cqmax;
+	left: -130cqmax;
+	width: 260cqmax;
+	height: 260cqmax;
 	background: radial-gradient(
 		closest-side,
-		rgb(255 244 224 / calc(0.14 + var(--kx-bloom, 0) * 0.09)),
-		rgb(255 228 190 / calc(0.05 + var(--kx-bloom, 0) * 0.05)) 16%,
-		transparent 30%,
-		rgb(8 5 12 / 0.14) 44%,
-		rgb(8 5 12 / 0.38) 66%
+		rgb(255 240 210 / 0.26),
+		rgb(255 226 180 / 0.1) 9%,
+		transparent 19%,
+		rgb(8 4 14 / 0.2) 34%,
+		rgb(8 4 14 / 0.46) 58%
 	);
 	translate: 50cqw 50cqh;
-	will-change: translate, scale;
 	transition:
-		translate 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-		scale 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-		opacity 0.45s ease;
+		translate 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+		scale 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-/* Optical glare / lens bloom halus pada scene sinematik. */
+/* Lens flare: a soft core at the key light, one anamorphic streak across it and two faint ghosts
+   falling toward the centre. It is the same single layer the rig already carries, kept low so it
+   reads as glass, not a lamp switched on. Direction comes from `--kx-lx/ly` per look. */
 .kx-light > .kx-glare {
-	inset: -2%;
+	inset: 0;
 	opacity: 0;
-	will-change: transform, opacity;
-	transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+	/* A real lens ghost train: bright core, anamorphic streak with a hair of colour split, then a
+	   row of iris ghosts falling toward the centre, each a different tint like coated glass. */
 	background:
-		radial-gradient(22% 16% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 246 226 / 0.42), transparent 72%),
-		radial-gradient(56% 1.4% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 228 186 / 0.28), transparent 72%),
-		radial-gradient(7% 9% at calc(var(--kx-lx, 24%) + 16%) calc(var(--kx-ly, 8%) + 18%), rgb(255 220 176 / 0.14), transparent 70%),
-		radial-gradient(4% 6% at calc(var(--kx-lx, 24%) + 32%) calc(var(--kx-ly, 8%) + 36%), rgb(190 214 255 / 0.1), transparent 70%);
+		radial-gradient(15% 10% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 248 226 / 0.7), transparent 70%),
+		radial-gradient(60% 1.4% at var(--kx-lx, 24%) var(--kx-ly, 8%), rgb(255 224 176 / 0.5), transparent 72%),
+		radial-gradient(60% 0.7% at var(--kx-lx, 24%) calc(var(--kx-ly, 8%) + 0.6%), rgb(140 190 255 / 0.3), transparent 72%),
+		radial-gradient(6% 8% at calc(var(--kx-lx, 24%) + 14%) calc(var(--kx-ly, 8%) + 16%), rgb(255 214 160 / 0.26), transparent 70%),
+		radial-gradient(3.6% 5% at calc(var(--kx-lx, 24%) + 26%) calc(var(--kx-ly, 8%) + 30%), rgb(160 200 255 / 0.2), transparent 70%),
+		radial-gradient(8% 11% at calc(var(--kx-lx, 24%) + 40%) calc(var(--kx-ly, 8%) + 46%), rgb(255 190 140 / 0.14), transparent 70%),
+		radial-gradient(2.6% 3.6% at calc(var(--kx-lx, 24%) + 52%) calc(var(--kx-ly, 8%) + 60%), rgb(150 220 200 / 0.14), transparent 70%);
 }
-.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='cd'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
-	opacity: calc(0.36 + var(--kx-bloom, 0) * 0.22);
-	animation: kx-flare 11s ease-in-out infinite alternate;
+.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro]) .kx-light > .kx-glare {
+	opacity: 0.55;
+	animation: kx-flare 9s ease-in-out infinite alternate;
 }
-.kx-stage[data-chorus]:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='cd'], [data-look='angkasa']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-glare {
-	opacity: calc(0.56 + var(--kx-bloom, 0) * 0.22);
+/* In the chorus the light opens up: the flare breathes brighter, as if the lens caught the lamp. */
+.kx-stage[data-chorus]:not([data-mode='light']) .kx-light > .kx-glare {
+	opacity: 0.8;
 }
 @keyframes kx-flare {
 	from {
-		transform: translate3d(-0.5%, 0, 0) scale(0.99);
+		opacity: 0.4;
+		translate: -0.6% 0;
 	}
 	to {
-		transform: translate3d(0.5%, 0.35%, 0) scale(1.025);
+		opacity: 0.66;
+		translate: 0.6% 0.4%;
 	}
 }
-/* Halation natural tipis pada kata aktif — tanpa glow neon tajam atau chromatic aberration generik. */
+/* The word being sung has a tight rim of light, the colour of its feeling where it names one. Only
+   on bare light lettering: on a card, a strip, a box or paper a halo reads as a smudge. */
 .kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
-	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf'])
+	.kx:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='gugus'], [data-look='lensa'])
+	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
+	text-shadow: 0 0 0.12em color-mix(in oklab, var(--kx-feel, #fff4d6) 34%, transparent);
+}
+/* The same lamp through a lens on every bare lettering: in the chorus the word being sung blooms
+   warm, the way `sorot` and the hall already do. Paper, cards and strips keep their ink plain. */
+.kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
+	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='sinema'], [data-look='gelombang'], [data-look='roda'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='gugus'], [data-look='lensa'])
 	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
 	text-shadow:
-		0 0.04em 0.2em rgb(0 0 0 / 0.36),
-		0 0 0.36em color-mix(in oklab, var(--kx-feel, #fff6e6) calc(12% + var(--kx-bloom, 0) * 14%), transparent);
+		-0.012em 0 rgb(255 120 100 / 0.3),
+		0.012em 0 rgb(110 170 255 / 0.3),
+		0 0 0.12em color-mix(in oklab, var(--kx-feel, #fff4d6) 40%, transparent),
+		0 0 0.5em color-mix(in oklab, var(--kx-feel, #ffd9a0) 34%, transparent),
+		0 0 1.3em color-mix(in oklab, var(--kx-feel, #ffd9a0) 22%, transparent);
 }
-.kx-stage:not([data-mode='light'], [data-field='putih'], [data-field='abu'], [data-field='senja'])
-	.kx[data-chorus]:is([data-look='sorot'], [data-look='bunga'], [data-look='bentuk'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf'])
-	[data-singing]:not(.kx-lit *, .kx-boxed, .kx-strips *) {
-	text-shadow:
-		0 0.04em 0.22em rgb(0 0 0 / 0.4),
-		0 0 0.48em color-mix(in oklab, var(--kx-feel, #fff2d8) 24%, transparent),
-		0 0 1.15em color-mix(in oklab, var(--kx-feel, #ffe0b2) 14%, transparent);
-}
-/* Vignette lensa penuh layar. */
+/* A lens falls off toward its corners: on the photographs and the one spotlit word only. Paper,
+   flat colour and a phone's screen are lit evenly. Over theater's background there is a vignette
+   already (`TheaterMode.svelte`): this one is for the looks that cover it. */
 .kx-light > .kx-vignette {
 	display: none;
 }
-.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa'], [data-look='gugus']):not([data-mode='light'], [data-intro], [data-follow]) .kx-light > .kx-vignette {
+.kx-stage:is([data-look='sinema'], [data-look='retro'], [data-look='lensa'], [data-look='sorot'], [data-look='bunga'], [data-look='gelombang'], [data-look='senja'], [data-look='angkasa']):not([data-mode='light'], [data-intro]) .kx-light > .kx-vignette {
 	display: block;
 	inset: 0;
-	background: radial-gradient(122% 112% at var(--kx-lx, 50%) var(--kx-ly, 46%), transparent 52%, rgb(7 4 9 / 0.26) 78%, rgb(7 4 9 / 0.56));
+	/* The fall-off is centred on the key light, so the corner the light comes from stays open and the
+	   far corners close in: depth, not a flat frame. */
+	background: radial-gradient(122% 112% at var(--kx-lx, 50%) var(--kx-ly, 46%), transparent 50%, rgb(7 4 9 / 0.3) 76%, rgb(7 4 9 / 0.6));
 }
 .kx-stage[data-still] .kx-light > i {
 	animation-play-state: paused;
 }
-.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa'], [data-look='lorong'], [data-look='sinema'], [data-look='gelombang'], [data-look='gugus'], [data-look='senja']) .kx-light > :is(.kx-spot, .kx-shafts) {
+.kx-stage:is([data-intro], [data-mode='light'], [data-look='angkasa'], [data-look='lorong']) .kx-light > :is(.kx-spot, .kx-shafts) {
 	display: none;
 }
-/* Bayangan ruangan (jendela, kerai, daun, lemari) dengan bleed lebar -8%..-10%. */
+/* Shadows thrown across a room, another for each section: a window, a blind, leaves outside, a
+   cupboard in the sun. Pictures (`catatan/uji/buat_bayang.py`) slid slowly, so there is no filter
+   or blend to paint again. Only on looks that stand in a room: a photograph, a phone's screen and
+   flat colour have their own light, and a chosen rain or scene is its own weather. */
 .kx-light > .kx-shafts {
 	display: none;
 }
-.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='kolase'], [data-look='cd'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf']):not([data-mode='light'], [data-intro], [data-scene]) .kx-light > .kx-shafts {
+.kx-stage:is([data-look='halaman'], [data-look='tulisan'], [data-look='kolase'], [data-look='cd'], [data-look='senja'], [data-look='roda'], [data-look='putar'], [data-look='editorial'], [data-look='paragraf']):not([data-mode='light'], [data-intro], [data-scene]) .kx-light > .kx-shafts {
 	display: block;
-	inset: -8% -10%;
-	background: var(--kx-shadow, url('/bahan/bayang-jendela.webp')) center / cover no-repeat;
-	will-change: transform;
+	inset: -4% -5%;
+	background: var(--kx-shadow, url('/bahan/bayang-jendela.webp')) center / cover;
 	animation: kx-window 23s ease-in-out infinite alternate;
 }
 .kx-stage[data-gobo='1'] {
@@ -111,26 +123,29 @@
 .kx-stage[data-gobo='3'] {
 	--kx-shadow: url('/bahan/bayang-lemari.webp');
 }
+/* On a sheet the words are ink: the shadow is kept light enough to read through. */
 .kx-stage:is([data-field='polos'], [data-field='manila'], [data-field='cokelat'], [data-field='kertas']) .kx-light > .kx-shafts {
-	opacity: 0.58;
+	opacity: 0.6;
 }
 @keyframes kx-window {
 	from {
-		transform: translate3d(-2%, 0, 0);
+		translate: -2% 0;
 	}
 	to {
-		transform: translate3d(2.5%, 0, 0);
+		translate: 2.5% 0;
 	}
 }
 
+/* The looks with no picture of their own were flat: two colours turned from the cover pool across
+   the frame and drift, one more for each section, with the floor in shadow. */
 .kx-stage:not([data-glass], [data-mode='light']):is([data-look='roda'], [data-look='sorot'], [data-look='putar'], [data-look='pop'], [data-look='editorial'], [data-look='paragraf'], [data-look='layar']) .kx-shade::after {
 	display: block;
 	position: absolute;
 	inset: -30%;
 	content: '';
 	background:
-		radial-gradient(38% 44% at 24% 72%, oklch(0.56 0.16 calc(var(--kx-h) + var(--kx-turned, 0)) / 0.55), transparent 100%),
-		radial-gradient(34% 40% at 76% 28%, oklch(0.66 0.14 calc(var(--kx-h) + var(--kx-turned, 0) + 140) / 0.45), transparent 100%),
+		radial-gradient(38% 44% at 24% 72%, oklch(0.62 0.21 calc(var(--kx-h) + var(--kx-turned, 0)) / 0.8), transparent 100%),
+		radial-gradient(34% 40% at 76% 28%, oklch(0.74 0.18 calc(var(--kx-h) + var(--kx-turned, 0) + 140) / 0.7), transparent 100%),
 		linear-gradient(160deg, rgb(10 6 30 / 0.35), transparent 40%, transparent 55%, rgb(6 3 14 / 0.72) 82%);
 	mix-blend-mode: normal;
 	animation: kx-wash 17s ease-in-out infinite alternate;
@@ -153,17 +168,20 @@
 	animation-play-state: paused !important;
 }
 
+/* Paper keeps its white: there the dark round the lamp is barely laid on. */
 .kx-stage:is([data-field='putih'], [data-field='abu'], [data-field='kertas'], [data-field='polos'], [data-field='manila'], [data-field='ungu']) .kx-light > .kx-spot {
-	opacity: 0.28;
+	opacity: 0.35;
 }
 
+/* One key light per look, so the flare, the vignette's open corner and the thrown shadows all agree
+   on where the light stands. Each scene keeps its own direction instead of one lamp for all. */
 .kx-stage {
 	--kx-lx: 24%;
 	--kx-ly: 8%;
 }
 .kx-stage[data-look='sinema'] {
 	--kx-lx: 78%;
-	--kx-ly: 28%;
+	--kx-ly: 30%;
 }
 .kx-stage[data-look='retro'] {
 	--kx-lx: 30%;
@@ -178,12 +196,12 @@
 	--kx-ly: 20%;
 }
 .kx-stage[data-look='gelombang'] {
-	--kx-lx: 50%;
-	--kx-ly: 24%;
+	--kx-lx: 70%;
+	--kx-ly: 26%;
 }
 .kx-stage[data-look='senja'] {
-	--kx-lx: 50%;
-	--kx-ly: 36%;
+	--kx-lx: 76%;
+	--kx-ly: 60%;
 }
 .kx-stage[data-look='angkasa'] {
 	--kx-lx: 50%;

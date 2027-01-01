@@ -56,20 +56,6 @@ input[type='range'].range::-webkit-slider-thumb {
 	height: 40px;
 	margin-block: -12px;
 }
-.seek-mark {
-	position: absolute;
-	left: calc(100% + 0.625rem);
-	translate: 0 50%;
-	z-index: 2;
-	pointer-events: none;
-	border-radius: 0.5rem;
-	padding: 0.125rem 0.5rem;
-	background: var(--popover);
-	color: var(--popover-foreground);
-	font-size: 0.75rem;
-	font-variant-numeric: tabular-nums;
-	box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
-}
 /* The rail's song card: waits a moment, and lingers long enough to be reached. */
 [data-rail-card] {
 	visibility: hidden;

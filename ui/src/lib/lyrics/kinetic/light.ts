@@ -1,21 +1,20 @@
-// Ambient stage key-light: bergerak halus dalam batas aman panggung sehingga menerangi komposisi
-// secara natural tanpa terasa seperti bola senter yang terlambat mengejar tiap kata.
+// Light that leads the eye: a lamp that goes where the sung word is, the dark closing in round it.
+// Only `translate`, `rotate`, `scale` and `opacity` ever change.
 
 export function lamp(root: HTMLElement) {
 	const [spot] = [...root.children] as HTMLElement[];
 	return {
-		/** Arahkan key-light lembut menuju pusat kata aktif (dengan batas aman 18%..82%). */
-		aim(word: HTMLElement, held: boolean, stageBox?: DOMRect, wordBox?: DOMRect) {
-			const all = stageBox ?? root.getBoundingClientRect();
-			const at = wordBox ?? word.getBoundingClientRect();
+		/** Turn everything to this word. `held` is a note the singer stays on. */
+		aim(word: HTMLElement, held: boolean) {
+			const all = root.getBoundingClientRect();
+			const at = word.getBoundingClientRect();
 			if (!all.width || !at.width) return;
-			const rawX = (at.x + at.width / 2 - all.x) / all.width;
-			const rawY = (at.y + at.height / 2 - all.y) / all.height;
-			// Diredam ke arah pusat agar cahaya menyelimuti komposisi dan tidak loncat ekstrem.
-			const x = (0.5 + (Math.max(0.18, Math.min(0.82, rawX)) - 0.5) * 0.55) * all.width;
-			const y = (0.5 + (Math.max(0.2, Math.min(0.8, rawY)) - 0.5) * 0.55) * all.height;
-			spot.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
-			spot.style.scale = held ? '1.16' : '1';
+			// Kept on the stage: a word still off it (the camera has yet to travel) would drag the edge
+			// of the dark sheet into view.
+			const x = Math.max(0, Math.min(all.width, at.x + at.width / 2 - all.x));
+			const y = Math.max(0, Math.min(all.height, at.y + at.height / 2 - all.y));
+			spot.style.translate = `${x}px ${y}px`;
+			spot.style.scale = held ? '1.3' : '1';
 		}
 	};
 }

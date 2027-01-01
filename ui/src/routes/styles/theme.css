@@ -336,8 +336,9 @@ html.theme-mono img.blur-2xl {
 	--sidebar-ring: oklch(0.835 calc(0.098 * var(--m3-c)) var(--m3-p-h));
 }
 
-.m3-seek:is(.wavy, .theme-material *).on-art .m3-seek-unplayed {
-	stroke: rgb(255 255 255 / 0.35);
+/* A variable, not `stroke`: the chorus marks paint the line with a gradient of it. */
+.m3-seek:is(.wavy, .theme-material *).on-art {
+	--seek-rest: rgb(255 255 255 / 0.35);
 }
 .m3-seek:is(.wavy, .theme-material *) .m3-seek-thumb {
 	transform-box: fill-box;

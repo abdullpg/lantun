@@ -153,3 +153,30 @@
 		filter: drop-shadow(1px 0 0 rgb(255 0 80 / 0.35)) drop-shadow(-1px 0 0 rgb(0 230 255 / 0.35));
 	}
 }
+
+/* The light under the pointer on glass and cards (motion/pointerglow.ts): a breath of it on the
+   surface and a lit hairline on the edge nearest the pointer, in the theme's accent. Two gradients,
+   repainted only when the pointer moves. */
+.pointer-glow {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: inherit;
+	pointer-events: none;
+	background: radial-gradient(14rem circle at var(--x) var(--y), color-mix(in oklab, var(--primary) 18%, transparent), transparent 70%);
+}
+.pointer-glow::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	border-radius: inherit;
+	background: radial-gradient(10rem circle at var(--x) var(--y), var(--primary), transparent 75%);
+	/* Only the 1px ring is kept: the whole box less its content box. */
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+}

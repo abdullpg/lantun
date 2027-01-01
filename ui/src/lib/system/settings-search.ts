@@ -177,7 +177,6 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['kinetic.style_label', 'kinetic.style_hint'],
 			['kinetic.mode_label', 'kinetic.mode_hint'],
 			['kinetic.live', 'kinetic.live_hint'],
-			['kinetic.own_background', 'kinetic.own_background_hint'],
 			['kinetic.reactions', 'kinetic.reactions_hint'],
 			['kinetic.wide_label', 'kinetic.wide_hint'],
 			['kinetic.color_label', 'kinetic.color_hint']

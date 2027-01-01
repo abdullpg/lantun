@@ -51,6 +51,7 @@
 	import LyricsView from '../lyrics/LyricsView.svelte';
 	import CoverLyric from '../lyrics/CoverLyric.svelte';
 	import M3SeekWave from './M3SeekWave.svelte';
+	import SeekLyric from './SeekLyric.svelte';
 	import Marquee from '../shell/Marquee.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import LiveBadge from '../shell/LiveBadge.svelte';
@@ -123,7 +124,14 @@
 	let beat = $state<number[]>([]);
 	$effect(() => {
 		if (!tucked || fullscreen || appearance.motion === 'off') return;
-		const off = subscribeSpectrum((db) => (beat = lineLevels(db)));
+		// Every other frame of the 30 a second is plenty for a 44px line, and halves what this
+		// transparent window redraws. Silence always gets through, to lay the line flat.
+		let drawn = 0;
+		const off = subscribeSpectrum((db) => {
+			if (performance.now() - drawn < 60 && db.some((d) => d > -90)) return;
+			drawn = performance.now();
+			beat = lineLevels(db);
+		});
 		return () => {
 			off();
 			beat = [];
@@ -448,12 +456,6 @@
 	const toggleBtn = `${iconBtn} aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:bottom-0.5 aria-pressed:after:size-1 aria-pressed:after:rounded-full aria-pressed:after:bg-primary`;
 	// Native tooltip text: what the control does, then its key (shortcuts.ts).
 	const hint = (label: string, keys: string) => `${label} (${keys})`;
-	// Where the pointer is along the seek bar, 0..1, for the time under it.
-	let hoverAt = $state<number | null>(null);
-	function onSeekHover(e: PointerEvent) {
-		const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		hoverAt = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
-	}
 	// Back to the app. The command destroys this very window, so its reply lands nowhere: the
 	// rejection is swallowed rather than left dangling.
 	const openApp = () => askLink || api.closeMini().catch(() => {});
@@ -546,6 +548,7 @@
 	{const pct = $derived(shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0)}
 	<span class="min-w-[4ch] text-right">{fmtClock(shownPosition)}</span>
 	<div class="m3-seek wavy relative flex h-full min-w-0 flex-1 items-center" style="--pct:{pct * 100}%">
+		<SeekLyric />
 		<M3SeekWave
 			{pct}
 			paused={playback.paused}
@@ -1012,10 +1015,8 @@
 				<div
 					class="m3-seek wavy relative flex min-w-0 flex-1 items-center"
 					style="--pct:{shownDuration ? (shownPosition / shownDuration) * 100 : 0}%"
-					role="presentation"
-					onpointermove={onSeekHover}
-					onpointerleave={() => (hoverAt = null)}
 				>
+					<SeekLyric />
 					<M3SeekWave
 						pct={shownDuration > 0 ? Math.min(1, Math.max(0, shownPosition / shownDuration)) : 0}
 						paused={playback.paused}
@@ -1033,12 +1034,6 @@
 						onchange={onSeekCommit}
 						aria-label={t('a11y.seek')}
 					/>
-					{#if hoverAt !== null && shownDuration}
-						<span
-							class="pointer-events-none absolute bottom-full mb-0.5 -translate-x-1/2 rounded-md border bg-popover px-1.5 text-popover-foreground"
-							style="left:{hoverAt * 100}%">{fmtClock(hoverAt * shownDuration)}</span
-						>
-					{/if}
 				</div>
 				<span class="min-w-[4ch]">{fmtClock(shownDuration)}</span>
 			{/if}
@@ -1318,7 +1313,8 @@
 		height: 14px;
 		border-radius: 0 0 1.5px 1.5px;
 		transform-origin: top;
-		transition: scale 90ms linear;
+		/* No transition: easing between the 30 levels a second kept this transparent window drawing at
+		   60, at nearly twice the GPU. */
 		background: linear-gradient(90deg, #ff4d6d, #ffb03a, #e9f25a, #3ee6a0, #38b6ff, #a46bff) calc(var(--i) * -4px) 0 / 44px 100%;
 		pointer-events: none;
 	}

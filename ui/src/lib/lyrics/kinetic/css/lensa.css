@@ -1,85 +1,57 @@
-/* Lensa (Wide Lens): latar studio gelap-kontras tinggi + ambient backlight besar natural di
-   belakang semua lapisan teks sehingga teks selalu cerah & bersih di segala sampul lagu. */
+/* Lensa: the cover as the ground, tiers of heavy type over it. */
 .kx .kx-scope {
 	position: absolute;
-	inset: -14cqh -14cqw;
+	inset: 0;
 	overflow: hidden;
-	background: #100e14;
+	background: #e9e6e8;
 }
 .kx .kx-scope > i {
 	position: absolute;
-	inset: -4%;
+	inset: -6%;
 	background: var(--kx-cover) center / cover;
-	filter: brightness(0.68) contrast(1.08) saturate(1.12);
-	opacity: 0.55;
+	/* Washed toward white, as in the reference, so dark and bright inks both read. */
+	filter: brightness(1.28) saturate(0.85);
+	opacity: 0.62;
 	animation: kx-gaze 18s ease-in-out infinite alternate;
 }
 .kx .kx-scope > .kx-soft {
-	filter: blur(3.2cqh) brightness(0.58) saturate(1.18);
-	opacity: 0.72;
+	filter: blur(3.4cqh) brightness(1.28) saturate(0.85);
 }
+/* One spot in focus, the rest of the lens soft. */
 .kx .kx-scope > .kx-sharp {
-	mask-image: radial-gradient(36% 32% at 50% 54%, #000 35%, transparent);
-	filter: brightness(0.76) saturate(1.08);
-	opacity: 0.45;
-}
-.kx .kx-scope-scrim {
-	position: absolute;
-	inset: 0;
-	background: radial-gradient(74% 68% at 50% 50%, rgb(10 9 14 / 0.34), rgb(8 7 12 / 0.8) 82%);
-	animation: none;
-	filter: none;
-	opacity: 1;
-}
-/* Backlight besar & halus di belakang semua teks — menggantikan neon generik per huruf. */
-.kx .kx-lens-glow {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: 76cqw;
-	height: 58cqh;
-	border-radius: 50%;
-	background: radial-gradient(
-		closest-side,
-		oklch(0.72 0.14 var(--kx-h) / 0.38),
-		oklch(0.56 0.12 calc(var(--kx-h) + 35) / 0.18) 52%,
-		transparent 100%
-	);
-	mix-blend-mode: screen;
-	filter: blur(5cqmin);
-	transform: translate(-50%, -50%);
-	transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
-	animation: none;
-	pointer-events: none;
+	mask-image: radial-gradient(34% 30% at 46% 62%, #000 40%, transparent);
 }
 @keyframes kx-gaze {
 	to {
-		scale: 1.08;
-		translate: -1.6cqw -0.8cqh;
+		scale: 1.1;
+		translate: -2cqw -1cqh;
 	}
 }
 .kx-stage[data-still] .kx .kx-scope > i {
 	animation-play-state: paused;
 }
+/* The third theme is a lit wall, no cover: warm plaster falling into shadow, the way a room reads at
+   dusk, so the cream type sits on it without neon. */
 .kx .kx-scope[data-theme='2'] {
-	background: radial-gradient(78% 74% at 48% 42%, #3a2315, #180e0a 72%, #0c0706);
+	background: linear-gradient(#e8c9a0, #b06a2e 46%, #4a2410);
 }
-.kx .kx-scope[data-theme='2'] > :is(.kx-soft, .kx-sharp) {
-	opacity: 0.22;
+.kx .kx-scope[data-theme='2'] > i {
+	display: none;
 }
 
 .kx .kx-tiers {
 	position: absolute;
 	top: 50%;
 	left: 50%;
-	z-index: 1;
 	width: max-content;
+	/* `transform` centres it and is the camera; `scale` is left to the smear. */
 	transform: translate(-50%, -50%);
-	transition: transform 0.48s cubic-bezier(0.22, 1.12, 0.36, 1);
-	font-size: min(8.6cqw, 15cqh);
+	transition: transform 0.5s cubic-bezier(0.22, 1.15, 0.36, 1);
+	font-size: min(9cqw, 16cqh);
 	line-height: 0.98;
 	text-transform: uppercase;
-	text-shadow: 0 0.08em 0.34em rgb(0 0 0 / 0.52);
+	/* A soft cast shadow only: hard offsets and outlines read as word art. */
+	text-shadow: 0.05em 0.09em 0.22em rgb(0 0 0 / 0.26);
 }
 .kx .kx-serif-t {
 	font-family: var(--kx-lyric, var(--kx-display));
@@ -89,9 +61,10 @@
 }
 .kx .kx-sans-t,
 .kx .kx-deep-t {
-	font-family: var(--kx-lyric, 'Kx Lebar', 'Kx Grot', sans-serif);
-	font-weight: 800;
-	letter-spacing: -0.025em;
+	font-family: var(--kx-lyric, 'Kx Grot', sans-serif);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	-webkit-text-stroke: 0.015em currentColor;
 }
 .kx .kx-tiers p {
 	display: none;
@@ -102,7 +75,7 @@
 	display: block;
 }
 .kx .kx-tiers p:nth-child(even) {
-	margin-left: 0.45em;
+	margin-left: 0.55em;
 }
 .kx .kx-tiers span {
 	display: inline-block;

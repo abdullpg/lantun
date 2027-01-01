@@ -4,11 +4,7 @@
 import { Spring, drawOut, poseOf, springFor, type Timeline } from '../core.ts';
 
 /** `show` answers with the word now being sung, where the style has one of its own to point at. */
-export type Scene = {
-	show(i: number): HTMLElement | void;
-	frame(dt: number, bloom?: number, speed?: number): void;
-	destroy?(): void;
-};
+export type Scene = { show(i: number): HTMLElement | void; frame(dt: number): void };
 /** `title` is the song's, for the screens that name who is writing. */
 export type Room = { host: HTMLElement; tl: Timeline; light: boolean; calm: boolean; title: string; artist: string; art?: string; lap?: number };
 
@@ -67,11 +63,11 @@ export const stroke = (loop: boolean) => {
 
 /** A line is carried off to the left as the next comes from the right: never swapped where it stands.
  *  The moves are added to whatever already places the element. */
-const PASS: KeyframeAnimationOptions = { duration: 420, easing: 'cubic-bezier(.65,0,.25,1)', composite: 'add' };
+const PASS: KeyframeAnimationOptions = { duration: 440, easing: 'cubic-bezier(.65,0,.25,1)', composite: 'add' };
 const aside = (far: string) => ({ transform: `translateX(${far})` });
-/** Motion blur terkalibrasi: cukup memberi rasa gerak tanpa merusak bentuk huruf. */
-const SMEAR: Keyframe[] = [{ filter: 'blur(0)' }, { filter: 'blur(0.1em)', offset: 0.4 }, { filter: 'blur(0)' }];
-const smear = (el: HTMLElement, ms = 420) => el.animate(SMEAR, { duration: ms, easing: 'cubic-bezier(.65,0,.25,1)' });
+/** Motion blur: the smear peaks mid-move and resolves as the line lands, the way a shutter catches it. */
+const SMEAR: Keyframe[] = [{ filter: 'blur(0)' }, { filter: 'blur(0.16em)', offset: 0.4 }, { filter: 'blur(0)' }];
+const smear = (el: HTMLElement, ms = 440) => el.animate(SMEAR, { duration: ms, easing: 'cubic-bezier(.65,0,.25,1)' });
 /** Leave a copy of `el` behind to slide away: call it before `el` is emptied or removed. */
 export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	if (calm || !el.childElementCount) return;
@@ -81,23 +77,26 @@ export const leaveAside = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	el.before(ghost);
 	ghost.animate([aside('0px'), aside(`-${far}`)], { ...PASS, fill: 'forwards' });
 	smear(ghost);
+	// Gone before the next one is in: side by side mid-slide, two wide lines were read over each other.
 	ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
 };
-/** A line gives its place to the next where it stands, a copy going out of focus. */
+/** A line gives its place to the next where it stands, a copy going out of focus: for a line written
+ *  on a thing or set beside a picture, which a slide would carry across it. Call it before `el` is
+ *  emptied, then `focusIn` on the new line. */
 export const fadeAway = (el: HTMLElement, calm: boolean) => {
 	if (calm || !el.childElementCount) return;
 	const ghost = el.cloneNode(true) as HTMLElement;
 	ghost.querySelector('[data-singing]')?.removeAttribute('data-singing');
 	Object.assign(ghost.style, { position: 'absolute', left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, margin: '0' });
 	el.before(ghost);
-	ghost.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(0.12em)' }], { duration: 220, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+	ghost.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(0.16em)' }], { duration: 220, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
 };
 export const focusIn = (el: HTMLElement, calm: boolean) => {
-	if (!calm) el.animate([{ opacity: 0, filter: 'blur(0.1em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 300, delay: 140, easing: OUT, fill: 'backwards' });
+	if (!calm) el.animate([{ opacity: 0, filter: 'blur(0.14em)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, delay: 160, easing: OUT, fill: 'backwards' });
 };
 export const arrive = (el: HTMLElement, calm: boolean, far = '70cqw') => {
 	if (calm) return;
 	el.animate([aside(far), aside('0px')], PASS);
 	smear(el);
-	el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 110, fill: 'backwards' });
+	el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, fill: 'backwards' });
 };

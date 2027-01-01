@@ -1,16 +1,19 @@
-/* Film grain & compositor hints. The camera's drift is in the stage's clock (`KineticStage.svelte`). */
+/* Film grain. The camera's drift is in the stage's clock (`KineticStage.svelte`). */
 
+/* The clock moves the room every frame: on a layer of its own, or the words are painted again each
+   time (GPU 45% -> 70% on an Intel UHD 630 without it). */
 .kx-stage:not([data-mode='light']) .kx-room {
 	will-change: transform;
 }
-/* Film grain ringan hanya pada field poster non-WebGL; WebGL (angkasa/lorong) sudah memiliki dither sendiri di shader. */
-.kx-stage:is([data-field], [data-look='brat'], [data-look='blok'], [data-look='balon']):not([data-mode='light'], [data-fill], [data-look='cetak'], [data-look='denyut'], [data-look='angkasa'], [data-look='lorong'], [data-look='senja'], [data-look='sinema'], [data-look='gelombang'], [data-look='gugus'])::after {
+/* Film grain: one small noise tile, jumped about a few times a second. The full-bleed posters and
+   the night sky carry the same stock; paper and the hall keep the grain they are printed with. */
+.kx-stage:is([data-field], [data-look='angkasa'], [data-look='brat'], [data-look='blok'], [data-look='balon']):not([data-mode='light'], [data-look='cetak'], [data-look='denyut'])::after {
 	position: absolute;
 	inset: -12%;
 	z-index: 2;
 	content: '';
 	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-	opacity: 0.09;
+	opacity: 0.14;
 	mix-blend-mode: overlay;
 	animation: kx-grain 0.6s steps(1) infinite;
 }

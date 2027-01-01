@@ -1,193 +1,168 @@
-// Gelombang / Waves (referensi panggung spasial kedalaman): kata aktif super besar di tengah
-// depan dengan kata-kata konteks melayang di kedalaman atas/samping (beragam skala, sudut,
-// warna aksen harmonis, & DoF blur). Transisi motion blur halus, nol canvas 2D berat.
-import { paced, peak } from '../core.ts';
-import { OUT, fit, make, spring, type Room, type Scene } from './common.ts';
+// Moving line waves behind the words, a new landscape each section, and the words two at a time: the
+// one being sung large, the one before it shrinking away above.
+import { sectionsOf } from '../core.ts';
+import { OUT, fit, lean, make, spring, type Room, type Scene } from './common.ts';
 
-type Slot = {
-	left: number;
-	top: number;
-	rot: number;
-	size: number;
-	depth: 1 | 2 | 3;
-	accent?: boolean;
+/** `hue` is the cover's: the sea is lit in the song's own colours. */
+type Draw = (g: CanvasRenderingContext2D, w: number, h: number, t: number, hue: number) => void;
+
+const trace = (g: CanvasRenderingContext2D, from: number, to: number, step: number, point: (s: number) => [number, number]) => {
+	g.beginPath();
+	for (let s = from; s <= to; s += step) g.lineTo(...point(s));
+	g.stroke();
 };
 
-/** 6 slot spasial seimbang di sekitar panggung atas & samping agar tidak menabrak kata utama tengah. */
-const SLOTS: readonly Slot[] = [
-	{ left: 19, top: 43, rot: -5, size: 1.0, depth: 1, accent: true },
-	{ left: 63, top: 34, rot: 2, size: 0.58, depth: 2 },
-	{ left: 23, top: 32, rot: -2, size: 0.48, depth: 2 },
-	{ left: 50, top: 28, rot: 0, size: 0.44, depth: 3 },
-	{ left: 13, top: 27, rot: -1, size: 0.42, depth: 3 },
-	{ left: 58, top: 24, rot: 1, size: 0.36, depth: 3 }
+/** Lines that run across and turn down at a corner, one inside the other, shivering. */
+const corners: Draw = (g, w, h, t, hue) => {
+	// A light pool under the words and a deep one over the corner, both wandering.
+	for (const [cx, cy, lc] of [[0.16, 0.7, `0.7 0.09 ${hue + 40}`], [0.84, 0.18, `0.48 0.11 ${hue}`]] as const) {
+		const x = w * (cx + Math.sin(t * 0.19 + cy * 7) * 0.08);
+		const light = g.createRadialGradient(x, h * cy, 0, x, h * cy, w * 0.52);
+		light.addColorStop(0, `oklch(${lc} / 0.42)`);
+		light.addColorStop(1, `oklch(${lc} / 0)`);
+		g.fillStyle = light;
+		g.fillRect(0, 0, w, h);
+	}
+	g.strokeStyle = 'rgb(233 228 212 / 0.85)';
+	g.lineWidth = h * 0.0032;
+	const gap = h / 34;
+	for (let i = 0; i < 40; i++) {
+		const x = w * 0.2 + i * gap * 1.3;
+		const y = h * 0.96 - i * gap;
+		const turn = x + (h - y);
+		trace(g, 0, turn, 9, (s) => {
+			const wave = Math.sin(s * 0.022 + t * 1.7 + i * 0.3) * gap * 0.55 * Math.exp(-(((s - x) / (w * 0.14)) ** 2));
+			return s < x ? [s, y + wave] : [x + wave, y + (s - x)];
+		});
+	}
+};
+
+/** Contour lines over hills, blue light pooling in the hollows. */
+const hills: Draw = (g, w, h, t, hue) => {
+	for (const [cx, cy, r, a] of [[0.62, 0.32, 0.34, 0.55], [0.82, 0.74, 0.28, 0.45], [0.2, 0.88, 0.3, 0.3]]) {
+		const x = w * (cx + Math.sin(t * 0.23 + cy * 9) * 0.05);
+		const light = g.createRadialGradient(x, h * cy, 0, x, h * cy, w * r);
+		light.addColorStop(0, `oklch(0.48 0.12 ${hue} / ${a})`);
+		light.addColorStop(1, `oklch(0.48 0.12 ${hue} / 0)`);
+		g.fillStyle = light;
+		g.fillRect(0, 0, w, h);
+	}
+	for (let i = 0; i < 46; i++) {
+		// As on a printed map: every fifth line is drawn heavier.
+		g.strokeStyle = `rgb(214 224 255 / ${i % 5 ? 0.22 : 0.62})`;
+		g.lineWidth = h * (i % 5 ? 0.0012 : 0.0028);
+		const base = h * (0.12 + i * 0.021);
+		trace(g, 0, w, 12, (x) => {
+			const hill = Math.exp(-(((x - w * (0.36 + Math.sin(t * 0.17) * 0.06)) / (w * 0.16)) ** 2)) + 0.7 * Math.exp(-(((x - w * 0.78) / (w * 0.12)) ** 2));
+			return [x, base - hill * h * 0.17 * Math.sin((i / 46) * Math.PI) + Math.sin(x * 0.0065 + t * 0.9 + i * 0.17) * h * 0.022];
+		});
+	}
+};
+
+/** Northern lights over a sea of wire, in sea colours: neon green and magenta read as a template. */
+const aurora: Draw = (g, w, h, t, hue) => {
+	const horizon = h * 0.46;
+	for (let k = 0; k < 22; k++) {
+		const x = ((k + 0.5) / 22) * w + Math.sin(t * 0.31 + k * 2.1) * w * 0.03;
+		const tall = horizon * (0.55 + 0.4 * Math.sin(t * 0.5 + k * 1.7));
+		// A soft curtain, not a bar: a round glow stretched tall, fading on every side.
+		const tint = `0.7 0.09 ${k % 5 ? hue : hue + 50}`;
+		g.save();
+		g.translate(x, horizon - tall * 0.38);
+		g.scale(w * 0.075, tall * 0.7);
+		const sky = g.createRadialGradient(0, 0.3, 0, 0, 0, 1);
+		sky.addColorStop(0, `oklch(${tint} / 0.34)`);
+		sky.addColorStop(1, `oklch(${tint} / 0)`);
+		g.fillStyle = sky;
+		g.fillRect(-1, -1, 2, 2);
+		g.restore();
+	}
+	g.lineWidth = h * 0.0018;
+	for (let i = 1; i <= 34; i++) {
+		const near = (i / 34) ** 2;
+		g.strokeStyle = `rgb(${170 + 60 * near} ${190 + 50 * near} ${225 + 25 * near} / ${0.2 + 0.6 * near})`;
+		trace(g, 0, w, 10, (x) => {
+			const u = (x - w / 2) / (0.25 + near);
+			return [x, horizon + near * (h - horizon) + (Math.sin(u * 0.02 + t * 1.1 + i) + Math.sin(u * 0.047 - t * 0.7 + i * 2.3)) * h * 0.022 * near];
+		});
+	}
+};
+
+const SCAPES: [Draw, string][] = [
+	[corners, '#ece6d4'],
+	[hills, '#d8f4ff'],
+	[aurora, '#e6f4f0']
 ];
 
-const clean = (t: string) => t.replace(/^["“'(]+|[,;:."”')]+$/g, '') || t;
+// Every line frames the sea anew and takes its own place on it: [where the words stand, zoom, turn].
+const SHOTS = [['left', 1, 0], ['mid', 1.24, -4], ['right', 1.14, 3], ['left', 1.34, 2], ['mid', 1.08, 0]] as const;
 
 export function gelombang({ host, tl, light, calm }: Room): Scene {
 	const sea = host.appendChild(make('div', '', 'kx-sea'));
-	sea.appendChild(make('i', '', 'kx-sea-wash'));
-	const stage = sea.appendChild(make('div', '', 'kx-sea-stage'));
-	const cloud = stage.appendChild(make('div', '', 'kx-sea-cloud'));
-	const heroWrap = stage.appendChild(make('div', '', 'kx-sea-hero-wrap'));
-
-	// Flatten daftar kata untuk navigasi konteks (mendukung lirik by-word & by-line).
-	const flatWords: { text: string; row: number; n: number }[] = [];
-	const rowStart = new Map<number, number>();
-	tl.rows.forEach((r, rIdx) => {
-		rowStart.set(rIdx, flatWords.length);
-		if (tl.timed) {
-			r.forEach((w, n) => flatWords.push({ text: clean(w.text), row: rIdx, n }));
-		} else {
-			const parts = r[0].text.trim().split(/\s+/).filter(Boolean);
-			parts.forEach((t, n) => flatWords.push({ text: clean(t), row: rIdx, n }));
-		}
-	});
-
-	let heroEl: HTMLElement | undefined;
-	let curFlat = -1;
-	let curRow = -1;
-	let rowWordsCount = 0;
-	let paceStart = 0;
-	let paceMs = 280;
-	let clock = 0;
-	let satNodes: HTMLElement[] = [];
-
-	const renderAt = (flatIdx: number) => {
-		if (flatIdx < 0 || flatIdx >= flatWords.length || flatIdx === curFlat) return heroEl;
-		const forward = curFlat >= 0 && flatIdx > curFlat;
-		curFlat = flatIdx;
-		const item = flatWords[flatIdx];
-
-		// Kata utama sebelumnya keluar lembut dengan motion blur tipis (tanpa merusak huruf).
-		const oldHero = heroEl;
-		if (oldHero) {
-			if (calm) oldHero.remove();
-			else {
-				oldHero
-					.animate(
-						[
-							{ opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', filter: 'blur(0)' },
-							{
-								opacity: 0,
-								transform: `translate3d(${forward ? '-6cqw' : '6cqw'}, -6cqh, -60px) scale(0.84)`,
-								filter: light ? 'none' : 'blur(6px)'
-							}
-						],
-						{ duration: 280, easing: OUT, fill: 'forwards' }
-					)
-					.finished.then(() => oldHero.remove(), () => oldHero.remove());
-			}
-		}
-
-		const nextHero = make('span', item.text, 'kx-wave-hero');
-		heroWrap.append(nextHero);
-		fit(nextHero, host, 0.78);
-		if (!calm) {
-			nextHero.animate(
-				[
-					{
-						opacity: 0,
-						transform: `translate3d(${forward ? '5cqw' : '-5cqw'}, 3cqh, 50px) scale(1.12)`,
-						filter: light ? 'none' : 'blur(7px)'
-					},
-					{ opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', filter: 'blur(0)' }
-				],
-				{ duration: 360, easing: spring(), fill: 'both' }
-			);
-		}
-		heroEl = nextHero;
-
-		// Susun kata-kata konteks berikutnya & sekitarnya di kedalaman ruang belakang.
-		const neighbors: string[] = [];
-		for (let offset = 1; offset <= SLOTS.length; offset++) {
-			const pick = flatWords[flatIdx + offset];
-			if (pick && pick.text) neighbors.push(pick.text);
-		}
-		// Tambah kata sebelumnya jika mendekati akhir lagu.
-		for (let offset = 1; neighbors.length < SLOTS.length && flatIdx - offset >= 0; offset++) {
-			const prev = flatWords[flatIdx - offset];
-			if (prev && prev.text) neighbors.push(prev.text);
-		}
-
-		const oldSats = satNodes;
-		oldSats.forEach((n) => {
-			if (calm) n.remove();
-			else {
-				n.animate([{ opacity: Number(getComputedStyle(n).opacity) || 0.5 }, { opacity: 0, scale: 0.9 }], {
-					duration: 240,
-					easing: OUT,
-					fill: 'forwards'
-				}).finished.then(() => n.remove(), () => n.remove());
-			}
-		});
-
-		const shift = flatIdx % 2;
-		satNodes = neighbors.map((text, k) => {
-			const slot = SLOTS[k];
-			const el = make('span', text, `kx-wave-sat kx-depth-${slot.depth}${slot.accent ? ' kx-accent' : ''}`);
-			const mirrorX = shift && k < 3 ? 100 - slot.left : slot.left;
-			el.style.left = `${mirrorX}%`;
-			el.style.top = `${slot.top}%`;
-			el.style.setProperty('--s', String(slot.size));
-			el.style.rotate = `${shift ? -slot.rot : slot.rot}deg`;
-			cloud.append(el);
-			if (!calm) {
-				el.animate(
-					[
-						{ opacity: 0, translate: '-50% -42%', scale: 0.88 },
-						{ opacity: 1, translate: '-50% -50%', scale: 1 }
-					],
-					{ duration: 380, delay: k * 24, easing: OUT, fill: 'backwards' }
-				);
-			}
-			return el;
-		});
-
-		return heroEl;
+	const canvas = sea.appendChild(document.createElement('canvas'));
+	const sharp = light ? 0.7 : Math.min(1.25, window.devicePixelRatio || 1);
+	canvas.width = Math.max(1, Math.round(sea.clientWidth * sharp));
+	canvas.height = Math.max(1, Math.round(sea.clientHeight * sharp));
+	const g = canvas.getContext('2d')!;
+	const pair = sea.appendChild(make('div', '', tl.timed ? 'kx-pair' : 'kx-pair kx-long'));
+	const before = pair.appendChild(make('p', '', 'kx-prev'));
+	const now = pair.appendChild(make('p', '', 'kx-cur'));
+	let scape = SCAPES[0];
+	let t = 0;
+	let at = -2;
+	let row = -1;
+	/** Seconds until the next picture: the sea drifts slowly, and a whole canvas of light is dear. */
+	let due = 0;
+	const paint = () => {
+		g.clearRect(0, 0, canvas.width, canvas.height);
+		scape[0](g, canvas.width, canvas.height, t, Number(getComputedStyle(host).getPropertyValue('--kx-h')) || 230);
 	};
-
 	return {
 		show(i) {
-			if (i < 0) return undefined;
-			const w = tl.words[i];
-			if (tl.timed) {
-				const base = rowStart.get(w.row) ?? 0;
-				return renderAt(base + w.n);
+			const w = tl.words[Math.max(0, i)];
+			const next = SCAPES[sectionsOf(tl)[w.row] % SCAPES.length];
+			if (next !== scape) due = 0;
+			scape = next;
+			pair.style.color = scape[1];
+			lean(pair, w.row);
+			if (w.row !== row) {
+				row = w.row;
+				const [side, zoom, turn] = SHOTS[row % SHOTS.length];
+				pair.dataset.side = side;
+				canvas.style.transform = calm ? '' : `scale(${zoom}) rotate(${turn}deg)`;
 			}
-			// Mode line-by-line: mulai dari kata pertama baris, lalu melangkah otomatis di frame().
-			if (w.row !== curRow) {
-				curRow = w.row;
-				const base = rowStart.get(curRow) ?? 0;
-				const nextBase = rowStart.get(curRow + 1) ?? flatWords.length;
-				rowWordsCount = Math.max(1, nextBase - base);
-				paceStart = clock;
-				paceMs = Math.max(180, paced(rowWordsCount, Math.max(900, w.end - w.start)));
-				// Jika reduced motion, tampilkan kata terkuat di baris itu.
-				const pick = calm ? peak(flatWords.slice(base, base + rowWordsCount).map((x) => x.text)) : 0;
-				return renderAt(base + pick);
-			}
-			return heroEl;
-		},
-		frame(dt, bloom = 0, speed = 1) {
-			const sdt = dt * Math.max(0.5, Math.min(2, speed));
-			clock += sdt;
+			if (i < 0 || i === at) return undefined;
+			const old = tl.words[at];
+			at = i;
+			const text = (x: { text: string }) => x.text;
+			// The same words again, as a refrain has them, would stand twice on top of each other.
+			before.textContent = old && text(old) !== text(w) ? text(old) : '';
+			now.textContent = text(w);
+			now.style.fontSize = '';
+			if (tl.timed) fit(now, host, 0.82);
 			if (!calm) {
-				// Parallax lembut & napas kedalaman ruang.
-				const driftX = Math.sin(clock * 0.45) * 1.1;
-				const driftY = Math.cos(clock * 0.32) * 0.6;
-				cloud.style.transform = `translate3d(${driftX.toFixed(2)}%, ${driftY.toFixed(2)}%, 0) scale(${(1 + bloom * 0.025).toFixed(4)})`;
+				// The pair changes sideways, never up and down; every third line it is a focus pull
+				// where the words stand instead of a carry.
+				if (row % 3 === 1) {
+					before.animate([{ scale: 2.2, opacity: 1, filter: 'blur(0)' }, { scale: 1, opacity: 0.72, filter: 'blur(0.1em)' }], { duration: 340, easing: OUT });
+					now.animate([{ scale: 0.45, opacity: 0, filter: 'blur(0.18em)' }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 460, easing: spring() });
+				} else {
+					const dir = row % 2 ? -1 : 1;
+					before.animate([{ translate: `${dir * -0.6}em 0`, scale: 2.2, opacity: 1 }, { translate: '0 0', scale: 1, opacity: 0.72 }], { duration: 340, easing: OUT });
+					now.animate([{ translate: `${dir * 0.5}em 0`, scale: 0.45, opacity: 0, filter: 'blur(0.18em)' }, { translate: '0 0', scale: 1, opacity: 1, filter: 'blur(0)' }], {
+						duration: 460,
+						easing: spring()
+					});
+				}
 			}
-			if (!tl.timed && !calm && curRow >= 0 && rowWordsCount > 1) {
-				const base = rowStart.get(curRow) ?? 0;
-				const stepIdx = Math.min(rowWordsCount - 1, Math.floor(((clock - paceStart) * 1000) / paceMs));
-				if (base + stepIdx !== curFlat) renderAt(base + stepIdx);
-			}
+			return now;
 		},
-		destroy() {
-			satNodes = [];
-			heroEl = undefined;
+		frame(dt) {
+			if (!calm) t += dt;
+			if ((due -= dt) > 0) return;
+			// A little short of a thirtieth, so a 60 Hz screen paints every other frame, not every third.
+			due = 1 / 30 - 0.004;
+			paint();
 		}
 	};
 }

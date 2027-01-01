@@ -11,7 +11,7 @@ export function thumb(url: string | undefined | null, px: number): string | unde
 	// path, so hand it through Tauri's asset protocol. Kept here rather than at the command
 	// boundary so what gets stored (queue, Shortcuts) stays the real path — which is also what
 	// MPRIS needs.
-	if (url.startsWith('/') || /^[A-Za-z]:[\\/]/.test(url)) return convertFileSrc(url);
+	if (url.startsWith('/') || /^[A-Za-z]:[\\/]/.test(url)) return convertFileSrc(moved(url));
 	// Every InnerTube reply, /player included, tops a video's thumbs out at 426x240, which the big
 	// player crops square and stretches (#425). Ask for the 1280x720 file instead; not every video
 	// has one, so the caller steps down to the original on a miss (`isMissingThumb`).
@@ -21,6 +21,13 @@ export function thumb(url: string | undefined | null, px: number): string | unde
 	if (/=s\d+/.test(url)) return url.replace(/=s\d+/, `=s${px}`);
 	return url;
 }
+
+// The webview's own storage was copied with the old paths in it, and the database migration can't
+// reach it: point them at where the files are now.
+const moved = (path: string) =>
+	path
+		.replace('com.limusic.desktop', 'com.lantun.desktop')
+		.replace(/Roaming([\\/])com\.lantun\.desktop[\\/]audio-longcache/, 'Local$1com.lantun.desktop$1cache$1audio');
 
 // i.ytimg answers a size it doesn't have with a 404 *and* a 120x90 grey picture, which a webview
 // may load without firing `error`. Read that picture as the miss it is.
