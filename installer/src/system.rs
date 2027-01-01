@@ -25,6 +25,15 @@ pub fn clean_version(raw: &str) -> Option<String> {
     ok.then(|| raw.to_string())
 }
 
+/// Whether a registry value (a folder, or a command line) names `dir` or something inside it, and
+/// not a neighbour that only starts the same (`Lantun-beta`).
+pub fn points_into(value: &str, dir: &str) -> bool {
+    let (value, dir) = (value.to_lowercase(), dir.to_lowercase());
+    value.match_indices(&dir).any(|(at, _)| {
+        matches!(value[at + dir.len()..].chars().next(), None | Some('\\' | '/' | '"'))
+    })
+}
+
 /// A stand-in registry (`registry.json`) and shortcuts that are small text files.
 pub struct Sandbox(pub PathBuf);
 
@@ -179,11 +188,11 @@ mod real {
         /// Only entries that point at the folder being removed: another copy keeps its own.
         fn unregister(&self, install: &Path) -> io::Result<()> {
             let user = RegKey::predef(HKEY_CURRENT_USER);
-            let here = install.display().to_string().to_lowercase();
+            let here = install.display().to_string();
             let points_here = |key: &str, value: &str| {
                 user.open_subkey(key)
                     .and_then(|k| k.get_value::<String, _>(value))
-                    .is_ok_and(|v| v.to_lowercase().contains(&here))
+                    .is_ok_and(|v| points_into(&v, &here))
             };
             let entry = format!(r"{UNINSTALL}\Lantun");
             if points_here(&entry, "InstallLocation") {
@@ -239,6 +248,16 @@ pub use real::{desktop, installed, start_menu, upstream};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_copy_with_a_longer_name_is_not_this_one() {
+        let here = r"C:\Apps\Lantun";
+        for yes in [r#""C:\Apps\Lantun""#, r#""c:\apps\lantun\lantun.exe" "%1""#, r"C:\Apps\Lantun"]
+        {
+            assert!(points_into(yes, here), "{yes}");
+        }
+        assert!(!points_into(r#""C:\Apps\Lantun-beta\lantun.exe" --hidden"#, here));
+    }
 
     #[test]
     fn only_a_plain_version_reaches_the_page() {

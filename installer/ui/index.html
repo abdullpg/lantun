@@ -304,7 +304,7 @@ let DIRS = { me: 'C:\\Users\\you\\AppData\\Local\\Lantun', all: 'C:\\Program Fil
 const pages = $$('.page');
 let lang = q.get('lang') === 'id' ? 'id' : 'en', scene = 'fresh', came = null, step = 0, pick = '', job = 'install', armed = false;
 let doc = 'lic', who = 'me', pct = 0, sing = 0, timer, swap, splashTimer;
-let running = false, failed = '', inSandbox = false, auto = false, waits = 0;
+let running = false, failed = '', inSandbox = false, auto = false, waits = 0, retry;
 let SIZE = null; // bytes, from Rust: what's there, what's coming, what's free
 // 1024-based, as Explorer shows it
 const unit = (n) => {
@@ -315,8 +315,10 @@ const unit = (n) => {
 const exact = (n) => `${n.toLocaleString(lang)} ${T[lang].bytes}`;
 function compare() {
   const t = T[lang];
-  if (!SIZE?.new) return '';
+  if (!SIZE) return '';
+  // the uninstaller carries no files of its own, so this one needs no SIZE.new
   if (scene === 'uninstall') return SIZE.old ? `${t.frees} ${unit(SIZE.old)} (${exact(SIZE.old)})\n${SIZE.path}` : SIZE.path;
+  if (!SIZE.new) return '';
   if (SIZE.old == null) return SIZE.path;
   const more = SIZE.new - SIZE.old, sign = more > 0 ? '+' : '';
   const change = more === 0 ? t.same : `${sign}${unit(more)} (${sign}${exact(more)})`;
@@ -381,7 +383,9 @@ function paint(moved) {
 
   $$('[data-t]').forEach((e) => (e.tagName === 'H1' ? words(e, t[e.dataset.t]) : (e.textContent = t[e.dataset.t])));
   if (p === FOUND) found();
-  $('#room').textContent = SIZE?.new && SIZE.free != null ? `${t.needs} ${unit(SIZE.new)} (${exact(SIZE.new)}) · ${unit(SIZE.free)} ${t.free}` : '';
+  // the free space was measured on the default drive: say nothing about another one
+  const sameDrive = SIZE?.path && $('#dir').value.slice(0, 2).toLowerCase() === SIZE.path.slice(0, 2).toLowerCase();
+  $('#room').textContent = SIZE?.new && SIZE.free != null ? `${t.needs} ${unit(SIZE.new)} (${exact(SIZE.new)})${sameDrive || !app ? ` · ${unit(SIZE.free)} ${t.free}` : ''}` : '';
   words($('#nh'), scene === 'older' ? t.h0u : t.h0);
   if (p === NEWS && (moved || !$('#news').children.length)) news();
   words($('#ch'), failed ? t.oops : t.cook[job]);
@@ -430,7 +434,11 @@ function go(n) {
   armed = false;
   failed = '';
   clearInterval(timer);
-  if (page() === WHERE) $('#dir').value = who === 'all' ? DIRS.all : DIRS.me;
+  clearTimeout(retry);
+  waits = 0;
+  // a folder typed by hand survives going back and forth
+  const dir = $('#dir');
+  if (page() === WHERE && (!dir.value || Object.values(DIRS).includes(dir.value))) dir.value = who === 'all' ? DIRS.all : DIRS.me;
   if (page() !== COOK) logOpen(false);
   if (page() === COOK) install();
   paint(true);
@@ -500,7 +508,7 @@ async function apply() {
     clearInterval(timer);
     if (String(e) === 'cancelled') return go(step - 1);
     // the app that asked for the update is still on its way out
-    if (auto && String(e) === 'running' && waits++ < 20) return void setTimeout(apply, 500);
+    if (auto && String(e) === 'running' && waits++ < 20) return void (retry = setTimeout(apply, 500));
     failed = String(e);
     note(T[lang].err[failed] ?? failed);
     paint();
@@ -577,6 +585,7 @@ $$('[data-who]').forEach((b) => (b.onclick = () => { who = b.dataset.who; paint(
 $$('.tap').forEach((b) => (b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
 $('#logBtn').onclick = () => logOpen(!$('#log').classList.contains('open'));
 $('#logClose').onclick = () => logOpen(false);
+$('#dir').oninput = () => paint();
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return logOpen(false);
   if (e.target.closest('input, button, a, .sheet')) return;
@@ -612,11 +621,12 @@ async function boot() {
     const at = DATA.history.findIndex((r) => r.version === version);
     found = version === NOW.version ? 'same' : at > 0 ? 'older' : 'newer';
     HAVE[found] = { version: version ?? '?', date: DATA.history[at]?.date };
-    if (pc.uninstall) [HAVE.same, found] = [HAVE[found], 'uninstall'];
   }
+  // also with no registry entry left: the uninstaller still removes what its folder holds
+  if (pc?.uninstall) [HAVE.same, found] = [pc.installed ? HAVE[found] : { version: '?' }, 'uninstall'];
   auto = !!(pc?.update && pc.installed);
   if (!auto) return open(found);
-  HAVE.older ??= HAVE[found];
+  HAVE.older = HAVE[found];
   open('older');
   job = 'update';
   go(FLOW.older.indexOf(COOK));

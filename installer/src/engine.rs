@@ -123,11 +123,12 @@ pub fn installed_size(dir: &Path) -> Option<u64> {
 /// A file path that stays inside the install folder.
 fn inside(rel: &str) -> Result<PathBuf, Fail> {
     let path = Path::new(rel);
+    // NTFS ignores case, so these checks must too
+    let ours =
+        |n: &std::ffi::OsStr| n.eq_ignore_ascii_case(STAGING) || n.eq_ignore_ascii_case(BACKUP);
     let ok = !rel.is_empty()
         && !rel.contains(':')
-        && path
-            .components()
-            .all(|c| matches!(c, Component::Normal(n) if n != STAGING && n != BACKUP));
+        && path.components().all(|c| matches!(c, Component::Normal(n) if !ours(n)));
     ok.then(|| path.to_path_buf()).ok_or_else(|| Fail::BadPath(rel.to_owned()))
 }
 
@@ -145,13 +146,16 @@ fn check_target(dir: &Path) -> Result<(), Fail> {
     Ok(())
 }
 
-/// Windows refuses write access to a running program.
+/// Windows refuses write access to a running program, with a sharing violation. Any other refusal
+/// (read-only, someone else's folder) is reported as itself, not as "close Lantun".
 fn check_closed(dir: &Path) -> Result<(), Fail> {
-    let exe = dir.join(APP_EXE);
-    if exe.exists() && fs::OpenOptions::new().write(true).open(&exe).is_err() {
-        return Err(Fail::Running);
+    const SHARING_VIOLATION: i32 = 32;
+    match fs::OpenOptions::new().write(true).open(dir.join(APP_EXE)) {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) if e.raw_os_error() == Some(SHARING_VIOLATION) => Err(Fail::Running),
+        Err(e) => Err(e.into()),
     }
-    Ok(())
 }
 
 /// Drop the folders a removed file leaves empty, up to (not including) `top`.
@@ -178,15 +182,15 @@ fn stage(
     cancel: &AtomicBool,
     report: Report,
 ) -> Result<(Vec<String>, u64), Fail> {
-    let extra = uninstaller.map(|p| fs::metadata(p).map(|m| m.len())).transpose()?.unwrap_or(0);
-    let total = (payload.total()? + extra).max(1);
+    let uninstaller = uninstaller.map(crate::payload::stub).transpose()?;
+    let total = (payload.total()? + uninstaller.as_ref().map_or(0, |u| u.1)).max(1);
     let (mut names, mut done) = (Vec::new(), 0u64);
     let mut buffer = vec![0u8; 256 * 1024];
     let mut write = |name: &str, from: &mut dyn Read| -> Result<(), Fail> {
         let to = staging.join(inside(name)?);
         fs::create_dir_all(to.parent().unwrap_or(staging))?;
         let mut file = fs::File::create(&to)?;
-        report((done * 90 / total) as u8, name);
+        report((done * 90 / total).min(90) as u8, name);
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Fail::Cancelled);
@@ -203,8 +207,8 @@ fn stage(
         Ok(())
     };
     payload.files(&mut write)?;
-    if let Some(path) = uninstaller {
-        write(UNINSTALLER, &mut fs::File::open(path)?)?;
+    if let Some((mut stub, _)) = uninstaller {
+        write(UNINSTALLER, &mut stub)?;
     }
     Ok((names, done))
 }
@@ -228,8 +232,10 @@ fn swap(dir: &Path, staging: &Path, backup: &Path, names: &[String]) -> Result<(
     if result.is_err() {
         for (to, old) in placed.into_iter().rev() {
             let _ = fs::remove_file(&to);
-            if let Some(old) = old {
-                let _ = fs::rename(old, &to);
+            match old {
+                Some(old) => drop(fs::rename(old, &to)),
+                // an empty folder left behind would make a retry refuse this one as foreign
+                None => prune(&to, dir),
             }
         }
     }
@@ -266,8 +272,9 @@ pub fn install(
             return Err(e);
         }
     };
-    // what the last version had and this one doesn't
-    for old in before.files.iter().filter(|f| !files.contains(f)) {
+    // what the last version had and this one doesn't (a change of case is the same file)
+    let kept = |old: &String| files.iter().any(|f| f.eq_ignore_ascii_case(old));
+    for old in before.files.iter().filter(|f| !kept(f)) {
         if let Ok(rel) = inside(old) {
             let path = dir.join(rel);
             let _ = fs::remove_file(&path);
@@ -277,6 +284,11 @@ pub fn install(
     // a running uninstaller can't be deleted, only moved: what stays is cleared next time
     let _ = fs::remove_dir_all(&backup);
 
+    // from here the new version is in place, so say so before anything else can fail
+    let mut written =
+        Manifest { version: options.version.clone(), files, shortcuts: before.shortcuts.clone() };
+    save_manifest(dir, &written)?;
+
     report(94, "shortcuts");
     let exe = dir.join(APP_EXE);
     let mut shortcuts = Vec::new();
@@ -285,21 +297,28 @@ pub fn install(
     {
         let link = folder.join("Lantun.lnk");
         if wanted {
-            system.shortcut(&link, &exe)?;
-            shortcuts.push(link);
+            // a redirected desktop must not fail an install that is otherwise done
+            match system.shortcut(&link, &exe) {
+                Ok(()) => shortcuts.push(link),
+                Err(e) => report(94, &format!("shortcut skipped: {e}")),
+            }
         } else if before.shortcuts.contains(&link) && our_link(layout, &link) {
             let _ = fs::remove_file(&link);
         }
     }
-    let written = Manifest { version: options.version.clone(), files, shortcuts };
-    fs::write(
-        dir.join(MANIFEST),
-        serde_json::to_string_pretty(&written).map_err(io::Error::other)?,
-    )?;
+    written.shortcuts = shortcuts;
+    save_manifest(dir, &written)?;
     report(97, "registry");
     system.register(dir, &options.version, (bytes / 1024) as u32)?;
     report(100, "done");
     Ok(())
+}
+
+/// Written beside and renamed over, so a crash never leaves half a manifest.
+fn save_manifest(dir: &Path, manifest: &Manifest) -> io::Result<()> {
+    let draft = dir.join(format!("{MANIFEST}.new"));
+    fs::write(&draft, serde_json::to_string_pretty(manifest).map_err(io::Error::other)?)?;
+    fs::rename(draft, dir.join(MANIFEST))
 }
 
 pub fn uninstall(
@@ -318,6 +337,8 @@ pub fn uninstall(
         match fs::remove_file(&path) {
             Ok(()) => prune(&path, dir),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            // running from the install folder: it can't delete itself, the rest still goes
+            Err(_) if name == UNINSTALLER => {}
             Err(e) => return Err(e.into()),
         }
     }
@@ -325,17 +346,18 @@ pub fn uninstall(
     for link in installed.shortcuts.iter().filter(|l| our_link(layout, l)) {
         let _ = fs::remove_file(link);
     }
-    report(80, "registry");
-    system.unregister(dir)?;
     if wipe {
         for data in &layout.data {
             // nothing but profile folders, whatever the layout says
             if data.file_name().is_some_and(|n| n == PROFILE || n == OLD_PROFILE) && data.exists() {
-                report(90, "profile");
+                report(80, "profile");
                 fs::remove_dir_all(data)?;
             }
         }
     }
+    // after the profile: if that failed, Windows still lists Lantun and removing can be run again
+    report(90, "registry");
+    system.unregister(dir)?;
     let _ = fs::remove_dir_all(dir.join(STAGING));
     let _ = fs::remove_dir_all(dir.join(BACKUP));
     // last, so an interrupted removal can be run again
@@ -438,6 +460,31 @@ mod tests {
         assert_eq!(read(l.install.join(APP_EXE)), "v1");
         assert_eq!(read(l.install.join("block")), "a file");
         assert_eq!(manifest(&l.install).unwrap().version, "1");
+    }
+
+    #[test]
+    fn a_renamed_case_is_not_a_stale_file() {
+        let l = sandbox("case");
+        run(&l, vec![(APP_EXE, "v1"), ("Loader.dll", "v1")], "1").unwrap();
+        run(&l, vec![(APP_EXE, "v2"), ("loader.dll", "v2")], "2").unwrap();
+        assert_eq!(read(l.install.join("loader.dll")), "v2");
+    }
+
+    #[test]
+    fn a_failed_first_install_can_be_tried_again() {
+        let l = sandbox("retry");
+        // a file listed twice can only be moved once, so the swap fails after placing it
+        assert!(run(&l, vec![("vc/a", "x"), ("vc/a", "x"), (APP_EXE, "v1")], "1").is_err());
+        assert!(!l.install.exists(), "no empty folder is left to be refused as foreign");
+        run(&l, vec![(APP_EXE, "v1")], "1").unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_running_program_is_told_apart_from_a_refused_one() {
+        let me = std::env::current_exe().unwrap();
+        let error = fs::OpenOptions::new().write(true).open(me).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(32), "what check_closed reads as running");
     }
 
     #[test]

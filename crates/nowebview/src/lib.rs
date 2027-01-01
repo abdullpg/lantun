@@ -443,7 +443,7 @@ fn get_runtime(sandbox: bool, check: fn() -> bool, say: &dyn Fn(usize)) -> Optio
     std::fs::create_dir_all(&folder).ok()?;
     let file = folder.join("MicrosoftEdgeWebview2Setup.exe");
     say(DOWNLOADING);
-    unsafe {
+    let downloaded = unsafe {
         URLDownloadToFileW(
             None,
             &HSTRING::from(BOOTSTRAPPER),
@@ -451,10 +451,9 @@ fn get_runtime(sandbox: bool, check: fn() -> bool, say: &dyn Fn(usize)) -> Optio
             0,
             None,
         )
-        .ok()?;
-    }
-    let good = signed(&file);
-    let result = if !good {
+    };
+    // a failed or partial download goes the same way out, so the folder is always removed
+    let result = if downloaded.is_err() || !signed(&file) {
         None
     } else if sandbox {
         say(CHECKED);
@@ -488,7 +487,11 @@ unsafe fn pressed(hwnd: HWND) {
         };
         if removing {
             say(DOWNLOADING); // the first status line: "Removing..."
-            say(if remove.is_some_and(|r| r()) { DONE } else { FAILED });
+                              // a panic must still end in a status, or the window stays busy and can't be closed
+            let done = remove.is_some_and(|r| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(r)).unwrap_or(false)
+            });
+            say(if done { DONE } else { FAILED });
         } else if get_runtime(sandbox, check, &say).is_none() {
             say(FAILED);
         }

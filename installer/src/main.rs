@@ -4,6 +4,7 @@
 //! and no `--sandbox`. Anything else works inside a sandbox folder.
 //!
 //!     LantunSetup.exe [--sandbox <folder>] [--payload <folder>] [--uninstall]
+//!     LantunSetup.exe --pack <folder> --out <setup.exe>     (build step, touches nothing else)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
@@ -53,7 +54,8 @@ fn sandbox_folder() -> Option<PathBuf> {
     {
         return Some(root.to_path_buf());
     }
-    let try_out = cfg!(debug_assertions) || payload::PACKED.len() < 64;
+    // a real setup is a release build that was packed, or the uninstaller it left behind
+    let try_out = cfg!(debug_assertions) || me.as_deref().and_then(payload::overlay).is_none();
     try_out.then(|| std::env::temp_dir().join("LantunSetupSandbox"))
 }
 
@@ -129,9 +131,16 @@ impl Setup {
         let plain = dir.is_absolute()
             && dir.components().count() > 2
             && !dir.components().any(|c| c == std::path::Component::ParentDir);
+        // `Path::starts_with` minds case, Windows doesn't
+        let under = |root: &Path| {
+            let plain = |p: &Path| {
+                PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase())
+            };
+            !root.as_os_str().is_empty() && plain(&dir).starts_with(plain(root))
+        };
         let allowed = match &self.sandbox {
-            Some(root) => dir.starts_with(root),
-            None => !dir.starts_with(var("SystemRoot")),
+            Some(root) => under(root),
+            None => !under(&var("SystemRoot")),
         };
         (plain && allowed).then_some(dir).ok_or_else(|| "folder".to_string())
     }
@@ -152,9 +161,18 @@ impl Setup {
 fn payload_of(setup: &Setup) -> Option<Box<dyn engine::Payload>> {
     match arg("--payload") {
         Some(folder) if setup.sandbox.is_some() => Some(Box::new(payload::Folder(folder.into()))),
-        _ if payload::PACKED.len() >= 64 => Some(Box::new(payload::Packed)),
-        _ => None,
+        _ => {
+            let me = std::env::current_exe().ok()?;
+            let packed = payload::overlay(&me).filter(|p| p.len > 0)?;
+            Some(Box::new(payload::Packed(me, packed)))
+        }
     }
+}
+
+/// Bytes the setup takes: the files, and the uninstaller kept next to them.
+fn setup_size(files: &mut dyn engine::Payload) -> std::io::Result<u64> {
+    let uninstaller = payload::stub(&std::env::current_exe()?)?.1;
+    Ok(files.total()? + uninstaller)
 }
 
 /// Bytes free where `dir` is, or would be.
@@ -215,7 +233,7 @@ fn look(setup: tauri::State<Setup>) -> Pc {
     let existing = installed.as_ref().and_then(|i| i.location.clone());
     let path = existing.clone().unwrap_or_else(|| setup.default_dir());
     let size = Size {
-        new: payload_of(&setup).and_then(|mut p| p.total().ok()).unwrap_or(0),
+        new: payload_of(&setup).and_then(|mut p| setup_size(p.as_mut()).ok()).unwrap_or(0),
         old: existing.as_deref().and_then(engine::installed_size),
         free: free_space(&path),
         path: path.display().to_string(),
@@ -254,7 +272,10 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
     if !removing && found.as_ref().is_some_and(|i| i.msi) {
         return Err("msi".into());
     }
-    let existing = found.and_then(|i| i.location);
+    // an uninstaller with no registry entry left still knows which folder it came from
+    let existing = found
+        .and_then(|i| i.location)
+        .or_else(|| arg("--from").filter(|_| removing).map(PathBuf::from));
     let target = match (&existing, order.job.as_str()) {
         (Some(dir), _) if order.job != "install" => dir.clone(),
         (_, "install") => setup.chosen(&order.dir)?,
@@ -281,9 +302,15 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
         engine::uninstall(&layout, system.as_ref(), order.job == "wipe", &mut report)
     } else {
         // on an existing install, keep the shortcuts it had, whoever made them
-        let wants = |folder: &Path, fresh: bool| match order.job.as_str() {
-            "install" => fresh,
-            _ => folder.join("Lantun.lnk").exists(),
+        let had = engine::manifest(&layout.install).unwrap_or_default().shortcuts;
+        let wants = |folder: &Path, fresh: bool| {
+            let link = folder.join("Lantun.lnk");
+            match order.job.as_str() {
+                "install" => fresh,
+                // repair brings back a shortcut that went missing
+                "repair" => link.exists() || had.contains(&link),
+                _ => link.exists(),
+            }
         };
         let options = Options {
             version: env!("LANTUN_VERSION").into(),
@@ -294,7 +321,7 @@ fn work(setup: &Setup, order: &Order, emit: &dyn Fn(Step)) -> Result<(), String>
         let mut files = payload_of(setup)
             .ok_or("nothing to install: build with LANTUN_PAYLOAD or pass --payload")?;
         // the new files sit beside the old ones until the swap
-        let needed = files.total().map_err(|e| e.to_string())?;
+        let needed = setup_size(files.as_mut()).map_err(|e| e.to_string())?;
         if free_space(&layout.install).is_some_and(|free| free < needed + 32 * 1024 * 1024) {
             setup.log("stopped: space");
             return Err("space".into());
@@ -364,16 +391,20 @@ fn open_repo(url: String) {
 
 /// The installed uninstaller can't delete itself: it carries on from a copy in the temp folder.
 fn moved_to_temp(sandbox: Option<&Path>) -> bool {
-    if !flag("--uninstall") {
-        return false;
-    }
     let Ok(me) = std::env::current_exe() else { return false };
-    if me.file_name().is_none_or(|n| n != engine::UNINSTALLER) {
+    // also when double-clicked with no flag: uninstall.exe only ever uninstalls
+    if me.file_name().is_none_or(|n| !n.eq_ignore_ascii_case(engine::UNINSTALLER)) {
         return false;
     }
     let copy = std::env::temp_dir().join("lantun-uninstall.exe");
     let mut again = std::process::Command::new(&copy);
     again.args(std::env::args_os().skip(1));
+    if !flag("--uninstall") {
+        again.arg("--uninstall");
+    }
+    if let Some(folder) = me.parent() {
+        again.arg("--from").arg(folder);
+    }
     // the copy is outside the sandbox folder, so it has to be told
     if let (Some(root), None) = (sandbox, arg("--sandbox")) {
         again.arg("--sandbox").arg(root);
@@ -381,9 +412,32 @@ fn moved_to_temp(sandbox: Option<&Path>) -> bool {
     fs::copy(&me, &copy).is_ok() && again.spawn().is_ok()
 }
 
+/// Held while this setup runs: a second one would clear the first one's staging folder.
+#[cfg(windows)]
+fn only_one() -> bool {
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+    // the handle is never closed: it lasts as long as the process
+    let made = unsafe { CreateMutexW(None, false, windows::core::w!("LantunSetup")) };
+    made.is_ok() && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS
+}
+
 fn main() {
+    if let (Some(folder), Some(out)) = (arg("--pack"), arg("--out")) {
+        let packed = std::env::current_exe()
+            .and_then(|me| payload::pack(&me, Path::new(&folder), Path::new(&out)));
+        if let Err(e) = &packed {
+            eprintln!("pack: {e}");
+        }
+        std::process::exit(packed.is_err().into());
+    }
     let sandbox = sandbox_folder();
     if moved_to_temp(sandbox.as_deref()) {
+        return;
+    }
+    // after the move: the copy must not find the original still holding it
+    #[cfg(windows)]
+    if sandbox.is_none() && !only_one() {
         return;
     }
     if let Some(root) = &sandbox {

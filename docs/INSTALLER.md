@@ -29,9 +29,13 @@ tahu dirinya di sandbox.
 
 ## Membuat yang sungguhan
 
-1. Siapkan folder berisi `lantun.exe`, `libmpv-2.dll`, dan `vcruntime/`.
-2. `node installer/data.mjs`
-3. `LANTUN_PAYLOAD=<folder> cargo build --release --manifest-path installer/Cargo.toml`
+`node scripts/build.mjs` membangun aplikasi dan NSIS, lalu sekalian membungkus LantunSetup ke
+`target/release/bundle/lantun-setup/LantunSetup_<versi>_x64.exe`. `node scripts/build.mjs --setup`
+hanya membungkus ulang dari build terakhir.
+
+Manual: siapkan folder berisi `lantun.exe`, `libmpv-2.dll`, dan `vcruntime/`, jalankan
+`node installer/data.mjs`, lalu
+`LANTUN_PAYLOAD=<folder> cargo build --release --manifest-path installer/Cargo.toml`.
 
 Versi diambil dari `src-tauri/tauri.conf.json`.
 
