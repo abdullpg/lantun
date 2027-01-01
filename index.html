@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lantun: klien desktop YouTube Music untuk Windows, Linux, macOS</title>
-<meta name="description" content="Lantun adalah klien desktop YouTube Music gratis dan sumber terbuka: lirik kinetik, mode wallpaper, mini island, equalizer. Windows, Linux, dan macOS.">
+<title>Lantun: klien desktop YouTube Music untuk Windows dan macOS</title>
+<meta name="description" content="Lantun adalah klien desktop YouTube Music gratis dan sumber terbuka: lirik kinetik, mode wallpaper, mini island, equalizer. Windows dan macOS.">
 <link rel="canonical" href="https://abdullpg.github.io/lantun/">
 <link rel="icon" href="ikon.png">
 <meta property="og:type" content="website">
@@ -21,7 +21,7 @@
   "description": "Klien desktop YouTube Music gratis dan sumber terbuka dengan lirik kinetik, mode wallpaper, mini island, dan equalizer.",
   "url": "https://abdullpg.github.io/lantun/",
   "downloadUrl": "https://github.com/abdullpg/lantun/releases/latest",
-  "operatingSystem": "Windows 10, Windows 11, Linux, macOS 15",
+  "operatingSystem": "Windows 10, Windows 11, macOS 15",
   "applicationCategory": "MultimediaApplication",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
   "screenshot": "https://abdullpg.github.io/lantun/lantun-home.webp",
@@ -31,7 +31,7 @@
 </script>
 <style>
 @font-face { font-family: 'Familjen'; src: url('familjen-latin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
-:root { --bg: #0f1412; --ink: #e8efec; --dim: #a9bbb4; --jade: #74dbb5; --line: #243029; }
+:root { --bg: #14211f; --ink: #fff4e4; --dim: #c3c9bd; --coral: #ff6f59; --line: #2c3d39; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 'Familjen', system-ui, sans-serif; }
 header, main, footer { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
@@ -39,14 +39,14 @@ header { display: flex; align-items: center; gap: .75rem; padding-top: 1.25rem; 
 header img { width: 36px; height: 36px; }
 header b { font-size: 1.15rem; margin-right: auto; }
 nav a { margin-left: 1.25rem; }
-a { color: var(--jade); }
-a:focus-visible { outline: 2px solid var(--jade); outline-offset: 3px; }
+a { color: var(--coral); }
+a:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
 h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.08; letter-spacing: -.02em; margin: 3.5rem 0 1rem; max-width: 18ch; }
 h2 { font-size: 1.6rem; line-height: 1.2; margin: 4rem 0 .5rem; }
 h3 { font-size: 1.1rem; margin: 2rem 0 .25rem; }
 p, li { max-width: 68ch; }
 .dim { color: var(--dim); }
-.unduh { display: inline-block; margin: .5rem 1rem 0 0; padding: .7rem 1.3rem; border-radius: 10px; background: var(--jade); color: #06150f; font-weight: 700; text-decoration: none; }
+.unduh { display: inline-block; margin: .5rem 1rem 0 0; padding: .7rem 1.3rem; border-radius: 10px; background: var(--coral); color: #14211f; font-weight: 700; text-decoration: none; }
 figure { margin: 1.5rem 0 0; }
 figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
 figcaption { color: var(--dim); font-size: .9rem; margin-top: .4rem; }
@@ -67,16 +67,17 @@ footer { margin-top: 4rem; padding-bottom: 3rem; border-top: 1px solid var(--lin
 </header>
 <main>
   <h1>Klien desktop YouTube Music dengan lirik yang bergerak</h1>
-  <p>Lantun memutar YouTube Music di Windows, Linux, dan macOS. Liriknya bisa ditampilkan sebagai tipografi kinetik, dipakai sebagai wallpaper, dan diikuti dari mini island di tepi atas layar. Gratis dan sumber terbuka (GPL-3.0).</p>
+  <p>Lantun memutar YouTube Music di Windows dan macOS. Liriknya bisa ditampilkan sebagai tipografi kinetik, dipakai sebagai wallpaper, dan diikuti dari mini island di tepi atas layar. Gratis dan sumber terbuka (GPL-3.0).</p>
   <p><a class="unduh" href="https://github.com/abdullpg/lantun/releases/latest">Unduh Lantun</a> <a href="#unduh">Sistem yang didukung</a></p>
   <figure>
-    <img src="lantun-home.webp" alt="Beranda Lantun: sidebar ikon, sampul lagu yang sedang diputar, dan deretan rekomendasi" width="1400" height="836" fetchpriority="high">
+    <img src="lantun-home.webp" alt="Beranda Lantun: pemutar dengan lirik di kiri, pintasan daftar putar dan lagu pilihan di kanan" width="1440" height="900" fetchpriority="high">
     <figcaption>Semua gambar di halaman ini memakai data contoh.</figcaption>
   </figure>
 
   <h2 id="fitur">Fitur</h2>
   <h3>Lirik kinetik di mode teater</h3>
-  <p>Kata demi kata digerakkan mengikuti lagu, dengan 22 gaya: mesin ketik, halaman buku, tulisan tangan, kolase, gelombang, brat, layar ponsel, dan lainnya. Pilihan Otomatis menyesuaikan gaya dengan isi lirik. Liriknya berdiri di atas latar theater yang sedang dipakai, misalnya hujan di kaca atau sampul lagu, dengan terjemahan kecil di bawahnya.</p>
+  <p>Kata demi kata digerakkan mengikuti lagu, dengan 30 gaya: mesin ketik, halaman buku, tulisan tangan, kolase, gelombang, brat, layar ponsel, dan lainnya. Pilihan Otomatis menyesuaikan gaya dengan isi lirik. Tiap gaya punya latarnya sendiri dan memenuhi layar, dengan pratinjau asli di pemilih gaya dan terjemahan kecil di bawah lirik.</p>
+  <p>Sorot progress bar di pemutar, island, atau theater untuk membaca lirik di detik itu. Bagian reff, atau yang paling sering diputar ulang, warnanya beda.</p>
   <figure>
     <img src="lantun-kinetik.webp" alt="Enam gaya lirik kinetik: editorial, brat, mesin ketik, halaman buku, gelombang, dan kolase" width="1288" height="1096" loading="lazy">
   </figure>
@@ -85,25 +86,22 @@ footer { margin-top: 4rem; padding-bottom: 3rem; border-top: 1px solid var(--lin
   <h3>Mini island</h3>
   <p>Saat jendela utama tidak dipakai, pil kecil turun dari tepi atas layar. Saat disorot ia membuka kontrol, pencarian, pustaka, antrean, dan sumber lirik.</p>
   <figure>
-    <img src="lantun-island.webp" alt="Mini island Lantun dengan panel pencarian dan pustaka" width="1400" height="390" loading="lazy">
+    <img src="lantun-island.webp" alt="Mini island Lantun dengan panel pencarian dan pustaka" width="340" height="357" loading="lazy" style="width:340px;max-width:100%">
   </figure>
   <h3>Pemutar, equalizer, dan offline</h3>
   <p>Lirik sinkron dari beberapa sumber, equalizer parametrik dengan preset headphone dan rak efek, unduhan dan mode offline, karaoke yang dihitung di komputer sendiri, Listen Together, Last.fm, ListenBrainz, dan Discord Rich Presence. Plugin ditulis dalam WebAssembly.</p>
   <figure>
-    <img src="lantun-player.webp" alt="Pemutar Lantun dengan sampul besar, lirik berjalan, dan antrean" width="1400" height="836" loading="lazy">
+    <img src="lantun-player.webp" alt="Pemutar Lantun dengan sampul besar, lirik berjalan, dan antrean" width="1440" height="900" loading="lazy">
   </figure>
 
   <h2 id="unduh">Unduh</h2>
   <p>Ambil berkasnya dari <a href="https://github.com/abdullpg/lantun/releases/latest">rilis terbaru di GitHub</a>.</p>
   <table>
     <tr><th scope="col">Sistem</th><th scope="col">Berkas</th></tr>
-    <tr><td>Windows 10 dan 11</td><td>setup.exe atau .msi</td></tr>
-    <tr><td>Ubuntu 24.04+, Debian 13+</td><td>.deb</td></tr>
-    <tr><td>Fedora 44+</td><td>.rpm</td></tr>
-    <tr><td>Linux lain (glibc 2.39+)</td><td>.AppImage</td></tr>
+    <tr><td>Windows 10 dan 11</td><td>LantunSetup_*.exe, installer sendiri tanpa admin (setup.exe dan .msi juga ada)</td></tr>
     <tr><td>macOS 15+ (Apple Silicon)</td><td>.dmg</td></tr>
   </table>
-  <p class="dim">Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan. Lantun dibangun dan dicoba di Windows 11; versi Linux dan macOS belum diuji sejak kode ditata ulang.</p>
+  <p class="dim">Installer belum ditandatangani, jadi Windows dan macOS menampilkan peringatan. Lantun dibangun dan dicoba di Windows 11; versi macOS belum diuji sejak kode ditata ulang. Update otomatis hanya di Windows. Rilis Linux sedang dijeda; paket lama masih ada di rilis sebelumnya.</p>
 
   <h2>Pertanyaan singkat</h2>
   <h3>Apakah Lantun aplikasi resmi YouTube?</h3>
@@ -113,7 +111,7 @@ footer { margin-top: 4rem; padding-bottom: 3rem; border-top: 1px solid var(--lin
 
   <section lang="en">
     <h2>In English</h2>
-    <p>Lantun is a free, open-source desktop client for YouTube Music on Windows, Linux and macOS, with kinetic typography lyrics, a wallpaper mode, a mini island, an equalizer and offline listening. It is not affiliated with Google or YouTube. Read the <a href="https://github.com/abdullpg/lantun/blob/main/README.en.md">English README</a>.</p>
+    <p>Lantun is a free, open-source desktop client for YouTube Music on Windows and macOS, with kinetic typography lyrics, a wallpaper mode, a mini island, an equalizer and offline listening. It is not affiliated with Google or YouTube. Read the <a href="https://github.com/abdullpg/lantun/blob/main/README.md">English README</a>.</p>
   </section>
 </main>
 <footer>
