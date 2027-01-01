@@ -138,11 +138,6 @@
 		rgb(24 12 3 / 0.56)
 	);
 }
-.kx-stage[data-field]:not([data-full]) .kx-shade {
-	background:
-		linear-gradient(color-mix(in oklab, var(--background) 82%, transparent), transparent 16%, transparent 62%, color-mix(in oklab, var(--background) 92%, transparent) 92%),
-		linear-gradient(to left, color-mix(in oklab, var(--background) 80%, transparent) var(--kx-right), transparent calc(var(--kx-right) * 1.35));
-}
 /* Depth: the big words stand off the field, and the neon ones bloom into the dark. */
 .kx-stage[data-field] .kx-mid > span,
 .kx-stage[data-field] .kx-phrase {

@@ -494,6 +494,7 @@
 	bind:this={view}
 	inert={!shown}
 	data-theater
+	data-kinetic={kineticOn || undefined}
 	class="fixed inset-0 z-40 flex flex-col overflow-hidden text-foreground select-none inert:bg-background {video.hole
 		? ''
 		: cinema
@@ -534,9 +535,7 @@
 	<header
 		class="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-6 px-8 transition-opacity {dur} xl:px-14 {cinema
 			? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-			: kineticOn
-				? 'bg-gradient-to-b from-black/45 via-black/15 to-transparent'
-				: ''} {calm ? 'pointer-events-none opacity-0' : ''}"
+			: ''} {calm ? 'pointer-events-none opacity-0' : ''}"
 		style="height:{headerH}"
 		data-reveal="4"
 		inert={bare || calm}
@@ -546,7 +545,7 @@
 			class="min-w-0 {appearance.theaterClock ? 'w-fit max-w-[30vw]' : ''}"
 		>
 			{#if centered}
-				<div bind:this={footerHost} class="glass flex w-fit max-w-full items-center rounded-full px-5 py-1.5 empty:hidden"></div>
+				<div bind:this={footerHost} class="glass frost flex w-fit max-w-full items-center rounded-full px-5 py-1.5 empty:hidden"></div>
 			{:else}
 				<p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
 					{playback.queue.sourceName ? t('player.playing_from') : t('player.now_playing')}
@@ -556,34 +555,39 @@
 				{/if}
 			{/if}
 		</div>
-		{#if !showVideo()}
+		<div class="glass frost -mr-1 ml-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
+			{#if !showVideo()}
+				<button
+					type="button"
+					onclick={toggleStagePanel}
+					class="{headerButton} {stagePanelOpen || appearance.theaterKinetic ? 'text-primary' : ''}"
+					title={t('kinetic.toggle')}
+					aria-label={t('kinetic.toggle')}
+					aria-expanded={stagePanelOpen}
+				>
+					<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
+				</button>
+			{/if}
 			<button
 				type="button"
-				onclick={toggleStagePanel}
-				class="{headerButton} ml-auto {stagePanelOpen || appearance.theaterKinetic ? 'text-primary' : ''}"
-				title={t('kinetic.toggle')}
-				aria-label={t('kinetic.toggle')}
-				aria-expanded={stagePanelOpen}
+				onclick={close}
+				class={headerButton}
+				title="{t('player.exit_theater')} (Esc)"
+				aria-label={t('player.exit_theater')}
 			>
-				<HugeiconsIcon icon={TextCreationIcon} class="h-5 w-5" />
+				<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-5 w-5" />
 			</button>
-		{/if}
-		<button
-			type="button"
-			onclick={close}
-			class="{showVideo() ? 'ml-auto' : ''} -mr-2.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-			title="{t('player.exit_theater')} (Esc)"
-			aria-label={t('player.exit_theater')}
-		>
-			<HugeiconsIcon icon={Cancel01Icon} class="ico-turn h-5 w-5" />
-		</button>
+		</div>
 	</header>
 
 	{#if appearance.theaterClock}
-		<div data-reveal="4" class="pointer-events-none absolute inset-0 z-20">
+		<div
+			data-reveal="4"
+			class="pointer-events-none absolute inset-0 z-20 transition-opacity {dur} {bare ? 'opacity-0' : ''}"
+		>
 			<TheaterClock
 				height={headerH}
-				calm={grown}
+				calm={grown && !kineticOn}
 				hasHeaderText={centered || !queueShown}
 				textWidth={headerTextWidth}
 			/>
@@ -595,10 +599,9 @@
 			lyrics={words}
 			videoId={playback.now?.videoId ?? ''}
 			active={shown}
-			top={grown ? '0px' : headerH}
-			bottom={grown ? '0px' : `${dockClear + 18}px`}
+			top="0px"
+			bottom={`${dockClear + 18}px`}
 			right="0px"
-			full={calm}
 		/>
 	{/if}
 
@@ -976,12 +979,14 @@
 		</aside>
 	{/if}
 
-	<div
-		data-reveal="5"
-		class="pointer-events-none absolute inset-x-0 bottom-0 z-10 transition-opacity {dur} {cinema
-			? 'h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent'
-			: 'h-40 bg-gradient-to-t from-black/50 via-black/20 to-transparent'} {calm ? 'opacity-0' : ''}"
-	></div>
+	{#if !kineticOn || cinema}
+		<div
+			data-reveal="5"
+			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 transition-opacity {dur} {cinema
+				? 'h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent'
+				: 'h-40 bg-gradient-to-t from-black/50 via-black/20 to-transparent'} {calm ? 'opacity-0' : ''}"
+		></div>
+	{/if}
 
 	<div
 		role="group"
@@ -1362,6 +1367,14 @@
 	:global(html[data-glass='off']) .theater-panel {
 		background: var(--popover);
 		box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+	}
+	/* Over the kinetic stage the controls are frosted panes: the words and pictures stay where they
+	   are and show through. Only small surfaces wear the blur, and a faded-out one is not painted. */
+	:global(html:not([data-glass='off'], .theme-amoled)) [data-kinetic] :is(.theater-dock, .theater-panel, .frost) {
+		background:
+			linear-gradient(180deg, color-mix(in oklab, var(--foreground) 9%, transparent), transparent 40%),
+			color-mix(in oklab, var(--background) 62%, transparent);
+		backdrop-filter: blur(22px) saturate(1.5);
 	}
 	.breathe {
 		animation: breathe 4s steps(96) infinite alternate paused;

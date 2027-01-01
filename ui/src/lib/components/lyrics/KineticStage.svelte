@@ -56,8 +56,7 @@
 		active = true,
 		top,
 		bottom,
-		right,
-		full
+		right
 	}: {
 		lyrics: Lyrics | null;
 		videoId?: string;
@@ -65,7 +64,6 @@
 		top: string;
 		bottom: string;
 		right: string;
-		full: boolean;
 	} = $props();
 
 	const currentId = $derived(videoId ?? playback.now?.videoId ?? '');
@@ -815,7 +813,6 @@
 	data-auto={appearance.kineticStyle === 'auto' ? '' : undefined}
 	data-field={intro ? 'a' : field || undefined}
 	data-intro={intro ? '' : undefined}
-	data-full={full ? '' : undefined}
 	data-live={living ? '' : undefined}
 	data-side={side}
 	data-grade={grade}

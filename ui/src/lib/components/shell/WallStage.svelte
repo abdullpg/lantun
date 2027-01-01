@@ -95,7 +95,7 @@
 	{#if appearance.theaterClock}
 		<TheaterClock height="5rem" calm />
 	{/if}
-	<KineticStage lyrics={nowLyrics.lyrics} top="{covered.top * 100}vh" bottom="{covered.bottom * 100}vh" right="0px" full />
+	<KineticStage lyrics={nowLyrics.lyrics} top="{covered.top * 100}vh" bottom="{covered.bottom * 100}vh" right="0px" />
 	{#if appearance.wallDim}
 		<div class="pointer-events-none absolute inset-0 z-[8] bg-black" style="opacity:{appearance.wallDim / 100}"></div>
 	{/if}
