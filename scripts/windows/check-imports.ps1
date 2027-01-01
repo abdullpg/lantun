@@ -65,8 +65,10 @@ $allowed = Get-Content -LiteralPath $AllowList |
     ForEach-Object { ($_ -replace '#.*$', '').Trim().ToLowerInvariant() } |
     Where-Object { $_ }
 
-$extra = @($imports | Where-Object { $allowed -notcontains $_ } | Sort-Object -Unique)
-$missing = @($allowed | Where-Object { $imports -notcontains $_ } | Sort-Object -Unique)
+# "name.dll?" may be imported or not (debug and release builds differ).
+$names = @($allowed | ForEach-Object { $_.TrimEnd('?') })
+$extra = @($imports | Where-Object { $names -notcontains $_ } | Sort-Object -Unique)
+$missing = @($allowed | Where-Object { -not $_.EndsWith('?') -and $imports -notcontains $_ } | Sort-Object -Unique)
 
 $ok = $true
 if ($extra.Count) { $ok = $false; Write-Host "NOT ALLOWED (new load-time imports): $($extra -join ', ')" }
